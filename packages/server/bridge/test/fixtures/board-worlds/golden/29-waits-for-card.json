@@ -1,0 +1,472 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:30:00.000Z",
+                "gate": null,
+                "key": "33445566:plan-a",
+                "kind": "helper",
+                "model": null,
+                "name": "plan-a",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "plan-a task"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "id": "bl_waitsa0001",
+              "start_line": "once-upon backlog start bl_waitsa0001 --branch feat/w-a",
+              "started": {
+                "at": "2026-10-26T12:00:00.000Z",
+                "branch": "feat/w-a",
+                "links": {
+                  "active": false,
+                  "agent": null,
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              },
+              "waits_for": {
+                "id": "bl_waitsd0001",
+                "title": "The open card that is a very long title to wait for"
+              }
+            },
+            "branch": "feat/w-a",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitsa0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T12:00:00.000Z",
+            "story": null,
+            "title": "Started, planner finished, waits"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:30:00.000Z",
+                "gate": null,
+                "key": "33445566:plan-a2",
+                "kind": "helper",
+                "model": null,
+                "name": "plan-a2",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "plan-a2 task"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "id": "bl_waitsa0002",
+              "start_line": "once-upon backlog start bl_waitsa0002 --branch feat/w-a2",
+              "started": {
+                "at": "2026-10-26T12:00:00.000Z",
+                "branch": "feat/w-a2",
+                "links": {
+                  "active": false,
+                  "agent": null,
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/w-a2",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitsa0002",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T12:00:00.000Z",
+            "story": null,
+            "title": "Started, planner finished, no wait"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:30:00.000Z",
+                "gate": null,
+                "key": "33445566:auth-b",
+                "kind": "author",
+                "model": null,
+                "name": "auth-b",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "auth-b task"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "id": "bl_waitsb0001",
+              "start_line": "once-upon backlog start bl_waitsb0001 --branch feat/w-b",
+              "started": {
+                "at": "2026-10-26T12:00:00.000Z",
+                "branch": "feat/w-b",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:30:00.000Z",
+                    "name": "auth-b",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/w-b",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitsb0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:30:00.000Z",
+            "story": null,
+            "title": "Started, author done, no critic"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:30:00.000Z",
+                "gate": null,
+                "key": "33445566:auth-c",
+                "kind": "author",
+                "model": null,
+                "name": "auth-c",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "auth-c task"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T18:10:00.000Z",
+                "gate": null,
+                "key": "33445566:crit-c",
+                "kind": "critic",
+                "model": null,
+                "name": "crit-c",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T18:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "id": "bl_waitsc0001",
+              "start_line": "once-upon backlog start bl_waitsc0001 --branch feat/w-c",
+              "started": {
+                "at": "2026-10-26T12:00:00.000Z",
+                "branch": "feat/w-c",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:30:00.000Z",
+                    "name": "auth-c",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              },
+              "waits_for": {
+                "id": "bl_waitsd0001",
+                "title": "The open card that is a very long title to wait for"
+              }
+            },
+            "branch": "feat/w-c",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitsc0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:30:00.000Z",
+            "story": null,
+            "title": "Built, waits for an open card"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "id": "bl_waitsd0001",
+              "start_line": "once-upon backlog start bl_waitsd0001 --branch <branch>",
+              "started": null
+            },
+            "branch": null,
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitsd0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T12:00:00.000Z",
+            "story": null,
+            "title": "The open card that is a very long title to wait for"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "id": "bl_waitsx0001",
+              "start_line": "once-upon backlog start bl_waitsx0001 --branch <branch>",
+              "started": null,
+              "waits_for": {
+                "id": "bl_waitsd0001",
+                "title": "The open card that is a very long title to wait for"
+              }
+            },
+            "branch": null,
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitsx0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T12:00:00.000Z",
+            "story": null,
+            "title": "Open card that waits"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:30:00.000Z",
+                "gate": null,
+                "key": "33445566:auth-e",
+                "kind": "author",
+                "model": null,
+                "name": "auth-e",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "auth-e task"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T18:10:00.000Z",
+                "gate": null,
+                "key": "33445566:crit-e",
+                "kind": "critic",
+                "model": null,
+                "name": "crit-e",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T18:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "id": "bl_waitse0001",
+              "start_line": "once-upon backlog start bl_waitse0001 --branch feat/w-e",
+              "started": {
+                "at": "2026-10-26T12:00:00.000Z",
+                "branch": "feat/w-e",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:30:00.000Z",
+                    "name": "auth-e",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/w-e",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ready",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitse0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:30:00.000Z",
+            "story": null,
+            "title": "Built, other card landed"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "phone": null,
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": null,
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": true,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

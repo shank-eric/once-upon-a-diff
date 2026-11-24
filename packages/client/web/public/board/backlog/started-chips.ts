@@ -22,6 +22,12 @@ export function agentOnlyChips(agent: { links: BoardStartedLinks; tried: boolean
   return agent.links.agent ? [agentChip(agent.links.agent)] : [];
 }
 
+/** The chip on a card that waits for another card: its title, cut at 40 characters. */
+export function waitsChip(other: { title: string }): string {
+  const title = other.title.length > 40 ? `${other.title.slice(0, 39)}…` : other.title;
+  return `waits for ${title}`;
+}
+
 /** Plain-text chips, in the order they read: the branch, then what is working it or that it merged. */
 export function startedChips(started: {
   branch: string | null;

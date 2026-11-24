@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
-import { mergeIntoWork } from '../src/queues/backlog/backlog.ts';
+import { backlogCards, mergeIntoWork } from '../src/queues/backlog/backlog.ts';
 
 const card = (over: object = {}) =>
   ({ kind: 'work', title: 'old title', agents: [], ...over }) as never as Parameters<
@@ -37,4 +37,40 @@ test('a card with a PR or a story keeps its title, and a session card is never r
   const session = card({ kind: 'session' });
   mergeIntoWork(session, item, []);
   assert.equal(session.title, 'old title');
+});
+
+test('a wait mark moves an idle work card a started item rides on to Agent checks, and leaves a running or landed one', () => {
+  const waits = { id: 'bl_2', title: 'the other card' };
+  const started = {
+    id: 'bl_1',
+    title: 'the item',
+    state: 'started',
+    branch: 'feat/x',
+    repo: 'a/b',
+  };
+  const base = { id: 'bl_1', title: 'the item' } as never as Parameters<typeof backlogCards>[0][0];
+  const items = [{ ...base, ...started, added_at: '2026-01-01T00:00:00Z' }] as never as Parameters<
+    typeof backlogCards
+  >[0];
+  const run = (column: string, wait?: typeof waits) => {
+    const work = card({ column, detail: null });
+    backlogCards(
+      items,
+      [],
+      0,
+      new Map(),
+      new Map(),
+      new Map(),
+      () => work,
+      new Map(wait ? [['bl_1', wait]] : []),
+    );
+    return work as never as { column: string; detail: string | null };
+  };
+  const idle = run('ready', waits);
+  assert.equal(idle.column, 'checks');
+  assert.equal(idle.detail, 'waits for the other card');
+  assert.equal(run('ready').column, 'ready', 'no mark, no move');
+  for (const column of ['working', 'waiting', 'error', 'done']) {
+    assert.equal(run(column, waits).column, column);
+  }
 });

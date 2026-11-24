@@ -345,7 +345,7 @@ test('G. cardPhase: every row of the table', () => {
     });
   assert.equal(findings(ONCE)?.column, 'checks');
   assert.equal(findings(OTHER)?.column, 'checks');
-  // 5: built with no critic is Waiting, in every repo; 6: built is Ready to ship where review is skipped, Ready for review elsewhere
+  // 5: built with no critic is Agent checks, in every repo; 6: built is Ready to ship where review is skipped, Ready for review elsewhere
   const built = (repo: string, critic: boolean) =>
     phase(repo, (card) => {
       const author = unique();
@@ -357,9 +357,9 @@ test('G. cardPhase: every row of the table', () => {
         registry.finish(name, { sid: SID, findings: 0, at: stamp(9) });
       }
     });
-  assert.equal(built(ONCE, false)?.column, 'waiting');
-  assert.equal(built(LARMOR, false)?.column, 'waiting');
-  assert.equal(built(OTHER, false)?.column, 'waiting');
+  assert.equal(built(ONCE, false)?.column, 'checks');
+  assert.equal(built(LARMOR, false)?.column, 'checks');
+  assert.equal(built(OTHER, false)?.column, 'checks');
   // a passing critic: Ready to ship only where review is skipped (Larmor); the others wait for your review
   assert.equal(built(LARMOR, true)?.column, 'ship');
   assert.equal(built(ONCE, true)?.column, 'ready');

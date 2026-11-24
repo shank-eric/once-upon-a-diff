@@ -22,6 +22,8 @@
  *                                              `on:false` clears it; a reopen clears it too
  *   {op:'skip_critic', id, on, by, at}        the card's critic is skipped by hand: a built card with no passing critic reads Ready (phase.ts row 5)
  *                                              instead of Waiting. `on:false` clears it; a reopen clears it too
+ *   {op:'after', id, other?, by, at}          the card waits for card `other` to land: the board shows it in Agent checks, never Waiting, until that card lands or is dropped
+ *                                              (read at the time, never written away: card-state.ts `waitsOn`). No `other` clears it
  *   {op:'someday', id, on, by, at}            maybe someday: an open card nobody is working leaves the main list for the Someday section,
  *                                              keeping its place in the order (`on:false` puts it back there). A start, a done,
  *                                              a drop or a reopen clears it: work on the card brings it back
@@ -62,6 +64,7 @@ import {
   isOpenState,
   isStarted,
   ridesOnWork,
+  waitsOn,
   yieldsToDraftPr,
 } from './card-state.ts';
 import { DONE_HOURS, workAgent, type CardPhase } from './phase.ts';
@@ -147,6 +150,7 @@ export interface BacklogStorage {
   done(id: string, input?: DoneInput): BacklogItem;
   hold(id: string, held: boolean, who?: string | null): BacklogItem;
   skipCritic(id: string, skipped: boolean, who?: string | null): BacklogItem;
+  after(id: string, other: string | null, who?: string | null): BacklogItem;
   someday(id: string, aside: boolean, who?: string | null, agents?: LedgerAgent[]): BacklogItem;
   move(id: string, where: MoveTo, who?: string | null): BacklogItem;
   edit(id: string, input: EditInput, who?: string | null): BacklogItem;
@@ -304,6 +308,26 @@ function foldSkipCritic({ event, item }: BacklogStep<'skip_critic'>): void {
   }
 }
 
+/** Whether the chain of open waits (`waitsOn`) from `card` arrives at `id`: a mark on `id` for `card` would close a cycle. */
+function waitChainReaches(card: BacklogItem, id: string, items: BacklogItem[]): boolean {
+  const seen = new Set<string>();
+  let next: BacklogItem | null = card;
+  while (next && !seen.has(next.id)) {
+    if (next.id === id) {
+      return true;
+    }
+    seen.add(next.id);
+    next = waitsOn(next, items);
+  }
+  return false;
+}
+
+function foldAfter({ event, item }: BacklogStep<'after'>): void {
+  if (notDropped(item)) {
+    item.waits_for = event.other || null;
+  }
+}
+
 function foldSomeday({ fold, event, item, when }: BacklogStep<'someday'>): void {
   if (item && item.state === 'open' && !item.landed_at) {
     item.someday = event.on !== false;
@@ -415,6 +439,7 @@ const BACKLOG_STEPS: { [Op in BacklogEvent['op']]?: (step: BacklogStep<Op>) => v
   claim: foldClaim,
   hold: foldHold,
   skip_critic: foldSkipCritic,
+  after: foldAfter,
   someday: foldSomeday,
   drop: foldDrop,
   reopen: foldReopen,
@@ -691,6 +716,32 @@ export class BacklogStore implements BacklogStorage {
     return this.find(id);
   }
 
+  /** Marks the card as waiting for another card (or clears the mark with null). Refused for itself, an unknown card and a cycle. */
+  after(id: string, other: string | null, who?: string | null): BacklogItem {
+    const item = this.find(id);
+    if (isDropped(item)) {
+      throw new Error(`${id} was dropped`);
+    }
+    if (other) {
+      const target = this.find(other);
+      if (target.id === item.id) {
+        throw new Error(`${id} cannot wait for itself`);
+      }
+      if (waitChainReaches(target, item.id, this.items())) {
+        throw new Error(
+          `${target.id} already waits for ${item.id}, so ${id} would wait in a cycle`,
+        );
+      }
+    }
+    this.append({
+      op: 'after',
+      id,
+      ...(other ? { other: this.find(other).id } : {}),
+      by: clean(who, 'the name', BY_MAX) || 'cli',
+    });
+    return this.find(id);
+  }
+
   /**
    * Puts an open card in the Someday section (or back in the main list, in its old place). Refused for a started, done or
    * dropped card, and for one whose run is open (the card's runs say it is worked): `agents` is the registry's.
@@ -949,11 +1000,12 @@ function backlogCardOf(
     derived: boolean;
     link: BoardStartedLinks | undefined;
     views: BoardAgent[];
+    waits?: { id: string; title: string };
   },
   place: Placement,
   phases: Map<string, CardPhase | null>,
 ): BoardCard {
-  const { original, derived, link, views } = facts;
+  const { original, derived, link, views, waits } = facts;
   const { column, since, tried, outside } = place;
   return {
     id: `backlog:${item.id}`,
@@ -999,6 +1051,7 @@ function backlogCardOf(
       start_line: startLine(item),
       // an open item whose run is in the registry: what is working it, or who tried it
       agent: original.state === 'open' && !derived && link?.agent ? { links: link, tried } : null,
+      ...(waits ? { waits_for: waits } : {}),
     },
   };
 }
@@ -1028,12 +1081,27 @@ function mergedIntoWorkCard(
   item: BacklogItem,
   homeOf: (item: BacklogItem) => BoardCard | undefined,
   views: BoardAgent[],
+  waits?: { id: string; title: string },
 ): boolean {
   const work = ridesOnWork(item) ? homeOf(item) : undefined;
   if (work) {
     mergeIntoWork(work, item, views);
+    if (waits) {
+      placeWaitingWork(work, waits);
+    }
   }
   return !!work;
+}
+
+/** Columns a work card is in because nothing is running on it and nothing is asked of you on GitHub: the wait mark moves it to Agent checks (a run, a question, an error or a landing decides first). */
+const IDLE_WORK_COLUMNS: BoardCard['column'][] = ['ready', 'ship', 'pr_open', 'idle', 'research'];
+
+/** A work card whose item waits for another card (`backlog after`): Agent checks, labeled "waits for <title>". */
+function placeWaitingWork(work: BoardCard, waits: { id: string; title: string }): void {
+  if (IDLE_WORK_COLUMNS.includes(work.column)) {
+    work.column = 'checks';
+    work.detail = `waits for ${waits.title}`;
+  }
 }
 
 /**
@@ -1059,6 +1127,7 @@ export function backlogCards(
   views: Map<string, BoardAgent[]> = new Map(),
   phases: Map<string, CardPhase | null> = new Map(),
   homeOf: (item: BacklogItem) => BoardCard | undefined = (item) => cardRiddenOn(item, cards),
+  waits: Map<string, { id: string; title: string }> = new Map(),
 ): BoardCard[] {
   const shown: BoardCard[] = [];
   for (const original of items) {
@@ -1070,14 +1139,21 @@ export function backlogCards(
     const derived = isOpenState(original) && isLanded(original);
     const item: BacklogItem = derived ? { ...original, state: 'started' } : original;
     const itemViews = views.get(item.id) ?? [];
-    if (mergedIntoWorkCard(item, homeOf, itemViews)) {
+    if (mergedIntoWorkCard(item, homeOf, itemViews, waits.get(item.id))) {
       continue;
     }
     const byRuns = placeByRuns(item, link, phases);
     const place =
       byRuns && item.state === 'started' ? placeStarted(item, link, byRuns, nowMs) : byRuns;
     if (place) {
-      shown.push(backlogCardOf(item, { original, derived, link, views: itemViews }, place, phases));
+      shown.push(
+        backlogCardOf(
+          item,
+          { original, derived, link, views: itemViews, waits: waits.get(item.id) },
+          place,
+          phases,
+        ),
+      );
     }
   }
   return shown;

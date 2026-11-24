@@ -61,6 +61,7 @@ test('every branch of cardPhase names its row', () => {
       ),
     ],
     ['5', cardPhase(plain, [done], NOW)],
+    ['5a', cardPhase(plain, [done], NOW, undefined, false, true)],
     ['6', cardPhase(plain, [done, passed], NOW)],
     ['7', cardPhase({ ...plain, branch: null }, [run({ state: 'done', ended: minutes(30) })], NOW)],
   ];
@@ -68,7 +69,7 @@ test('every branch of cardPhase names its row', () => {
     assert.equal(phase?.row, row);
     assert.ok(Object.hasOwn(PHASE_ROWS, row));
   }
-  assert.equal(Object.keys(PHASE_ROWS).length, 9);
+  assert.equal(Object.keys(PHASE_ROWS).length, 10);
 });
 
 test('a storyteller silent for 61 minutes holds nothing, one silent for 59 minutes still holds Agent checks; other runs keep the 24 hour cutoff', () => {
@@ -108,10 +109,10 @@ test('the rows read the same in every repo: no repo name decides one', () => {
   }
 });
 
-test('row 5: a built card with no passing critic is Waiting, and a failed or stopped critic does not pass', () => {
+test('row 5: a built card with no passing critic is Agent checks (never Waiting), and a failed or stopped critic does not pass', () => {
   assert.deepEqual(
     [cardPhase(plain, [done], NOW)?.column, cardPhase(plain, [done, passed], NOW)?.column],
-    ['waiting', 'ready'],
+    ['checks', 'ready'],
   );
   for (const state of ['failed', 'stopped'] as const) {
     const critic = run({ kind: 'critic', name: 'review', state, ended: minutes(20) });
@@ -266,4 +267,36 @@ test('an agent-made card on a branch is built once its author finished done with
   const listed = { ...implicit, source: 'backlog' as const };
   assert.equal(cardPhase(listed, [committed, passed], NOW)?.row, '7');
   assert.equal(cardPhase({ ...plain, source: 'backlog' }, [committed, passed], NOW)?.row, '6');
+});
+
+test('row 5 cases 3a-3d: a started card nobody is running, or with no critic passed, is Agent checks, never Waiting', () => {
+  const helper = run({ kind: 'helper', name: 'planner', state: 'done', ended: minutes(30) });
+  // 3a / 3d: started on a branch, no author run (a planner finished, or no agent at all)
+  assert.deepEqual(
+    [cardPhase(plain, [helper], NOW), cardPhase(plain, [], NOW)].map((phase) => [
+      phase?.column,
+      phase?.row,
+    ]),
+    [
+      ['checks', '5'],
+      ['checks', '5'],
+    ],
+  );
+  // 3b: author done, no critic yet; 3c: the latest critic failed
+  const failed = run({ kind: 'critic', name: 'review', state: 'failed', ended: minutes(20) });
+  assert.equal(cardPhase(plain, [done], NOW)?.column, 'checks');
+  assert.equal(cardPhase(plain, [done, failed], NOW)?.column, 'checks');
+});
+
+test('row 5a: a card waiting for another card is Agent checks, after rows 1 to 4 and before row 5', () => {
+  const waits = (runs: ReturnType<typeof run>[]) =>
+    cardPhase(plain, runs, NOW, undefined, false, true)?.row;
+  assert.equal(waits([done]), '5a');
+  assert.equal(waits([]), '5a');
+  assert.equal(waits([run({ state: 'waiting' })]), '1');
+  assert.equal(waits([run({})]), '1');
+  assert.equal(waits([run({ state: 'failed', ended: minutes(5) })]), '3');
+  assert.equal(waits([done, run({ kind: 'critic', name: 'review' })]), '2');
+  // a passed critic: built, so row 5a still holds it in Agent checks until the other card lands
+  assert.equal(waits([done, passed]), '5a');
 });

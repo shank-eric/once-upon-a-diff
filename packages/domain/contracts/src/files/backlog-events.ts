@@ -34,6 +34,7 @@ const stamped = { id, at: lenient(string()), by: lenient(string()) };
  *   {op:'claim', id, agent, sid?, session?, worktree?, by, at}   retired (ADR-29): nothing writes it, an old row is read for its `worktree`
  *                                              (the card's checkout until a `link` says another) and ends someday
  *   {op:'hold' | 'someday' | 'skip_critic', id, on, by, at}
+ *   {op:'after', id, other?, by, at}   the card waits for another card to land (no `other` clears it)
  * What each means, and how they fold into items, is state/src/queues/backlog/backlog.ts.
  */
 const BacklogEventSchema = variant('op', [
@@ -85,6 +86,7 @@ const BacklogEventSchema = variant('op', [
   looseObject({ op: literal('hold'), ...stamped, on: lenient(boolean()) }),
   looseObject({ op: literal('someday'), ...stamped, on: lenient(boolean()) }),
   looseObject({ op: literal('skip_critic'), ...stamped, on: lenient(boolean()) }),
+  looseObject({ op: literal('after'), ...stamped, other: lenient(string()) }),
   looseObject({ op: literal('drop'), ...stamped, closed_at: lenient(string()) }),
   looseObject({ op: literal('reopen'), ...stamped }),
   looseObject({

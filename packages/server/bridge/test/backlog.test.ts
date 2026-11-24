@@ -22,6 +22,7 @@ import {
   startLine,
 } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { cardPhase } from '@once-upon-a-diff/state/queues/backlog/phase';
+import { waitsOn } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
@@ -1104,7 +1105,7 @@ test('finished, unmerged branch work whose critic passed is Ready, or Ready to s
       `${repo} skips_review ${skipsReview}`,
     );
   }
-  // no critic has passed: Waiting, in every repo, until one passes or the card's critic is skipped
+  // no critic has passed: Agent checks, in every repo, until one passes or the card's critic is skipped
   const bare = store.add({ title: 'No critic yet', repo: 'acme/widgets' });
   store.start(bare.id, { branch: 'feat/bare', by: 'builder' });
   const columnFor = (passedCritic: boolean) =>
@@ -1122,12 +1123,12 @@ test('finished, unmerged branch work whose critic passed is Ready, or Ready to s
         passedCritic,
       ),
     ).map((card) => card.column);
-  assert.deepEqual(columnFor(false), ['waiting']);
+  assert.deepEqual(columnFor(false), ['checks']);
   assert.deepEqual(columnFor(true), ['ready']);
   store.skipCritic(bare.id, true);
   assert.deepEqual(columnFor(false), ['ready'], 'a recorded skip lets it through');
   store.skipCritic(bare.id, false);
-  assert.deepEqual(columnFor(false), ['waiting']);
+  assert.deepEqual(columnFor(false), ['checks']);
 });
 
 test('skip_critic: recorded on the card by backlog skip-critic, refused on a dropped card, cleared by a reopen', () => {
@@ -1140,6 +1141,46 @@ test('skip_critic: recorded on the card by backlog skip-critic, refused on a dro
   store.drop(item.id);
   assert.throws(() => store.skipCritic(item.id, false), /dropped/);
   assert.equal(store.reopen(item.id).critic_skipped, false);
+});
+
+test('after: a card waits for another open card until it lands or is dropped; self, unknown and cycles are refused; --off clears it', async () => {
+  const home = tmp('backlog-after');
+  const store = new BacklogStore(home);
+  const first = store.add({ title: 'First', repo: 'acme/widgets' });
+  const second = store.add({ title: 'Second', repo: 'acme/widgets' });
+  assert.equal(store.after(second.id, first.id).waits_for, first.id);
+  const one = () => store.items().find((item) => item.id === second.id) as BacklogItem;
+  const waiting = () => waitsOn(one(), store.items())?.id ?? null;
+  assert.equal(waiting(), first.id);
+  assert.throws(() => store.after(first.id, first.id), /itself/);
+  assert.throws(() => store.after(first.id, 'bl_nope'), /bl_nope/);
+  assert.throws(() => store.after(first.id, second.id), /already waits/);
+  store.done(first.id, { sha: 'abc1234' });
+  assert.equal(waiting(), null, 'a landed card clears the wait');
+  store.after(second.id, null);
+  assert.equal(one().waits_for, null);
+  const cli = await runCli(home, ['backlog', 'after', second.id, first.id]);
+  assert.match(cli.stdout, /waits for/);
+  assert.equal(one().waits_for, first.id);
+  await runCli(home, ['backlog', 'after', second.id, '--off']);
+  assert.equal(one().waits_for, null);
+  store.after(second.id, first.id);
+  store.drop(first.id);
+  assert.equal(waiting(), null, 'a dropped card clears the wait');
+});
+
+test('after refuses a cycle of any length, not only two cards', () => {
+  const store = new BacklogStore(tmp('backlog-after-cycle'));
+  const [one, two, three] = ['One', 'Two', 'Three'].map((title) =>
+    store.add({ title, repo: 'acme/widgets' }),
+  );
+  store.after(one.id, two.id);
+  store.after(two.id, three.id);
+  assert.throws(() => store.after(three.id, one.id), /cycle/);
+  store.after(three.id, null);
+  store.done(three.id, { sha: 'abc1234' });
+  store.after(three.id, one.id);
+  assert.equal(store.items().find((item) => item.id === three.id)?.waits_for, one.id);
 });
 
 test('someday: an open card carries the flag on its board card, keeps its place, and work on it clears the flag', () => {

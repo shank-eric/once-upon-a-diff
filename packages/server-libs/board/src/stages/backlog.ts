@@ -39,7 +39,9 @@ import {
   isClosed,
   isDropped,
   isLanded,
+  isStarted,
   ridesOnWork,
+  waitsOn,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /**
@@ -369,8 +371,17 @@ export function addBacklogCards(
   const { nowMs } = ctx;
   // a card that a work run names is read by its runs (cardPhase); one no run names is a started or pending card
   const phases = new Map<string, CardPhase | null>();
+  const waits = new Map<string, { id: string; title: string }>();
   for (const item of backlogItems) {
-    if (!isDropped(item) && namedByRuns(item, agents)) {
+    const other = waitsOn(item, backlogItems);
+    if (other && !isDropped(item)) {
+      waits.set(item.id, { id: other.id, title: other.title });
+    }
+  }
+  for (const item of backlogItems) {
+    // a started card with a wait mark is read by its runs too, planner or helper only: the same row `card status` reads
+    const waitsStarted = waits.has(item.id) && isStarted(item);
+    if (!isDropped(item) && (namedByRuns(item, agents) || waitsStarted)) {
       const runs = runsOf(item, agents);
       // a built card's PR and push facts (row 6); the PR number its latest work run typed counts once GitHub answered for it
       const latestWork = [...runs].reverse().find((run) => isWorkRun(run));
@@ -391,14 +402,22 @@ export function addBacklogCards(
         nowMs,
         ready,
         !!repoSettings(ctx, item.repo).skips_review,
+        waits.has(item.id),
       );
       if (phase !== undefined) {
         phases.set(item.id, phase);
       }
     }
   }
-  const added = backlogCards(backlogItems, cards, nowMs, links, views, phases, (item) =>
-    ridingHomeOf(homes, item, cards),
+  const added = backlogCards(
+    backlogItems,
+    cards,
+    nowMs,
+    links,
+    views,
+    phases,
+    (item) => ridingHomeOf(homes, item, cards),
+    waits,
   );
   return added;
 }

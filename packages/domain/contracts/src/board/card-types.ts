@@ -179,6 +179,8 @@ export interface BoardCard {
      * only tried it (failed, stopped, or finished long ago) so the card is back in Backlog
      */
     agent?: { links: BoardStartedLinks; tried: boolean } | null;
+    /** the open card this one waits for (`backlog after`): it shows "waits for <title>", and a built one is in Agent checks, never Waiting */
+    waits_for?: { id: string; title: string };
   } | null;
   /** the card this local story's work card began as landed (`backlog done`), and when: the story is Done, then off the board */
   landed?: { card: string; at: string };

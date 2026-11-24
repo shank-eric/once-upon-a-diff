@@ -13,7 +13,7 @@ import { Chips } from '/assets/ui-kit/components/chip.ts';
 import { Banner } from '/assets/ui-kit/components/banner.ts';
 import { ActionButton, useBusy } from '/assets/ui-kit/components/action-button.ts';
 import { ago } from '/assets/terms/time.ts';
-import { agentOnlyChips, startedChips } from '/assets/board/backlog/started-chips.ts';
+import { agentOnlyChips, startedChips, waitsChip } from '/assets/board/backlog/started-chips.ts';
 import { BACKLOG_NOTE_MAX, repoName } from '/assets/terms/text.ts';
 
 /** The ids of the Backlog cards in a card's lane, in the order the board shows them. */
@@ -155,6 +155,7 @@ export function BacklogCard(props: { card: BoardCard; now: number; api: Api; dnd
     ${card.detail && html`<div class="ou-board-detail ou-board-note" title=${card.detail}>${card.detail}</div>`}
     ${item?.started && html`<${Chips} items=${startedChips(item.started)} />`}
     ${item?.agent && !item.started && html`<${Chips} items=${agentOnlyChips(item.agent)} />`}
+    ${item?.waits_for && html`<${Chips} items=${[waitsChip(item.waits_for)]} />`}
     ${card.outside && html`<${Chips} items=${[OUTSIDE_CHIP]} />`}
     ${item && !item.started && !(item.agent && !item.agent.tried) && html`<div class="ou-board-startline"><code>${item.start_line}</code></div>`}
     <${CardTrees} card=${card} now=${now} api=${api} />

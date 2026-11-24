@@ -243,7 +243,7 @@ test('`backlog claim` is retired: it prints a note and writes no row, and --bran
   assert.doesNotMatch(plain.stdout, /claim/i);
 });
 
-test('a finished card in any repo waits in Waiting until its critic has passed, holds in Agent checks while a critic runs or fixes are due, then is Ready to ship (Larmor, skips_review) or Ready for review (others)', async () => {
+test('a finished card in any repo waits in Agent checks until its critic has passed, holds in Agent checks while a critic runs or fixes are due, then is Ready to ship (Larmor, skips_review) or Ready for review (others)', async () => {
   for (const [repo, done] of [
     ['naveenvasou/larmor', 'ship'],
     ['shank-eric/once-upon-a-diff', 'ready'],
@@ -263,7 +263,7 @@ test('a finished card in any repo waits in Waiting until its critic has passed, 
     registry.start({ ...author, kind: 'author', task: 'build it', at: stamp(0) });
     assert.equal(await columnAt(5), 'working');
     registry.finish('ou-build', { sid: 'aaaaaaaa', result: { branch: 'build-it' }, at: stamp(10) });
-    assert.equal(await columnAt(11), 'waiting', 'built, and no critic has said anything yet');
+    assert.equal(await columnAt(11), 'checks', 'built, and no critic has said anything yet');
 
     registry.start({ ...critic, kind: 'critic', task: 'review it', at: stamp(11) });
     assert.equal(await columnAt(12), 'checks', 'the critic is running');

@@ -38,6 +38,8 @@ export interface BacklogItem {
   hold: boolean;
   /** the card's critic is skipped by hand (Eric's call on the board's Waiting): a built card with no passing critic is Ready, not Waiting */
   critic_skipped?: boolean;
+  /** the id of a card this one waits for: it shows in Agent checks, not Waiting, until that card lands or is dropped (`waitsOn`) */
+  waits_for?: string | null;
   /** maybe someday: out of the main list into the Someday section (an open card only; cleared when work starts on it) */
   someday: boolean;
   /** a display mark only (never in backlog.jsonl): `backlog list` sets it on a stored `source: agent` card no one has adopted (ADR-29) */

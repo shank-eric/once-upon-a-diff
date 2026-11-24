@@ -35,6 +35,7 @@ const USAGE =
   '       once-upon backlog land [PICKED_SHA...] --from REF --to REF [--by NAME] [--dry-run]\n' +
   '       once-upon backlog hold ID [--off]\n' +
   '       once-upon backlog skip-critic ID [--off]\n' +
+  '       once-upon backlog after ID OTHER-ID | ID --off\n' +
   '       once-upon backlog someday ID [--off]\n' +
   '       once-upon backlog drop ID [--into CARD]\n' +
   '       once-upon backlog reopen ID';
@@ -417,6 +418,24 @@ function skipCritic({ opts, store, who, found }: Call) {
   );
 }
 
+function after({ opts, store, who, found, words }: Call) {
+  const item = found();
+  if (opts.off) {
+    store.after(item.id, null, who);
+    return out(`${item.id} no longer waits for another card`);
+  }
+  const other = words[1];
+  if (!other) {
+    throw new Error(
+      'after takes the id of the card to wait for (or --off): backlog after ID OTHER-ID',
+    );
+  }
+  const waiting = store.after(item.id, other, who);
+  return out(
+    `${waiting.id} waits for ${waiting.waits_for}: it shows in Agent checks, never Waiting, until that card lands or is dropped (a reopened card re-arms it)`,
+  );
+}
+
 function someday({ home, opts, store, who, found }: Call) {
   const item = found();
   // the ledger says whether the card's run is open (an agent working it)
@@ -516,6 +535,7 @@ const VERBS: Record<string, Verb> = {
   land,
   hold,
   'skip-critic': skipCritic,
+  after,
   someday,
   drop,
   reopen,
@@ -546,6 +566,7 @@ export const backlogCommands: Command[] = [
       'land',
       'hold',
       'skip-critic',
+      'after',
       'someday',
       'drop',
       'reopen',
@@ -559,6 +580,7 @@ export const backlogCommands: Command[] = [
       '  once-upon backlog adopt ID [--title TEXT]                                        an implicit card (a run that did not start in the backlog; list --implicit shows them) becomes a backlog card with the same id',
       '  once-upon backlog hold ID [--off]                                                the card lands by hand: a deploy or a merged PR never marks it done',
       '  once-upon backlog skip-critic ID [--off]                                         the card needs no critic: built with none passing it is Ready for your review, not Waiting',
+      '  once-upon backlog after ID OTHER-ID | ID --off                                   the card waits for another card: Agent checks, labeled "waits for <title>", never Waiting; clears itself when that card lands or is dropped',
       '  once-upon backlog someday ID [--off]                                             maybe someday: out of the main list into a collapsed Someday section (list --someday shows it)',
       '  once-upon backlog move ID --before ID | --top | --bottom                        reorder: new items go to the bottom',
       "  once-upon backlog start ID [--branch NAME]                                       work began: the card moves onto that branch's work card",

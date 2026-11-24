@@ -208,8 +208,8 @@ test('the Retire-the-inbox case: a claimed, started card is one Working card wit
     outcome: 'committed on kill-inbox',
     at: new Date('2026-10-26T19:30:00Z'),
   });
-  // no critic has passed: the card waits for the user's call (Waiting) until one passes or the skip is recorded
-  assert.equal((await backlogCard(boardOf(home, later), item.id))?.column, 'waiting');
+  // no critic has passed: the card is in Agent checks (a session starts one; Waiting is only for the user's questions) until one passes or the skip is recorded
+  assert.equal((await backlogCard(boardOf(home, later), item.id))?.column, 'checks');
   store.skipCritic(item.id, true);
   const done = await backlogCard(boardOf(home, later), item.id);
   assert.equal(done?.column, 'ready');

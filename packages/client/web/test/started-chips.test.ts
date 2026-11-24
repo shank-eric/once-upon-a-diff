@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentChip, agentOnlyChips, startedChips } from '../public/board/backlog/started-chips.ts';
+import {
+  agentChip,
+  agentOnlyChips,
+  startedChips,
+  waitsChip,
+} from '../public/board/backlog/started-chips.ts';
 import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
 
 const links = (extra: Partial<BoardStartedLinks> = {}): BoardStartedLinks => ({
@@ -77,4 +82,10 @@ test('a failed or stopped agent is "tried by", and an open card an agent names h
     'ou-x plan ready',
   ]);
   assert.deepEqual(agentOnlyChips({ links: links(), tried: false }), []);
+});
+
+test('waitsChip names the other card and cuts a long title at 40 characters', () => {
+  assert.equal(waitsChip({ title: 'Closed PR dropped' }), 'waits for Closed PR dropped');
+  const long = waitsChip({ title: 'x'.repeat(60) });
+  assert.equal(long, `waits for ${'x'.repeat(39)}…`);
 });

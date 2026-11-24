@@ -75,7 +75,7 @@ test('--self registers the session under its sid with a fresh name, claims the c
   assert.equal(byName(oneName)?.state, 'running');
 });
 
-test('finish --self --commit puts the card in Waiting, then Ready for your review once its critic is skipped, and card status prints the row', async () => {
+test('finish --self --commit puts the card in Agent checks, then Ready for your review once its critic is skipped, and card status prints the row', async () => {
   const home = tmp('self-finish');
   const id = startedCard(home);
   assert.equal(
@@ -107,7 +107,7 @@ test('finish --self --commit puts the card in Waiting, then Ready for your revie
   );
   assert.equal(done.code, 0, done.stderr);
   const waiting = await cardCmd(home, 'status', id);
-  assert.match(waiting.stdout, /column: Waiting/);
+  assert.match(waiting.stdout, /column: Agent checks/);
   assert.match(waiting.stdout, /rule: 5 /);
   const skip = await runCli(home, ['backlog', 'skip-critic', id], env);
   assert.equal(skip.code, 0, skip.stderr);
@@ -138,7 +138,7 @@ test("every repo's built card waits in Waiting (rule 5) until a critic has passe
     0,
   );
   const status = await cardCmd(home, 'status', id);
-  assert.match(status.stdout, /column: Waiting/);
+  assert.match(status.stdout, /column: Agent checks/);
   assert.match(status.stdout, /rule: 5 /);
   // the same in a repo with another name, and the skip can be taken back
   const other = startedCard(home, 'feat/y', 'acme/widgets');

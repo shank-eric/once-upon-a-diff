@@ -2836,6 +2836,68 @@ export function scrubPids(text: string, all: number[]): string {
     ];
     await record('28-closed-pr-dropped', boardOf(home, fakeWatcher(infos, {}).watcher));
   }
+
+  // 29. a card that waits for another card (`backlog after`): Waiting is only for you. A started card whose only run is a finished planner
+  // and that waits for an open card is Agent checks (as `card status` says; unmarked it stays in Backlog, tried). An author with no
+  // critic yet is Agent checks (row 5); a built card marked as waiting for an open card is Agent checks with the chip; an open card with the mark
+  // stays in Backlog; the mark on a card whose other card landed is inert, so that card reads as its runs say (Ready)
+  {
+    const card = (
+      id: string,
+      title: string,
+      branch: string,
+      more: Record<string, unknown>[] = [],
+    ) => [
+      { op: 'add', id, title, repo: 'acme/widgets', branch },
+      { op: 'start', id, repo: 'acme/widgets', branch },
+      ...more,
+    ];
+    const { home } = world([
+      ...card('bl_waitsa0001', 'Started, planner finished, waits', 'feat/w-a', [
+        { op: 'after', id: 'bl_waitsa0001', other: 'bl_waitsd0001' },
+      ]),
+      ...card('bl_waitsa0002', 'Started, planner finished, no wait', 'feat/w-a2'),
+      ...card('bl_waitsb0001', 'Started, author done, no critic', 'feat/w-b'),
+      ...card('bl_waitsc0001', 'Built, waits for an open card', 'feat/w-c', [
+        { op: 'after', id: 'bl_waitsc0001', other: 'bl_waitsd0001' },
+      ]),
+      {
+        op: 'add',
+        id: 'bl_waitsd0001',
+        title: 'The open card that is a very long title to wait for',
+        repo: 'acme/widgets',
+      },
+      { op: 'add', id: 'bl_waitsx0001', title: 'Open card that waits', repo: 'acme/widgets' },
+      { op: 'after', id: 'bl_waitsx0001', other: 'bl_waitsd0001' },
+      ...card('bl_waitse0001', 'Built, other card landed', 'feat/w-e', [
+        { op: 'after', id: 'bl_waitse0001', other: 'bl_waitsf0001' },
+      ]),
+      { op: 'add', id: 'bl_waitsf0001', title: 'Landed card', repo: 'acme/widgets' },
+      { op: 'done', id: 'bl_waitsf0001', by: 'cli' },
+    ]);
+    const runs = new AgentRegistry(home);
+    const wsid = '33445566';
+    const finished = (name: string, cardId: string, kind: 'author' | 'helper', at: Date) => {
+      runs.start({ sid: wsid, name, kind, task: `${name} task`, card: cardId, at: et(13, 0) });
+      runs.finish(name, {
+        sid: wsid,
+        result: kind === 'author' ? { commit: 'abc1234' } : undefined,
+        at,
+      });
+    };
+    const passed = (name: string, cardId: string) => {
+      runs.start({ sid: wsid, name, kind: 'critic', task: 'review', card: cardId, at: et(14, 0) });
+      runs.finish(name, { sid: wsid, findings: 0, at: et(14, 10) });
+    };
+    finished('plan-a', 'bl_waitsa0001', 'helper', et(13, 30));
+    finished('plan-a2', 'bl_waitsa0002', 'helper', et(13, 30));
+    finished('auth-b', 'bl_waitsb0001', 'author', et(13, 30));
+    finished('auth-c', 'bl_waitsc0001', 'author', et(13, 30));
+    passed('crit-c', 'bl_waitsc0001');
+    finished('auth-e', 'bl_waitse0001', 'author', et(13, 30));
+    passed('crit-e', 'bl_waitse0001');
+    await record('29-waits-for-card', boardOf(home, fakeWatcher([], {}).watcher));
+  }
 }
 
 // ---- normalize paths and pids

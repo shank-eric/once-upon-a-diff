@@ -170,7 +170,8 @@ export const PHASE_ROWS = {
   '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried)',
   '3b': 'a storyteller is running: Agent checks',
   '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens',
-  '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Waiting for your call (skip the critic or start one)',
+  '5a': 'built, and the card waits for another card that is still open (`backlog after`): Agent checks, labeled "waits for <title>"',
+  '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Agent checks (the next actor is a session: start an author, start a critic, or rerun it; you may skip the critic)',
   '6': 'built, with a branch: an open PR is PR open; pushed with no PR is Ready to ship; else Ready for your review, or Working when the board sees the branch moved past the commit its run finished at (a repo whose settings say skips_review: Ready to ship)',
   '7': 'no branch, or landed (`backlog done`): Done for the Done hour after the work ended or landed, then off the board',
 } as const;
@@ -192,9 +193,10 @@ const msOf = (date: Date | null | undefined): number | null => (date ? date.getT
  *   3b a storyteller is open     running with a sign of life in the last hour: Agent checks, in every repo (a failed build is read first; a waiting one, with a question, holds nothing)
  *   4  fixes are due             the latest critic finished with findings above 0, after the latest work run
  *                                ended (and under STALE_MS ago: findings nobody fixed lapse): Agent checks until a fix run opens (row 1)
+ *   5a built, waits for a card `backlog after` names that is still open: Agent checks (read before row 5; rows 1 to 4 decide first)
  *   5  built, no critic passed   (built: started on a branch, or an agent-made card on a branch whose author finished done with a commit)
  *                                no critic yet, or the latest failed, was stopped or died, and the card's critic is not skipped
- *                                (`backlog skip-critic`): Waiting, for Eric's call to skip the critic or start one. A card that
+ *                                (`backlog skip-critic`): Agent checks (the next actor is a session; Waiting is only for Eric's questions). A card that
  *                                is not built (landed, or no branch) never waits here: it is row 7
  *   6  built                     With a branch: an open PR is PR open; pushed with no PR is Ready to ship (ready.ts); else Ready for
  *                                your review. A repo whose settings say skips_review (`skipsReview`): Ready to ship. Facts not known
@@ -214,8 +216,9 @@ export function cardPhase(
   nowMs: number,
   ready: ReadyFacts = UNKNOWN_READY,
   skipsReview = false,
+  waits = false,
 ): CardPhase | null | undefined {
-  const facts = phaseFacts(item, runs, nowMs, ready, skipsReview);
+  const facts = phaseFacts(item, runs, nowMs, ready, skipsReview, waits);
   for (const rule of PHASE_RULES) {
     const verdict = rule(facts);
     if (verdict !== NEXT_ROW) {
@@ -233,6 +236,8 @@ interface PhaseFacts {
   nowMs: number;
   ready: ReadyFacts;
   skipsReview: boolean;
+  /** the card waits for another card that is still open */
+  waits: boolean;
   critics: LedgerAgent[];
   latestWork: LedgerAgent | undefined;
   latestCritic: LedgerAgent | undefined;
@@ -275,6 +280,7 @@ function phaseFacts(
   nowMs: number,
   ready: ReadyFacts,
   skipsReview: boolean,
+  waits: boolean,
 ): PhaseFacts {
   const critics = runs.filter(isCritic);
   const latestWork = runs.filter(isWorkRun).pop();
@@ -287,6 +293,7 @@ function phaseFacts(
     nowMs,
     ready,
     skipsReview,
+    waits,
     critics,
     latestWork,
     latestCritic: [...critics].sort((first, second) => settledAt(second) - settledAt(first))[0],
@@ -383,10 +390,15 @@ function rowFixesDue({ latestCritic, when, nowMs }: PhaseFacts): PhaseVerdict {
   return due ? phaseOf('checks', '4', msOf(latestCritic.ended)) : NEXT_ROW;
 }
 
+/** Row 5a: built, and waiting for another card. */
+function rowWaitsFor({ built, waits, when }: PhaseFacts): PhaseVerdict {
+  return built && waits ? phaseOf('checks', '5a', when) : NEXT_ROW;
+}
+
 /** Row 5: built, and no critic has passed. */
 function rowNoCritic({ built, latestCritic, item, when }: PhaseFacts): PhaseVerdict {
   const unchecked = !latestCritic || latestCritic.state !== 'done';
-  return built && unchecked && !item.critic_skipped ? phaseOf('waiting', '5', when) : NEXT_ROW;
+  return built && unchecked && !item.critic_skipped ? phaseOf('checks', '5', when) : NEXT_ROW;
 }
 
 /** Row 6: built. */
@@ -416,6 +428,7 @@ const PHASE_RULES: ((facts: PhaseFacts) => PhaseVerdict)[] = [
   rowStoryteller,
   rowNothing,
   rowFixesDue,
+  rowWaitsFor,
   rowNoCritic,
   rowBuilt,
   rowDone,

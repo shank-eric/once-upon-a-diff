@@ -82,6 +82,17 @@ export function yieldsToDraftPr(
   return isOpenState(item) && !isLanded(item) && !!item.pr && isParked(item) && !!prCard.pr?.draft;
 }
 
+/** The card this one waits for, while that card is still open (unknown, landed and dropped read as no wait: the mark clears itself). */
+export function waitsOn<T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at'>>(
+  item: Pick<BacklogItem, 'waits_for'>,
+  items: T[],
+): T | null {
+  const other = item.waits_for
+    ? items.find((candidate) => candidate.id === item.waits_for)
+    : undefined;
+  return other && !isClosed(other) ? other : null;
+}
+
 /** When a closed card closed (drop time, else landing time), in ms; NaN when it has neither. */
 export const closedAtMs = (item: Pick<BacklogItem, 'dropped_at' | 'landed_at'>): number =>
   Date.parse(item.dropped_at ?? item.landed_at ?? '');

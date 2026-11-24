@@ -28,7 +28,7 @@ import { out } from '../output.ts';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
-import { displayStateOf } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { displayStateOf, waitsOn } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const USAGE =
   'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card backfill [--dry-run] [--days N] [--cardless]';
@@ -164,7 +164,14 @@ async function statusOf(home: string, id: string) {
     runs,
     archivedRuns,
     archivedCard: false,
-    phase: cardPhase(item, runs, Date.now(), undefined, skipsReview),
+    phase: cardPhase(
+      item,
+      runs,
+      Date.now(),
+      undefined,
+      skipsReview,
+      !!waitsOn(item, store.items()),
+    ),
   };
 }
 
