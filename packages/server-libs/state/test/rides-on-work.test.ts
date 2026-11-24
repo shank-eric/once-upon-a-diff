@@ -11,6 +11,8 @@ const open = (over: Partial<Item> = {}): Item => ({
   landed_at: null,
   pr: 7,
   someday: false,
+  hold: false,
+  parked_at: null,
   ...over,
 });
 const card = (over: object) =>
@@ -42,4 +44,14 @@ test('a started or landed card still finds the card on its branch', () => {
   const another = card({ pr: { number: 9 } });
   assert.equal(cardRiddenOn(open({ state: 'started' }), [another]), another);
   assert.equal(cardRiddenOn(open({ landed_at: '2026-10-26T14:00:00Z' }), [another]), another);
+});
+
+test('a held or reopened card yields to a draft PR (held on its own) and rides on a ready one', () => {
+  const draft = card({ pr: { number: 7, draft: true } });
+  const ready = card({ pr: { number: 7, draft: false } });
+  for (const parked of [{ hold: true }, { parked_at: '2026-11-20T00:00:00Z' }]) {
+    assert.equal(cardRiddenOn(open(parked), [draft]), undefined);
+    assert.equal(cardRiddenOn(open(parked), [ready]), ready);
+  }
+  assert.equal(cardRiddenOn(open(), [draft]), draft);
 });

@@ -233,7 +233,8 @@ function storyView(
     id: story.id,
     kind: 'number' in story ? ('pr' as const) : ('local' as const),
     url: 'number' in story ? story.url : null,
-    reviewed: !!story.reviewed_at,
+    // a local story has no hand mark: only a check's (its PR, or its head already in the default branch) counts
+    reviewed: 'number' in story ? !!story.reviewed_at : isAutoDone(story),
     // built after you last opened or reviewed it (never opened: it is ready for review, not back to you)
     unread: unreadOf(story),
     unread_answers: facts.unreadById.get(story.id) ?? 0,

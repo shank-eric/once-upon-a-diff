@@ -1004,19 +1004,36 @@ export function ridesOnWork(
 /**
  * The card an item that rides on work (`ridesOnWork`) sits on: for a started or landed one, `cardOnBranch`. An open one that only
  * has a PR sits on that PR's own work card, never on whatever else is on its branch: a PR that closed shows no card, and its branch
- * may be reused by another PR or a session.
+ * may be reused by another PR or a session. A held or reopened card with a draft PR rides on nothing: it is held on its own.
  */
 export function cardRiddenOn(
-  item: Pick<BacklogItem, 'state' | 'branch' | 'repo' | 'landed_at' | 'pr'>,
+  item: Pick<BacklogItem, 'state' | 'branch' | 'repo' | 'landed_at' | 'pr' | 'hold' | 'parked_at'>,
   cards: BoardCard[],
 ): BoardCard | undefined {
   const startedOrLanded = item.state !== 'open' || !!item.landed_at;
   if (startedOrLanded || !item.pr) {
     return cardOnBranch(item, cards);
   }
-  return cards.find(
+  const prCard = cards.find(
     (card) => card.kind === 'work' && card.pr?.number === item.pr && sameRepo(card.repo, item.repo),
   );
+  // a held or reopened card yields to a draft PR: it shows as held on its own, a ready PR carries it
+  return prCard && yieldsToDraftPr(item, prCard) ? undefined : prCard;
+}
+
+/** Whether an open, held or reopened card with a PR stays off that PR's work card because the PR is a draft. */
+export function yieldsToDraftPr(
+  item: Pick<BacklogItem, 'state' | 'landed_at' | 'pr' | 'hold' | 'parked_at'>,
+  prCard: Pick<BoardCard, 'pr'>,
+): boolean {
+  return (
+    item.state === 'open' && !item.landed_at && !!item.pr && isParked(item) && !!prCard.pr?.draft
+  );
+}
+
+/** A card on hold or reopened (or set aside): `parked_at` is its latest mark. */
+function isParked(item: Pick<BacklogItem, 'hold' | 'parked_at'>): boolean {
+  return !!item.hold || !!item.parked_at;
 }
 
 /** Whether an item that rides on work (`ridesOnWork`) sat on the work or session card for its branch (its runs' views go there). */

@@ -263,6 +263,7 @@ test('an approved local story with no PR is Ready to ship, and any of working, a
   assert.equal(columnOf({ ...none, story }), 'ship');
   assert.equal(columnOf({ ...none, story: { ...story, unread: true } }), 'ship');
   assert.equal(columnOf({ ...none, sessions: [{ status: 'working' }], story }), 'working');
+  // a check's mark (reviewed) takes an unapproved local story out of Ready; with none it waits there
   assert.equal(columnOf({ ...none, story: { ...story, approved: false } }), 'idle');
   assert.equal(
     columnOf({ ...none, story: { ...story, approved: false, reviewed: false } }),

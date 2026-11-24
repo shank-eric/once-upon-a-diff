@@ -121,8 +121,8 @@ export function isLocalStoryCard<T extends Pick<BoardCard, 'story' | 'pr'>>(
 
 /**
  * A card that could be Ready, which is the cards whose branch can have moved past what you were to review (stages/moved.ts): a
- * work or session card with a local story and no PR, on a repo and branch, not landed, not approved (that is Ready to ship), and
- * not reviewed (or reviewed with an answer still unread). `columnOf` has other ways into Ready (an agent's `[review]`, a story
+ * work or session card with a local story and no PR, on a repo and branch, not landed, and not approved (that is Ready to ship).
+ * A local story has no reviewed state (`isReviewed`). `columnOf` has other ways into Ready (an agent's `[review]`, a story
  * that is unread though reviewed) that are not about a moving branch, so this is the narrower rule, not a copy of it.
  */
 export function couldBeReady(
@@ -133,9 +133,18 @@ export function couldBeReady(
     isLocalStoryCard(card) &&
     !card.landed &&
     !card.story.approved_at &&
-    (!card.story.reviewed || !!card.story.unread_answers) &&
     hasRepoAndBranch(card)
   );
+}
+
+/** Whether a story counts as reviewed: a PR story's own state, and for a local one only a check's mark (`pr`, `delivered`), never a hand mark. */
+function isReviewed(story: NonNullable<ColumnInput['story']>): boolean {
+  return story.reviewed;
+}
+
+/** Whether someone asked something of you on your PR: GitHub requests your review, or they wrote since your last activity. */
+function isAskedOfYou(input: Pick<ColumnInput, 'pr' | 'story'>): boolean {
+  return !!input.pr && (isBackToYou(input) || input.pr.review_requested);
 }
 
 /** A local story whose card landed (`backlog done`) with no PR: Done, approved or not. */
@@ -198,7 +207,7 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
     return local ? ready : 'back';
   }
   // a story you have marked reviewed takes the card out of Ready even while the agent's [review] line stands
-  if (local && !story?.reviewed && agents.some((agent) => agent.review)) {
+  if (local && !(story && isReviewed(story)) && agents.some((agent) => agent.review)) {
     return ready;
   }
   // Ready for your review is the Mac's side: a story whose work has no PR. Once a PR exists (even with a local story
@@ -211,7 +220,7 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
       return 'back';
     }
   }
-  if (story && !story.reviewed && local) {
+  if (story && !isReviewed(story) && local) {
     return ready;
   }
   // your PR's branch has commits not pushed: they are on the Mac, so their review and push is still to come, whether the story
@@ -224,11 +233,15 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
 
 export function columnOf(input: ColumnInput): BoardColumn {
   const { sessions, agents, pr } = input;
+  // a merged PR is Done whatever still runs on it: the running agent shows on the card
+  if (pr?.state === 'merged') {
+    return 'done';
+  }
   const active = inProgressColumn(input);
   if (active) {
     return active;
   }
-  if (pr?.state === 'merged' || isLandedLocal(input)) {
+  if (isLandedLocal(input)) {
     return 'done';
   }
   // a failed agent on the card (nested by its branch, PR or card, or the author on the card) is Error, as its own card is
@@ -236,15 +249,16 @@ export function columnOf(input: ColumnInput): BoardColumn {
   if (agents.some((agent) => agent.state === 'failed')) {
     return 'error';
   }
+  // an ask of you on your own PR beats Ready to ship: the reviewer's word is hidden by nothing
   if (isApprovedLocal(input)) {
-    return 'ship';
+    return isAskedOfYou(input) ? 'back' : 'ship';
   }
   const fromStory = storyColumn(input);
   if (fromStory) {
     return fromStory;
   }
   if (pr) {
-    return isBackToYou(input) || pr.review_requested ? 'back' : 'pr_open';
+    return isAskedOfYou(input) ? 'back' : 'pr_open';
   }
   if (sessions.some((session) => session.status === 'error')) {
     return 'error';

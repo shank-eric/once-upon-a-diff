@@ -52,7 +52,7 @@
               "approved_at": null,
               "id": "story-ahead-d",
               "kind": "local",
-              "reviewed": true,
+              "reviewed": false,
               "unread": false,
               "unread_answers": 0,
               "url": null
@@ -208,7 +208,7 @@
               "approved_at": "2026-10-26T15:00:00Z",
               "id": "story-ahead-b",
               "kind": "local",
-              "reviewed": true,
+              "reviewed": false,
               "unread": false,
               "unread_answers": 0,
               "url": null

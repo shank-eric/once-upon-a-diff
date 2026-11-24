@@ -1,7 +1,7 @@
 /**
  * The built PR stories the review inbox lists: every GitHub story the bridge can find
  * (`story.mjs build` puts them in the checkout's .once-upon/ folder), built in the last STORY_DAYS days. The inbox's
- * Open goes to the PR's changes page, where the panel opens. Reviewed (`once-upon reviewed`, Approve) is the `mark` in the story's
+ * Open goes to the PR's changes page, where the panel opens. Reviewed (Approve) is the `mark` in the story's
  * review record, <home>/state/<story id>/review.json (stories/src/review-record.ts): {at, by}, where `by` is manual, review
  * or all viewed (github-watcher.ts), and an unmark by hand leaves {at: null, by: manual}, so a record with a mark means the
  * reviewer has decided.

@@ -892,10 +892,7 @@ export class Board {
       throw new BoardError(404, 'no registered agent with that sid and name');
     }
     if (agent.review) {
-      throw new BoardError(
-        409,
-        'that agent is parked on your story review: mark the story reviewed',
-      );
+      throw new BoardError(409, 'that agent is parked on your story review: approve the story');
     }
     const open = agent.state === 'waiting';
     if (!open && !isFinished(agent)) {

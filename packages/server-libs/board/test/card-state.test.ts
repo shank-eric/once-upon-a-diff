@@ -58,11 +58,9 @@ test('couldBeReady: local story, no PR, not landed, not approved, not reviewed, 
   assert.equal(couldBeReady(card({ branch: null })), false);
 });
 
-test('couldBeReady: a reviewed story counts only while an answer is unread', () => {
-  assert.equal(couldBeReady(card({ story: story({ reviewed: true }) })), false);
-  assert.equal(couldBeReady(card({ story: story({ reviewed: true, unread_answers: 2 }) })), true);
-  // unread alone does not bring a reviewed story back: that is columnOf's Ready, not a moving branch's
-  assert.equal(couldBeReady(card({ story: story({ reviewed: true, unread: true }) })), false);
+test('couldBeReady: a local story has no reviewed state, so its mark changes nothing', () => {
+  assert.equal(couldBeReady(card({ story: story({ reviewed: true }) })), true);
+  assert.equal(couldBeReady(card({ story: story({ reviewed: false }) })), true);
 });
 
 const column = (over: Partial<ColumnInput> = {}): Pick<ColumnInput, 'story' | 'pr'> => ({

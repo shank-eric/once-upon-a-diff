@@ -40,6 +40,7 @@ test('columnOf: a would-be Ready card with a moved branch is Working; nothing el
   // approved, landed, reviewed and PR cards are not Ready, so a move does not touch them
   assert.equal(column({ moved: true, story: story({ approved: true }) }), 'ship');
   assert.equal(column({ moved: true, story: story({ landed: true }) }), 'done');
+  // a local story a check marked done (reviewed) is not Ready either
   assert.equal(column({ moved: true, story: story({ reviewed: true }) }), 'idle');
   assert.equal(column({ moved: true, pr: { state: 'open' } as ColumnInput['pr'] }), 'pr_open');
 });
@@ -93,12 +94,11 @@ test('movedCards: a local story card whose worktree tip is not its told commit, 
     [0, 0, 0, 0],
   );
   assert.deepEqual(asked, []);
-  // a PR, an approval, a landing or a hand mark takes the card out of Ready, so it is not asked about
+  // a PR, an approval or a landing takes the card out of Ready, so it is not asked about
   const out = [
     workCard({ pr: { number: 3 } as BoardCard['pr'] }),
     workCard({ story: { ...card.story, approved_at: '2026-01-01' } as BoardCard['story'] }),
     workCard({ landed: { at: '2026-01-01' } as BoardCard['landed'] }),
-    workCard({ story: { ...card.story, reviewed: true } as BoardCard['story'] }),
     workCard({ story: { ...card.story, kind: 'pr' } as BoardCard['story'] }),
   ];
   assert.equal(movedCards(out, new Map([['s1', TOLD]]), [tree], says(true)).size, 0);

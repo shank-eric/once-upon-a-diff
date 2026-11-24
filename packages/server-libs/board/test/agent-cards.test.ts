@@ -100,6 +100,7 @@ test('columns follow the work to merge: waiting and working first, then merged, 
   assert.equal(columnOf({ ...none, story: { ...local, unread: true } }), 'ready');
   assert.equal(columnOf({ ...none, story: { ...local, reviewed: true, unread: true } }), 'ready');
   assert.equal(columnOf({ ...none, story: local }), 'ready');
+  // a local story has no hand mark; `reviewed` here is a check's mark (its PR, or delivered), which takes it out of Ready
   assert.equal(columnOf({ ...none, story: { ...local, reviewed: true } }), 'idle');
   assert.equal(columnOf({ ...none, pr: open, story: { ...unseen, unread: true } }), 'back');
   // an unread answer to your question: Ready while there is no PR, Back to you once there is one, local story or not
@@ -328,7 +329,7 @@ test('an agent that says [review] puts a card with no PR in Ready, never Waiting
   assert.equal(columnOf({ ...none, agents: [{ status: 'waiting', state: 'waiting' }] }), 'waiting');
 });
 
-test('a story marked reviewed takes a card out of Ready even while an agent says [review]; an unreviewed one stays; a PR ignores it', () => {
+test('a local story a check marked done leaves Ready even while an agent says [review]; a PR ignores it', () => {
   const review = { status: 'waiting' as const, state: 'waiting' as const, review: true };
   const none = { sessions: [], agents: [review], pr: null };
   const story = { reviewed: false, manualReviewedAt: null, unread: false, local: true };

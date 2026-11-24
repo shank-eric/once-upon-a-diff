@@ -6,7 +6,7 @@ import { claimAt, git, localRepo, runCli, tmp, writeJson } from './helpers.ts';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { approvalOf, forgetTips, readApproval } from '@once-upon-a-diff/stories/approval';
-import { REVIEW_FILE, readReviewRecord } from '@once-upon-a-diff/stories/review-record';
+import { REVIEW_FILE } from '@once-upon-a-diff/stories/review-record';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
@@ -486,39 +486,6 @@ test('approve leaves a storyteller that is still running, and finishes an implic
   assert.equal((await cli('approve', id)).code, 0);
   assert.equal(runs().find((run) => run.name === 'still-writing')?.state, 'running');
   assert.equal(runs().find((run) => run.name === 'parked-adhoc')?.state, 'done');
-});
-
-/** Approves, moves the branch, lets the background check lapse the approval, and marks the story reviewed by hand. */
-async function lapsedThenMarked() {
-  const setup = world();
-  assert.equal((await setup.cli('approve', setup.id)).code, 0);
-  setup.commit('two.txt');
-  const now = Date.now();
-  const review = new AutoReview(setup.store, async () => ({ merged: false, why: null }), 0);
-  review.kickLocal(localEntries(setup.store, { now }), now);
-  await review.idle();
-  assert.equal(readApproval(setup.store, setup.id)?.lapsed, true);
-  assert.equal(readReviewRecord(setup.store, setup.id)?.mark, undefined);
-  assert.equal((await setup.cli('reviewed', setup.id)).code, 0);
-  return setup;
-}
-const marked = (setup: ReturnType<typeof world>) =>
-  !!readReviewRecord(setup.store, setup.id)?.mark?.at;
-
-test('a hand mark made after a lapse survives re-approving and undoing', async () => {
-  const setup = await lapsedThenMarked();
-  assert.equal((await setup.cli('approve', setup.id)).code, 0);
-  assert.equal(readApproval(setup.store, setup.id)?.lapsed, undefined, 'a fresh approval');
-  assert.equal(marked(setup), true, 'your hand mark stays under it');
-  assert.equal((await setup.cli('approve', setup.id, '--undo')).code, 0);
-  assert.equal(marked(setup), true, 'your hand mark stays');
-});
-
-test('undoing a lapsed approval leaves the story’s own mark', async () => {
-  const setup = await lapsedThenMarked();
-  assert.equal((await setup.cli('approve', setup.id, '--undo')).code, 0);
-  assert.equal(readApproval(setup.store, setup.id), null);
-  assert.equal(marked(setup), true);
 });
 
 test('a lapsed approval (the watcher saw the new tip first) is carried; an undone one is not; an expired one is not', async () => {
