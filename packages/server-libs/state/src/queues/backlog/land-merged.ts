@@ -1,5 +1,5 @@
 /**
- * Landing by merged PR: a card whose work has begun (started or named by a run) and whose branch has a PR merged
+ * Landing by merged PR (and dropping by a PR closed unmerged, `closed-pr`, at its `closed_at`): a card whose work has begun (started or named by a run) and whose branch has a PR merged
  * into the repo's default branch is done at the merge commit (a repo with no deploy-local.sh never runs `backlog land`). The board's snapshot kicks it (board.ts) and never
  * waits for it. A deploy matches a card by its recorded commit (landing.ts); this matches by the card's branch, so a squash,
  * an amend or a card with no author run lands the same, with these guards: the PR is from the card's own repo, into the
@@ -9,7 +9,12 @@ import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { canonicalRepo, repoKey } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
-import type { MergedCheck } from '../../records/github/merged-pr.ts';
+import {
+  isClosedUnmerged,
+  type ClosedPr,
+  type MergedCheck,
+  type MergedPr,
+} from '../../records/github/merged-pr.ts';
 import type { BacklogStore } from './backlog.ts';
 import { isClosed } from './claims.ts';
 import { runsOf } from './phase.ts';
@@ -30,7 +35,18 @@ function workBeganAt(item: BacklogItem, agents: LedgerAgent[]): number | null {
   const times = [item.started_at, ...runsOf(item, agents).map((run) => run.started?.toISOString())]
     .map((stamp) => (stamp ? Date.parse(stamp) : NaN))
     .filter((time) => !Number.isNaN(time));
-  return times.length ? Math.min(...times) : null;
+  if (!times.length) {
+    return null;
+  }
+  // a reopened card's old runs and PR are behind it: its work begins no earlier than the reopen
+  const reopened = item.parked_at ? Date.parse(item.parked_at) : NaN;
+  return Math.max(Math.min(...times), Number.isNaN(reopened) ? -Infinity : reopened);
+}
+
+/** Whether the PR ended (merged or closed) before the card's work began: a branch name used again, or the PR that already dropped a reopened card. */
+function endedBeforeWork(pr: MergedPr | ClosedPr, began: number): boolean {
+  const endedAt = isClosedUnmerged(pr) ? pr.closed_at : pr.merged_at;
+  return !(Date.parse(endedAt) >= began);
 }
 
 /** Whether a card may land by its PR: not landed, dropped, held or someday, with a branch and repo, and its work begun (a card only added with a branch is not). */
@@ -98,18 +114,27 @@ export class MergeLander {
       // stamped before the ask, so it holds when the ask fails or never answers
       this.asked.set(key, nowMs);
       const pr = await this.ask(item.repo, item.branch);
-      if (!pr || !(Date.parse(pr.merged_at) >= (workBeganAt(item, runs) as number))) {
+      if (!pr || endedBeforeWork(pr, workBeganAt(item, runs) as number)) {
         continue;
       }
       // read again with no await before the write: a deploy or the CLI may have landed or held it during the ask (the window
       // that is left is the file's, microseconds; a second `done` on a landed card would only reset its sha)
       const fresh = this.store.items().find((one) => one.id === item.id);
       if (fresh && landable(fresh, runs) && fresh.branch === item.branch) {
-        this.store.done(item.id, { sha: pr.merge_oid, mergedAt: pr.merged_at, by: 'merged-pr' });
+        this.write(item.id, pr);
         wrote += 1;
       }
     }
     return wrote;
+  }
+
+  /** Closed without merging: the card is dropped at GitHub's close time, off the board (a held card never gets here: landable). Merged: done at the merge commit. */
+  private write(id: string, pr: MergedPr | ClosedPr): void {
+    if (isClosedUnmerged(pr)) {
+      this.store.drop(id, 'closed-pr', pr.closed_at);
+    } else {
+      this.store.done(id, { sha: pr.merge_oid, mergedAt: pr.merged_at, by: 'merged-pr' });
+    }
   }
 
   /** The card's merged PR, or null when it has none or GitHub could not be asked in time. */

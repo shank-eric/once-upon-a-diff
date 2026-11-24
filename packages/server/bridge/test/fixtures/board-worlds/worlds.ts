@@ -2805,6 +2805,37 @@ export function scrubPids(text: string, all: number[]): string {
     ];
     await record('27-open-card-joins-pr', boardOf(home, fakeWatcher(infos, {}).watcher));
   }
+
+  // 28. a started card whose PR closed unmerged (the merged-PR keeper drops it at GitHub's close time, `closed-pr`): off the board;
+  // a held card with the same PR closed stays where the hold puts it
+  {
+    const { home } = world([
+      {
+        op: 'add',
+        id: 'bl_closeddrop01',
+        title: 'Started, PR closed',
+        repo: 'acme/widgets',
+        branch: 'feat/closed-a',
+      },
+      { op: 'start', id: 'bl_closeddrop01', repo: 'acme/widgets', branch: 'feat/closed-a' },
+      { op: 'link', id: 'bl_closeddrop01', pr: 30 },
+      { op: 'drop', id: 'bl_closeddrop01', closed_at: et(14, 30).toISOString(), by: 'closed-pr' },
+      {
+        op: 'add',
+        id: 'bl_closedhold01',
+        title: 'Held, PR closed',
+        repo: 'acme/widgets',
+        branch: 'feat/closed-b',
+      },
+      { op: 'hold', id: 'bl_closedhold01', on: true, by: 'cli' },
+      { op: 'link', id: 'bl_closedhold01', pr: 31 },
+    ]);
+    const infos = [
+      prInfo(30, { title: 'Closed A', branch: 'feat/closed-a', state: 'closed' }),
+      prInfo(31, { title: 'Closed B', branch: 'feat/closed-b', state: 'closed' }),
+    ];
+    await record('28-closed-pr-dropped', boardOf(home, fakeWatcher(infos, {}).watcher));
+  }
 }
 
 // ---- normalize paths and pids

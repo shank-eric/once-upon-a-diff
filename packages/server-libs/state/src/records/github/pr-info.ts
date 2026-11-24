@@ -23,6 +23,7 @@ export interface PrNode {
   author?: Who | null;
   merged: boolean;
   mergedAt?: string | null;
+  closedAt?: string | null;
   state: string;
   isDraft?: boolean;
   headRefName?: string | null;

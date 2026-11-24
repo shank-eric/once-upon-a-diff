@@ -1,4 +1,4 @@
-/** A merged story lands its stored (non-listed) card at the PR's merged_at; a listed card is MergeLander's, a closed PR lands nothing. */
+/** A merged story lands its stored (non-listed) card at the PR merged_at; a PR closed with its branch deleted drops it at closed_at; a listed card is MergeLander's. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -67,7 +67,17 @@ test('a listed card on the PR is left to MergeLander', async () => {
   assert.equal(card.landed_at, null);
 });
 
-test('a PR closed with its branch deleted lands nothing', async () => {
-  const { card } = await kickWith({ merged: false, abandoned: true, why: null, info }, storedCard);
+test('a PR closed with its branch deleted drops its stored card at closed_at, and a held one stays', async () => {
+  const closedAt = new Date(Date.now() - 30 * 60000).toISOString();
+  const facts = { merged: false, abandoned: true, closed_at: closedAt, why: null, info };
+  const { card } = await kickWith(facts, storedCard);
+  assert.equal(card.state, 'dropped');
+  assert.equal(card.dropped_at, closedAt);
   assert.equal(card.landed_at, null);
+  const held = await kickWith(facts, (store) => {
+    const id = storedCard(store);
+    store.hold(id, true);
+    return id;
+  });
+  assert.equal(held.card.state, 'open');
 });

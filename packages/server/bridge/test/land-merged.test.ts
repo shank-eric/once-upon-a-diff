@@ -325,3 +325,60 @@ test('a second done can only move landed_at earlier and never replaces the sha',
   store.done(card.id, { mergedAt: late });
   assert.equal(store.items().find((one) => one.id === card.id)!.landed_at, early);
 });
+
+test('a started card whose PR was closed unmerged is dropped at the close time, and a held one is not', async () => {
+  // closed just now, after the cards started (a time in the future would be ignored as clock skew)
+  let closedAt = '';
+  const ctx = world(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    closedAt = new Date().toISOString();
+    return { number: 9, closed_at: closedAt };
+  });
+  const id = ctx.started('abandoned');
+  const held = ctx.started('held-closed');
+  ctx.store.hold(held, true);
+  const registry = new AgentRegistry(ctx.home);
+  registry.start({ name: 'author-2', sid: 'abcdef02', kind: 'author', task: 'build', card: id });
+
+  assert.equal(await ctx.lander.kick(), 1);
+  assert.equal(ctx.item(id).state, 'dropped');
+  assert.equal(ctx.item(id).dropped_at, closedAt);
+  assert.equal(ctx.item(id).landed_at, null);
+  assert.equal(ctx.item(held).state, 'started');
+  assert.equal(ctx.item(held).dropped_at, null);
+  assert.deepEqual(ctx.dones(), []);
+  assert.ok(!ctx.asked.includes('acme/widgets@held-closed'));
+});
+
+test('a PR closed unmerged before the card started drops nothing', async () => {
+  const ctx = world(async () => ({
+    number: 9,
+    closed_at: new Date(Date.now() - 60 * MIN).toISOString(),
+  }));
+  const id = ctx.started('reused-name');
+  assert.equal(await ctx.lander.kick(), 0);
+  assert.equal(ctx.item(id).state, 'started');
+});
+
+test('a reopened card is not dropped again by the PR that already dropped it', async () => {
+  let closedAt = '';
+  const ctx = world(async () => ({ number: 9, closed_at: closedAt }));
+  const id = ctx.started('reopened');
+  new AgentRegistry(ctx.home).start({
+    name: 'author-3',
+    sid: 'abcdef03',
+    kind: 'author',
+    task: 'build',
+    card: id,
+  });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  closedAt = new Date().toISOString();
+  assert.equal(await ctx.lander.kick(), 1);
+  assert.equal(ctx.item(id).state, 'dropped');
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  ctx.store.reopen(id);
+  ctx.advance(11 * MIN);
+  assert.equal(await ctx.lander.kick(), 0);
+  assert.equal(ctx.item(id).state, 'open');
+});

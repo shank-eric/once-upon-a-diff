@@ -493,12 +493,13 @@ export class AutoReview {
   }
 
   /**
-   * A merged story's stored non-listed card lands at the PR's `merged_at`. A listed card is MergeLander's (one writer per
-   * card), and a PR closed with its branch deleted is no landing. A failure is swallowed: merged.json is written after it.
+   * A finished story's stored non-listed card lands at the PR's `merged_at`, or, when the PR closed unmerged with its branch
+   * deleted (`closedAt` given), is dropped at its `closed_at` (a held card stays). A listed card is MergeLander's (one writer
+   * per card). A failure is swallowed: merged.json is written after it.
    */
-  private landStoredCard(
+  private settleStoredCard(
     story: { repo: string; number: number; id: string },
-    mergedAt: string | null,
+    ended: { mergedAt: string | null } | { closedAt: string | null },
   ) {
     if (!this.home) {
       return;
@@ -511,11 +512,16 @@ export class AutoReview {
         pr: story.number,
         story: story.id,
       });
-      if (card && !isListed(card)) {
-        store.done(card.id, { mergedAt, by: 'merged-pr' });
+      if (!card || isListed(card)) {
+        return;
+      }
+      if ('mergedAt' in ended) {
+        store.done(card.id, { mergedAt: ended.mergedAt, by: 'merged-pr' });
+      } else if (card.state !== 'dropped' && !card.landed_at && !card.hold) {
+        store.drop(card.id, 'closed-pr', ended.closedAt);
       }
     } catch {
-      // a card that cannot be landed here is landed by the next writer; the inbox drop does not wait for it
+      // a card that cannot be settled here is settled by the next writer; the inbox drop does not wait for it
     }
   }
 
@@ -533,9 +539,12 @@ export class AutoReview {
             return;
           }
           if (facts.merged || facts.abandoned) {
-            if (facts.merged) {
-              this.landStoredCard(story, facts.info?.merged_at ?? null);
-            }
+            this.settleStoredCard(
+              story,
+              facts.merged
+                ? { mergedAt: facts.info?.merged_at ?? null }
+                : { closedAt: facts.closed_at ?? null },
+            );
             markStoryDone(
               this.stories,
               story.id,

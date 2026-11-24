@@ -133,7 +133,7 @@ export interface BacklogStorage {
     id: string,
     input: { branch: string; repo?: string | null; by?: string | null },
   ): BacklogItem;
-  drop(id: string, who?: string | null): BacklogItem;
+  drop(id: string, who?: string | null, closedAt?: string | null): BacklogItem;
   reopen(id: string, who?: string | null): BacklogItem;
   done(id: string, input?: DoneInput): BacklogItem;
   hold(id: string, held: boolean, who?: string | null): BacklogItem;
@@ -304,10 +304,16 @@ function foldSomeday({ fold, event, item, when }: BacklogStep<'someday'>): void 
   }
 }
 
-function foldDrop({ item, when }: BacklogStep<'drop'>): void {
+/** A GitHub time as ISO, or null when it does not parse or is in the future (a clock skew is dropped, not an error). */
+function pastIso(stamp: string | null | undefined): string | null {
+  const time = Date.parse(stamp ?? '');
+  return Number.isFinite(time) && time <= Date.now() ? new Date(time).toISOString() : null;
+}
+
+function foldDrop({ event, item, when }: BacklogStep<'drop'>): void {
   if (item) {
     item.state = 'dropped';
-    item.dropped_at = when;
+    item.dropped_at = event.closed_at || when;
     item.someday = false;
   }
 }
@@ -741,10 +747,7 @@ export class BacklogStore implements BacklogStorage {
     if (item.state === 'dropped') {
       throw new Error(`${id} is dropped, only a started or open item can be done`);
     }
-    // when GitHub merged it: a time that does not parse, or is in the future (a clock skew), is dropped, not an error
-    const mergedMs = Date.parse(input.mergedAt ?? '');
-    const mergedAt =
-      Number.isFinite(mergedMs) && mergedMs <= Date.now() ? new Date(mergedMs).toISOString() : null;
+    const mergedAt = pastIso(input.mergedAt);
     this.append({
       op: 'done',
       id,
@@ -755,9 +758,16 @@ export class BacklogStore implements BacklogStorage {
     return this.find(id);
   }
 
-  drop(id: string, who?: string | null): BacklogItem {
+  /** `closedAt`: when GitHub closed the card's PR unmerged (`dropped_at` is that time); a time that does not parse, or is in the future, is ignored like a merge time. */
+  drop(id: string, who?: string | null, closedAt?: string | null): BacklogItem {
     this.find(id);
-    this.append({ op: 'drop', id, by: clean(who, 'the name', BY_MAX) || 'cli' });
+    const closed = pastIso(closedAt);
+    this.append({
+      op: 'drop',
+      id,
+      ...(closed ? { closed_at: closed } : {}),
+      by: clean(who, 'the name', BY_MAX) || 'cli',
+    });
     return this.find(id);
   }
 

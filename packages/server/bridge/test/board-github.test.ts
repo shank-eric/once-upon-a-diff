@@ -37,6 +37,7 @@ const prAnswer = (
   merged = false,
   {
     state = 'OPEN',
+    closedAt = null as string | null,
     headRef = { id: 'ref1' } as { id: string } | null,
     reviews = reviewers.map((login) => ({
       state: 'APPROVED',
@@ -52,6 +53,7 @@ const prAnswer = (
       pullRequest: {
         merged,
         state,
+        closedAt,
         headRef,
         reviews: { nodes: reviews },
         files: {
@@ -304,10 +306,14 @@ test('the PR check reads your review and your Viewed marks through gh', async ()
       reviewed_at: null,
       viewed: false,
     });
-    writeJson(json, prAnswer([], [], false, { state: 'CLOSED', headRef: null }));
+    writeJson(
+      json,
+      prAnswer([], [], false, { state: 'CLOSED', headRef: null, closedAt: '2026-11-02T10:00:00Z' }),
+    );
     assert.deepEqual(await withoutInfo('acme/widgets', 7), {
       merged: false,
       abandoned: true,
+      closed_at: '2026-11-02T10:00:00Z',
       why: null,
     });
     writeJson(json, prAnswer([], [], false, { headRef: null }));

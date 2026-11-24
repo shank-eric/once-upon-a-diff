@@ -8,12 +8,13 @@ import { ghMergedCheck } from '../src/records/github/merged-pr.ts';
 
 interface Node {
   number: number;
-  mergedAt: string;
+  mergedAt: string | null;
+  closedAt?: string | null;
   baseRefName?: string;
   mergeCommit?: { oid: string } | null;
   headRepository?: { nameWithOwner: string } | null;
 }
-const node = (number: number, mergedAt: string, extra: Partial<Node> = {}): Node => ({
+const node = (number: number, mergedAt: string | null, extra: Partial<Node> = {}): Node => ({
   number,
   mergedAt,
   baseRefName: 'main',
@@ -75,11 +76,33 @@ test("a fork's PR of the same branch name, and a PR into another branch, do not 
 
 test('a rebase merge answers with its merge commit, a PR with none answers null', async () => {
   fakeGh(answer([node(4, '2026-11-04T10:00:00Z', { mergeCommit: { oid: 'd'.repeat(40) } })]));
-  assert.equal((await ghMergedCheck('acme/widgets', 'x'))?.merge_oid, 'd'.repeat(40));
+  const rebased = await ghMergedCheck('acme/widgets', 'x');
+  assert.equal(rebased && 'merge_oid' in rebased && rebased.merge_oid, 'd'.repeat(40));
   fakeGh(answer([node(4, '2026-11-04T10:00:00Z', { mergeCommit: null })]));
   assert.equal(await ghMergedCheck('acme/widgets', 'x'), null);
   fakeGh(answer([]));
   assert.equal(await ghMergedCheck('acme/widgets', 'x'), null);
+});
+
+test('a PR closed unmerged answers its close time, and a merged PR beats it', async () => {
+  const closed = (number: number, closedAt: string, extra: Partial<Node> = {}) =>
+    node(number, null, { closedAt, mergeCommit: null, ...extra });
+  fakeGh(answer([closed(5, '2026-11-05T10:00:00Z'), closed(6, '2026-11-06T10:00:00Z')]));
+  assert.deepEqual(await ghMergedCheck('acme/widgets', 'x'), {
+    number: 6,
+    closed_at: '2026-11-06T10:00:00Z',
+  });
+  fakeGh(
+    answer([
+      closed(7, '2026-11-07T10:00:00Z', { headRepository: { nameWithOwner: 'someone/widgets' } }),
+    ]),
+  );
+  assert.equal(await ghMergedCheck('acme/widgets', 'x'), null);
+  // a newer open PR on the branch replaced the closed one: nothing is abandoned
+  fakeGh(answer([closed(5, '2026-11-05T10:00:00Z'), closed(8, null as never, { closedAt: null })]));
+  assert.equal(await ghMergedCheck('acme/widgets', 'x'), null);
+  fakeGh(answer([closed(9, '2026-11-09T10:00:00Z'), node(2, '2026-11-02T10:00:00Z')]));
+  assert.equal((await ghMergedCheck('acme/widgets', 'x'))?.number, 2);
 });
 
 test('it asks about the card repo and branch', async () => {

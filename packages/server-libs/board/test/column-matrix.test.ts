@@ -9,7 +9,7 @@ import { columnOf, type ColumnInput } from '../src/columns.ts';
 /*
  * The matrix of `columnOf` (layer 1: PR x story x ahead) and of where a backlog record sits (layer 2: record x PR x branch).
  * EXPECTED is written by hand, never derived from the code under test. A cell in neither EXPECTED nor IMPOSSIBLE fails, so a
- * new input value forces a decision. Closed-unmerged PR cells are pending (bl_mwv59s3of0b22c): the card is to be dropped.
+ * new input value forces a decision. A PR closed unmerged is no cell: the merged-PR keeper (land-merged.ts) drops the card, so it is the 'dropped' record row.
  */
 
 const prOf = (kind: string): PrInfo | null => {
@@ -321,6 +321,12 @@ test('a record rides on work, or sits alone, by its state, PR and branch', () =>
     // no branch: never rides, whatever else is true
     assert.equal(ridesOnWork({ ...item, branch: null }), false, `${key} without a branch`);
   }
+});
+
+test('decision 5: a card whose PR closed unmerged is dropped, and a dropped record sits alone whatever its PR', () => {
+  const dropped = { state: 'dropped' as const, branch: 'feat/x', repo: 'acme/widgets' };
+  assert.equal(PLACED['dropped|ready'], 'alone');
+  assert.equal(ridesOnWork({ ...dropped, landed_at: null, pr: 7 } as Item), false);
 });
 
 test('decision 4 on the live board: a held card with a draft PR is held on its own even when the PR card is its home', () => {

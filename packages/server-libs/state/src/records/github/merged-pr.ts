@@ -8,12 +8,23 @@ export interface MergedPr {
   merged_at: string;
   base: string;
 }
-/** The merged PR a branch has, or null. Rejects when GitHub can't be asked. */
-export type MergedCheck = (repo: string, branch: string) => Promise<MergedPr | null>;
+/** A PR closed without merging: its number and when GitHub closed it (a merged PR is never one of these: `merged_at` is absent). */
+export interface ClosedPr {
+  number: number;
+  closed_at: string;
+  merged_at?: undefined;
+}
+/** Whether the answer is a PR closed unmerged, not a merged one. */
+export function isClosedUnmerged(pr: MergedPr | ClosedPr): pr is ClosedPr {
+  return !pr.merged_at;
+}
+/** The merged PR a branch has (else its newest PR closed unmerged), or null. Rejects when GitHub can't be asked. */
+export type MergedCheck = (repo: string, branch: string) => Promise<MergedPr | ClosedPr | null>;
 
 interface Node {
   number: number;
   mergedAt: string | null;
+  closedAt: string | null;
   baseRefName: string;
   mergeCommit: { oid: string } | null;
   headRepository: { nameWithOwner: string } | null;
@@ -23,7 +34,7 @@ interface Node {
 const MERGED_QUERY = `query($owner:String!,$name:String!,$branch:String!){
   repository(owner:$owner,name:$name){
     nameWithOwner defaultBranchRef{name}
-    pullRequests(headRefName:$branch,first:20,states:[MERGED],orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number mergedAt baseRefName mergeCommit{oid} headRepository{nameWithOwner}}}}}`;
+    pullRequests(headRefName:$branch,first:20,states:[MERGED,CLOSED,OPEN],orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number mergedAt closedAt baseRefName mergeCommit{oid} headRepository{nameWithOwner}}}}}`;
 
 /**
  * The real check: `gh api graphql`. A PR counts when its head is in this repo (a fork's branch of the same name is someone
@@ -48,14 +59,11 @@ export const ghMergedCheck: MergedCheck = async (repo, branch) => {
   }
   const base = found.defaultBranchRef?.name;
   const home = (found.nameWithOwner || repo).toLowerCase();
-  const best = found.pullRequests.nodes
-    .filter(
-      (node) =>
-        node.headRepository?.nameWithOwner.toLowerCase() === home &&
-        node.baseRefName === base &&
-        node.mergedAt &&
-        node.mergeCommit?.oid,
-    )
+  const own = found.pullRequests.nodes.filter(
+    (node) => node.headRepository?.nameWithOwner.toLowerCase() === home,
+  );
+  const best = own
+    .filter((node) => node.baseRefName === base && node.mergedAt && node.mergeCommit?.oid)
     .sort((first, second) =>
       (second.mergedAt as string).localeCompare(first.mergedAt as string),
     )[0];
@@ -66,5 +74,18 @@ export const ghMergedCheck: MergedCheck = async (repo, branch) => {
         merged_at: best.mergedAt as string,
         base: best.baseRefName,
       }
-    : null;
+    : newestClosed(own);
 };
+
+/** The newest PR of the card's own repo closed without merging (into any base: a card whose PR was closed is not shipped by it), or null; null too while an own PR on the branch is open (a closed one replaced by a new one is not abandoned). */
+function newestClosed(own: Node[]): ClosedPr | null {
+  if (own.some((node) => !node.mergedAt && !node.closedAt)) {
+    return null;
+  }
+  const best = own
+    .filter((node) => !node.mergedAt && node.closedAt)
+    .sort((first, second) =>
+      (second.closedAt as string).localeCompare(first.closedAt as string),
+    )[0];
+  return best ? { number: best.number, closed_at: best.closedAt as string } : null;
+}

@@ -19,6 +19,8 @@ export interface PrFacts {
   merged: boolean;
   /** closed without merging, and its head branch (in the fork, for a fork PR) is gone */
   abandoned?: boolean;
+  /** when GitHub closed an abandoned PR */
+  closed_at?: string | null;
   why: 'review' | 'all viewed' | null;
   /** when you last submitted a review that counts (not a COMMENTED one with an empty body), null when you have not */
   reviewed_at?: string | null;
@@ -32,7 +34,7 @@ export type PrCheck = (repo: string, number: number) => Promise<PrFacts>;
 const QUERY = `query($owner:String!,$name:String!,$pr:Int!,$after:String){
   viewer{login}
   repository(owner:$owner,name:$name){pullRequest(number:$pr){
-    number url title author{login} merged mergedAt state isDraft headRefName headRef{id} mergeStateStatus reviewDecision baseRefName
+    number url title author{login} merged mergedAt closedAt state isDraft headRefName headRef{id} mergeStateStatus reviewDecision baseRefName
     baseRef{branchProtectionRule{requiredApprovingReviewCount} refUpdateRule{requiredApprovingReviewCount}}
     reviewRequests(first:30){nodes{requestedReviewer{... on User{login}}}}
     latestOpinionatedReviews(first:50){nodes{state author{login}}}
@@ -105,7 +107,7 @@ export const ghPrCheck: PrCheck = async (repo, number) => {
       return { merged: true, why: null, info };
     }
     if (pr.state === 'CLOSED' && !pr.headRef) {
-      return { merged: false, abandoned: true, why: null, info };
+      return { merged: false, abandoned: true, closed_at: pr.closedAt ?? null, why: null, info };
     }
     reviewedAt = reviewedAt ?? latestReviewBy(pr, login);
     total = pr.files.totalCount;
