@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
-import { isClosed } from '../src/queues/backlog/backlog.ts';
+import { isClosed } from '../src/queues/backlog/card-state.ts';
 
 test('isClosed is true for a dropped or landed card, false for an open or started one', () => {
   assert.equal(isClosed({ state: 'open', landed_at: null }), false);

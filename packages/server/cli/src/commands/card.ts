@@ -28,6 +28,7 @@ import { out } from '../output.ts';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
+import { displayStateOf } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const USAGE =
   'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card backfill [--dry-run] [--days N] [--cardless]';
@@ -211,7 +212,7 @@ function statusJson({ item, stored, runs, archivedRuns, archivedCard, phase }: S
 function stateLine(item: BacklogItem): string {
   const where = [item.repo, item.branch].filter(Boolean).join(' ');
   const marks = [item.hold && 'hold', item.someday && 'someday'].filter(Boolean);
-  const state = item.landed_at && item.state !== 'dropped' ? 'done' : item.state;
+  const state = displayStateOf(item);
   return `state: ${state}${marks.length ? ` (${marks.join(', ')})` : ''}${where ? `  ${where}` : ''}`;
 }
 

@@ -18,9 +18,10 @@ import {
   lastActivity,
   type LedgerAgent,
 } from '../../records/agents/ledger.ts';
-import { OPEN, agentKey, isClosed, isListed } from './claims.ts';
+import { OPEN, agentKey } from './claims.ts';
 import { UNKNOWN_READY, readyColumn, type ReadyFacts } from './ready.ts';
 import type { BacklogItem } from './types.ts';
+import { isClosed, isDropped, isListed } from './card-state.ts';
 
 /** A started item whose work merged or landed, or whose agent finished, stays in Done this long. */
 export const DONE_HOURS = 1;
@@ -144,7 +145,7 @@ export function workAgent(
 
 /** The keys of the agents whose latest run names a card that exists and is not dropped: the card shows them, so they have no card of their own. */
 export function carriedKeys(items: BacklogItem[], agents: LedgerAgent[]): Set<string> {
-  const live = new Set(items.filter((item) => item.state !== 'dropped').map((item) => item.id));
+  const live = new Set(items.filter((item) => !isDropped(item)).map((item) => item.id));
   return new Set(
     agents.filter((agent) => agent.card && live.has(agent.card)).map((agent) => agentKey(agent)),
   );
@@ -320,7 +321,7 @@ function rowOpenWork({ runs }: PhaseFacts): PhaseVerdict {
 
 /** Row 7, landed: Done for DONE_HOURS after it landed, whatever its runs say. */
 function rowLanded({ item, nowMs }: PhaseFacts): PhaseVerdict {
-  const landedMs = item.landed_at ? Date.parse(item.landed_at) : NaN;
+  const landedMs = Date.parse(item.landed_at ?? '');
   if (Number.isNaN(landedMs)) {
     return NEXT_ROW;
   }
@@ -455,7 +456,7 @@ function runJoinProblems(
   if (run.card && !item && known.has(run.card)) {
     return [];
   }
-  if (run.card && (!item || item.state === 'dropped')) {
+  if (run.card && (!item || isDropped(item))) {
     return [`${label} names ${run.card}, which ${item ? 'was dropped' : 'is not a card'}`];
   }
   if (!item) {
@@ -529,7 +530,7 @@ export function duplicateCardProblems(
   );
   for (const card of stored) {
     const listed = isListed(card);
-    const runs = listed || card.state === 'dropped' ? [] : runsOf(card, agents);
+    const runs = listed || isDropped(card) ? [] : runsOf(card, agents);
     if (!runs.length) {
       continue;
     }

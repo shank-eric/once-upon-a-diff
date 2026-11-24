@@ -21,7 +21,7 @@ import { liveRegistry } from '@once-upon-a-diff/adapters/claude-sessions/live-se
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { appendArchive, monthOf } from '@once-upon-a-diff/adapters/stores/fs/archive';
 import { jsonLines, readLogText, replaceLog } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
-import { agentKey, isClosed } from '@once-upon-a-diff/state/queues/backlog/claims';
+import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import { BacklogStore, foldBacklogEvents } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { planBacklogLines } from '@once-upon-a-diff/state/queues/backlog/backlog-compact';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
@@ -31,6 +31,7 @@ import { foldAgentEvents, parseAgentEvents } from '@once-upon-a-diff/state/recor
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { planAgentLines } from '@once-upon-a-diff/state/records/agents/compact';
 import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
+import { closedAtMs, isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** A finished run that ended inside this many days keeps all its beats: none by default, a beat before the last is no reader's (the fold keeps the last). */
 export const DEFAULT_KEEP_DAYS = 0;
@@ -190,7 +191,7 @@ export function compactLogs(
 
   const cards = new Map(
     new BacklogStore(home).items().map((item) => {
-      const closedAt = Date.parse(item.dropped_at ?? item.landed_at ?? '');
+      const closedAt = closedAtMs(item);
       // a card closed after the cutoff keeps its runs, as an open card does
       return [item.id, isClosed(item) && closedAt <= cutoff ? 'closed' : 'open'] as const;
     }),

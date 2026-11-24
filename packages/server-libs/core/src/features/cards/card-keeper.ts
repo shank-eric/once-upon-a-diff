@@ -19,11 +19,12 @@ import { CARD_BRANCH_RE, SESSION_RE, STORY_ID_RE } from '@once-upon-a-diff/terms
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
 import { newId } from '@once-upon-a-diff/foundation/ids';
-import { BacklogStore, isListed } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { ensureCard, findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import type { EnsureInput } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LearnedCard, LearnedCards } from './learned.ts';
+import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** Writes one build may attempt: after a restart every live work is new, and they are spread over the next builds. */
 export const MAX_WRITES = 40;

@@ -5,14 +5,11 @@
  * card whose branch a newer card took over) is still found by its repo and branch: the stages that act on it have their own guards
  * for work that is another card's (markLandedWorks reads the story's times).
  */
-import {
-  cardOnBranch,
-  cardRiddenOn,
-  yieldsToDraftPr,
-} from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { cardOnBranch, cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import type { Work } from './types.ts';
+import { yieldsToDraftPr } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 export interface Homes {
   /** a stored card's id -> the work or session card it is shown on */

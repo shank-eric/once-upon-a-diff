@@ -61,6 +61,7 @@ import {
   stateFolderProblems,
   type RepoUse,
 } from './doctor-joins.ts';
+import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** INFO says what doctor saw and asks nothing: it is not counted, and never fails. */
 type Level = 'PASS' | 'WARN' | 'FAIL' | 'INFO';
@@ -645,7 +646,7 @@ const repoCheck: Check = ({ home, items, agents, stories: facts }) => {
           {
             repo: item.repo,
             kind: 'card' as const,
-            label: `${item.id}${item.state === 'dropped' ? ' (dropped)' : ''}`,
+            label: `${item.id}${isDropped(item) ? ' (dropped)' : ''}`,
           },
         ]
       : [],

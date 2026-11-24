@@ -15,6 +15,7 @@ import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { shortSha } from '@once-upon-a-diff/terms/text';
+import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** The story approved: its repo and branch, and its id (the cards that hold it, whatever branch they have now). */
 type StoryRef = { repo: string | null; branch: string | null; id?: string };
@@ -89,7 +90,7 @@ function finishParkedStorytellers(
     items
       .filter(
         (item) =>
-          item.state !== 'dropped' &&
+          !isDropped(item) &&
           ((!!story.id && item.story === story.id) || onStory(item.repo, item.branch)),
       )
       .map((item) => item.id),

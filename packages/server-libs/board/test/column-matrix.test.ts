@@ -2,9 +2,10 @@ import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
-import { cardRiddenOn, ridesOnWork } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { ridingHomeOf } from '../src/stages/homes.ts';
 import { columnOf, type ColumnInput } from '../src/columns.ts';
+import { ridesOnWork } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /*
  * The matrix of `columnOf` (layer 1: PR x story x ahead) and of where a backlog record sits (layer 2: record x PR x branch).

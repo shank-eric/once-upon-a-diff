@@ -5,6 +5,7 @@
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 export interface BranchMove {
   id: string;
@@ -29,7 +30,7 @@ export function moveBranch(
   if (!branch) {
     throw new Error('a new branch is needed: once-upon backlog branch ID NEW-BRANCH');
   }
-  if (item.landed_at) {
+  if (isLanded(item)) {
     throw new Error(`${item.id} is done: its work landed, so it has no branch to move`);
   }
   const registry = new AgentRegistry(home);

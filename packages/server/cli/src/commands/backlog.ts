@@ -5,7 +5,7 @@
 import { formatTime, isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { repoOfCheckout, currentBranch, sameRepo } from '@once-upon-a-diff/foundation/repos';
 
-import { BacklogStore, cardLookup, isListed } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { dropRunsProblem, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { moveBranch } from '@once-upon-a-diff/core/features/runs/service';
 import { landItems, recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
@@ -16,6 +16,11 @@ import { cardRepoOf, warnTypedRepo } from '../typed-repo.ts';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
+import {
+  displayStateOf,
+  isDropped,
+  isListed,
+} from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const USAGE =
   'usage: once-upon backlog add ("TITLE" | --title TEXT | --title-file PATH | --title -) [--note TEXT | --note-file PATH | --note -] [--repo owner/name] [--branch NAME] [--by NAME]\n' +
@@ -41,7 +46,7 @@ const reported = (item: BacklogItem): string => {
   if (item.implicit) {
     return 'implicit';
   }
-  return item.landed_at && item.state !== 'dropped' ? 'done' : item.state;
+  return displayStateOf(item);
 };
 
 /** the reported state (marked when a deploy leaves the card to be closed by hand) */
@@ -92,7 +97,7 @@ function callOf(home: string, opts: CliOpts, words: string[]): Call {
   const implicit = () =>
     store
       .items()
-      .filter((one) => one.source === 'agent' && !isListed(one) && one.state !== 'dropped')
+      .filter((one) => one.source === 'agent' && !isListed(one) && !isDropped(one))
       .map((one) => ({ ...one, implicit: true as const }));
   const found = () => {
     const item = store.listed().find((one) => one.id === words[0]);
@@ -433,7 +438,7 @@ function dropIntoProblem(
   if (into === item.id) {
     return `${item.id} cannot be dropped into itself`;
   }
-  if (item.state === 'dropped') {
+  if (isDropped(item)) {
     return `${item.id} is already dropped`;
   }
   if (!target) {

@@ -16,9 +16,9 @@ import {
   type MergedPr,
 } from '../../records/github/merged-pr.ts';
 import type { BacklogStore } from './backlog.ts';
-import { isClosed } from './claims.ts';
 import { runsOf } from './phase.ts';
 import type { BacklogItem } from './types.ts';
+import { isClosed } from './card-state.ts';
 
 /** A card is not asked about again for this long after its last ask, answered or not (so a gh outage or a PR still open costs one ask per window). */
 const WINDOW_MS = GITHUB_WINDOWS.landMergedAsk;

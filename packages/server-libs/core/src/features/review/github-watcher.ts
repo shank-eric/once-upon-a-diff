@@ -33,7 +33,7 @@ import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
 import { runGitAsync } from '@once-upon-a-diff/adapters/git';
 import { readApproval } from '@once-upon-a-diff/stories/approval';
 import type { MarkBy } from '@once-upon-a-diff/stories/review-record';
-import { BacklogStore, isListed } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { clearApproval } from './approve.ts';
 import { carryRebasedApproval } from './carry-approval.ts';
@@ -61,6 +61,7 @@ import {
   type GithubAnswers,
 } from '@once-upon-a-diff/adapters/stores/github-answers';
 import type { InboxStory, PrInfo, ReviewedBy } from '@once-upon-a-diff/contracts/types';
+import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** How long one PR's answer (including "nothing yet") is kept before asking GitHub again. */
 const CACHE_MS = GITHUB_WINDOWS.watcherCache;
@@ -517,7 +518,7 @@ export class AutoReview {
       }
       if ('mergedAt' in ended) {
         store.done(card.id, { mergedAt: ended.mergedAt, by: 'merged-pr' });
-      } else if (card.state !== 'dropped' && !card.landed_at && !card.hold) {
+      } else if (!isClosed(card) && !card.hold) {
         store.drop(card.id, 'closed-pr', ended.closedAt);
       }
     } catch {

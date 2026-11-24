@@ -29,7 +29,6 @@ import {
 import {
   BacklogStore,
   cardLookup,
-  isClosed,
   type LinkInput,
 } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { newId, newRunId } from '@once-upon-a-diff/foundation/ids';
@@ -48,6 +47,7 @@ import { liveWrites } from './live-writes.ts';
 import { roleKind, selfProblem } from './roles.ts';
 import { runRegistry, type Mirror } from './registry.ts';
 import { relatedRuns, type RelatedRun } from './related-runs.ts';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** What a start is asked for, as typed: strings that are empty count as absent. */
 export interface RunStartInput {

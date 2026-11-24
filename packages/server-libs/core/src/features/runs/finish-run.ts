@@ -8,9 +8,10 @@
 import type { FinishInput } from '@once-upon-a-diff/state/records/agents/registry';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
-import { BacklogStore, isClosed } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { runRegistry, type Mirror } from './registry.ts';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** The finish stamp: a card with no branch takes the branch the run's result names, unless it is a default branch (never stamp `main`). */
 export const teachCard =

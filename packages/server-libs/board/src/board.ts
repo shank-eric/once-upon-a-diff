@@ -30,7 +30,7 @@ import { markFinished } from '@once-upon-a-diff/adapters/stores/finished-agents'
 import { BlankSessions } from '@once-upon-a-diff/adapters/claude-sessions/blank-sessions';
 import { SessionTitles } from '@once-upon-a-diff/adapters/claude-sessions/titles';
 import { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
-import { BacklogStore, isListed } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { AddInput, EditInput, MoveTo } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
@@ -72,6 +72,7 @@ import { onBackgroundChange } from '@once-upon-a-diff/adapters/change-signal';
 import type { StageTimes } from './stages/clock.ts';
 import { takeLoopDelay } from './loop-delay.ts';
 import { Sessions } from '@once-upon-a-diff/core/features/sessions/sessions';
+import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /**
  * Why Finish was refused, for the alert the page shows (it has no CLI beside it). A waiting critic of a card has no

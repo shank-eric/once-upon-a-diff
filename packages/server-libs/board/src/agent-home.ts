@@ -17,6 +17,7 @@ import type { BranchPr } from '@once-upon-a-diff/state/records/github/github-che
 import { readyColumn, readyFactsOf } from '@once-upon-a-diff/state/queues/backlog/ready';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { shortSha, plural } from '@once-upon-a-diff/terms/text';
+import { isDropped, isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /**
  * A finished author's commit that waits on you: whether its branch is on origin yet and whether it has a PR (the `why` says
@@ -197,10 +198,10 @@ export function landedFor(
   agent: Pick<LedgerAgent, 'started'>,
   item: Pick<BacklogItem, 'state' | 'landed_at'> | undefined,
 ): boolean {
-  if (!item?.landed_at || item.state === 'dropped' || !agent.started) {
+  if (!item || !isLanded(item) || isDropped(item) || !agent.started) {
     return false;
   }
-  return Date.parse(item.landed_at) >= agent.started.getTime();
+  return Date.parse(item.landed_at ?? '') >= agent.started.getTime();
 }
 
 /**

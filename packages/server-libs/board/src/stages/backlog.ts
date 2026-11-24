@@ -5,12 +5,7 @@
 import { branchKey, repoKey } from '@once-upon-a-diff/terms/ids';
 import { checkoutFor, sameRepo, seenCheckouts } from '@once-upon-a-diff/foundation/repos';
 import { repoSettings } from '@once-upon-a-diff/foundation/settings';
-import {
-  backlogCards,
-  cardOnBranch,
-  isClosed,
-  ridesOnWork,
-} from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { backlogCards, cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { agentKey, sameAgentView } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {
@@ -40,6 +35,12 @@ import type { BuildContext, StoryFacts, Work } from './types.ts';
 import { readyFactsFor } from './ready-facts.ts';
 import { dirOf } from './worktrees.ts';
 import { branchOfWork } from './works.ts';
+import {
+  isClosed,
+  isDropped,
+  isLanded,
+  ridesOnWork,
+} from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /**
  * Puts each agent whose run names a card on the work or session card of its started item's branch, before the columns are decided
@@ -115,7 +116,7 @@ export function markLandedWorks(
   const silent = new Set(agents.filter((agent) => forgotten(agent, nowMs)).map(agentKey));
   const doneMs = DONE_HOURS * 3600 * 1000;
   for (const item of items) {
-    if (item.state === 'dropped' || !item.branch || !item.landed_at) {
+    if (isDropped(item) || !item.branch || !isLanded(item)) {
       continue;
     }
     const found = homeOf(homes, item.id, item, cards);
@@ -125,7 +126,7 @@ export function markLandedWorks(
     // the card as it is, not as narrowed: a long-landed one loses its story below
     const card: BoardCard = found;
     const { story } = found;
-    const landedMs = Date.parse(item.landed_at);
+    const landedMs = Date.parse(item.landed_at ?? '');
     const builtMs = Date.parse(stories.get(story.id)?.built_at ?? '');
     const approvedMs = Date.parse(story.approved_at ?? '');
     // when the card's work began: its start, or its first run when that was earlier (an adopted card is started late)
@@ -138,7 +139,7 @@ export function markLandedWorks(
       continue;
     }
     if (nowMs - landedMs <= doneMs) {
-      card.landed = { card: item.id, at: item.landed_at };
+      card.landed = { card: item.id, at: item.landed_at ?? '' };
     } else if (
       card.sessions.length ||
       card.agents.some((agent) => {
@@ -369,7 +370,7 @@ export function addBacklogCards(
   // a card that a work run names is read by its runs (cardPhase); one no run names is a started or pending card
   const phases = new Map<string, CardPhase | null>();
   for (const item of backlogItems) {
-    if (item.state !== 'dropped' && namedByRuns(item, agents)) {
+    if (!isDropped(item) && namedByRuns(item, agents)) {
       const runs = runsOf(item, agents);
       // a built card's PR and push facts (row 6); the PR number its latest work run typed counts once GitHub answered for it
       const latestWork = [...runs].reverse().find((run) => isWorkRun(run));

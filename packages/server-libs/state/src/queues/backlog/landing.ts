@@ -10,8 +10,8 @@ import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { STALE_MS, movesWith, runIsOpen, type AgentEvent } from '../../records/agents/events.ts';
 import { lastActivity, type LedgerAgent } from '../../records/agents/ledger.ts';
 import type { BacklogItem } from './types.ts';
-import { isClosed } from './backlog.ts';
 import { isWorkRun, namedByRuns, runsOf } from './phase.ts';
+import { isClosed } from './card-state.ts';
 
 /**
  * Each card's tip from the raw finish events (the folded registry keeps only a run's last result, and a rerun hides the

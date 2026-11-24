@@ -12,7 +12,7 @@ import { runIsOpen } from '../../records/agents/events.ts';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import { workAgent } from './phase.ts';
 import type { BacklogItem } from './types.ts';
-import { isClosed } from './backlog.ts';
+import { isClosed } from './card-state.ts';
 
 const real = (dir: string): string => {
   try {

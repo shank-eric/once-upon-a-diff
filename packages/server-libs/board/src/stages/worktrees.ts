@@ -19,9 +19,9 @@ import type {
   BoardWorktrees,
 } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { isClosed } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { NO_HOMES, type Homes } from './homes.ts';
 import type { PrWatcher } from './pr-watcher.ts';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** A path a task names as the folder it is in: itself when a folder, its folder when a file, null when it is not there. */
 export function dirOf(candidate: string): string | null {

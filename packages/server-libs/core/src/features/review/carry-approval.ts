@@ -45,6 +45,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { localEntries, type LocalEntry } from './story-lists.ts';
 import { updateReviewRecord } from './review-record.ts';
+import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const SHA_RE = /^[0-9a-f]{7,40}$/i;
 
@@ -255,7 +256,7 @@ export function carryApproval(
   // a card nobody listed (an agent's, ADR-29) is not among the listed ones: the run's own repo and branch are the card's
   const found = new BacklogStore(home).listed().find((one) => one.id === run.card);
   const item = found ?? { repo: run.repo, branch: run.branch, state: 'started', story: null };
-  if (!item.branch || !item.repo || item.state === 'dropped') {
+  if (!item.branch || !item.repo || isDropped(item)) {
     return null;
   }
   const stories = new StoryStore({ home });

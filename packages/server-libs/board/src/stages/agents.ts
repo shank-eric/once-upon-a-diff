@@ -30,7 +30,7 @@ import {
   lastActivity,
   type LedgerAgent,
 } from '@once-upon-a-diff/state/records/agents/ledger';
-import { cardOnBranch, isListed } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { laneOf } from './lanes.ts';
 import { KEEP_MS, readFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import type { WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
@@ -44,6 +44,7 @@ import type {
 } from '@once-upon-a-diff/contracts/types';
 import { homeOf, NO_HOMES, type Homes } from './homes.ts';
 import type { BuildContext, PinnedVoice } from './types.ts';
+import { isDropped, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 export const AGENT_OPEN = ['running', 'waiting', 'plan', 'fixing'];
 
@@ -89,7 +90,7 @@ function replacedByRetry(agent: LedgerAgent, all: LedgerAgent[]): boolean {
 const droppedCard = (agent: LedgerAgent, items: BacklogItem[]): boolean =>
   isFinished(agent) &&
   !!agent.card &&
-  items.some((item) => item.id === agent.card && item.state === 'dropped');
+  items.some((item) => item.id === agent.card && isDropped(item));
 
 /**
  * Still open (running, or at a gate) with no sign of life for longer than it may be silent: left behind, holding nothing.
@@ -161,7 +162,7 @@ export function runViews(
 ): Map<string, BoardAgent[]> {
   const views = new Map<string, BoardAgent[]>();
   for (const item of items) {
-    if (item.state === 'dropped') {
+    if (isDropped(item)) {
       continue;
     }
     // the agents whose runs name the card

@@ -15,6 +15,7 @@ import { LAUNCH, agentCall, renderBrief, type Shape } from './briefs.ts';
 import { defaultBranch, flat, mainCheckout, workPaths } from './checkout.ts';
 import { roundBaseOf, type RoundBase } from './round.ts';
 import { startRun, type RunIo } from './start-run.ts';
+import { isDropped, isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** The roles `dispatch` takes: a run's own roles, and the fan-out chapter writer and finisher (runs of the storyteller role). */
 export const DISPATCH_ROLES = [
@@ -114,10 +115,10 @@ function launchableCard(store: BacklogStore, input: DispatchInput): Item {
   if (!item) {
     throw new Error(`no backlog item ${input.card}`);
   }
-  if (item.state === 'dropped') {
+  if (isDropped(item)) {
     throw new Error(`${item.id} was dropped`);
   }
-  if (item.landed_at) {
+  if (isLanded(item)) {
     throw new Error(`${item.id} already landed (done)`);
   }
   if (input.role === 'author' && item.hold) {

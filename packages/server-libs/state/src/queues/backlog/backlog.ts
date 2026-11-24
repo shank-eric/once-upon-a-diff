@@ -52,9 +52,18 @@ import { tailLog } from '@once-upon-a-diff/adapters/stores/fs/tail-log';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { appendBacklogEvent } from '@once-upon-a-diff/adapters/stores/backlog-file';
 import path from 'node:path';
-import { OPEN, isClosed, isListed, sameAgentView } from './claims.ts';
-
-export { isClosed };
+import { OPEN, sameAgentView } from './claims.ts';
+import {
+  displayStateOf,
+  isClosed,
+  isDropped,
+  isLanded,
+  isListed,
+  isOpenState,
+  isStarted,
+  ridesOnWork,
+  yieldsToDraftPr,
+} from './card-state.ts';
 import { DONE_HOURS, workAgent, type CardPhase } from './phase.ts';
 import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { newId } from '@once-upon-a-diff/foundation/ids';
@@ -64,7 +73,7 @@ import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import type { CardLookup } from '../../records/agents/registry.ts';
 import type { BacklogItem, CardSource } from './types.ts';
 
-export { DONE_HOURS, isListed };
+export { DONE_HOURS };
 
 const TITLE_MAX = 200;
 const NOTE_MAX = BACKLOG_NOTE_MAX; // long enough for a plan or a repro: the CLI takes one from a file or stdin
@@ -181,6 +190,7 @@ interface BacklogStep<Op extends BacklogEvent['op'] = BacklogEvent['op']> {
   who: string;
 }
 
+// card-state-fold:start (the reducer writes state, landed_at and the marks, so it reads them raw)
 const notDropped = (item: BacklogItem | undefined): item is BacklogItem =>
   !!item && item.state !== 'dropped';
 
@@ -424,6 +434,8 @@ function parkedAt(item: BacklogItem, mark: BacklogMarks): string | null {
   return times.length ? times[times.length - 1] : null;
 }
 
+// card-state-fold:end
+
 /** The items the events fold to, by id, oldest first. */
 export function foldBacklogEvents(events: BacklogEvent[]): BacklogItem[] {
   const fold: BacklogFold = { items: new Map(), added: new Map(), marks: new Map(), order: [] };
@@ -637,7 +649,7 @@ export class BacklogStore implements BacklogStorage {
     input: { branch: string; repo?: string | null; by?: string | null },
   ): BacklogItem {
     const item = this.find(id);
-    if (item.state === 'dropped') {
+    if (isDropped(item)) {
       throw new Error(`${id} was dropped`);
     }
     const branch = optional(input.branch, 'the branch', CARD_BRANCH_RE);
@@ -657,7 +669,7 @@ export class BacklogStore implements BacklogStorage {
   /** Marks the card as landing by hand (or clears that): a deploy leaves it open, `done ID` closes it. */
   hold(id: string, held: boolean, who?: string | null): BacklogItem {
     const item = this.find(id);
-    if (item.state === 'dropped') {
+    if (isDropped(item)) {
       throw new Error(`${id} was dropped`);
     }
     this.append({ op: 'hold', id, on: held, by: clean(who, 'the name', BY_MAX) || 'cli' });
@@ -667,7 +679,7 @@ export class BacklogStore implements BacklogStorage {
   /** Records that the card's critic is skipped (or clears that): a built card with no passing critic is then Ready, not Waiting. */
   skipCritic(id: string, skipped: boolean, who?: string | null): BacklogItem {
     const item = this.find(id);
-    if (item.state === 'dropped') {
+    if (isDropped(item)) {
       throw new Error(`${id} was dropped`);
     }
     this.append({
@@ -690,10 +702,8 @@ export class BacklogStore implements BacklogStorage {
     agents: LedgerAgent[] = [],
   ): BacklogItem {
     const item = this.find(id);
-    if (aside && (item.state !== 'open' || item.landed_at)) {
-      throw new Error(
-        `${id} is ${item.landed_at ? 'done' : item.state}, only an open card can be someday`,
-      );
+    if (aside && (!isOpenState(item) || isLanded(item))) {
+      throw new Error(`${id} is ${displayStateOf(item)}, only an open card can be someday`);
     }
     // a finished run's card is free; dispatch registers its run in the same call, so a card just handed out has one
     const run = workAgent(item, agents);
@@ -729,10 +739,8 @@ export class BacklogStore implements BacklogStorage {
     const storyOnly =
       input.title === undefined && input.note === undefined && input.repo === undefined;
     const editable = item.state === 'open' || (item.state === 'started' && storyOnly);
-    if (!editable || item.landed_at) {
-      throw new Error(
-        `${id} is ${item.landed_at ? 'done' : item.state}, only an open card can be edited`,
-      );
+    if (!editable || isLanded(item)) {
+      throw new Error(`${id} is ${displayStateOf(item)}, only an open card can be edited`);
     }
     const changes = editChanges(item, input);
     if (Object.keys(changes).length) {
@@ -744,7 +752,7 @@ export class BacklogStore implements BacklogStorage {
   /** Records that a started item's work landed (deploy-local.sh, or the board seeing its PR merge), with the sha it landed as when known. */
   done(id: string, input: DoneInput = {}): BacklogItem {
     const item = this.find(id);
-    if (item.state === 'dropped') {
+    if (isDropped(item)) {
       throw new Error(`${id} is dropped, only a started or open item can be done`);
     }
     const mergedAt = pastIso(input.mergedAt);
@@ -774,7 +782,7 @@ export class BacklogStore implements BacklogStorage {
   /** Brings a dropped item back as an open one, with the same id (so an id a registry event or a log line names still means it). */
   reopen(id: string, who?: string | null): BacklogItem {
     const item = this.find(id);
-    if (item.state !== 'dropped') {
+    if (!isDropped(item)) {
       throw new Error(`${id} is ${item.state}, only a dropped item can be reopened`);
     }
     this.append({ op: 'reopen', id, by: clean(who, 'the name', BY_MAX) || 'cli' });
@@ -788,9 +796,9 @@ export const cardLookup =
   (id) => {
     const item = store.items().find((one) => one.id === id);
     let closed: 'dropped' | 'landed' | null = null;
-    if (item?.state === 'dropped') {
+    if (item && isDropped(item)) {
       closed = 'dropped';
-    } else if (item?.landed_at) {
+    } else if (item && isLanded(item)) {
       closed = 'landed';
     }
     return item
@@ -899,7 +907,7 @@ function placeByRuns(
   link: BoardStartedLinks | undefined,
   phases: Map<string, CardPhase | null>,
 ): Placement | null {
-  if (phases.has(item.id) && !(item.state === 'started' && (link?.merged || item.landed_at))) {
+  if (phases.has(item.id) && !(isStarted(item) && (link?.merged || isLanded(item)))) {
     const placed = phases.get(item.id);
     return placed ? placeByPhase(item, placed) : null;
   }
@@ -996,24 +1004,6 @@ function backlogCardOf(
 }
 
 /**
- * Whether an item's work is under way, so it rides on its work or session card instead of being a card of its own: started, an
- * open one that landed (`done` with no `start`), or an open one with a PR (a keeper `link`) though no `start` was ever written.
- * A PR does not count for a card set aside for someday (nobody chose to work it), and a worktree, session or story link alone
- * never counts: the card keeper writes those on any open card, and it must change no board. Needs a branch to find the card by.
- */
-export function ridesOnWork(
-  item: Pick<BacklogItem, 'state' | 'branch' | 'landed_at' | 'pr' | 'someday'>,
-): boolean {
-  if (!item.branch) {
-    return false;
-  }
-  return (
-    item.state === 'started' ||
-    (item.state === 'open' && (!!item.landed_at || (!!item.pr && !item.someday)))
-  );
-}
-
-/**
  * The card an item that rides on work (`ridesOnWork`) sits on: for a started or landed one, `cardOnBranch`. An open one that only
  * has a PR sits on that PR's own work card, never on whatever else is on its branch: a PR that closed shows no card, and its branch
  * may be reused by another PR or a session. A held or reopened card with a draft PR rides on nothing: it is held on its own.
@@ -1022,7 +1012,7 @@ export function cardRiddenOn(
   item: Pick<BacklogItem, 'state' | 'branch' | 'repo' | 'landed_at' | 'pr' | 'hold' | 'parked_at'>,
   cards: BoardCard[],
 ): BoardCard | undefined {
-  const startedOrLanded = item.state !== 'open' || !!item.landed_at;
+  const startedOrLanded = !isOpenState(item) || isLanded(item);
   if (startedOrLanded || !item.pr) {
     return cardOnBranch(item, cards);
   }
@@ -1031,21 +1021,6 @@ export function cardRiddenOn(
   );
   // a held or reopened card yields to a draft PR: it shows as held on its own, a ready PR carries it
   return prCard && yieldsToDraftPr(item, prCard) ? undefined : prCard;
-}
-
-/** Whether an open, held or reopened card with a PR stays off that PR's work card because the PR is a draft. */
-export function yieldsToDraftPr(
-  item: Pick<BacklogItem, 'state' | 'landed_at' | 'pr' | 'hold' | 'parked_at'>,
-  prCard: Pick<BoardCard, 'pr'>,
-): boolean {
-  return (
-    item.state === 'open' && !item.landed_at && !!item.pr && isParked(item) && !!prCard.pr?.draft
-  );
-}
-
-/** A card on hold or reopened (or set aside): `parked_at` is its latest mark. */
-function isParked(item: Pick<BacklogItem, 'hold' | 'parked_at'>): boolean {
-  return !!item.hold || !!item.parked_at;
 }
 
 /** Whether an item that rides on work (`ridesOnWork`) sat on the work or session card for its branch (its runs' views go there). */
@@ -1087,12 +1062,12 @@ export function backlogCards(
 ): BoardCard[] {
   const shown: BoardCard[] = [];
   for (const original of items) {
-    if (original.state === 'dropped') {
+    if (isDropped(original)) {
       continue;
     }
     const link = links.get(original.id);
     // an open item that landed (`done` with no `start`) is a started one
-    const derived = original.state === 'open' && !!original.landed_at;
+    const derived = isOpenState(original) && isLanded(original);
     const item: BacklogItem = derived ? { ...original, state: 'started' } : original;
     const itemViews = views.get(item.id) ?? [];
     if (mergedIntoWorkCard(item, homeOf, itemViews)) {

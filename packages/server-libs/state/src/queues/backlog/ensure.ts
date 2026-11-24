@@ -7,8 +7,9 @@
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { isClosed, isListed, type BacklogStore, type AddInput } from './backlog.ts';
+import { type BacklogStore, type AddInput } from './backlog.ts';
 import type { BacklogItem, CardSource } from './types.ts';
+import { isClosed, isDropped, isLanded, isListed } from './card-state.ts';
 
 export interface EnsureInput extends AddInput {
   source: CardSource;
@@ -113,7 +114,7 @@ export function findWorkCard(
   work: { repo: string | null; number: number | null; branch: string | null | undefined },
 ): BacklogItem | undefined {
   const ofAnotherPr = (item: BacklogItem) => !!work.number && !!item.pr && item.pr !== work.number;
-  const mine = items.filter((item) => item.state !== 'dropped' && !ofAnotherPr(item));
+  const mine = items.filter((item) => !isDropped(item) && !ofAnotherPr(item));
   const sameWork = (item: BacklogItem) => (work.repo ? sameRepo(item.repo, work.repo) : !item.repo);
   const withNumber = (item: BacklogItem) => item.pr === work.number && sameWork(item);
   // the PR's own number is the surest join: a newer open card on a reused branch is not this PR's
@@ -129,7 +130,7 @@ export function findWorkCard(
     return onBranch;
   }
   return isFeatureBranch(work.branch)
-    ? mine.find((item) => item.landed_at && sameWork(item) && item.branch === work.branch)
+    ? mine.find((item) => isLanded(item) && sameWork(item) && item.branch === work.branch)
     : undefined;
 }
 

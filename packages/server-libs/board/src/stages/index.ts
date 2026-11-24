@@ -32,7 +32,6 @@
  */
 import { unreadAnswers } from '@once-upon-a-diff/state/queues/requests/conversation';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
-import { isListed } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { BlankSessions } from '@once-upon-a-diff/adapters/claude-sessions/blank-sessions';
 import { listenersLane } from '@once-upon-a-diff/core/features/listeners/service';
@@ -72,6 +71,7 @@ import { assignCards, collectWorks } from './works.ts';
 import { cardHomes } from './homes.ts';
 import { worktreeSection } from './worktrees.ts';
 import { StageClock, type StageTimes } from './clock.ts';
+import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** What the Board keeps between builds and hands to one. */
 export interface BoardState {

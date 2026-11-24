@@ -17,9 +17,9 @@ import {
 import type { InboxLocalStory, InboxStory } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
-import { isListed } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
+import { isDropped, isLanded, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** A merged PR stays on the board this long. */
 export const MERGED_HOURS = 1;
@@ -352,11 +352,11 @@ function startStoredWorks(
   localStoryList: InboxLocalStory[],
 ): void {
   for (const card of stored) {
-    if (card.state === 'dropped' || !card.repo || !card.pr) {
+    if (isDropped(card) || !card.repo || !card.pr) {
       continue;
     }
     const placed = { ...card, repo: card.repo, pr: card.pr };
-    if (card.landed_at) {
+    if (isLanded(card)) {
       // a listed card lands through deploy or MergeLander and is drawn as a card, not as a PR's work
       if (!isListed(card)) {
         startLandedCardWork(ctx, works, start, placed);
