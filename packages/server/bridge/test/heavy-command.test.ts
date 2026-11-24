@@ -316,17 +316,26 @@ test('a run that waited has the seconds and the position in its line', async () 
   const lock = path.join(tmp('heavy'), 'lock');
   mkdirSync(lock);
   writeFileSync(`${lock}.who`, `other (3:40 PM): yarn test\npid ${process.pid}\n`);
-  const run = runCli(dir, ['heavy', 'late', 'true'], lockEnv(lock));
+  // the run says "waiting for <holder>" on stderr only after it has read the holder, so the lock stays until then
+  const child = spawn(process.execPath, [CLI_BIN, 'heavy', 'late', 'true'], {
+    env: { ...process.env, ONCE_UPON_HOME: dir, ...lockEnv(lock) },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => (stderr += chunk));
+  const closed = new Promise<number | null>((resolve) =>
+    child.on('close', (code) => resolve(code)),
+  );
   try {
     assert.ok(
-      await until(() => existsSync(`${lock}-waiters`), 20000),
-      'the run waits for the lock',
+      await until(() => /waiting for other \(3:40 PM\)/.test(stderr), 20000),
+      'the run waits for the lock and has named its holder',
     );
   } finally {
     rmSync(lock, { recursive: true, force: true });
     rmSync(`${lock}.who`, { force: true });
   }
-  assert.equal((await run).code, 0);
+  assert.equal(await closed, 0);
   assert.match(
     readFileSync(progress, 'utf8'),
     /late 1\/1 heavy: ran "true" after waiting \d+ s \(position 1, behind other \(3:40 PM\): yarn test\)\n$/,
