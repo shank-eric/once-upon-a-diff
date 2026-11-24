@@ -7,6 +7,8 @@ import type { InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
  * Every kick takes the caller's clock (the board's `nowMs`), so a board on a fake clock never stamps an ask on the real one.
  */
 export interface PrWatcher {
+  /** set by the Board: called after a background write to a story's mark or approval, so the next poll shows it */
+  onWrite?: (() => void) | null;
   kick(stories: InboxStory[], now: number): void;
   kickInfo(repo: string, number: number, now: number): void;
   kickBranch(repo: string, branch: string, checkout: string, now: number, heads?: string[]): void;

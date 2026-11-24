@@ -89,6 +89,12 @@ export type { PrWatcher };
 
 /** The board's answers are kept this long, so several open pages cost one round of reads. */
 const CACHE_MS = 2000;
+/**
+ * What the bridge passes as `staleMs`: a board older than CACHE_MS but younger than this is answered at once while a build runs
+ * behind it (stale-while-revalidate), so a poll never waits out a build that stands the loop still for seconds under load. An
+ * older one (the page was away) waits. A Board with no `staleMs` (the tests' default) always answers with a fresh build.
+ */
+export const STALE_BOARD_MS = 60 * 1000;
 /** A build over this long logs one line: its total, the stages that took 50 ms or more, and the longest the event loop stood still. */
 const SLOW_BUILD_MS = 500;
 
@@ -139,6 +145,10 @@ export class Board {
   private tipsMoved = false;
   /** Bumped when what a build read is out of date, so a build that started before it does not fill the cache. */
   private generation = 0;
+  /** counts the changes (a click, a write) after which an older board must not be shown, even for the moment a build takes */
+  private hardGeneration = 0;
+  /** the last finished build that no click or write has outdated: what a poll gets at once while the next build runs (STALE_MS) */
+  private last: { at: number; data: BoardData } | null = null;
   /** How long the last build took and the machine's one-minute load then, for the page's timing line (/api/board's Server-Timing). */
   private lastBuild: BuildTiming | null = null;
   private blank = new BlankSessions();
@@ -181,6 +191,8 @@ export class Board {
     keeper?: { apply(learned: LearnedCards): void };
     /** where a slow build's line goes (the bridge log); with none, nothing is logged */
     log?: (line: string) => void;
+    /** how old a board may be and still be answered at once while a new build runs (STALE_BOARD_MS); default 0: always wait */
+    staleMs?: number;
   };
 
   /** whether `repoOf` last answered for a folder in time, as against the last known repo */
@@ -219,13 +231,16 @@ export class Board {
       checkMerged?: MergedCheck;
       keeper?: { apply(learned: LearnedCards): void };
       log?: (line: string) => void;
+      staleMs?: number;
     } = {},
   ) {
     this.home = home;
     this.stories = stories;
     // a background look in an adapter (iTerm's tabs, Larmor's lines) that found a change: the next poll must show it
-    this.stopBackground = onBackgroundChange(() => this.invalidate());
+    this.stopBackground = onBackgroundChange(() => this.invalidateSoft());
     this.review = review;
+    // the review watcher wrote a mark or approval (merged, head moved): Eric waits to see it, so no stale board
+    review.onWrite = () => this.invalidate();
     this.builds = builds;
     this.options = options;
     this.backlog = new BacklogStore(home);
@@ -249,7 +264,7 @@ export class Board {
     this.scanner = new WorktreeScanner({
       home,
       dirs: () => readSettings(home).checkoutDirs,
-      onChange: () => this.invalidate(),
+      onChange: () => this.invalidateSoft(),
       run: options.worktreeRun,
     });
   }
@@ -313,18 +328,38 @@ export class Board {
     return this.lastBuild;
   }
 
+  /** The board, fresh (within the 2 s window or a new build): what every action reads, never a stale answer. */
   async snapshot(): Promise<BoardData> {
+    return (await this.answer(false)).data;
+  }
+
+  /**
+   * The board page's poll: like snapshot(), but a board under `staleMs` old is answered at once while a new build runs behind it.
+   * `staleForMs` is how old that answer is, 0 when it is not a stale one.
+   */
+  async poll(): Promise<{ data: BoardData; staleForMs: number }> {
+    return this.answer(true);
+  }
+
+  private async answer(allowStale: boolean): Promise<{ data: BoardData; staleForMs: number }> {
     const now = (this.options.now || (() => new Date()))();
-    if (this.cache && now.getTime() - this.cache.at < CACHE_MS && now.getTime() >= this.cache.at) {
-      return this.cache.data;
+    const kept = this.cache ?? this.last;
+    const age = kept ? now.getTime() - kept.at : -1;
+    if (this.cache && age >= 0 && age < CACHE_MS) {
+      return { data: this.cache.data, staleForMs: 0 };
     }
+    const stale = allowStale && kept && age >= 0 && age < (this.options.staleMs ?? 0) ? kept : null;
     if (!this.building) {
       this.landMerged();
       const generation = this.generation;
+      const hardGeneration = this.hardGeneration;
       const running = this.build(now)
         .then((data) => {
           if (generation === this.generation) {
             this.cache = { at: now.getTime(), data };
+          }
+          if (hardGeneration === this.hardGeneration) {
+            this.last = { at: now.getTime(), data };
           }
           return data;
         })
@@ -335,7 +370,12 @@ export class Board {
         });
       this.building = running;
     }
-    return this.building;
+    if (stale) {
+      // the build runs behind the answer; its own failure is not the poll's
+      this.building?.catch(() => undefined);
+      return { data: stale.data, staleForMs: age };
+    }
+    return { data: await this.building, staleForMs: 0 };
   }
 
   /**
@@ -373,8 +413,15 @@ export class Board {
     this.stopBackground();
   }
 
-  /** Drop the kept answer, and keep a build already running from refilling it with what it read before the change. */
+  /** Drop the kept answer, and keep a build already running from refilling it with what it read before the change. The last board is no longer served while a build runs: what changed must show. */
   private invalidate(): void {
+    this.invalidateSoft();
+    this.hardGeneration += 1;
+    this.last = null;
+  }
+
+  /** A background look found something new: the next poll builds again, but the last board may still be served at once while it does (a look is not a click). */
+  private invalidateSoft(): void {
     this.generation += 1;
     this.cache = null;
   }
@@ -399,7 +446,7 @@ export class Board {
     if (first !== late) {
       return first;
     }
-    void lookup.then(() => this.invalidate());
+    void lookup.then(() => this.invalidateSoft());
     return lastKnownRepo(cwd) ?? null;
   }
 
@@ -424,7 +471,7 @@ export class Board {
           const count = answer === 'diverged' ? 0 : answer;
           const last = this.aheads.get(key);
           if (count !== null && last?.count !== count) {
-            this.invalidate();
+            this.invalidateSoft();
           }
           this.aheads.set(key, { at: Date.now(), count: count ?? last?.count ?? null });
         })
@@ -463,7 +510,7 @@ export class Board {
       .then((moved) => {
         this.moves.set(key, { at: Date.now(), moved, asking: false });
         if (moved) {
-          this.invalidate();
+          this.invalidate(); // an approval's branch moved past it: the card leaves Ready to ship on the next poll
         }
       })
       .catch(() => this.moves.set(key, { at: Date.now(), moved: null, asking: false }));
@@ -499,7 +546,7 @@ export class Board {
       }
       if (this.tipsMoved && ![...this.tips.values()].some((one) => one.asking)) {
         this.tipsMoved = false;
-        this.invalidate();
+        this.invalidate(); // a head that moved changes a card's column (an approval drops): shown at once, not a poll late
       }
     });
   }
@@ -528,7 +575,7 @@ export class Board {
    * Runs `look` in the background for a kept answer gone stale, one per key at a time, and drops the kept snapshot when
    * it says the answer changed (true).
    */
-  private refreshKept(key: string, look: () => Promise<boolean>): void {
+  private refreshKept(key: string, look: () => Promise<boolean>, hard = false): void {
     if (this.refreshing.has(key)) {
       return;
     }
@@ -536,7 +583,12 @@ export class Board {
     look()
       .then((changed) => {
         if (changed) {
-          this.invalidate();
+          // `hard`: what the look found changes a card's place (a PR arrived), so the next poll waits for a build that shows it
+          if (hard) {
+            this.invalidate();
+          } else {
+            this.invalidateSoft();
+          }
         }
       })
       .catch(() => undefined)
@@ -615,11 +667,15 @@ export class Board {
       return kept.merged ? { at: kept.mergedAt } : null;
     }
     if (kept) {
-      this.refreshKept(`landed\0${key}`, async () => {
-        const looked = await this.lookMerged(main, branch);
-        this.landed.set(key, { at: now, ...looked });
-        return looked.merged !== kept.merged || looked.mergedAt !== kept.mergedAt;
-      });
+      this.refreshKept(
+        `landed\0${key}`,
+        async () => {
+          const looked = await this.lookMerged(main, branch);
+          this.landed.set(key, { at: now, ...looked });
+          return looked.merged !== kept.merged || looked.mergedAt !== kept.mergedAt;
+        },
+        true,
+      );
       return kept.merged ? { at: kept.mergedAt } : null;
     }
     const looked = await this.lookMerged(main, branch);

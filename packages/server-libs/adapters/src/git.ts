@@ -2,7 +2,10 @@
  * git, through the CLI, in a checkout: rev-parse, the branch name, the diff, a file's text at a commit and the commits, plus runGitAsync for the slow
  * ones that reach origin (ls-remote, and the push behind the page's Create pull request, in stories/src/pull-request.ts).
  */
-import { resolveDefaultBranch } from '@once-upon-a-diff/terms/default-branch';
+import {
+  defaultBranchCandidates,
+  resolveDefaultBranch,
+} from '@once-upon-a-diff/terms/default-branch';
 import { execFile, execFileSync } from 'node:child_process';
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
 import type { RunResult, Runner } from './os.ts';
@@ -455,6 +458,31 @@ export function defaultBranchOf(repo: string): string | null {
       return false; // not there
     }
   });
+}
+
+/**
+ * defaultBranchOf without blocking the bridge: the same answer through runGitAsync. The board's watcher asks this for every
+ * local story's checkout each window, which as `spawnSync` held the event loop for seconds (a build's collectWorks).
+ */
+export async function defaultBranchOfAsync(repo: string): Promise<string | null> {
+  const head = await runGitAsync(repo, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
+  const named = head.code === 0 ? head.stdout.trim().replace(/^origin\//, '') : '';
+  if (named) {
+    return named;
+  }
+  for (const name of defaultBranchCandidates(null)) {
+    const found = await runGitAsync(repo, [
+      'rev-parse',
+      '--verify',
+      '--quiet',
+      '--end-of-options',
+      `refs/remotes/origin/${name}^{commit}`,
+    ]);
+    if (found.code === 0 && found.stdout.trim()) {
+      return name;
+    }
+  }
+  return null;
 }
 
 /** The URL of the checkout's `origin` remote (throws when there is none). */

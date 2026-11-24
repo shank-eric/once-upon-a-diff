@@ -36,7 +36,7 @@ import {
   writeExtensionSeen,
 } from '@once-upon-a-diff/core/orchestration/bridge/bridge';
 import { convertReviewFiles } from '@once-upon-a-diff/core/orchestration/bridge/convert-review-files';
-import { Board } from '@once-upon-a-diff/board/board';
+import { Board, STALE_BOARD_MS } from '@once-upon-a-diff/board/board';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
 import { codeOfStatus } from '@once-upon-a-diff/terms/error-code';
 import { SEEN_WRITE_MS } from '@once-upon-a-diff/terms/timing';
@@ -217,6 +217,7 @@ export function createBridge({
   const board = new Board(home, stories, autoReview, builds, {
     checkMerged,
     log,
+    staleMs: STALE_BOARD_MS,
     ...(keeper ? { keeper: new CardKeeper(home, log) } : {}),
   });
   const portOf = () => (server.address() as { port: number }).port;

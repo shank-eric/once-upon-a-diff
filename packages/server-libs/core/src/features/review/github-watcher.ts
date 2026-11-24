@@ -141,6 +141,11 @@ export class AutoReview {
   private refreshedAt = new Map<string, number>();
   private listRefreshedAt = Number.NEGATIVE_INFINITY;
   private cacheMs: number;
+  /**
+   * Called after a background write to a story's mark or approval (a PR merged, a head moved): the board drops what it kept
+   * so the next poll shows it. Set by the Board.
+   */
+  onWrite: (() => void) | null = null;
 
   constructor(
     stories: StoryStore,
@@ -552,12 +557,14 @@ export class AutoReview {
               facts.merged ? 'merged' : 'closed, branch deleted',
               facts.info?.merged_at ?? null,
             );
+            this.onWrite?.();
             return;
           }
           const why = whyReviewed(facts, story.built_at);
           if (why && !storyHasState(this.stories, story.id)) {
             // a story marked or unmarked by hand, even while GitHub was answering, is left as it is
             markStoryReviewed(this.stories, story.id, true, why);
+            this.onWrite?.();
           }
         }),
       );
@@ -683,6 +690,7 @@ export class AutoReview {
             const lapse = lapseChangesOf(this.stories, entry, current, tip, now);
             clearApproval(this.stories, entry.story.id, { lapsed: true, lapse });
           }
+          this.onWrite?.();
         }
       })
       .finally(() => this.running.delete(job));
@@ -715,6 +723,7 @@ export class AutoReview {
     if (!shipped) {
       this.markLocal(id, why, head);
     }
+    this.onWrite?.();
   }
 
   /** Writes a local story's done mark unless a hand mark or unmark got there first. */
