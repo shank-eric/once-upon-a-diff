@@ -505,6 +505,32 @@ test('a hidden tab keeps a slow 30 s board poll, and the 3 s poll stays quiet', 
   }
 });
 
+test('a board older than 5 s is dimmed as updating when the tab is looked at again, until a fresh one lands', async () => {
+  await pollNow();
+  const realNow = Date.now;
+  let released = () => {};
+  try {
+    Date.now = () => realNow() + 20_000;
+    heldBoard = new Promise<void>((resolve) => (released = resolve));
+    document.dispatchEvent(new window.Event('visibilitychange'));
+    await tick();
+    assert.ok($('main.ou-board-stale'), 'the old board is dimmed');
+    assert.match($('.ou-local-top-main .ou-local-muted')?.textContent as string, /updating…/);
+    released();
+    heldBoard = null;
+    await pollNow();
+    assert.ok(!$('main.ou-board-stale'), 'the fresh board is current');
+    assert.doesNotMatch(root.textContent as string, /updating…/);
+    document.dispatchEvent(new window.Event('visibilitychange'));
+    await tick();
+    assert.ok(!$('main.ou-board-stale'), 'a board just loaded is not stale');
+  } finally {
+    Date.now = realNow;
+    released();
+    heldBoard = null;
+  }
+});
+
 test('a poll redraws in place: the same nodes stay, so focus and scroll are not lost', async () => {
   const button = $('[data-backlog-drop="bl_1"]') as HTMLElement;
   const item = cardOf('bl_1');

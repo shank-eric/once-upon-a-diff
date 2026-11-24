@@ -71,3 +71,10 @@ export function timingText(server: ServerTiming | null, poll: PollTiming): strin
   ];
   return parts.join(' · ');
 }
+
+/** A board older than this when the tab is looked at again is drawn as stale until a fresh one lands. */
+export const STALE_AFTER_MS = 5000;
+
+/** The last answer is old enough that showing it as current would mislead (no answer yet is not stale: the page says Loading). */
+export const isOldBoard = (log: PollLog, now: number): boolean =>
+  log.lastEnd !== null && now - log.lastEnd > STALE_AFTER_MS;

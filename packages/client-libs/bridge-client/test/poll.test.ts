@@ -70,6 +70,27 @@ test('it loads when the window gets the focus back', async () => {
   poll.stop();
 });
 
+test('it loads at once when the tab turns visible or comes back from the page cache', async () => {
+  const { poll, calls } = setup();
+  poll.start();
+  await tick();
+  document.dispatchEvent(new window.Event('visibilitychange'));
+  await tick();
+  assert.equal(calls.length, 2, 'visible: loads');
+  visible = 'hidden';
+  document.dispatchEvent(new window.Event('visibilitychange'));
+  await tick();
+  assert.equal(calls.length, 2, 'turning hidden does not load');
+  visible = 'visible';
+  window.dispatchEvent(new window.Event('pageshow'));
+  await tick();
+  assert.equal(calls.length, 3, 'pageshow loads');
+  poll.stop();
+  document.dispatchEvent(new window.Event('visibilitychange'));
+  await tick();
+  assert.equal(calls.length, 3, 'stopped: no load');
+});
+
 test('a failed load keeps the last data and counts the failures in a row; a good one resets them', async () => {
   const { poll, views } = setup('one', new Error('down'), new Error('still down'), 'two');
   poll.start();

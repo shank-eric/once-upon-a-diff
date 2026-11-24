@@ -125,6 +125,12 @@ export function createPoll<T>({
     }, wait);
   }
   const onFocus = () => void refresh();
+  // a tab switch often fires no window focus: the tab turning visible, or coming back from the page cache, loads at once too
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') {
+      void refresh();
+    }
+  };
 
   return {
     start() {
@@ -138,6 +144,8 @@ export function createPoll<T>({
       }
       void refresh();
       window.addEventListener('focus', onFocus);
+      window.addEventListener('pageshow', onFocus);
+      document.addEventListener('visibilitychange', onVisible);
     },
     stop() {
       current = 0;
@@ -148,6 +156,8 @@ export function createPoll<T>({
       clearTimeout(timer);
       timer = undefined;
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pageshow', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
     },
     refresh,
     reschedule: schedule,

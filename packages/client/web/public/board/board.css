@@ -52,6 +52,7 @@
 }
 .ou-board { padding: 12px 16px 24px; overflow-x: auto; }
 .ou-board-warning { margin: 0; padding: 6px 16px; font-size: 12px; background: var(--ou-bg-warn); color: var(--ou-warn); }
+.ou-board-stale { opacity: 0.55; transition: opacity 0.15s; }
 .ou-board-groups { display: flex; gap: 0; align-items: stretch; min-width: min-content; }
 .ou-board-group { flex: var(--cols, 1) 1 0; min-width: 0; padding: 0 14px; }
 .ou-board-group:first-child { padding-left: 0; }

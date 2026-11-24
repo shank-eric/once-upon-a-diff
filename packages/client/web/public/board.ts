@@ -9,7 +9,7 @@
  * with keys, so focus, scroll and half-typed text stay. The regions (public/board/<region>) are its components; the page
  * holds what they share: the remembered settings, the bridge and the choice of which view draws a card.
  */
-import { html, render, useEffect, useRef } from '/assets/preact.mjs';
+import { html, render, useEffect, useRef, useState } from '/assets/preact.mjs';
 import { createClient, type Transport } from '/assets/bridge-client/client.ts';
 import { createPoll } from '/assets/bridge-client/poll.ts';
 import { usePoll } from '/assets/bridge-client/use-poll.ts';
@@ -32,6 +32,7 @@ import { Header } from '/assets/board/header/header.ts';
 import {
   parseServerTiming,
   timingText,
+  isOldBoard,
   newPollLog,
   pollEnded,
   pollStarted,
@@ -163,14 +164,25 @@ const EMPTY: BoardData = {
 function BoardApp() {
   // what this page measured of its polls (the tooltip on the summary): read at each redraw, which every poll causes
   const polled = useRef<PollLog>(newPollLog());
+  // a board older than a few seconds when the tab is looked at again is shown as stale until the fetch that return starts lands
+  const [stale, setStale] = useState(false);
   useEffect(() => {
+    const onReturn = () => setStale((was) => was || isOldBoard(polled.current, Date.now()));
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         polled.current.hiddenSince = true;
+      } else {
+        onReturn();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onReturn);
+    window.addEventListener('pageshow', onReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onReturn);
+      window.removeEventListener('pageshow', onReturn);
+    };
   }, []);
   const view = usePoll(
     async (signal) => {
@@ -178,6 +190,7 @@ function BoardApp() {
       pollStarted(polled.current, start);
       const answer = await bridge.ask(ROUTES.board, undefined, { signal });
       pollEnded(polled.current, start, Date.now());
+      setStale(false);
       return answer;
     },
     { everyMs: POLL_MS },
@@ -284,6 +297,7 @@ function BoardApp() {
     ...(count('ship') ? [`${count('ship')} ready to ship`] : []),
     `${count('back')} back to you`,
     `status from ${data.status_source}`,
+    ...(stale ? ['updating…'] : []),
   ].join(' · ');
 
   // the first poll is still on its way: the line the server put in the page
@@ -306,7 +320,7 @@ function BoardApp() {
       setTabs(!tabs);
     }} api=${api} busy=${voiceBusy} />
     ${data.warning && html`<p class="ou-board-warning">${data.warning}</p>`}
-    <main class="ou-board">
+    <main class=${stale ? 'ou-board ou-board-stale' : 'ou-board'}>
       <${Columns} view=${columns} />
       ${data.worktrees && html`<${Worktrees} trees=${data.worktrees} now=${now} open=${treesOpen} onToggle=${() => setTreesOpen(!treesOpen)} api=${api} />`}
       <${Listeners} repos=${data.listeners} now=${now} api=${api} />
