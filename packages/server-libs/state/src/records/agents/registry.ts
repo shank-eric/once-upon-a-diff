@@ -4,6 +4,7 @@
  * progress file, appends the matching line to it, so those files stay readable logs for people and scripts, written by
  * the CLI and not typed by hand. The board never reads them back. A mirror that fails never fails the write.
  */
+import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import {
   BACKLOG_ID_RE,
   AGENT_NAME_RE,
@@ -1054,8 +1055,8 @@ export class AgentRegistry {
     }
     // nothing typed: HEAD counts as made when it moved past the run's start tip and is not the default branch's own tip (a
     // branch with nothing over main: its HEAD is the commit it was cut from, which a null start tip must not mistake for work)
-    const baseTip = [defaultBranchOf(dir), 'main', 'master']
-      .map((branch) => (branch ? commitOf(dir, `refs/heads/${branch}`) : null))
+    const baseTip = defaultBranchCandidates(defaultBranchOf(dir))
+      .map((branch) => commitOf(dir, `refs/heads/${branch}`))
       .find(Boolean);
     const untouched = facts.head === agent.tip || facts.head === baseTip;
     if (typed ? !isAncestor(dir, typed, facts.head) : !untouched) {

@@ -10,7 +10,7 @@
  * agent card is the card). An editor, a listener, the voice session and a blank session are never learned.
  */
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { DEFAULT_BRANCHES } from '@once-upon-a-diff/foundation/settings';
+import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import type { LearnedCard, LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
 import type { SessionLearned } from './sessions.ts';
@@ -69,7 +69,7 @@ export async function learnCards(
       open.push({ repo: work.repo, number: work.number });
     }
     const branch = work.branch ?? info?.branch ?? null;
-    if (!branch || DEFAULT_BRANCHES.has(branch)) {
+    if (!branch || NON_WORK_BRANCHES.has(branch)) {
       continue;
     }
     const story = work.story?.id ?? work.local?.id ?? null;
@@ -112,7 +112,7 @@ export async function learnCards(
       !one.repoAnswered ||
       !one.repo ||
       !one.branch ||
-      DEFAULT_BRANCHES.has(one.branch)
+      NON_WORK_BRANCHES.has(one.branch)
     ) {
       continue;
     }

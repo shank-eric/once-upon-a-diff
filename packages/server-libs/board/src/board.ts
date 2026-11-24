@@ -3,6 +3,7 @@
  * a card is made is in stages/ (stages/index.ts has the stages and the sources). What a click on the board does to other
  * tools is in ADR-11: Board has the actions, which are the board's writes, and landing a card whose PR merged (landMerged).
  */
+import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { agentId } from '@once-upon-a-diff/terms/ids';
 import os from 'node:os';
 import path from 'node:path';
@@ -638,8 +639,8 @@ export class Board {
     let merged = false;
     let mergedAt: number | null = null;
     if (shas.length > 1 && shas[0] !== shas[shas.length - 1]) {
-      const lines = [main.branch, 'main', 'master']
-        .filter((name): name is string => !!name && name !== branch)
+      const lines = defaultBranchCandidates(main.branch)
+        .filter((name) => name !== branch)
         .flatMap((name) => [`refs/heads/${name}`, `refs/remotes/origin/${name}`]);
       for (const line of [...new Set(lines)]) {
         if (await isAncestorAsync(main.path, `refs/heads/${branch}`, line, 3000)) {

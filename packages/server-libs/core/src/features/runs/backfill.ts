@@ -16,7 +16,7 @@
 import { createHash } from 'node:crypto';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
-import { DEFAULT_BRANCHES } from '@once-upon-a-diff/foundation/settings';
+import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import { BACKLOG_ID_RE, CARD_BRANCH_RE, SESSION_RE } from '@once-upon-a-diff/terms/patterns';
 import { BACKLOG_NOTE_MAX } from '@once-upon-a-diff/terms/text';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
@@ -55,7 +55,8 @@ function addFor(id: string, runs: LedgerAgent[]): AddInput {
     [...runs]
       .reverse()
       .find(
-        (run) => run.branch && CARD_BRANCH_RE.test(run.branch) && !DEFAULT_BRANCHES.has(run.branch),
+        (run) =>
+          run.branch && CARD_BRANCH_RE.test(run.branch) && !NON_WORK_BRANCHES.has(run.branch),
       )?.branch ?? null;
   const session = first.session && SESSION_RE.test(first.session) ? first.session : null;
   return {

@@ -5,6 +5,7 @@
  * refs move) and chapters.json in once-upon's format, so the same panel and
  * the same chapters work on either, and anchors.json (anchors.ts), the line of text each ref was told over.
  */
+import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { slug } from '@once-upon-a-diff/terms/ids';
 import { existsSync, readFileSync } from 'node:fs';
 import {
@@ -374,7 +375,9 @@ export function reviewBranch({
   const remote = defaultBranchOf(top);
   const target = remote
     ? `refs/remotes/origin/${remote}`
-    : ['main', 'master'].map((name) => `refs/heads/${name}`).find((ref) => hasRef(top, ref));
+    : defaultBranchCandidates()
+        .map((name) => `refs/heads/${name}`)
+        .find((ref) => hasRef(top, ref));
   if (!target) {
     throw new Error('no default branch to compare the branch with');
   }

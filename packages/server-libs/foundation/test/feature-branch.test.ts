@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_BRANCHES, isFeatureBranch } from '../src/settings.ts';
+import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
+import { isFeatureBranch } from '../src/settings.ts';
 
 test('isFeatureBranch: a named branch that is not a default branch', () => {
   assert.equal(isFeatureBranch('readability-branch-predicate'), true);
@@ -8,7 +9,7 @@ test('isFeatureBranch: a named branch that is not a default branch', () => {
 });
 
 test('isFeatureBranch: every default branch is refused', () => {
-  for (const name of DEFAULT_BRANCHES) {
+  for (const name of NON_WORK_BRANCHES) {
     assert.equal(isFeatureBranch(name), false, name);
   }
 });

@@ -2,6 +2,7 @@
  * git, through the CLI, in a checkout: rev-parse, the branch name, the diff, a file's text at a commit and the commits, plus runGitAsync for the slow
  * ones that reach origin (ls-remote, and the push behind the page's Create pull request, in stories/src/pull-request.ts).
  */
+import { resolveDefaultBranch } from '@once-upon-a-diff/terms/default-branch';
 import { execFile, execFileSync } from 'node:child_process';
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
 import type { RunResult, Runner } from './os.ts';
@@ -447,16 +448,13 @@ export function defaultBranchOf(repo: string): string | null {
   } catch {
     /* origin/HEAD isn't set: look for the usual names */
   }
-  for (const name of ['main', 'master']) {
+  return resolveDefaultBranch(null, (name) => {
     try {
-      if (revParse(repo, `refs/remotes/origin/${name}`)) {
-        return name;
-      }
+      return !!revParse(repo, `refs/remotes/origin/${name}`);
     } catch {
-      /* not there */
+      return false; // not there
     }
-  }
-  return null;
+  });
 }
 
 /** The URL of the checkout's `origin` remote (throws when there is none). */

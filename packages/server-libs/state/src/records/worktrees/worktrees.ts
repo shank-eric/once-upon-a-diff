@@ -24,7 +24,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { repoOfRemote, sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { DEFAULT_BRANCHES } from '@once-upon-a-diff/foundation/settings';
+import { defaultBranchCandidates, NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import type { BoardWorktree } from '@once-upon-a-diff/contracts/types';
 import { type RunResult, type Runner, runCommand } from '@once-upon-a-diff/adapters/os';
@@ -546,7 +546,7 @@ export class WorktreeScanner {
     if (list.length) {
       defaultBranch = branchOfRef(list[0].ref);
     } else {
-      list = await this.lookupTargets(main, ['main', 'master']);
+      list = await this.lookupTargets(main, defaultBranchCandidates());
       defaultBranch = list.length ? branchOfRef(list[0].ref) : null;
     }
     await this.addCheckedOutBranch(main, list);
@@ -1023,7 +1023,7 @@ export function judge(facts: WorktreeFacts, context: JudgeContext): BoardWorktre
   const unknownStatus = facts.modified === null || facts.untracked === null;
   const onDefault =
     !!facts.branch &&
-    (DEFAULT_BRANCHES.has(facts.branch) ||
+    (NON_WORK_BRANCHES.has(facts.branch) ||
       facts.branch === facts.mainBranch ||
       facts.branch === facts.defaultBranch);
   const keep = keepReasons(facts, context, verdict, { dirty, unknownStatus, onDefault });

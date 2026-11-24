@@ -14,6 +14,7 @@
  *     <owner>-<repo>-<N>/          a story once-upon published (chapters.json, file-map.json, meta.json)
  *     local-<repo>-<branch>/       a local-commits story made by `once-upon local`
  */
+import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import { spawnDetached } from '@once-upon-a-diff/adapters/os';
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -303,11 +304,9 @@ export function repoSettings(
 }
 
 /** Branches that are not a unit of work of their own. */
-export const DEFAULT_BRANCHES = new Set(['main', 'master', 'develop', 'development', 'trunk']);
-
 /** Whether a branch can name one piece of work: a feature branch, never a default branch or a detached HEAD (no branch). */
 export const isFeatureBranch = (branch: string | null | undefined): branch is string =>
-  !!branch && !DEFAULT_BRANCHES.has(branch);
+  !!branch && !NON_WORK_BRANCHES.has(branch);
 
 /** The names the bridge answers when a reverse proxy forwards them (puma-dev's *.test and *.fidev.net). */
 const DEFAULT_HOSTS = ['once-upon.test', 'once-upon.fidev.net'];
