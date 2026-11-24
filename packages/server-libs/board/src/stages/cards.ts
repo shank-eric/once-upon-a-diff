@@ -1,4 +1,5 @@
 /** The cards: a session that is not on a branch of its own, a work (PR or branch), and where each sits in the columns. */
+import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { branchKey, canonicalRepo } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { isAutoDone } from '@once-upon-a-diff/core/features/review/story-lists';
@@ -139,7 +140,7 @@ function aheadFor(
 }
 
 /** How old GitHub's last answer about a PR can be before its card says so (5 x the watcher's 3 minute cache). */
-export const UNCONFIRMED_MS = 15 * 60 * 1000;
+export const UNCONFIRMED_MS = 5 * GITHUB_WINDOWS.watcherCache;
 
 /** The PR a work shows from what GitHub last said, a stub while it has not answered, or null for a work with no PR. */
 function prOf(ctx: BuildContext, work: Work): PrInfo | null {

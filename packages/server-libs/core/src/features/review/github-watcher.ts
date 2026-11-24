@@ -21,6 +21,7 @@
  * This file is the scheduler: when to ask and what to do with the answers. The asking is in github-checks.ts (with
  * pr-info.ts and merge-rules.ts for what the board shows) and default-branch.ts.
  */
+import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import {
   branchKey,
   branchKeyPrefix,
@@ -62,17 +63,17 @@ import {
 import type { InboxStory, PrInfo, ReviewedBy } from '@once-upon-a-diff/contracts/types';
 
 /** How long one PR's answer (including "nothing yet") is kept before asking GitHub again. */
-const CACHE_MS = 3 * 60 * 1000;
+const CACHE_MS = GITHUB_WINDOWS.watcherCache;
 /** The longest wait between two asks about a PR or branch whose asks keep failing. */
-const MAX_BACKOFF_MS = 30 * 60 * 1000;
+const MAX_BACKOFF_MS = GITHUB_WINDOWS.watcherMaxBackoff;
 /** The least time between two refreshes of the same branch or PR (a burst of pings is one). */
-export const REFRESH_GAP_MS = 2000;
+export const REFRESH_GAP_MS = GITHUB_WINDOWS.refreshGap;
 /**
  * The least time between two refreshes of the lists (your open PRs): under the 6.5 s between the extension's two pings, so
  * the second one still asks again once GitHub's search has caught up, and a run of pings for different branches can't make
  * a search each.
  */
-export const LIST_GAP_MS = 5000;
+export const LIST_GAP_MS = GITHUB_WINDOWS.listGap;
 
 /** What GitHub said about one PR, when it was asked, and the stories it has been applied to. */
 interface Check {

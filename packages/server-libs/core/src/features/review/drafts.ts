@@ -24,6 +24,7 @@
  * the panel shows the draft as added until a reload, a match from gh or the
  * page itself confirms it. A confirmed mark is dropped ("settle").
  */
+import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { createHash } from 'node:crypto';
 import { ghApiJson } from '@once-upon-a-diff/foundation/gh';
 import { prKey } from '@once-upon-a-diff/terms/ids';
@@ -82,7 +83,7 @@ export interface DraftMarks {
   added: MarkEntry[];
 }
 
-const TTL_MS = 60000;
+const TTL_MS = GITHUB_WINDOWS.draftComments;
 const LINE_SLACK = 3;
 const SIMILAR = 0.75; // drafts get edited before posting: a lightly reworded real one scored 0.80 against its draft
 
@@ -172,7 +173,7 @@ const viewerLogin = async (): Promise<string | null> =>
 
 let login: string | null = null;
 let loginFailedAt = 0;
-const LOGIN_RETRY_MS = 60000;
+const LOGIN_RETRY_MS = GITHUB_WINDOWS.loginRetry;
 
 /**
  * The gh user's login (`gh api user`), kept once known. Null when gh can't say; a failure isn't tried again for a

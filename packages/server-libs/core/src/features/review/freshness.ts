@@ -6,6 +6,7 @@
  *   repos/{o}/{r}/pulls/{n}                       head.sha
  *   repos/{o}/{r}/compare/{story head}...{head}   commits and files since
  */
+import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { commitOf, commitsBetween, diffText, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { contentHash, parseHunkHeader, parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
 import { movedSince } from '@once-upon-a-diff/stories/local-diff';
@@ -34,7 +35,7 @@ export interface FileChange {
 /** The chapters as freshness reads them: their files, and a "Since you read it" range. */
 type ChapterFiles = { files?: PlanFile[]; since?: { to: string } };
 
-const TTL_MS = 60000;
+const TTL_MS = GITHUB_WINDOWS.freshness;
 const cache = new Map<string, { at: number; value: unknown }>();
 
 async function cached<T>(key: string, compute: () => Promise<T>): Promise<T> {

@@ -1,4 +1,5 @@
 /** What stands between a PR and its merge button, and how many approvals the base branch's rulesets require. */
+import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { branchKey } from '@once-upon-a-diff/terms/ids';
 import { ghApiJson } from '@once-upon-a-diff/foundation/gh';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
@@ -62,7 +63,7 @@ export function mergeSummary(input: {
  * 100 rules, which is as many as a page holds), kept 30 minutes.
  */
 const rulesKept = new Map<string, { at: number; required: number | null }>();
-const RULES_MS = 30 * 60 * 1000;
+const RULES_MS = GITHUB_WINDOWS.mergeRules;
 export async function rulesRequired(repo: string, base: string): Promise<number | null> {
   const key = branchKey(repo, base);
   const kept = rulesKept.get(key);

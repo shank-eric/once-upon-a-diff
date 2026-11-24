@@ -5,6 +5,7 @@
  * an amend or a card with no author run lands the same, with these guards: the PR is from the card's own repo, into the
  * default branch (merged-pr.ts), and merged at or after the card's work began (so a branch name used before is not the work).
  */
+import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { canonicalRepo, repoKey } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
@@ -15,7 +16,7 @@ import { runsOf } from './phase.ts';
 import type { BacklogItem } from './types.ts';
 
 /** A card is not asked about again for this long after its last ask, answered or not (so a gh outage or a PR still open costs one ask per window). */
-const WINDOW_MS = 10 * 60000;
+const WINDOW_MS = GITHUB_WINDOWS.landMergedAsk;
 /** The most cards one kick asks about, one at a time. */
 const MAX_ASKS = 20;
 /** An ask that takes longer than this is given up on (gh's own timeout is 30 s). */
