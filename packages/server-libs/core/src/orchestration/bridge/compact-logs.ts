@@ -21,7 +21,7 @@ import { liveRegistry } from '@once-upon-a-diff/adapters/claude-sessions/live-se
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { appendArchive, monthOf } from '@once-upon-a-diff/adapters/stores/fs/archive';
 import { jsonLines, readLogText, replaceLog } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
-import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
+import { agentKey, isClosed } from '@once-upon-a-diff/state/queues/backlog/claims';
 import { BacklogStore, foldBacklogEvents } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { planBacklogLines } from '@once-upon-a-diff/state/queues/backlog/backlog-compact';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
@@ -191,9 +191,8 @@ export function compactLogs(
   const cards = new Map(
     new BacklogStore(home).items().map((item) => {
       const closedAt = Date.parse(item.dropped_at ?? item.landed_at ?? '');
-      const closed = item.state === 'dropped' || !!item.landed_at;
       // a card closed after the cutoff keeps its runs, as an open card does
-      return [item.id, closed && closedAt <= cutoff ? 'closed' : 'open'] as const;
+      return [item.id, isClosed(item) && closedAt <= cutoff ? 'closed' : 'open'] as const;
     }),
   );
   const dry: { agents: string[] | null } = { agents: null }; // what a dry run's agents.jsonl would be

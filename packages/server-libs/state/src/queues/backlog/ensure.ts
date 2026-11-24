@@ -7,7 +7,7 @@
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { isListed, type BacklogStore, type AddInput } from './backlog.ts';
+import { isClosed, isListed, type BacklogStore, type AddInput } from './backlog.ts';
 import type { BacklogItem, CardSource } from './types.ts';
 
 export interface EnsureInput extends AddInput {
@@ -27,7 +27,7 @@ export interface EnsureInput extends AddInput {
 }
 
 /** A card the work can still be on: not dropped, not landed. */
-const open = (item: BacklogItem): boolean => item.state !== 'dropped' && !item.landed_at;
+const open = (item: BacklogItem): boolean => !isClosed(item);
 
 /** Which of two open cards on one branch is the work's: one with a story or PR, then a listed (backlog) one, then the oldest. */
 const rank = (item: BacklogItem): number =>

@@ -8,7 +8,7 @@
 import type { FinishInput } from '@once-upon-a-diff/state/records/agents/registry';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore, isClosed } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { runRegistry, type Mirror } from './registry.ts';
 
@@ -22,7 +22,7 @@ export const teachCard =
     }
     const store = new BacklogStore(home);
     const card = store.items().find((one) => one.id === agent.card);
-    if (card && !card.branch && card.state !== 'dropped' && !card.landed_at) {
+    if (card && !card.branch && !isClosed(card)) {
       store.link(card.id, { branch: result.branch, repo: card.repo ? null : agent.repo, by: name });
     }
   };

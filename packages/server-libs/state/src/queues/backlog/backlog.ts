@@ -52,7 +52,9 @@ import { tailLog } from '@once-upon-a-diff/adapters/stores/fs/tail-log';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { appendBacklogEvent } from '@once-upon-a-diff/adapters/stores/backlog-file';
 import path from 'node:path';
-import { OPEN, isListed, sameAgentView } from './claims.ts';
+import { OPEN, isClosed, isListed, sameAgentView } from './claims.ts';
+
+export { isClosed };
 import { DONE_HOURS, workAgent, type CardPhase } from './phase.ts';
 import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { newId } from '@once-upon-a-diff/foundation/ids';
@@ -184,7 +186,7 @@ const notDropped = (item: BacklogItem | undefined): item is BacklogItem =>
 
 /** A card whose work has not landed and is not dropped: an open or started one. */
 const notLanded = (item: BacklogItem | undefined): item is BacklogItem =>
-  notDropped(item) && !item.landed_at;
+  notDropped(item) && !isClosed(item);
 
 function foldAdd({ fold, event, item, when, who }: BacklogStep<'add'>): void {
   if (item) {
@@ -573,7 +575,7 @@ export class BacklogStore implements BacklogStorage {
    */
   link(id: string, input: LinkInput): BacklogItem {
     const item = this.find(id);
-    if (item.state === 'dropped' || item.landed_at) {
+    if (isClosed(item)) {
       return item;
     }
     const facts = cardFacts(input);

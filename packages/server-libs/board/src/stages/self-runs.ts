@@ -8,6 +8,7 @@ import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import { lastActivity, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/backlog';
 
 /** The sessions (first 8 of the id) that have registered a run of their own, and those with one open now. */
 export function selfSessions(agents: LedgerAgent[]): {
@@ -112,7 +113,7 @@ export function sessionHomes(
   const stored = new Map(items.map((item) => [item.id, item]));
   const placeOf = (card: string): SessionHome | null => {
     const item = stored.get(card);
-    return !item || item.state === 'dropped' || item.landed_at || !item.branch
+    return !item || isClosed(item) || !item.branch
       ? null
       : { card, repo: item.repo, branch: item.branch };
   };

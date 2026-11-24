@@ -10,6 +10,7 @@ import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { STALE_MS, movesWith, runIsOpen, type AgentEvent } from '../../records/agents/events.ts';
 import { lastActivity, type LedgerAgent } from '../../records/agents/ledger.ts';
 import type { BacklogItem } from './types.ts';
+import { isClosed } from './backlog.ts';
 import { isWorkRun, namedByRuns, runsOf } from './phase.ts';
 
 /**
@@ -184,7 +185,7 @@ export function landItems(
   const landedSha = shaLandedBy(repo, range);
   const result: LandResult = { landed: [], held: [], open: [] };
   for (const item of items) {
-    if (item.state === 'dropped' || item.landed_at) {
+    if (isClosed(item)) {
       continue;
     }
     const recorded = tips.get(item.id);

@@ -29,6 +29,7 @@ import {
 import {
   BacklogStore,
   cardLookup,
+  isClosed,
   type LinkInput,
 } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { newId, newRunId } from '@once-upon-a-diff/foundation/ids';
@@ -134,9 +135,6 @@ interface Start {
   /** the open card on the run's branch that a critic or fixer with no --card was put on */
   joinedCard?: NonNullable<StartedRun['joined']>;
 }
-
-/** A card that is not landed or dropped. */
-const isLive = (item: Item): boolean => item.state !== 'dropped' && !item.landed_at;
 
 /** An open card with no branch yet: a start that names a branch (or a PR with one) stamps the card with it. */
 function needsBranch<T extends { closed?: unknown; branch?: unknown }>(
@@ -551,7 +549,7 @@ function teachCard(
   const onCard = started.card
     ? run.store.items().find((one) => one.id === started.card)
     : undefined;
-  if (!onCard || !isLive(onCard) || onCard.source === 'backlog') {
+  if (!onCard || isClosed(onCard) || onCard.source === 'backlog') {
     return onCard;
   }
   run.store.link(onCard.id, {

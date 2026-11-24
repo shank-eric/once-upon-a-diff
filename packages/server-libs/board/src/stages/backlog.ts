@@ -8,6 +8,7 @@ import { repoSettings } from '@once-upon-a-diff/foundation/settings';
 import {
   backlogCards,
   cardOnBranch,
+  isClosed,
   ridesOnWork,
 } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
@@ -170,7 +171,7 @@ export function ignoreStoriesBeforePark(
 ): void {
   for (const item of items) {
     const parkedMs = Date.parse(item.parked_at ?? '');
-    if (item.state === 'dropped' || item.landed_at || Number.isNaN(parkedMs)) {
+    if (isClosed(item) || Number.isNaN(parkedMs)) {
       continue;
     }
     // the card's own home by id; each run's registered branch is another place, found by its branch

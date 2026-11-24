@@ -20,3 +20,7 @@ export const sameAgentView = (first: { key?: string }, second: { key?: string })
  */
 export const isListed = (item: Pick<BacklogItem, 'source'>): boolean =>
   (item.source ?? 'backlog') === 'backlog';
+
+/** Whether an item is dropped or its work landed: a closed card, whatever else it says. */
+export const isClosed = (item: Pick<BacklogItem, 'state' | 'landed_at'>): boolean =>
+  item.state === 'dropped' || !!item.landed_at;

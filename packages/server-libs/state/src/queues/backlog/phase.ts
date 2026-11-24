@@ -18,7 +18,7 @@ import {
   lastActivity,
   type LedgerAgent,
 } from '../../records/agents/ledger.ts';
-import { OPEN, agentKey, isListed } from './claims.ts';
+import { OPEN, agentKey, isClosed, isListed } from './claims.ts';
 import { UNKNOWN_READY, readyColumn, type ReadyFacts } from './ready.ts';
 import type { BacklogItem } from './types.ts';
 
@@ -506,14 +506,7 @@ function twoAuthorProblems(item: BacklogItem, agents: LedgerAgent[]): string[] {
  */
 export function cardBranchProblems(items: BacklogItem[], agents: LedgerAgent[] = []): string[] {
   return items
-    .filter(
-      (item) =>
-        item.state !== 'dropped' &&
-        !item.landed_at &&
-        !item.someday &&
-        !item.branch &&
-        isWorked(item, agents),
-    )
+    .filter((item) => !isClosed(item) && !item.someday && !item.branch && isWorked(item, agents))
     .map((item) => `${item.id} has no branch (worked): backlog branch ${item.id} <branch>`);
 }
 
@@ -532,11 +525,7 @@ export function duplicateCardProblems(
   const problems: string[] = [];
   const twins = items.filter(
     (item) =>
-      item.state !== 'dropped' &&
-      !!item.branch &&
-      !item.landed_at &&
-      !item.someday &&
-      runsOf(item, agents).length === 0,
+      !isClosed(item) && !!item.branch && !item.someday && runsOf(item, agents).length === 0,
   );
   for (const card of stored) {
     const listed = isListed(card);

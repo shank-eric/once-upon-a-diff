@@ -19,6 +19,7 @@ import type {
   BoardWorktrees,
 } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { NO_HOMES, type Homes } from './homes.ts';
 import type { PrWatcher } from './pr-watcher.ts';
 
@@ -90,10 +91,9 @@ export function worktreeSection({
     dir === parent || dir.startsWith(parent + path.sep);
   // the checkout a stored card holds is on its card whatever branch it is on now (a renamed head, a detached one); a folder two
   // cards stored (reused for a new branch) is the open card's before a landed one's, the newest first (the store is oldest first)
-  const isLanded = (item: BacklogItem) => !!item.landed_at || item.state === 'dropped';
   const newestOpenFirst = [
-    ...stored.filter((item) => !isLanded(item)).reverse(),
-    ...stored.filter(isLanded).reverse(),
+    ...stored.filter((item) => !isClosed(item)).reverse(),
+    ...stored.filter(isClosed).reverse(),
   ];
   const ownCard = new Map<string, BoardCard>();
   for (const item of newestOpenFirst) {

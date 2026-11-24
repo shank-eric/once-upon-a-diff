@@ -10,6 +10,7 @@ import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import type { MergedCheck } from '../../records/github/merged-pr.ts';
 import type { BacklogStore } from './backlog.ts';
+import { isClosed } from './claims.ts';
 import { runsOf } from './phase.ts';
 import type { BacklogItem } from './types.ts';
 
@@ -37,8 +38,7 @@ function landable(
   agents: LedgerAgent[],
 ): item is BacklogItem & { repo: string; branch: string } {
   return (
-    item.state !== 'dropped' &&
-    !item.landed_at &&
+    !isClosed(item) &&
     !item.hold &&
     !item.someday &&
     hasRepoAndBranch(item) &&

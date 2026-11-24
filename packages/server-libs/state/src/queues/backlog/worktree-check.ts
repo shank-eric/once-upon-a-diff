@@ -12,6 +12,7 @@ import { runIsOpen } from '../../records/agents/events.ts';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import { workAgent } from './phase.ts';
 import type { BacklogItem } from './types.ts';
+import { isClosed } from './backlog.ts';
 
 const real = (dir: string): string => {
   try {
@@ -54,7 +55,7 @@ export function openRunWorktreeProblems(
 ): string[] {
   return items.flatMap((item) => {
     const run = workAgent(item, agents);
-    if (!item.worktree || item.state === 'dropped' || item.landed_at || !run || !runIsOpen(run)) {
+    if (!item.worktree || isClosed(item) || !run || !runIsOpen(run)) {
       return [];
     }
     const problem = worktreeProblem(item.worktree);

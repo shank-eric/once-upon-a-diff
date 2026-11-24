@@ -18,7 +18,7 @@
  * Pure: the caller reads the runs, the clock, and writes (adapters' `replaceLog`).
  */
 import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
-import { foldBacklogEvents, isListed } from './backlog.ts';
+import { foldBacklogEvents, isClosed, isListed } from './backlog.ts';
 
 type BacklogEvent = NonNullable<ReturnType<typeof readBacklogEvent>>;
 
@@ -69,7 +69,7 @@ export function planBacklogLines(
       continue;
     }
     const closedAt = Date.parse(item.dropped_at ?? item.landed_at ?? '');
-    const closed = item.state === 'dropped' || !!item.landed_at;
+    const closed = isClosed(item);
     if (closed && Number.isFinite(closedAt) && closedAt <= cutoffMs) {
       goes.add(item.id);
       continue;

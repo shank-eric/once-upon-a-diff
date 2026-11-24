@@ -6,7 +6,7 @@
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { lastActivity, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { isClosed, type BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 
 /** How long an earlier no-card run of the session counts as recent, from its last sign of life (fixed: no setting). */
 export const RELATED_RUN_HOURS = 4;
@@ -36,7 +36,7 @@ export interface RelatedQuery {
 
 /** A card an agent made that nobody adopted, dropped or landed: what a no-card start leaves behind. */
 const isOpenImplicit = (item: Item | undefined): item is Item =>
-  !!item && item.source === 'agent' && item.state !== 'dropped' && !item.landed_at;
+  !!item && item.source === 'agent' && !isClosed(item);
 
 /** Both repos name the same repo, or neither names one. */
 const sameOrBothNone = (first: string | null, second: string | null): boolean =>
