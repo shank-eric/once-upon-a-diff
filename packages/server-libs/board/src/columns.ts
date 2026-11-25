@@ -45,6 +45,7 @@
  */
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
+import { isLaterRound } from '@once-upon-a-diff/state/queues/backlog/round';
 import type {
   BoardAgent,
   BoardCard,
@@ -152,9 +153,12 @@ export function isLandedLocal({ story, pr }: Pick<ColumnInput, 'story' | 'pr'>):
   return !!story?.local && !!story.landed && !pr;
 }
 
-/** Whether the card's work is on the Mac's side: it has no PR, or its PR is yours and its branch has commits not pushed yet. */
+/**
+ * Whether the card's work is on the Mac's side: it has no PR, or it is in a later round (`isLaterRound`: its PR is yours and its
+ * branch has commits not pushed yet).
+ */
 export function onLocalSide({ pr, ahead }: Pick<ColumnInput, 'pr' | 'ahead'>): boolean {
-  return !pr || !!ahead;
+  return !pr || isLaterRound({ pr }, ahead);
 }
 
 /** A local story approved for its current head, with no PR yet (or a PR with commits not pushed): ready to ship. */
@@ -195,7 +199,7 @@ function inProgressColumn({
 
 /** The column a story puts its card in (Ready, or back to you) while its work has no PR or the PR is yours, else null. */
 function storyColumn(input: ColumnInput): BoardColumn | null {
-  const { agents, pr, story, moved, ahead } = input;
+  const { agents, pr, story, moved } = input;
   // a moved story with nothing running is a retell owed: Agent checks (a running agent was Working already, above)
   const ready = moved ? 'checks' : 'ready';
   // an ahead PR is on the Mac's side through its local story only: a PR story keeps the GitHub side's rules for its own arms
@@ -226,7 +230,7 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
   }
   // your PR's branch has commits not pushed: they are on the Mac, so their review and push is still to come, whether the story
   // is the local one that says so, a PR story (not about these commits) or none yet (an unread PR story is still back, above)
-  if (ahead) {
+  if (isLaterRound({ pr }, input.ahead)) {
     return ready;
   }
   return null;

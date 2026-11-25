@@ -121,12 +121,13 @@ test('isBranchWithLocalStory: a local story on a repo and branch, with no PR, PR
   assert.equal(isBranchWithLocalStory(work({ branch: null })), false);
 });
 
-test('isResolved: reviewed and not approved', () => {
-  assert.equal(isResolved(local({ reviewed_at: '2026-01-01T00:00:00Z' })), true);
+test('isResolved: marked done by a check and not approved (a hand mark counts for nothing on a local story)', () => {
+  const marked = { reviewed_at: '2026-01-01T00:00:00Z', reviewed_by: 'pr' as const };
+  assert.equal(isResolved(local(marked)), true);
+  assert.equal(isResolved(local({ ...marked, reviewed_by: 'delivered' })), true);
+  assert.equal(isResolved(local({ ...marked, reviewed_by: 'manual' })), false);
+  assert.equal(isResolved(local({ ...marked, reviewed_by: 'approved' })), false);
   assert.equal(isResolved(local()), false);
-  assert.equal(
-    isResolved(local({ reviewed_at: '2026-01-01T00:00:00Z', approved_at: '2026-01-02T00:00:00Z' })),
-    false,
-  );
+  assert.equal(isResolved(local({ ...marked, approved_at: '2026-01-02T00:00:00Z' })), false);
   assert.equal(isResolved(local({ approved_at: '2026-01-02T00:00:00Z' })), false);
 });

@@ -5,7 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { claimAt, git, localRepo, runCli, tmp, writeJson } from './helpers.ts';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { approvalOf, forgetTips, readApproval } from '@once-upon-a-diff/stories/approval';
+import { approvalOf, forgetTips, readApproval } from '@once-upon-a-diff/stories/story-state';
 import { REVIEW_FILE } from '@once-upon-a-diff/stories/review-record';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';

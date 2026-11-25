@@ -17,7 +17,7 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import type { BranchCheck } from '@once-upon-a-diff/state/records/github/github-checks';
-import { APPROVED_DAYS, approvalOf, forgetTips } from '@once-upon-a-diff/stories/approval';
+import { APPROVED_DAYS, approvalOf, forgetTips } from '@once-upon-a-diff/stories/story-state';
 import { REVIEW_FILE, readReviewRecord } from '@once-upon-a-diff/stories/review-record';
 import { localEntries, localStories } from '@once-upon-a-diff/core/features/review/story-lists';
 import { columnOf } from '@once-upon-a-diff/board/columns';

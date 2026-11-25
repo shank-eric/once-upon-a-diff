@@ -16,16 +16,18 @@ import { readMeta, storyRepo, stateKeyOf } from '@once-upon-a-diff/stories/meta'
 import { readReads } from '@once-upon-a-diff/stories/reads';
 import { unwrittenCount } from '@once-upon-a-diff/stories/skeleton';
 import { isStoryless } from '@once-upon-a-diff/stories/local-story';
-import { approvalAtTip, type Approval, type TipReader } from '@once-upon-a-diff/stories/approval';
 import {
+  approvalAtTip,
   isDecided,
+  isLapsed,
   markOf,
-  readReviewRecord,
-  type MarkBy,
-} from '@once-upon-a-diff/stories/review-record';
+  type Approval,
+  type TipReader,
+} from '@once-upon-a-diff/stories/story-state';
+import { readReviewRecord, type MarkBy } from '@once-upon-a-diff/stories/review-record';
 import { updateReviewRecord } from './review-record.ts';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
-import type { InboxLocalStory, InboxStory, ReviewedBy } from '@once-upon-a-diff/contracts/types';
+import type { InboxLocalStory, InboxStory } from '@once-upon-a-diff/contracts/types';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import { shippedAtMs, shippedPast } from '@once-upon-a-diff/terms/shipped';
 
@@ -34,8 +36,6 @@ export type StoryList = ReturnType<StoryStore['list']>;
 
 /** How long after it was built a PR story stays in the inbox. */
 const STORY_DAYS = 30;
-/** What marks a local story done without you: its work is on GitHub or in the default branch. */
-const AUTO_DONE: readonly ReviewedBy[] = ['pr', 'delivered'];
 const MERGED = 'merged.json';
 
 /** The latest of some ISO times, or null when there are none. */
@@ -120,10 +120,6 @@ export interface LocalEntry {
   /** the story is decided (marked or unmarked by hand or by a check, or approved): the checks leave the story alone */
   marked: boolean;
 }
-
-/** Whether a local story's done mark is one of the automatic ones, so a rebuild since you opened it does not bring it back. */
-export const isAutoDone = (story: Pick<InboxLocalStory, 'reviewed_at' | 'reviewed_by'>): boolean =>
-  !!story.reviewed_at && !!story.reviewed_by && AUTO_DONE.includes(story.reviewed_by);
 
 /** A local story, other than one the retired turn capture left. */
 export const isLocalStory = (
@@ -221,7 +217,7 @@ export function localEntries(
       head_oid: typeof meta.head_oid === 'string' ? meta.head_oid : null,
       told_head_oid: typeof meta.told_head_oid === 'string' ? meta.told_head_oid : null,
       head_ref: typeof meta.head === 'string' ? meta.head : null,
-      approval: record?.approval?.lapsed ? null : (record?.approval ?? null),
+      approval: isLapsed(record?.approval) ? null : (record?.approval ?? null),
       marked: isDecided(record),
     });
   }

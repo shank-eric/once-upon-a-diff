@@ -165,24 +165,3 @@ export function parseReviewRecord(raw: unknown): ReviewRecord | null {
 export function readReviewRecord(stories: StoryStateReader, key: string): ReviewRecord | null {
   return parseReviewRecord(stories.readState<unknown>(key, REVIEW_FILE, null));
 }
-
-/**
- * Whether the reviewer or a check has decided about the story, so the checks leave it alone: it has a mark (or a hand
- * unmark), or an approval that has not lapsed. A lapsed approval is no decision: the checks may mark the story again.
- */
-export const isDecided = (record: ReviewRecord | null): boolean =>
-  !!record && (record.mark !== undefined || (!!record.approval && !record.approval.lapsed));
-
-/**
- * The done mark to show: the story's own mark when it has one, else its approval (`counted`, the one that still counts)
- * as `approved`, else none.
- */
-export function markOf(
-  record: ReviewRecord | null,
-  counted: Approval | null,
-): { at: string; by: MarkBy | 'approved' } | null {
-  if (record?.mark?.at) {
-    return { at: record.mark.at, by: record.mark.by };
-  }
-  return counted ? { at: counted.at, by: 'approved' } : null;
-}

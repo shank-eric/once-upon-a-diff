@@ -17,7 +17,7 @@ import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watche
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { localEntries, localStories } from '@once-upon-a-diff/core/features/review/story-lists';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
-import { forgetTips } from '@once-upon-a-diff/stories/approval';
+import { forgetTips } from '@once-upon-a-diff/stories/story-state';
 import { refreshLocal } from '@once-upon-a-diff/stories/local-diff';
 import { type LocalMeta } from '@once-upon-a-diff/stories/types';
 import {
@@ -120,14 +120,15 @@ test('the board: a local story puts its branch in Ready for your review, rebuilt
   localStory(home, 'local-feat-new', widgetsMain, 'feat/new');
   const opened = { 'position.json': { at: '2026-10-26T10:00:00Z' } }; // opened before it was built (the file was written now)
   localStory(home, 'local-feat-rebuilt', widgetsMain, 'feat/rebuilt', {}, opened);
-  const byHand = { 'review.json': { mark: { at: '2026-10-26T14:00:00Z', by: 'manual' } } };
+  // done by a check (its work is in the default branch): a local story has no hand mark that counts
+  const byCheck = { 'review.json': { mark: { at: '2026-10-26T14:00:00Z', by: 'delivered' } } };
   localStory(
     home,
     'local-feat-done',
     widgetsMain,
     'feat/done',
     {},
-    { ...byHand, 'position.json': { at: '2099-01-01T00:00:00Z' } },
+    { ...byCheck, 'position.json': { at: '2099-01-01T00:00:00Z' } },
   );
   // commits on a default branch, or a range with no branch: a card of their own while they wait for review
   localStory(home, 'local-main', widgetsMain, 'main');
@@ -139,7 +140,7 @@ test('the board: a local story puts its branch in Ready for your review, rebuilt
     'main',
     {},
     {
-      ...byHand,
+      ...byCheck,
       'position.json': { at: '2099-01-01T00:00:00Z' },
     },
   );
@@ -595,9 +596,9 @@ test('the board: an unread answer keeps a reviewed local story in Ready and send
   const home = tmp('board-home');
   const sessions = tmp('board-sessions');
   const widgets = checkoutOf('widgets', 'main');
-  // reviewed by hand and opened long after it was built: no card, but for the answer
+  // marked done by a check and opened long after it was built: no card, but for the answer
   const done = {
-    'review.json': { mark: { at: '2026-10-26T14:00:00Z', by: 'manual' } },
+    'review.json': { mark: { at: '2026-10-26T14:00:00Z', by: 'delivered' } },
     'position.json': { at: '2099-01-01T00:00:00Z' },
   };
   localStory(home, 'local-answered', widgets, 'feat/answered', {}, done);

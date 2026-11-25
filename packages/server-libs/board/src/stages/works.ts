@@ -17,6 +17,7 @@ import {
 import type { InboxLocalStory, InboxStory } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
+import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
 import {
@@ -81,9 +82,9 @@ export function isBranchWithLocalStory(work: Work): work is BranchWithLocalStory
   return !!work.local && !work.number && !work.story && !work.mergedAt && hasRepoAndBranch(work);
 }
 
-/** A local story you have reviewed and not approved: resolved, so GitHub is not asked about its branch. */
+/** A local story a check has marked done and not approved: resolved, so GitHub is not asked about its branch (a hand mark counts for nothing on a local story: story-state.ts). */
 export function isResolved(local: InboxLocalStory): boolean {
-  return !local.approved_at && !!local.reviewed_at;
+  return !local.approved_at && isReviewedStory(local);
 }
 
 /**

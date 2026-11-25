@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
-import { REVIEW_FILE, isDecided, markOf, readReviewRecord } from '../src/review-record.ts';
-import { approvalOf } from '../src/approval.ts';
+import { REVIEW_FILE, readReviewRecord } from '../src/review-record.ts';
+import { approvalOf, isDecided, markOf } from '../src/story-state.ts';
 import { StoryStore } from '../src/store.ts';
 
 const WHEN = '2026-11-01T10:00:00.000Z';

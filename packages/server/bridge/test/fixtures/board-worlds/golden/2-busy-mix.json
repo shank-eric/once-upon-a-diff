@@ -5,6 +5,7 @@
     "kickLocal local-merged-branch,local-approved,local-nobranch,local-main,local-seen,local-y",
     "kickBranch acme/widgets@feat/mb <WORK>/checkout-07",
     "kickBranch acme/widgets@feat/appr <WORK>/checkout-07",
+    "kickBranch acme/widgets@feat/seen <WORK>/checkout-07",
     "kickBranch acme/widgets@feat/y <WORK>/checkout-06",
     "kickBranch acme/widgets@old/merged <WORK>/checkout-10",
     "kickBranch acme/widgets@old/merged <WORK>/checkout-10",
@@ -26,6 +27,7 @@
     "kickLocal local-merged-branch,local-approved,local-nobranch,local-main,local-seen,local-y",
     "kickBranch acme/widgets@feat/mb <WORK>/checkout-07",
     "kickBranch acme/widgets@feat/appr <WORK>/checkout-07",
+    "kickBranch acme/widgets@feat/seen <WORK>/checkout-07",
     "kickBranch acme/widgets@feat/y <WORK>/checkout-06",
     "kickBranch acme/widgets@old/merged <WORK>/checkout-10",
     "kickBranch acme/widgets@old/merged <WORK>/checkout-10",
@@ -45,6 +47,7 @@
     "kickLocal local-merged-branch,local-approved,local-nobranch,local-main,local-seen,local-y",
     "kickBranch acme/widgets@feat/mb <WORK>/checkout-07",
     "kickBranch acme/widgets@feat/appr <WORK>/checkout-07",
+    "kickBranch acme/widgets@feat/seen <WORK>/checkout-07",
     "kickBranch acme/widgets@feat/y <WORK>/checkout-06",
     "kickBranch acme/widgets@old/merged <WORK>/checkout-10",
     "kickBranch acme/widgets@old/merged <WORK>/checkout-10",
@@ -64,6 +67,7 @@
     "kickLocal local-merged-branch,local-approved,local-nobranch,local-main,local-seen,local-y",
     "kickBranch acme/widgets@feat/mb <WORK>/checkout-07",
     "kickBranch acme/widgets@feat/appr <WORK>/checkout-07",
+    "kickBranch acme/widgets@feat/seen <WORK>/checkout-07",
     "kickBranch acme/widgets@feat/y <WORK>/checkout-06",
     "kickBranch acme/widgets@old/merged <WORK>/checkout-10",
     "kickBranch acme/widgets@old/merged <WORK>/checkout-10",
@@ -1196,6 +1200,36 @@
               "url": null
             },
             "title": "Story of local-approved"
+          },
+          {
+            "agents": [],
+            "ahead": null,
+            "branch": "feat/seen",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ready",
+            "detail": null,
+            "focus_session": null,
+            "id": "branch:acme/widgets@feat/seen",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:10:00.000Z",
+            "story": {
+              "approved_at": null,
+              "id": "local-seen",
+              "kind": "local",
+              "reviewed": false,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "Story of local-seen"
           },
           {
             "agents": [

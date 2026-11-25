@@ -6,7 +6,7 @@ import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { dispatchRun, finishRun, startRun, roundNote } from '../src/features/runs/service.ts';
-import { roundBaseOf } from '../src/features/runs/round.ts';
+import { roundBaseOf } from '@once-upon-a-diff/state/queues/backlog/round';
 
 /*
  * Round 2 of a card: new commits on a branch that was already pushed (origin/<branch> is behind it, and the card's earlier work
@@ -74,7 +74,24 @@ test('roundBaseOf: round 2 is origin/<branch> when the earlier round was pushed 
   assert.equal(round?.sha, ctx.first);
   assert.equal(round?.branch, 'feat-x');
   assert.ok(round?.at instanceof Date);
+  assert.equal(round?.number, 2);
   assert.match(roundNote(round!), /round 2: .*origin\/feat-x = \w{7} \(.*\); .*\.\.HEAD only/);
+});
+
+test('roundBaseOf: round 3 is the same base when origin/<branch> is already in the default branch (a branch reused after its PR merged)', async () => {
+  const ctx = world();
+  await ctx.author();
+  ctx.push();
+  ctx.second();
+  git(ctx.fixture.main, 'update-ref', 'refs/remotes/origin/main', ctx.first);
+  const round = roundBaseOf({ branch: 'feat-x', pr: 7 }, ctx.runs(), ctx.fixture.main);
+  assert.equal(round?.number, 3);
+  assert.equal(
+    round?.sha,
+    ctx.first,
+    'the base is unchanged: merged commits are not reviewed again',
+  );
+  assert.match(roundNote(round!), /^round 3: /);
 });
 
 test('roundBaseOf: no origin ref, a branch at origin, or origin not behind the branch is no round', async () => {

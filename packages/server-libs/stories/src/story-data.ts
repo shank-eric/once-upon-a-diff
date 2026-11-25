@@ -3,7 +3,7 @@
  * files, and for a local story the diff and the
  * bridge's state (viewed files, notes).
  */
-import { approvalAtTip, readApproval } from './approval.ts';
+import { approvalAtTip, isLapsed, readApproval } from './story-state.ts';
 import path from 'node:path';
 import { pathSha } from './diff.ts';
 import { readPrefs, type Prefs } from '@once-upon-a-diff/foundation/settings';
@@ -158,7 +158,7 @@ function localData(
   };
   // why an approval lapsed, while the story has none that counts
   const lapsed = data.approved ? null : readApproval(store, id);
-  if (lapsed?.lapsed && lapsed.lapse) {
+  if (isLapsed(lapsed) && lapsed?.lapse) {
     data.lapse = lapsed.lapse;
   }
   return data;

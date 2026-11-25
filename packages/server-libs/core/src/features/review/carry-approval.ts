@@ -19,7 +19,8 @@
  *   rewords a commit carries nothing. A branch stacked on another unlanded branch has its own commits at the top of the
  *   tip, whatever lies under them: the approved count of commits below the tip counts as the new base too.
  * A fix carries only while the approval is unspent: once the approved commit is on origin (`origin/<branch>`, the push of
- * that round), a commit after it is round 2 of the card and is approved on its own, so nothing carries. A rebase still
+ * that round), a commit after it is a later round of the card (state/queues/backlog/round.ts) and is approved on its own, so
+ * nothing carries. The rules (what counts, lapsed, carried, pushed) are stories/src/story-state.ts; this file moves the approval. A rebase still
  * carries after a push: the approved commits are the same, on a new base.
  * An undone approval is gone, so there is nothing to carry. A story pinned to the commits it was told over
  * (`--head <branch>`) keeps its head, so `carried.from` is the first approved commit: `approvalOf` counts the approval
@@ -39,7 +40,14 @@ import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { movedNow, refreshLocal } from '@once-upon-a-diff/stories/local-diff';
-import { approvalFresh, readApproval } from '@once-upon-a-diff/stories/approval';
+import {
+  carriedApproval,
+  isApprovalPushed,
+  isCarriableByFixer,
+  isRebaseCarriable,
+  readApproval,
+  type Approval,
+} from '@once-upon-a-diff/stories/story-state';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
@@ -156,21 +164,11 @@ export function approvableTip(meta: LocalMeta): { tip: string; base: string } | 
   return base ? { tip, base } : 'stale';
 }
 
-type StoredApproval = NonNullable<ReturnType<typeof readApproval>>;
-
-/** Whether an approval is one a rebase could carry: it names the base it was given over, has not lapsed and is still fresh. */
-export function isRebaseCarriable(
-  approval: StoredApproval | null,
-  now: number,
-): approval is StoredApproval & { base_oid: string } {
-  return !!approval?.base_oid && !approval.lapsed && approvalFresh(approval, now);
-}
-
 /** Moves the story's approval to `tip` (`rebasedBase` is the tip's new base for a rebase), recording where it came from. */
 function moveApproval(
   stories: StoryStore,
   entry: LocalEntry,
-  approval: StoredApproval,
+  approval: Approval,
   tip: string,
   rebasedBase: string | null,
   run: string,
@@ -180,19 +178,14 @@ function moveApproval(
   const dir = stories.dirOf(id);
   // the story follows its checkout, so its head moves to the commit now rather than on the next page poll
   const meta = dir ? refreshLocal(dir, readMeta(dir) as LocalMeta) : null;
-  const { lapsed: _lapsed, lapse: _lapse, ...kept } = approval;
   updateReviewRecord(stories, id, (record) => {
-    record.approval = {
-      ...kept,
-      head_oid: tip,
-      base_oid: rebasedBase ?? meta?.base_oid ?? approval.base_oid,
-      carried: {
-        from: approval.carried?.from ?? approval.head_oid,
-        at: new Date(now).toISOString(),
-        run,
-        ...(rebasedBase && { via: 'rebase' as const }),
-      },
-    };
+    record.approval = carriedApproval(approval, {
+      tip,
+      base: rebasedBase ?? meta?.base_oid ?? approval.base_oid,
+      run,
+      now,
+      rebased: !!rebasedBase,
+    });
   });
 }
 
@@ -234,16 +227,6 @@ export function carryRebasedApproval(
   }
 }
 
-/**
- * Whether the approved commit is already on the branch's origin (the local `origin/<branch>` ref, shared by every worktree): the
- * approval was spent by the push, so a fixer's commit after it is a second round, reviewed and approved on its own. A missing
- * ref reads as not pushed. A ref left stale by a push from another clone misses the push, and the approval carries as before.
- */
-function isPushed(repo: string, branch: string, approvedHead: string): boolean {
-  const origin = commitOf(repo, `refs/remotes/origin/${branch}`);
-  return !!origin && isAncestor(repo, approvedHead, origin);
-}
-
 /** Carries the approval of the finished fixer run's story to its commit; returns where from and to, and `via: 'rebase'` for a rebase, or null when nothing carried. */
 export function carryApproval(
   home: string,
@@ -268,7 +251,7 @@ export function carryApproval(
       (one) => one.story.branch === item.branch && sameRepo(one.story.repo, item.repo),
     ) ?? (item.story ? entries.find((one) => one.story.id === item.story) : undefined);
   const approval = entry && readApproval(stories, entry.story.id);
-  if (!entry?.repo_path || !entry.head_ref || !approval || !approvalFresh(approval, now)) {
+  if (!entry?.repo_path || !entry.head_ref || !isCarriableByFixer(approval, now)) {
     return null;
   }
   const tip = commitOf(entry.repo_path, entry.head_ref);
@@ -279,7 +262,7 @@ export function carryApproval(
   const since = Math.floor((run.started?.getTime() ?? Infinity) / 1000) * 1000;
   let rebasedBase: string | null = null;
   if (isAncestor(entry.repo_path, approval.head_oid, tip)) {
-    if (isPushed(entry.repo_path, item.branch, approval.head_oid)) {
+    if (isApprovalPushed(entry.repo_path, item.branch, approval.head_oid)) {
       return null;
     }
     const made = commitLog(entry.repo_path, [`${approval.head_oid}..${tip}`]);

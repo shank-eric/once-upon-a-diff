@@ -8,7 +8,7 @@ import { commitLog, mergeBase } from '@once-upon-a-diff/adapters/git';
 import type { LocalCommit, LocalLapse, LocalLapseChange } from '@once-upon-a-diff/contracts/types';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
-import type { Approval } from '@once-upon-a-diff/stories/approval';
+import type { Approval } from '@once-upon-a-diff/stories/story-state';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
 import { baseRefs, patchIdOr } from './carry-approval.ts';
 import type { LocalEntry } from './story-lists.ts';

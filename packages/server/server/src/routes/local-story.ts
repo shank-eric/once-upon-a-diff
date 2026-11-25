@@ -9,7 +9,7 @@ import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { HttpError } from '../request.ts';
 import { parseBody } from '../validate.ts';
 import { unwrittenCount } from '@once-upon-a-diff/stories/skeleton';
-import { approvalAtTip } from '@once-upon-a-diff/stories/approval';
+import { approvalAtTip } from '@once-upon-a-diff/stories/story-state';
 import { approveStory, clearApproval } from '@once-upon-a-diff/core/features/review/approve';
 import { approvableTip } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { finishStoryRuns } from '@once-upon-a-diff/core/features/review/approve-runs';

@@ -31,7 +31,7 @@ import {
 } from '@once-upon-a-diff/terms/ids';
 import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
 import { runGitAsync } from '@once-upon-a-diff/adapters/git';
-import { readApproval } from '@once-upon-a-diff/stories/approval';
+import { readApproval, stillAt } from '@once-upon-a-diff/stories/story-state';
 import type { MarkBy } from '@once-upon-a-diff/stories/review-record';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
@@ -682,7 +682,7 @@ export class AutoReview {
       .then(({ code, stdout }) => {
         const tip = stdout.trim();
         const current = readApproval(this.stories, entry.story.id);
-        const stillApproved = !current?.lapsed && current?.head_oid === approval.head_oid;
+        const stillApproved = stillAt(current, approval);
         if (code === 0 && tip && stillApproved && tip !== approval.head_oid) {
           // a moved tip is looked at again on the next poll until it is carried or lapsed
           this.delivered.delete(key);

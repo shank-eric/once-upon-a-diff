@@ -2,8 +2,8 @@
 import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { branchKey, canonicalRepo } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
-import { isAutoDone } from '@once-upon-a-diff/core/features/review/story-lists';
 import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
+import { handMarkedAt, isAutoDone, isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import { requestFor } from '@once-upon-a-diff/state/queues/requests/progress';
 import { columnOf } from '../columns.ts';
 import type {
@@ -219,7 +219,7 @@ function localToReview(
     return false;
   }
   return (
-    !story.reviewed_at ||
+    !isReviewedStory(story) ||
     unreadOf(story) ||
     !!(story as InboxLocalStory).approved_at ||
     !!facts.unreadById.get(story.id)
@@ -239,7 +239,7 @@ function storyView(
     kind: 'number' in story ? ('pr' as const) : ('local' as const),
     url: 'number' in story ? story.url : null,
     // a local story has no hand mark: only a check's (its PR, or its head already in the default branch) counts
-    reviewed: 'number' in story ? !!story.reviewed_at : isAutoDone(story),
+    reviewed: isReviewedStory(story),
     // built after you last opened or reviewed it (never opened: it is ready for review, not back to you)
     unread: unreadOf(story),
     unread_answers: facts.unreadById.get(story.id) ?? 0,
@@ -381,8 +381,7 @@ function columnInputOf(
   launched: Launched | undefined,
 ): Parameters<typeof columnOf>[0] {
   // an auto-mark carries the time the bridge noticed, so only a mark by hand counts as your activity
-  const manual =
-    built?.reviewed_at && built.reviewed_by === 'manual' ? Date.parse(built.reviewed_at) : null;
+  const manual = handMarkedAt(built, card.story?.kind === 'local');
   return {
     sessions: card.sessions,
     agents: card.agents,

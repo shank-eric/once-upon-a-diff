@@ -5,11 +5,17 @@
  * `AutoReview.kickLocal` on disk), and for APPROVED_DAYS at most.
  *
  * An approval that counts also shows the story as reviewed (by `approved`, derived from it: stories/src/review-record.ts
- * `markOf`), so it leaves Ready for your review, and clearing the approval takes that away and the story returns to Ready.
+ * `markOf` in story-state.ts), so it leaves Ready for your review, and clearing the approval takes that away and the story returns to Ready.
  * The story's own mark, hand made or a check's, is a separate part of the record: approving and clearing never touch it.
  */
 import { updateReviewRecord } from './review-record.ts';
-import { readApproval } from '@once-upon-a-diff/stories/approval';
+import {
+  carriedNote,
+  isLapsed,
+  lapsedApproval,
+  namesHead,
+  readApproval,
+} from '@once-upon-a-diff/stories/story-state';
 import type { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import type { StoryRef } from '@once-upon-a-diff/stories/types';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -34,9 +40,9 @@ export interface ApproveInput {
 export function approveStory(stories: StoryStore, inbox: Inbox, input: ApproveInput): boolean {
   const prior = readApproval(stories, input.id);
   // a lapsed approval is no approval: this one starts fresh, without its `lapsed` or `carried`
-  const before = prior?.lapsed ? null : prior;
+  const before = isLapsed(prior) ? null : prior;
   // (a carried approval is also the approval of the story as told at the commit it was first given for)
-  if (before && (before.head_oid === input.headOid || before.carried?.from === input.headOid)) {
+  if (before && namesHead(before, input.headOid)) {
     return false;
   }
   // the line is checked before anything is saved: a refusal is then an approval that never happened
@@ -55,14 +61,7 @@ export function approveStory(stories: StoryStore, inbox: Inbox, input: ApproveIn
       at: new Date().toISOString(),
       head_oid: input.headOid,
       base_oid: input.baseOid,
-      ...(input.rebasedFrom && {
-        carried: {
-          from: input.rebasedFrom,
-          at: new Date().toISOString(),
-          run: '',
-          via: 'rebase' as const,
-        },
-      }),
+      ...(input.rebasedFrom && { carried: carriedNote(input.rebasedFrom, '', Date.now(), true) }),
     };
   });
   inbox.append(entry);
@@ -85,7 +84,7 @@ export function clearApproval(
       return false;
     }
     if (lapsed) {
-      record.approval = { ...record.approval, lapsed: true, ...(lapse && { lapse }) };
+      record.approval = lapsedApproval(record.approval, lapse);
     } else {
       delete record.approval;
     }

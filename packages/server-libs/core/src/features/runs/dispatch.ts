@@ -15,7 +15,7 @@ import { remoteUrl } from '@once-upon-a-diff/adapters/git';
 import path from 'node:path';
 import { LAUNCH, agentCall, renderBrief, type Shape } from './briefs.ts';
 import { defaultBranch, flat, mainCheckout, workPaths } from './checkout.ts';
-import { roundBaseOf, type RoundBase } from './round.ts';
+import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
 import { startRun, type RunIo } from './start-run.ts';
 import { isDropped, isLanded, isOnHold } from '@once-upon-a-diff/state/queues/backlog/card-state';
 

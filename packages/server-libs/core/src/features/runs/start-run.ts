@@ -41,7 +41,7 @@ import { SELF_PREFIX, isSelfName } from '@once-upon-a-diff/terms/ids';
 import { runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { mainCheckout } from './checkout.ts';
-import { roundBaseOf, type RoundBase } from './round.ts';
+import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
 import { trustedLiveSids } from './live-sids.ts';
 import { liveWrites } from './live-writes.ts';
 import { roleKind, selfProblem } from './roles.ts';

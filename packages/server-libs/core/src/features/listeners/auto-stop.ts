@@ -23,7 +23,7 @@ import { readJson, writeFileAtomic } from '@once-upon-a-diff/adapters/stores/fs/
 import { plural } from '@once-upon-a-diff/terms/text';
 import path from 'node:path';
 import { SEEN_WRITE_MS } from '@once-upon-a-diff/terms/timing';
-import { approvalOf } from '@once-upon-a-diff/stories/approval';
+import { approvalOf } from '@once-upon-a-diff/stories/story-state';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';

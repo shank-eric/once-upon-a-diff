@@ -4,7 +4,7 @@ import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
-import { approvalAtTip, forgetTips } from '../src/approval.ts';
+import { approvalAtTip, forgetTips } from '../src/story-state.ts';
 import { StoryStore } from '../src/store.ts';
 
 /** An approval at the repo's HEAD, and the story meta that names it. */
