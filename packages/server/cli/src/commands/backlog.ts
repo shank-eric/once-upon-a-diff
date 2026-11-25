@@ -479,7 +479,11 @@ function drop(call: Call) {
   const registry = new AgentRegistry(call.home);
   const agents = registry.agents();
   const fresh = implicit().find((one) => one.id === words[0]);
-  const item = fresh ?? found();
+  // a card the keeper stored for a story is only its work, like an implicit one: it drops without being adopted
+  const storyCard = store
+    .items()
+    .find((one) => one.id === words[0] && one.source === 'story' && !isListed(one));
+  const item = fresh ?? storyCard ?? found();
   const into = text(opts.into);
   if (!into) {
     const problem = dropRunsProblem(item, agents);

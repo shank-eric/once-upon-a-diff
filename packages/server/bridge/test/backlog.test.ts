@@ -1538,3 +1538,19 @@ test('a started card merged with no merged_at is Done on the first build and off
   assert.deepEqual(columnsAt(first + 0.5 * hour), ['done']);
   assert.deepEqual(columnsAt(first + 2 * hour), [], 'past board_done_hours since first noticed');
 });
+
+test('backlog drop acts on a card the keeper stored for a story', async () => {
+  const home = tmp('backlog-drop-story');
+  const store = new BacklogStore(home);
+  const card = store.add({
+    title: 'a story',
+    source: 'story',
+    repo: 'acme/widgets',
+    branch: 'feat/x',
+    story: 'story-x',
+  });
+  const dropped = await runCli(home, ['backlog', 'drop', card.id]);
+  assert.equal(dropped.code, 0, dropped.stderr);
+  assert.match(dropped.stdout, /dropped/);
+  assert.equal(store.items().find((one) => one.id === card.id)?.state, 'dropped');
+});

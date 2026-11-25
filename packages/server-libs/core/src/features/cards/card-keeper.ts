@@ -17,7 +17,7 @@
 import path from 'node:path';
 import { CARD_BRANCH_RE, SESSION_RE, STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 import { prKey } from '@once-upon-a-diff/terms/ids';
-import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
+import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { newId } from '@once-upon-a-diff/foundation/ids';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { ensureCard, findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
@@ -55,6 +55,17 @@ function checked(card: LearnedCard): LearnedCard | null {
     story: card.story && STORY_ID_RE.test(card.story) ? card.story : null,
     session: card.session && SESSION_RE.test(card.session) ? card.session : null,
   };
+}
+
+/** Whether a card in any state (landed or dropped included; the caller leaves out cards passed over) already names this story on this repo: the story has its card, so it is not given a second. */
+function hasCardFor(items: BacklogItem[], card: LearnedCard): boolean {
+  return (
+    !!card.story &&
+    items.some(
+      (item) =>
+        item.story === card.story && (card.repo ? sameRepo(item.repo, card.repo) : !item.repo),
+    )
+  );
 }
 
 export class CardKeeper {
@@ -208,6 +219,10 @@ export class CardKeeper {
           facts,
         );
         if (found && this.holds(found, card)) {
+          continue;
+        }
+        const live = items.filter((item) => !this.passedOver(item, card));
+        if (!found && hasCardFor(live, card)) {
           continue;
         }
         writes++;

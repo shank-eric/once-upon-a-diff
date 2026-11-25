@@ -803,3 +803,18 @@ test('the keeper stamps the time a merge with no merged_at was first noticed, on
   keeper.apply(learned, NOW.getTime() + 5 * HOUR);
   assert.equal(new BacklogStore(home).items()[0].merge_noticed_at, NOW.toISOString());
 });
+
+test('a story whose card is done or dropped gets no second card', () => {
+  const home = tmp('keeper-done-story');
+  const keeper = new CardKeeper(home, () => undefined);
+  const store = new BacklogStore(home);
+  const done = store.add({ title: 'told', repo: REPO, branch: 'feat/n-1', story: 'story-1' });
+  store.start(done.id, { branch: 'feat/n-1', repo: REPO });
+  store.done(done.id, { sha: 'abc1234' });
+  const gone = store.add({ title: 'dropped', repo: REPO, branch: 'feat/n-2', story: 'story-2' });
+  store.drop(gone.id);
+  keeper.apply(handed([learned(1), learned(2)]));
+  assert.deepEqual(ids(store.items()), [done.id, gone.id], 'no card was made for either story');
+  keeper.apply(handed([learned(3)]));
+  assert.equal(store.items().length, 3, 'a story with no card still gets one');
+});
