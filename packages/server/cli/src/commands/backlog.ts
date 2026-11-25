@@ -1,5 +1,5 @@
 /*
- * The backlog from the terminal: `once-upon backlog add|list|show|edit|start|done|land|hold|unhold|skip-critic|someday|drop|reopen`. It reads and writes the backlog file
+ * The backlog from the terminal: `once-upon backlog add|list|show|dump|edit|start|done|land|hold|unhold|skip-critic|someday|drop|reopen`. It reads and writes the backlog file
  * (state/src/queues/backlog/backlog.ts) in-process, so nothing goes over HTTP; the board shows the items as its Backlog column.
  */
 import { formatTime, isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
@@ -21,12 +21,16 @@ import {
   isDropped,
   isListed,
   isOnHold,
+  isClosed,
   isSomeday,
+  shippedAt,
+  standingOf,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const USAGE =
   'usage: once-upon backlog add ("TITLE" | --title TEXT | --title-file PATH | --title -) [--note TEXT | --note-file PATH | --note -] [--repo owner/name] [--branch NAME] [--by NAME]\n' +
   '       once-upon backlog list [--all] [--json] [--someday] [--implicit]\n' +
+  '       once-upon backlog dump [--json] [ID...]\n' +
   '       once-upon backlog adopt ID [--title TEXT] [--by NAME]\n' +
   '       once-upon backlog show ID\n' +
   '       once-upon backlog edit ID [--title TEXT] [--note TEXT | --note-file PATH | --note -] [--repo owner/name] [--story ID]\n' +
@@ -240,6 +244,47 @@ function list(call: Call) {
     lines.push(`Someday (${later.length})`);
   }
   return out(items.length || later.length ? lines.join('\n') : 'No backlog items.');
+}
+
+/** A card as `dump` prints it: every stored field, then what card-state derives from them (the fold's answers, not the log's). */
+function folded(item: BacklogItem) {
+  const shipped = shippedAt(item, undefined, NaN);
+  return {
+    ...item,
+    standing: standingOf(item),
+    display_state: displayStateOf(item),
+    listed: isListed(item),
+    closed: isClosed(item),
+    shipped_at: shipped === null ? null : new Date(shipped).toISOString(),
+  };
+}
+
+/** `dump [--json] [ID...]`: every card the log folds to (the ones agents made too), or only those named. */
+function dump({ opts, words, store }: Call) {
+  const all = store.items();
+  const cards = words.length ? words.map((id) => all.find((one) => one.id === id)) : all;
+  const missing = words.filter((_, index) => !cards[index]);
+  if (missing.length) {
+    throw new Error(`no card ${missing.join(', ')}`);
+  }
+  const rows = cards.filter((one): one is BacklogItem => !!one).map(folded);
+  if (opts.json) {
+    return out(JSON.stringify(rows, null, 2));
+  }
+  return out(
+    rows
+      .map((row) =>
+        [
+          row.id,
+          row.standing,
+          row.display_state,
+          row.listed ? 'listed' : 'unlisted',
+          row.shipped_at ?? '-',
+          row.title,
+        ].join('\t'),
+      )
+      .join('\n') || 'No cards.',
+  );
 }
 
 function show({ words, implicit, found }: Call) {
@@ -530,6 +575,7 @@ const VERBS: Record<string, Verb> = {
   add,
   list,
   show,
+  dump,
   edit,
   start,
   branch,
@@ -561,6 +607,7 @@ export const backlogCommands: Command[] = [
       'add',
       'list',
       'show',
+      'dump',
       'edit',
       'start',
       'claim',
@@ -581,6 +628,7 @@ export const backlogCommands: Command[] = [
       '  once-upon backlog add "TITLE" [--note TEXT] [--repo owner/name] [--branch NAME]  keep something for later: a card in the board\'s Backlog column',
       '  once-upon backlog edit ID [--title TEXT] [--note TEXT] [--repo owner/name] [--story ID]  change an open card in place (an empty --note, --repo or --story clears it; a long note: --note-file PATH or --note -; --story links its story, for a repair)',
       '  once-upon backlog list [--all] [--json] [--someday] | show ID | drop ID [--into CARD] | reopen ID  the items in board order (open ones, or all), one item, drop one (an implicit card too; a card with an open run needs --into CARD, which moves it first), or bring a dropped one back',
+      '  once-upon backlog dump [--json] [ID...]                                          every card as the fold computes it (standing, listed, closed, shipped time), those of agents too; or just those named',
       '  once-upon backlog done ID [--sha SHA]                                            the work landed: the card goes to Done for an hour',
       '  once-upon backlog land [PICKED_SHA...] --from REF --to REF [--dry-run]           a deploy: mark done the cards whose recorded commit (agent finish --commit) is in the range (a repo with no deploy lands by merged PR: the bridge does it)',
       '  once-upon backlog adopt ID [--title TEXT]                                        an implicit card (a run that did not start in the backlog; list --implicit shows them) becomes a backlog card with the same id',

@@ -18,7 +18,7 @@ import { readyColumn, readyFactsOf } from '@once-upon-a-diff/state/queues/backlo
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { shortSha, plural } from '@once-upon-a-diff/terms/text';
 import { treeShipState } from '@once-upon-a-diff/terms/shipped';
-import { isDropped, isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped, isLanded, shippedAt } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /**
  * A finished author's commit that waits on you: whether its branch is on origin yet and whether it has a PR (the `why` says
@@ -196,7 +196,7 @@ export function landedFor(
   if (!item || !isLanded(item) || isDropped(item) || !agent.started) {
     return false;
   }
-  return Date.parse(item.landed_at ?? '') >= agent.started.getTime();
+  return (shippedAt(item, undefined, NaN) ?? NaN) >= agent.started.getTime();
 }
 
 /**

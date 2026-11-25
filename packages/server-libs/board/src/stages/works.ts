@@ -26,6 +26,7 @@ import {
   isListed,
   isShippedPast,
   isShippedWithin,
+  shippedAt,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { shippedAtMs } from '@once-upon-a-diff/terms/shipped';
 
@@ -295,7 +296,7 @@ function startLandedCardWork(
   start: Start,
   card: BacklogItem & { repo: string; pr: number },
 ): void {
-  const landedMs = shippedAtMs(card.landed_at);
+  const landedMs = shippedAt(card, undefined, NaN) ?? NaN;
   const found = workOfCard(ctx.review, works, card);
   if (found?.mergedAt) {
     // the earlier of the two times wins, as the fold does: a landing written later than the merge does not move it

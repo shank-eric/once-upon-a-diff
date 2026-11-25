@@ -43,6 +43,7 @@ import {
   isShippedWithin,
   isStarted,
   ridesOnWork,
+  shippedAt,
   shippedHours,
   waitsOn,
   resetAtMs,
@@ -137,7 +138,7 @@ export function markLandedWorks(
     // the card as it is, not as narrowed: a long-landed one loses its story below
     const card: BoardCard = found;
     const { story } = found;
-    const landedMs = shippedAtMs(item.landed_at);
+    const landedMs = shippedAt(item, undefined, NaN) ?? NaN;
     const builtMs = Date.parse(stories.get(story.id)?.built_at ?? '');
     const approvedMs = Date.parse(story.approved_at ?? '');
     // when the card's work began: its start, or its first run when that was earlier (an adopted card is started late)

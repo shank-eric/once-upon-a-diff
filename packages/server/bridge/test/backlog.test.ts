@@ -1554,3 +1554,28 @@ test('backlog drop acts on a card the keeper stored for a story', async () => {
   assert.match(dropped.stdout, /dropped/);
   assert.equal(store.items().find((one) => one.id === card.id)?.state, 'dropped');
 });
+
+test('backlog dump prints the folded cards with their derived fields, or only the ones named', async () => {
+  const home = tmp('backlog-dump');
+  const store = new BacklogStore(home);
+  const plain = store.add({ title: 'Plain card', by: 'dump-test' });
+  const aside = store.add({ title: 'Set aside', by: 'dump-test' });
+  store.someday(aside.id, true, 'dump-test');
+
+  const all = JSON.parse((await runCli(home, ['backlog', 'dump', '--json'])).stdout);
+  assert.deepEqual(all.map((one: { id: string }) => one.id).sort(), [plain.id, aside.id].sort());
+  const row = all.find((one: { id: string }) => one.id === plain.id);
+  assert.equal(row.standing, 'open');
+  assert.equal(row.listed, true);
+  assert.equal(row.closed, false);
+  assert.equal(row.shipped_at, null);
+  assert.equal(all.find((one: { id: string }) => one.id === aside.id).standing, 'someday');
+
+  const one = JSON.parse((await runCli(home, ['backlog', 'dump', '--json', aside.id])).stdout);
+  assert.equal(one.length, 1);
+  assert.equal(one[0].id, aside.id);
+  const text = (await runCli(home, ['backlog', 'dump', plain.id])).stdout;
+  assert.match(text, /Plain card/);
+  assert.doesNotMatch(text, /Set aside/);
+  assert.notEqual((await runCli(home, ['backlog', 'dump', 'bl_nope'])).code, 0);
+});
