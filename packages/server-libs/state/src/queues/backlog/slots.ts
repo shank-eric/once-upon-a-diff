@@ -6,15 +6,11 @@
  * or helper never held one, and an author silent for STALE_MS is dead. Per editor: two editors on one repo have a pool each.
  * Pure: the caller gathers the agents.
  */
-import { STALE_MS } from '../../records/agents/events.ts';
+import { STALE_MS, runIsOpen, runIsWorking } from '../../records/agents/events.ts';
 import { lastActivity, type LedgerAgent } from '../../records/agents/ledger.ts';
 import { DEFAULT_SLOTS } from '../../records/agents/registry.ts';
-import { OPEN } from './claims.ts';
 
 export { DEFAULT_SLOTS };
-
-/** The states in which an author holds a slot. */
-const SLOT_STATES: LedgerAgent['state'][] = ['running', 'plan', 'fixing'];
 
 /**
  * The editor that controls an author, or null: the open editor whose full session is the one the author's run was launched
@@ -47,7 +43,7 @@ function editorAuthors(
     ...agents.filter(
       (one) =>
         one.kind === 'editor' &&
-        OPEN.includes(one.state) &&
+        runIsOpen(one) &&
         !(one.sid === editor.sid && one.session === editor.session),
     ),
   ];
@@ -55,7 +51,7 @@ function editorAuthors(
     .filter((agent) => {
       if (
         agent.kind !== 'author' ||
-        !OPEN.includes(agent.state) ||
+        !runIsOpen(agent) ||
         nowMs - (lastActivity(agent) ?? agent.started ?? new Date(nowMs)).getTime() > STALE_MS
       ) {
         return false;
@@ -82,6 +78,6 @@ export function slotsInUse(
 ): Slots {
   const authors = editorAuthors(editor, agents, nowMs);
   const slots = editor.slots ?? DEFAULT_SLOTS;
-  const inUse = authors.filter((agent) => SLOT_STATES.includes(agent.state)).length;
+  const inUse = authors.filter((agent) => runIsWorking(agent)).length;
   return { slots, in_use: inUse, free: Math.max(0, slots - inUse), authors };
 }

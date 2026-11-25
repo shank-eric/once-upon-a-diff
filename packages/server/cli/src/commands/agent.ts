@@ -11,6 +11,7 @@ import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { sweepStatusLines } from '@once-upon-a-diff/core/features/sessions/status-lines';
 import { lastActivity, stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
+import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import {
   runRegistry,
   startRun,
@@ -106,9 +107,7 @@ function listLine(one: ReturnType<ReturnType<typeof runRegistry>['agents']>[numb
 }
 
 function list({ opts, registry }: Call) {
-  const agents = registry
-    .agents()
-    .filter((one) => opts.all || ['running', 'waiting', 'plan', 'fixing'].includes(one.state));
+  const agents = registry.agents().filter((one) => opts.all || runIsOpen(one));
   if (opts.json) {
     return out(JSON.stringify(agents, null, 2));
   }

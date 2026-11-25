@@ -10,7 +10,7 @@
  */
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
 import { sameRepo } from '@once-upon-a-diff/terms/ids';
-import { STALE_MS, runIsOpen, staleAfterMs } from '../../records/agents/events.ts';
+import { STALE_MS, runIsOpen, runIsWorking, staleAfterMs } from '../../records/agents/events.ts';
 import {
   isAcked,
   isCritic,
@@ -18,7 +18,7 @@ import {
   lastActivity,
   type LedgerAgent,
 } from '../../records/agents/ledger.ts';
-import { OPEN, agentKey } from './claims.ts';
+import { agentKey } from './claims.ts';
 import { UNKNOWN_READY, readyColumn, type ReadyFacts } from './ready.ts';
 import type { BacklogItem } from './types.ts';
 import { isClosed, isDropped, isListed } from './card-state.ts';
@@ -87,7 +87,7 @@ export function runsOnBranch(agents: LedgerAgent[], repo: string, branch: string
 export function coveringRun(runs: LedgerAgent[], tip: string, nowMs: number): LedgerAgent | null {
   const head = tip.toLowerCase();
   const covers = (run: LedgerAgent): boolean => {
-    if (run.state === 'running' || run.state === 'plan' || run.state === 'fixing') {
+    if (runIsWorking(run)) {
       return nowMs - (lastActivity(run)?.getTime() ?? nowMs) <= staleAfterMs(run);
     }
     const commit = run.result?.commit?.toLowerCase() ?? '';
@@ -253,7 +253,8 @@ interface PhaseFacts {
 const NEXT_ROW = Symbol('next row');
 type PhaseVerdict = CardPhase | null | undefined | typeof NEXT_ROW;
 
-const isOpenRun = (run: LedgerAgent) => OPEN.includes(run.state);
+/** The open-run rule under the name the rows read as prose. */
+const isOpenRun = runIsOpen;
 
 /**
  * Whether the card is built: started on a branch, or an agent-made card (`source: agent`, never adopted or started) on a
@@ -480,7 +481,7 @@ function runJoinProblems(
     problems.push(`${label} typed repo ${run.repo}, its card ${item.id} is on ${item.repo}`);
   }
   // only an open run follows a rename (`backlog branch` moves those): a finished run's branch is the one it worked on
-  if (OPEN.includes(run.state) && run.branch && item.branch && run.branch !== item.branch) {
+  if (runIsOpen(run) && run.branch && item.branch && run.branch !== item.branch) {
     problems.push(`${label} typed branch ${run.branch}, its card ${item.id} is on ${item.branch}`);
   }
   if (run.result?.card && run.result.card !== run.card) {
@@ -498,7 +499,7 @@ const isWorked = (item: BacklogItem, agents: LedgerAgent[]): boolean => {
 /** A run still open with no sign of life for STALE_MS. */
 function silentProblems(agent: LedgerAgent, nowMs: number): string[] {
   const sign = (agent.lastEvent ?? agent.started)?.getTime() ?? nowMs;
-  return OPEN.includes(agent.state) && nowMs - sign > STALE_MS
+  return runIsOpen(agent) && nowMs - sign > STALE_MS
     ? [`${agentKey(agent)} is open and silent for over 24 hours`]
     : [];
 }
@@ -506,7 +507,7 @@ function silentProblems(agent: LedgerAgent, nowMs: number): string[] {
 /** A card with two open author runs at once. */
 function twoAuthorProblems(item: BacklogItem, agents: LedgerAgent[]): string[] {
   const open = agents.filter(
-    (agent) => agent.card === item.id && agent.kind === 'author' && OPEN.includes(agent.state),
+    (agent) => agent.card === item.id && agent.kind === 'author' && runIsOpen(agent),
   );
   return open.length > 1
     ? [`${item.id} has ${open.length} open author runs (${open.map(agentKey).join(', ')})`]

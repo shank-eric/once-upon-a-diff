@@ -1,8 +1,6 @@
-/** What names an agent on the board, and which runs are open: the card's runs say who works it (phase.ts), not a claim. */
+/** What names an agent on the board: the card's runs say who works it (phase.ts), not a claim. */
 import { agentId } from '@once-upon-a-diff/terms/ids';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
-
-export const OPEN: LedgerAgent['state'][] = ['running', 'waiting', 'plan', 'fixing'];
 
 /** The key an agent goes by on the board: its launching session and its name (the registry's key). */
 export const agentKey = (agent: Pick<LedgerAgent, 'sid' | 'name'>): string =>

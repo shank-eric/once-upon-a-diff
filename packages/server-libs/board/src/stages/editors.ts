@@ -6,6 +6,7 @@
  * `slotsInUse`'s (state/src/queues/backlog/slots.ts), which `once-upon editor slots` answers with too.
  */
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
+import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { slotsInUse } from '@once-upon-a-diff/state/queues/backlog/slots';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
@@ -13,13 +14,11 @@ import type { BoardAgentEditor, BoardEditor } from '@once-upon-a-diff/contracts/
 import { laneOf } from './lanes.ts';
 import { sameLaneKey, shortLane } from '@once-upon-a-diff/terms/lane-key';
 
-const OPEN = ['running', 'waiting', 'plan', 'fixing'];
-
 /** The editors that are shown, newest registration first: an open run whose full session id is a live session. One per session. */
 export function liveEditors(editors: LedgerAgent[], live: LiveSession[]): LedgerAgent[] {
   const bySession = new Map<string, LedgerAgent>();
   for (const editor of editors) {
-    const open = OPEN.includes(editor.state);
+    const open = runIsOpen(editor);
     // the session it registered from, in full (the sid8 would match another session's prefix)
     if (!open || !editor.session || !live.some((one) => one.session === editor.session)) {
       continue;

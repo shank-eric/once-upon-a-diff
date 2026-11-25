@@ -14,6 +14,7 @@
  * with no timer instead: see pendingColumn). The board's Finish on that card finishes a still-waiting agent through the registry, and otherwise just
  * records the click (adapters/stores/finished-agents.ts).
  */
+import type { RunState } from '@once-upon-a-diff/terms/run-states';
 import type { BoardBeat, BoardGate } from '@once-upon-a-diff/contracts/types';
 import type { AgentKind, AgentResult, AgentRole } from './agent-types.ts';
 
@@ -21,7 +22,7 @@ import type { AgentKind, AgentResult, AgentRole } from './agent-types.ts';
 export interface LedgerAgent {
   sid: string;
   name: string;
-  state: 'running' | 'waiting' | 'plan' | 'fixing' | 'done' | 'failed' | 'stopped';
+  state: RunState;
   /** waiting on your story review (state `review`), not on a question */
   review?: boolean;
   /** the model and effort the run started with, joined ("sonnet, high"): what its `[running]` line shows */

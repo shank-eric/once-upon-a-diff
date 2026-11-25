@@ -5,7 +5,7 @@
  */
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
-import { SWEPT_STATES } from '@once-upon-a-diff/state/records/agents/auto-end';
+import { isSweptRunState } from '@once-upon-a-diff/terms/run-states';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 
 const SWEPT_KINDS = ['author', 'critic'];
@@ -19,7 +19,7 @@ export async function liveWrites(
     const runs = agents
       .filter(
         (agent) =>
-          SWEPT_STATES.includes(agent.state) &&
+          isSweptRunState(agent.state) &&
           SWEPT_KINDS.includes(agent.kind as string) &&
           !agent.standing &&
           agent.started,

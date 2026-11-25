@@ -4,10 +4,8 @@
  * which only shows it). Pure.
  */
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
+import { isSweptRunState } from '@once-upon-a-diff/terms/run-states';
 import { isCritic, lastActivity, type LedgerAgent } from './ledger.ts';
-
-/** The states a sweep or an auto-end closes: a run that owes beats. One parked on a person (waiting, review, plan) is never closed. */
-export const SWEPT_STATES: LedgerAgent['state'][] = ['running', 'fixing'];
 
 /**
  * Whether a run that stopped is ended for it: only a run still `running` or `fixing`, never a standing helper, an editor or a
@@ -16,7 +14,7 @@ export const SWEPT_STATES: LedgerAgent['state'][] = ['running', 'fixing'];
 export const canAutoEnd = (
   agent: Pick<LedgerAgent, 'state' | 'name'> & Partial<Pick<LedgerAgent, 'standing' | 'kind'>>,
 ): boolean =>
-  SWEPT_STATES.includes(agent.state) &&
+  isSweptRunState(agent.state) &&
   !agent.standing &&
   agent.kind !== 'editor' &&
   !isSelfName(agent.name);

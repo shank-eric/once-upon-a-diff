@@ -14,6 +14,7 @@
  *
  * Pure: the caller reads the cards and the clock, and writes (adapters' `replaceLog`).
  */
+import { OPEN_STATES } from '@once-upon-a-diff/contracts/files/agent-states';
 import { readAgentEvent, type AgentEvent } from '@once-upon-a-diff/contracts/files/schemas';
 
 export type CardState = 'open' | 'closed';
@@ -39,11 +40,7 @@ interface Run {
 }
 
 const isOpenState = (state: string | undefined) =>
-  state === 'running' ||
-  state === 'waiting' ||
-  state === 'plan' ||
-  state === 'fixing' ||
-  state === 'review';
+  (OPEN_STATES as readonly (string | undefined)[]).includes(state);
 
 /** The runs the events tell: all of them, an id's latest, `id/run` to the run it names, and a line to its run. */
 interface Runs {

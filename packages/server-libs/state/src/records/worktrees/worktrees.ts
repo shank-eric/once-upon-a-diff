@@ -31,6 +31,7 @@ import { type RunResult, type Runner, runCommand } from '@once-upon-a-diff/adapt
 import { gitVia } from '@once-upon-a-diff/adapters/git';
 import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { repoName } from '@once-upon-a-diff/terms/text';
+import { isOpenRunState, type RunState } from '@once-upon-a-diff/terms/run-states';
 
 /** One linked or main worktree as `git worktree list --porcelain` gives it. */
 export interface WorktreeEntry {
@@ -869,16 +870,14 @@ export interface JudgeContext {
 }
 
 /** The agent states that count as open: an agent is registered in the agent registry, which this folder doesn't import, so it names the few fields it reads. */
-type AgentRunState = 'running' | 'waiting' | 'plan' | 'fixing' | 'done' | 'failed' | 'stopped';
 interface RegisteredAgent {
   sid: string;
   name: string;
-  state: AgentRunState;
+  state: RunState;
   cwd?: string | null;
   repo?: string | null;
   branch?: string | null;
 }
-const OPEN_AGENT: AgentRunState[] = ['running', 'waiting', 'plan', 'fixing'];
 const inside = (dir: string, parent: string): boolean =>
   dir === parent || dir.startsWith(parent + path.sep);
 
@@ -909,7 +908,7 @@ export function workingIn(
     .filter((session) => within(session.cwd))
     .map((session) => ({ kind: 'session', id: session.id, label: session.title }));
   for (const agent of agents) {
-    if (!OPEN_AGENT.includes(agent.state)) {
+    if (!isOpenRunState(agent.state)) {
       continue;
     }
     const onBranch =

@@ -14,6 +14,7 @@ import {
 import { SHA_RE } from '@once-upon-a-diff/terms/text';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
 import { agentId, isImplicitCard, isSelfName } from '@once-upon-a-diff/terms/ids';
+import { isSweptRunState } from '@once-upon-a-diff/terms/run-states';
 import { newRunId } from '@once-upon-a-diff/foundation/ids';
 import { appendAgentEvent } from '@once-upon-a-diff/adapters/stores/agents-file';
 import { agentEventsIn } from './events-file.ts';
@@ -29,7 +30,7 @@ import {
 import { readAgentEvent } from '@once-upon-a-diff/contracts/files/schemas';
 import { strictAgentEvent } from '@once-upon-a-diff/contracts/files/strict';
 import { isCritic, lastActivity } from './ledger.ts';
-import { SWEPT_STATES, canAutoEnd, endOfStopped, quietSign } from './auto-end.ts';
+import { canAutoEnd, endOfStopped, quietSign } from './auto-end.ts';
 import { livenessKey } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import { AGENT_KINDS, type AgentKind, type AgentResult, type AgentRole } from './agent-types.ts';
 import {
@@ -41,6 +42,7 @@ import {
   foldAgentEvents,
   ledgerLine,
   runIsOpen,
+  runIsWorking,
   type AgentEvent,
 } from './events.ts';
 import {
@@ -215,7 +217,7 @@ function sweepSpares(
     return !(runIsOpen(agent) && !!liveSids?.length && !liveSids.includes(agent.sid));
   }
   if (
-    !SWEPT_STATES.includes(agent.state) ||
+    !isSweptRunState(agent.state) ||
     !SWEPT_KINDS.includes(agent.kind as never) ||
     agent.standing
   ) {
@@ -675,7 +677,7 @@ export class AgentRegistry {
         one.kind === 'author' &&
         agentId(one.sid, one.name) !== key &&
         // an author parked at a question or a story review is not working, so it does not block a fixer
-        ['running', 'plan', 'fixing'].includes(one.state) &&
+        runIsWorking(one) &&
         nowMs - (lastActivity(one)?.getTime() ?? nowMs) <= STALE_MS,
     );
     if (other) {

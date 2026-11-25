@@ -22,7 +22,11 @@ import {
 } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { isEndState } from '@once-upon-a-diff/contracts/files/agent-states';
-import { STALE_MS, staleAfterMs } from '@once-upon-a-diff/state/records/agents/events';
+import {
+  STALE_MS,
+  runIsWorking,
+  staleAfterMs,
+} from '@once-upon-a-diff/state/records/agents/events';
 import {
   gateOf,
   isAcked,
@@ -45,8 +49,6 @@ import type {
 import { homeOf, NO_HOMES, type Homes } from './homes.ts';
 import type { BuildContext, PinnedVoice } from './types.ts';
 import { isDropped, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
-
-export const AGENT_OPEN = ['running', 'waiting', 'plan', 'fixing'];
 
 /** The lane for an agent whose session is gone and that names no lane. */
 export const NO_PARENT = 'No live session';
@@ -97,15 +99,13 @@ const droppedCard = (agent: LedgerAgent, items: BacklogItem[]): boolean =>
  * Its last sign of life is its latest event, a beat included.
  */
 function isStale(agent: LedgerAgent, now: number): boolean {
-  const open = agent.state === 'running' || agent.state === 'plan' || agent.state === 'fixing';
   const began = lastActivity(agent);
-  return open && !!began && now - began.getTime() > staleAfterMs(agent);
+  return runIsWorking(agent) && !!began && now - began.getTime() > staleAfterMs(agent);
 }
 
 /** Open (running, or at a gate) and not stale: work going on now. The one test the agent's own row and a session's launched agents share. */
 export function isRunning(agent: LedgerAgent, now: number): boolean {
-  const open = agent.state === 'running' || agent.state === 'plan' || agent.state === 'fixing';
-  return open && !isStale(agent, now);
+  return runIsWorking(agent) && !isStale(agent, now);
 }
 
 function agentOf(
@@ -326,12 +326,7 @@ function isShown(
 ): boolean {
   const { nowMs } = ctx;
   const waitMs = ctx.settings.finishedWaitMinutes * 60 * 1000;
-  if (
-    agent.state === 'running' ||
-    !!pending ||
-    agent.state === 'plan' ||
-    agent.state === 'fixing'
-  ) {
+  if (runIsWorking(agent) || !!pending) {
     return true;
   }
   if (leftUncommitted(agent) && nowMs - (lastActivity(agent)?.getTime() ?? 0) < KEEP_MS) {

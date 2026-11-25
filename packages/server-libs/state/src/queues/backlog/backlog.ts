@@ -54,7 +54,8 @@ import { tailLog } from '@once-upon-a-diff/adapters/stores/fs/tail-log';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { appendBacklogEvent } from '@once-upon-a-diff/adapters/stores/backlog-file';
 import path from 'node:path';
-import { OPEN, sameAgentView } from './claims.ts';
+import { runIsOpen } from '../../records/agents/events.ts';
+import { sameAgentView } from './claims.ts';
 import {
   displayStateOf,
   isClosed,
@@ -758,7 +759,7 @@ export class BacklogStore implements BacklogStorage {
     }
     // a finished run's card is free; dispatch registers its run in the same call, so a card just handed out has one
     const run = workAgent(item, agents);
-    if (aside && run && OPEN.includes(run.state)) {
+    if (aside && run && runIsOpen(run)) {
       throw new Error(`${id} is worked by ${run.name}: it can be someday once that run is over`);
     }
     this.append({ op: 'someday', id, on: aside, by: clean(who, 'the name', BY_MAX) || 'cli' });

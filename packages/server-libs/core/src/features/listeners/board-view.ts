@@ -15,6 +15,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { readHanded } from '@once-upon-a-diff/state/queues/requests/conversation';
 import type { Listener } from '@once-upon-a-diff/state/records/listeners/listeners';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
+import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { SourceStatus } from '@once-upon-a-diff/adapters/status-source';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import { readHistory, type History } from '@once-upon-a-diff/state/records/listeners/history';
@@ -131,16 +132,7 @@ export function listeningOnly(
     if (!mine.length) {
       continue;
     }
-    if (
-      agents.some(
-        (agent) =>
-          session.session.startsWith(agent.sid) &&
-          (agent.state === 'running' ||
-            agent.state === 'waiting' ||
-            agent.state === 'plan' ||
-            agent.state === 'fixing'),
-      )
-    ) {
+    if (agents.some((agent) => session.session.startsWith(agent.sid) && runIsOpen(agent))) {
       continue;
     }
     const status = known.get(session.session)?.status;

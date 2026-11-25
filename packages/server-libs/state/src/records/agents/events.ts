@@ -18,6 +18,7 @@
  * run is kept in `earlier` as it stood. Fields the fold does not know are ignored, so later cards can add them.
  * Pure: the store (registry.ts) reads and writes.
  */
+import { isOpenRunState, isWorkingRunState } from '@once-upon-a-diff/terms/run-states';
 import { jsonLines } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { ledgerTime, type LedgerAgent } from './ledger.ts';
 import { AGENT_KINDS, type AgentKind } from './agent-types.ts';
@@ -61,14 +62,14 @@ export function parseAgentEvents(text: string): AgentEvent[] {
   return jsonLines(text).flatMap((value) => readAgentEvent(value) ?? []);
 }
 
-const isOpen = (agent: Pick<LedgerAgent, 'state'>) =>
-  agent.state === 'running' ||
-  agent.state === 'waiting' ||
-  agent.state === 'plan' ||
-  agent.state === 'fixing';
+const isOpen = (agent: Pick<LedgerAgent, 'state'>) => isOpenRunState(agent.state);
 
 /** Whether a run is still going (running, at a gate, or waiting on a question or a story review). */
 export const runIsOpen = isOpen;
+
+/** Whether a run is doing work now: open and not parked at a question or a story review. */
+export const runIsWorking = (agent: Pick<LedgerAgent, 'state'>): boolean =>
+  isWorkingRunState(agent.state);
 
 /**
  * Whether a run takes an event for it: the run is open (or its auto-finish is being replaced), and the event names no

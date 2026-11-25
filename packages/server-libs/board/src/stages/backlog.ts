@@ -21,6 +21,7 @@ import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-li
 import type { WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
 import { checkoutsOf } from '@once-upon-a-diff/state/records/worktrees/checkouts';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
+import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import type {
   BoardAgent,
@@ -30,7 +31,7 @@ import type {
 } from '@once-upon-a-diff/contracts/types';
 import { isLocalStoryCard } from '../columns.ts';
 import { homeOf, NO_HOMES, ridingHomeOf, type Homes } from './homes.ts';
-import { AGENT_OPEN, forgotten } from './agents.ts';
+import { forgotten } from './agents.ts';
 import type { BuildContext, StoryFacts, Work } from './types.ts';
 import { readyFactsFor } from './ready-facts.ts';
 import { dirOf } from './worktrees.ts';
@@ -146,7 +147,7 @@ export function markLandedWorks(
       card.sessions.length ||
       card.agents.some((agent) => {
         const endedMs = Date.parse(agent.ended_at ?? '');
-        return AGENT_OPEN.includes(agent.state)
+        return runIsOpen(agent)
           ? !silent.has(agent.key)
           : endedMs > landedMs && nowMs - endedMs <= doneMs;
       })
@@ -248,7 +249,7 @@ export async function readBacklogLinks(
             agentTasks: agents
               .filter(
                 (agent) =>
-                  AGENT_OPEN.includes(agent.state) ||
+                  runIsOpen(agent) ||
                   (agent.ended?.getTime() ?? 0) >= nowMs - ctx.settings.doneHours * 3600 * 1000,
               )
               .map((agent) => agent.task),

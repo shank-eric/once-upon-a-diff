@@ -1,6 +1,7 @@
 /*
  * The agent board's agents and editors: their status, beats and gates. Types only: nothing here runs.
  */
+import type { RunState } from '@once-upon-a-diff/terms/run-states';
 
 /** Where a card sits on the agent board (GET /api/board). `error` and `idle` columns show only when a card is in them. */
 export type BoardStatus = 'working' | 'waiting' | 'done' | 'error' | 'idle';
@@ -52,7 +53,7 @@ export interface BoardAgent {
   /** the editor that launched and controls it (an author launched under a live editor's session), else null */
   editor: BoardAgentEditor | null;
   /** its registered state */
-  state: 'running' | 'waiting' | 'plan' | 'fixing' | 'done' | 'failed' | 'stopped';
+  state: RunState;
   /** `waiting` on your story review (state `review`), not on a question: shown as ready for review */
   review: boolean;
   status: BoardStatus;

@@ -17,7 +17,7 @@ import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
 import { parseWorktreeEntries } from '../../records/worktrees/worktrees.ts';
 import { shownState, type LedgerAgent } from '../../records/agents/ledger.ts';
 import type { BacklogItem } from './types.ts';
-import { OPEN } from './claims.ts';
+import { runIsOpen } from '../../records/agents/events.ts';
 import { workAgent } from './phase.ts';
 
 /** One checkout of a repo, as `git worktree list --porcelain` gives it. */
@@ -71,7 +71,7 @@ export function agentLinks(
     agent: agentLink(agent),
     merged: false,
     merged_at: null,
-    active: OPEN.includes(agent.state),
+    active: runIsOpen(agent),
   };
 }
 
