@@ -9,7 +9,7 @@
  *                so an empty one doesn't count)
  *   all viewed   every file in the PR is marked Viewed on GitHub (what skills/once-upon/bin/viewed.sh reads)
  *
- * It is a read-only GraphQL query through gh (ghEnv drops GITHUB_TOKEN when config.json says so), asked at most once
+ * It is a read-only query through gh (ghEnv drops GITHUB_TOKEN when config.json says so), asked at most once
  * per PR every CACHE_MS, in the background: the inbox list asks for a check and answers at once, and the mark shows
  * on a later poll. There is one check per PR, and its whole answer is kept for the window: the inbox and the board
  * both read it, and it is applied to every listed story for that PR. The same answer carries what the agent board shows

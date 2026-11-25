@@ -1,30 +1,22 @@
 /**
  * Is a PR story up to date with the PR's latest commit? The story's meta
- * says which head it was told from (once-upon's pr.json headRefOid). The
+ * says which head it was told from (once-upon's pr.json). The
  * bridge reads the PR's current head and, when it differs, what changed
- * between the two, with read-only `gh api` GETs cached for 60s:
- *   repos/{o}/{r}/pulls/{n}                       head.sha
- *   repos/{o}/{r}/compare/{story head}...{head}   commits and files since
+ * between the two, with read-only host calls cached for 60s: the PR's head
+ * commit, and the comparison of the story head with it (commits and files since).
  */
 import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { commitOf, commitsBetween, diffText, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { contentHash, parseHunkHeader, parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
 import { movedSince } from '@once-upon-a-diff/stories/local-diff';
-import { ghApiJson } from '@once-upon-a-diff/foundation/gh';
+import { github } from '@once-upon-a-diff/foundation/gh';
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { SHA_RE, sameSha, shortSha } from '@once-upon-a-diff/terms/text';
 import type { DiffFile, FreshUpdate, Freshness } from '@once-upon-a-diff/contracts/types';
+import type { Comparison } from '@once-upon-a-diff/adapters/host-types';
 import type { Build } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { PlanFile } from '@once-upon-a-diff/stories/chapters';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';
-
-/** GitHub's compare of two commits: just what's read here. */
-interface GhCompare {
-  status?: string;
-  ahead_by?: number;
-  commits?: unknown[];
-  files?: { filename: string; previous_filename?: string; status?: string; patch?: string }[];
-}
 
 /** What changed in a file since a commit: its kind, and its hunks' old sides. */
 export interface FileChange {
@@ -57,11 +49,6 @@ const hunksOf = (patch: string | undefined) =>
       const hunk = parseHunkHeader(line);
       return hunk ? [{ oldStart: hunk.oldStart, oldLines: hunk.oldLines }] : [];
     });
-const KIND: Record<string, DiffFile['kind']> = {
-  added: 'created',
-  removed: 'deleted',
-  renamed: 'renamed',
-};
 
 /** A local story's range: the commits its diff is between (base is the merge-base), as it was or as it is. */
 interface Range {
@@ -163,11 +150,11 @@ export async function changesSince(
     );
   }
   const cmp = await cached(`cmp ${meta.repo} ${sha} ${meta.head_oid}`, () =>
-    ghApiJson<GhCompare>(`repos/${meta.repo}/compare/${sha}...${meta.head_oid}`),
+    github.compare(meta.repo as string, sha, meta.head_oid as string),
   );
-  for (const file of cmp.files || []) {
-    out.set(file.previous_filename || file.filename, {
-      kind: KIND[file.status as string] || 'modified',
+  for (const file of cmp.files) {
+    out.set(file.previousPath || file.path, {
+      kind: file.change,
       hunks: hunksOf(file.patch),
     });
   }
@@ -180,22 +167,12 @@ export async function newerCount(
   from: string,
   toSha: string,
 ): Promise<number | null> {
-  const cmp = await cached(`cmp ${repo} ${from} ${toSha}`, () =>
-    ghApiJson<GhCompare>(`repos/${repo}/compare/${from}...${toSha}`),
-  );
-  if (Number.isFinite(cmp.ahead_by)) {
-    return cmp.ahead_by as number;
-  }
-  return Array.isArray(cmp.commits) ? cmp.commits.length : null;
+  const cmp = await cached(`cmp ${repo} ${from} ${toSha}`, () => github.compare(repo, from, toSha));
+  return cmp.ahead;
 }
 
 export const currentHead = (repo: string, number: number | string): Promise<string> =>
-  cached(
-    `head ${prKey(repo, number)}`,
-    async () =>
-      (await ghApiJson<{ head: { sha: string } }>(`repos/${repo}/pulls/${Number(number)}`)).head
-        .sha,
-  );
+  cached(`head ${prKey(repo, number)}`, () => github.prHeadSha(repo, Number(number)));
 
 const fileOf = (file: PlanFile) => (typeof file === 'string' ? file : file.rel);
 
@@ -290,10 +267,10 @@ async function updatedInPlace(
   if (chapters.some((chapter) => chapter.since && sameSha(chapter.since.to, story))) {
     return null;
   } // a "Since you read it" chapter tells it
-  let cmp: GhCompare;
+  let cmp: Comparison;
   try {
     cmp = await cached(`cmp ${meta.repo} ${build.base_sha} ${story}`, () =>
-      ghApiJson<GhCompare>(`repos/${meta.repo}/compare/${build.base_sha}...${story}`),
+      github.compare(meta.repo as string, build.base_sha as string, story),
     );
   } catch {
     return null;
@@ -301,14 +278,14 @@ async function updatedInPlace(
   if (cmp.status === 'diverged' || cmp.status === 'behind') {
     return null;
   } // a rebase: the range diff wouldn't mean much
-  const changed = (cmp.files || []).map((file) => file.filename);
+  const changed = cmp.files.map((file) => file.path);
   const set = new Set(changed);
   return {
     from: build.base_sha as string,
     to: story,
     retold: !!build.retell,
     at: build.done_at || null,
-    newer: Number.isFinite(cmp.ahead_by) ? (cmp.ahead_by as number) : (cmp.commits || []).length,
+    newer: cmp.ahead ?? 0,
     changed_files: changed,
     chapters_touched: chapters
       .map((chapter, i) =>
@@ -363,10 +340,10 @@ export async function freshness(
       updated: await updatedInPlace(meta, chapters, lastBuild),
     };
   }
-  let cmp: GhCompare;
+  let cmp: Comparison;
   try {
     cmp = await cached(`cmp ${meta.repo} ${story} ${head}`, () =>
-      ghApiJson<GhCompare>(`repos/${meta.repo}/compare/${story}...${head}`),
+      github.compare(meta.repo as string, story, head),
     );
   } catch (e) {
     return {
@@ -379,7 +356,7 @@ export async function freshness(
       error: `couldn't compare the commits: ${(e as Error).message}`,
     };
   }
-  const changed = (cmp.files || []).map((file) => file.filename);
+  const changed = cmp.files.map((file) => file.path);
   const set = new Set(changed);
   const touched = chapters
     .map((chapter, i) => ((chapter.files || []).some((file) => set.has(fileOf(file))) ? i + 1 : 0))
@@ -388,7 +365,7 @@ export async function freshness(
     state: 'stale',
     story_head: story,
     current_head: head,
-    newer: Number.isFinite(cmp.ahead_by) ? (cmp.ahead_by as number) : (cmp.commits || []).length,
+    newer: cmp.ahead ?? 0,
     rewritten: cmp.status === 'diverged' || cmp.status === 'behind', // a force-push or rebase since the story
     changed_files: changed,
     chapters_touched: touched,

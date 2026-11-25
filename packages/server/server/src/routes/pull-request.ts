@@ -6,7 +6,7 @@
  * it is refused until Review on its card re-pins the review to the new tip, and a commit made after that check still
  * can't go out. The reviewer opens the PR on GitHub, so the bridge learns its number from gh: whenever a view of the
  * story's branch shows an open PR opened after the story's bound storyteller parked, that run finishes ("PR #N opened",
- * core's approve-runs.ts); a fork's PR of the same branch name is not the branch's PR (adapters' ghOpenPullList).
+ * core's approve-runs.ts); a fork's PR of the same branch name is not the branch's PR (adapters' openPulls).
  */
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { HttpError } from '../request.ts';

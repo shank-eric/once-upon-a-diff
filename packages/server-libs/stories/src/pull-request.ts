@@ -12,7 +12,7 @@
  * page's "N commits ahead" and the board's PR card.
  */
 import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
-import { ghOpenPullList } from '@once-upon-a-diff/foundation/gh';
+import { github } from '@once-upon-a-diff/foundation/gh';
 import {
   commitLog,
   defaultBranchOf,
@@ -93,7 +93,7 @@ async function remoteOf(
 /** The branch's open PR, from a read-only gh call, or null (none, or gh couldn't say). */
 async function openPull(repo: string, branch: string): Promise<PrView['pull']> {
   try {
-    const found = await ghOpenPullList(repo, branch);
+    const found = await github.openPulls(repo, branch);
     if (!found.length) {
       return null;
     }

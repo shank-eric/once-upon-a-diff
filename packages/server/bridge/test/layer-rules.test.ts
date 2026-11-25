@@ -295,11 +295,11 @@ const PROBES: Probe[] = [
   ['bridge/bin/health.ts', `${ADAPTERS}/bridge-health.ts`, HEALTH_ONLY],
   [`${ORCHESTRATION}/doctor.ts`, `${ADAPTERS}/bridge-health.ts`, null],
 
-  // --- every gh call is built in adapters/github.ts, imported only by foundation/gh.ts ---
-  [`${STORIES}/gh-run.ts`, `${ADAPTERS}/github.ts`, GH_ONLY],
-  [`${FOUNDATION}/gh-other.ts`, `${ADAPTERS}/github.ts`, GH_ONLY],
-  ['cli/src/gh-run.ts', `${ADAPTERS}/github.ts`, [GH_ONLY, APPS_NOT_ADAPTERS]],
-  [`${FOUNDATION}/gh.ts`, `${ADAPTERS}/github.ts`, null],
+  // --- every gh call is built in adapters/github/, imported only by foundation/gh.ts ---
+  [`${STORIES}/gh-run.ts`, `${ADAPTERS}/github/index.ts`, GH_ONLY],
+  [`${FOUNDATION}/gh-other.ts`, `${ADAPTERS}/github/index.ts`, GH_ONLY],
+  ['cli/src/gh-run.ts', `${ADAPTERS}/github/index.ts`, [GH_ONLY, APPS_NOT_ADAPTERS]],
+  [`${FOUNDATION}/gh.ts`, `${ADAPTERS}/github/index.ts`, null],
   [`${STORIES}/ok-foundation-gh.ts`, `${FOUNDATION}/gh.ts`, null],
   ['cli/src/to-routes.ts', 'contracts/src/routes.ts', NO_ROUTES],
   ['cli/src/to-route-kit.ts', 'contracts/src/route-kit.ts', NO_ROUTES],

@@ -22,7 +22,7 @@ export type BoardColumn =
   | 'idle'
   | 'error';
 
-/** What GitHub says about a PR (one GraphQL query, kept a few minutes). */
+/** What GitHub says about a PR (one host query, kept a few minutes). */
 export interface PrInfo {
   number: number;
   url: string;

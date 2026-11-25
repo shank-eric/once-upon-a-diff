@@ -881,33 +881,35 @@ test('the PR check reads what the board shows: approvals, checks, mergeable, and
 
 test('what blocks the merge button, in one plain line', () => {
   const base = { approvals: 0, required: null, review: null, checks: null, unresolved: 0 } as const;
-  const say = (status: string, extra: Partial<Parameters<typeof mergeSummary>[0]> = {}) =>
-    mergeSummary({ ...base, status, ...extra })?.text;
-  assert.equal(say('CLEAN'), 'ready to merge');
-  assert.equal(say('HAS_HOOKS'), 'ready to merge');
-  assert.equal(say('UNSTABLE'), 'ready to merge (optional checks failing)');
-  assert.equal(mergeSummary({ ...base, status: 'UNSTABLE' })?.ready, true);
-  assert.equal(say('DRAFT'), 'draft');
-  assert.equal(say('DIRTY'), 'conflicts');
-  assert.equal(say('BEHIND'), 'behind base');
-  assert.equal(say('BLOCKED', { approvals: 1, required: 2 }), 'needs 1 more approval');
-  assert.equal(say('BLOCKED', { approvals: 1, required: 3 }), 'needs 2 more approvals');
+  const say = (
+    status: NonNullable<Parameters<typeof mergeSummary>[0]['status']>,
+    extra: Partial<Parameters<typeof mergeSummary>[0]> = {},
+  ) => mergeSummary({ ...base, status, ...extra })?.text;
+  assert.equal(say('clean'), 'ready to merge');
+  assert.equal(say('has_hooks'), 'ready to merge');
+  assert.equal(say('unstable'), 'ready to merge (optional checks failing)');
+  assert.equal(mergeSummary({ ...base, status: 'unstable' })?.ready, true);
+  assert.equal(say('draft'), 'draft');
+  assert.equal(say('dirty'), 'conflicts');
+  assert.equal(say('behind'), 'behind base');
+  assert.equal(say('blocked', { approvals: 1, required: 2 }), 'needs 1 more approval');
+  assert.equal(say('blocked', { approvals: 1, required: 3 }), 'needs 2 more approvals');
   assert.equal(
-    say('BLOCKED', { approvals: 2, required: 2, review: 'changes_requested' }),
+    say('blocked', { approvals: 2, required: 2, review: 'changes_requested' }),
     'changes requested',
   );
-  assert.equal(say('BLOCKED', { approvals: 2, required: 2, checks: 'failure' }), 'checks failing');
-  assert.equal(say('BLOCKED', { approvals: 2, required: 2, checks: 'pending' }), 'checks running');
+  assert.equal(say('blocked', { approvals: 2, required: 2, checks: 'failure' }), 'checks failing');
+  assert.equal(say('blocked', { approvals: 2, required: 2, checks: 'pending' }), 'checks running');
   assert.equal(
-    say('BLOCKED', { approvals: 2, required: 2, unresolved: 2 }),
+    say('blocked', { approvals: 2, required: 2, unresolved: 2 }),
     'open threads to resolve',
   );
   assert.equal(
-    say('BLOCKED', { approvals: 0, required: null, review: 'review_required' }),
+    say('blocked', { approvals: 0, required: null, review: 'review_required' }),
     'needs approval',
   );
-  assert.equal(mergeSummary({ ...base, status: 'BLOCKED' })?.ready, false);
-  assert.equal(mergeSummary({ ...base, status: 'UNKNOWN' }), null);
+  assert.equal(mergeSummary({ ...base, status: 'blocked' })?.ready, false);
+  assert.equal(mergeSummary({ ...base, status: 'unknown' }), null);
   assert.equal(mergeSummary({ ...base, status: undefined }), null);
 });
 

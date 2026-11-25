@@ -19,7 +19,7 @@ export const GITHUB_WINDOWS = {
   landMergedAsk: 10 * MINUTE,
   /** How long the gh user's comments on a PR are cached. */
   draftComments: MINUTE,
-  /** How long a failed `gh api user` waits before the next try. */
+  /** How long a failed look-up of the signed-in gh user waits before the next try. */
   loginRetry: MINUTE,
   /** How long a freshness lookup is cached. */
   freshness: MINUTE,

@@ -4,63 +4,8 @@
  */
 import { mergeSummary } from './merge-rules.ts';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
+import type { Person, PullSnapshot } from '@once-upon-a-diff/adapters/host-types';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
-
-interface Who {
-  login: string;
-  __typename?: string;
-}
-interface Stamped {
-  createdAt?: string;
-  body?: string;
-  submittedAt?: string;
-  author: Who | null;
-}
-export interface PrNode {
-  number?: number;
-  url?: string;
-  title?: string;
-  author?: Who | null;
-  merged: boolean;
-  mergedAt?: string | null;
-  closedAt?: string | null;
-  state: string;
-  isDraft?: boolean;
-  headRefName?: string | null;
-  headRef: { id: string } | null;
-  mergeStateStatus?: string;
-  baseRefName?: string | null;
-  reviewDecision?: string | null;
-  baseRef?: {
-    branchProtectionRule: { requiredApprovingReviewCount: number | null } | null;
-    refUpdateRule: { requiredApprovingReviewCount: number | null } | null;
-  } | null;
-  reviewRequests?: { nodes: { requestedReviewer: { login?: string } | null }[] };
-  latestOpinionatedReviews?: { nodes: { state: string; author: Who | null }[] };
-  reviews: { nodes: (Stamped & { state?: string })[] };
-  reviewThreads?: {
-    nodes: {
-      isResolved: boolean;
-      opener?: { nodes: Stamped[] };
-      comments: { nodes: Stamped[] };
-    }[];
-  };
-  comments?: { nodes: Stamped[] };
-  commits?: {
-    nodes: {
-      commit: {
-        committedDate: string;
-        author: { user: { login: string } | null } | null;
-        statusCheckRollup: { state: string } | null;
-      };
-    }[];
-  };
-  files: {
-    totalCount: number;
-    pageInfo: { hasNextPage: boolean; endCursor: string | null };
-    nodes: { viewerViewedState: string }[];
-  };
-}
 
 export const latest = (times: (string | undefined)[]): string | null =>
   times
@@ -68,11 +13,10 @@ export const latest = (times: (string | undefined)[]): string | null =>
     .sort()
     .pop() ?? null;
 
-/** Accounts that are tools, not people: a `[bot]` login, GitHub's Bot type, and the usual CI and scanner accounts. */
+/** Accounts that are tools, not people: a `[bot]` login, the host's bot accounts, and the usual CI and scanner accounts. */
 const BOT_LOGIN =
   /\[bot\]$|^(snyk-io|cypress|github-actions.*|dependabot.*|renovate.*|codecov.*|sonarcloud.*)$/i;
-const isBotLike = (author: Who | null) =>
-  !author || author.__typename === 'Bot' || BOT_LOGIN.test(author.login);
+const isBotLike = (author: Person | null) => !author || author.bot || BOT_LOGIN.test(author.login);
 /** The automated AI review posts under a person's account and leaves this marker in its comments. */
 const AI_REVIEW_MARKER = 'claude-ai-review';
 
@@ -88,42 +32,42 @@ const AI_REVIEW_MARKER = 'claude-ai-review';
  * in it, and so is another reviewer's CHANGES_REQUESTED. (A review GitHub asks of you again is the PR's
  * `review_requested`, which the board reads on its own.)
  */
-function actionAt(pr: PrNode, viewer: string): string | null {
+function actionAt(pr: PullSnapshot, viewer: string): string | null {
   const own = pr.author?.login.toLowerCase() === viewer;
   const times = [
     ...(own ? changesRequestedTimes(pr, viewer) : []),
-    ...(pr.reviewThreads?.nodes || []).map((thread) => threadAskedAt(thread, viewer, own)),
+    ...pr.threads.map((thread) => threadAskedAt(thread, viewer, own)),
   ];
   return latest(times);
 }
 
 /** When each standing CHANGES_REQUESTED review by someone else (a person, not a bot) was submitted. */
-function changesRequestedTimes(pr: PrNode, viewer: string): (string | undefined)[] {
+function changesRequestedTimes(pr: PullSnapshot, viewer: string): (string | undefined)[] {
   const standing = new Set(
-    (pr.latestOpinionatedReviews?.nodes || [])
-      .filter((review) => review.state === 'CHANGES_REQUESTED')
+    pr.standingReviews
+      .filter((review) => review.verdict === 'changes_requested')
       .map((review) => review.author?.login.toLowerCase()),
   );
-  return pr.reviews.nodes
+  return pr.reviews
     .filter((review) => {
       const login = review.author?.login.toLowerCase();
       const isOtherHuman = !!login && login !== viewer && !isBotLike(review.author);
-      return review.state === 'CHANGES_REQUESTED' && isOtherHuman && standing.has(login);
+      return review.verdict === 'changes_requested' && isOtherHuman && standing.has(login);
     })
-    .map((review) => review.submittedAt);
+    .map((review) => review.at);
 }
 
 /** When an unresolved thread last asked something of the viewer, undefined when it asks nothing (on someone else's PR, only a thread the viewer is in counts). */
 function threadAskedAt(
-  thread: NonNullable<PrNode['reviewThreads']>['nodes'][number],
+  thread: PullSnapshot['threads'][number],
   viewer: string,
   own: boolean,
 ): string | undefined {
-  if (thread.isResolved) {
+  if (thread.resolved) {
     return undefined;
   }
-  const opener = thread.opener?.nodes[0];
-  const viewerIn = [...(opener ? [opener] : []), ...thread.comments.nodes].some(
+  const opener = thread.opener;
+  const viewerIn = [...(opener ? [opener] : []), ...thread.comments].some(
     (comment) => comment.author?.login.toLowerCase() === viewer,
   );
   if (!own && !viewerIn) {
@@ -131,81 +75,57 @@ function threadAskedAt(
   }
   // the newest comment that counts decides: bots and AI-review replies (unless one opened the thread) are passed
   // over, so they can't hide a person's request, and if that comment is yours nothing is asked
-  const deciding = [...thread.comments.nodes]
+  const deciding = [...thread.comments]
     .reverse()
     .find(
       (comment) =>
         !isBotLike(comment.author) &&
-        (!(comment.body || '').includes(AI_REVIEW_MARKER) ||
-          (opener && opener.createdAt === comment.createdAt)),
+        (!(comment.body || '').includes(AI_REVIEW_MARKER) || (opener && opener.at === comment.at)),
     );
-  return deciding && deciding.author?.login.toLowerCase() !== viewer
-    ? deciding.createdAt
-    : undefined;
+  return deciding && deciding.author?.login.toLowerCase() !== viewer ? deciding.at : undefined;
 }
 
 /** What the board shows about a PR, from the query's first page. `required` is the strictest of protection and the rulesets, which GitHub enforces together. */
 export function infoOf(
-  pr: PrNode,
+  pr: PullSnapshot,
   viewer: string,
   repo: string,
   number: number,
   rulesetRequired: number | null,
 ): PrInfo {
   const stamped = [
-    ...pr.reviews.nodes,
-    ...(pr.reviewThreads?.nodes.flatMap((thread) => thread.comments.nodes) || []),
-    ...(pr.comments?.nodes || []),
-  ].map((item) => ({ at: item.submittedAt || item.createdAt, author: item.author }));
-  const mine = (author: Who | null) => author?.login.toLowerCase() === viewer;
-  const commit = pr.commits?.nodes[0]?.commit;
-  const opinions = pr.latestOpinionatedReviews?.nodes || [];
-  const approvals = opinions.filter((review) => review.state === 'APPROVED').length;
+    ...pr.reviews,
+    ...pr.threads.flatMap((thread) => thread.comments),
+    ...pr.comments,
+  ];
+  const mine = (author: Person | null) => author?.login.toLowerCase() === viewer;
+  const commit = pr.lastCommit;
+  const checks = commit?.checks ?? null;
+  const approvals = pr.standingReviews.filter((review) => review.verdict === 'approved').length;
   let review: PrInfo['review'] = null;
-  if (opinions.some((opinion) => opinion.state === 'CHANGES_REQUESTED')) {
+  if (pr.standingReviews.some((opinion) => opinion.verdict === 'changes_requested')) {
     review = 'changes_requested';
-  } else if (pr.reviewDecision === 'APPROVED') {
-    review = 'approved';
-  } else if (pr.reviewDecision === 'REVIEW_REQUIRED') {
-    review = 'review_required';
+  } else if (pr.decision) {
+    review = pr.decision;
   } else if (approvals > 0) {
     review = 'approved';
   }
-  const rollup = commit?.statusCheckRollup?.state;
-  let checks: PrInfo['checks'] = null;
-  if (rollup === 'SUCCESS') {
-    checks = 'success';
-  } else if (rollup === 'FAILURE' || rollup === 'ERROR') {
-    checks = 'failure';
-  } else if (rollup === 'PENDING' || rollup === 'EXPECTED') {
-    checks = 'pending';
-  }
-  const counts = [
-    pr.baseRef?.branchProtectionRule?.requiredApprovingReviewCount,
-    pr.baseRef?.refUpdateRule?.requiredApprovingReviewCount,
-    rulesetRequired,
-  ].filter((count): count is number => typeof count === 'number');
+  const counts = [pr.requiredByProtection, rulesetRequired].filter(
+    (count): count is number => typeof count === 'number',
+  );
   const required = counts.length ? Math.max(...counts) : null;
-  const unresolved = pr.reviewThreads?.nodes.filter((thread) => !thread.isResolved).length ?? 0;
-  let state: PrInfo['state'] = 'open';
-  if (pr.merged) {
-    state = 'merged';
-  } else if (pr.state === 'CLOSED') {
-    state = 'closed';
-  }
+  const unresolved = pr.threads.filter((thread) => !thread.resolved).length;
+  const { state } = pr;
   return {
     number: pr.number ?? number,
     url: pr.url || prUrl(repo, number),
     title: pr.title || `${repo}#${number}`,
     state,
-    draft: pr.isDraft === true,
-    branch: pr.headRefName ?? null,
+    draft: pr.draft,
+    branch: pr.headBranch,
     author: pr.author?.login ?? null,
     mine: !!pr.author && mine(pr.author),
-    review_requested:
-      pr.reviewRequests?.nodes.some(
-        (request) => request.requestedReviewer?.login?.toLowerCase() === viewer,
-      ) ?? false,
+    review_requested: pr.requestedReviewers.some((login) => login.toLowerCase() === viewer),
     approvals,
     required,
     review,
@@ -213,7 +133,7 @@ export function infoOf(
     merge:
       state === 'open'
         ? mergeSummary({
-            status: pr.mergeStateStatus,
+            status: pr.mergeState,
             approvals,
             required,
             review,
@@ -221,11 +141,11 @@ export function infoOf(
             unresolved,
           })
         : null,
-    merged_at: pr.mergedAt ?? null,
+    merged_at: pr.mergedAt,
     unresolved,
     viewer_at: latest([
       ...stamped.filter((item) => mine(item.author)).map((item) => item.at),
-      commit?.author?.user?.login.toLowerCase() === viewer ? commit.committedDate : undefined,
+      commit?.authorLogin?.toLowerCase() === viewer ? commit.at : undefined,
     ]),
     others_at: actionAt(pr, viewer),
   };

@@ -2,14 +2,10 @@
  * What's become of each drafted comment: posted on GitHub, waiting in the
  * reviewer's pending review, dismissed by them, or still a draft.
  *
- * Posted and pending come from read-only `gh api` GETs (as the logged-in gh
+ * Posted and pending come from read-only host calls (as the logged-in gh
  * user, with GITHUB_TOKEN unset when config.json asks for it), cached for
- * 60s:
- *   repos/{o}/{r}/pulls/{n}/comments                 posted review comments
- *   repos/{o}/{r}/pulls/{n}/reviews                  reviews (a PENDING one is their unsubmitted review)
- *   repos/{o}/{r}/pulls/{n}/reviews/{id}/comments    that pending review's comments
- *   repos/{o}/{r}/issues/{n}/comments                general PR comments
- * A draft matches a comment of theirs on the same file within 3 lines (or a
+ * 60s: the reviewer's posted review comments, their general PR comments,
+ * and what is in their pending (unsubmitted) review. A draft matches a comment of theirs on the same file within 3 lines (or a
  * general draft a general comment) whose text is at least 0.75 similar, since
  * a draft is often edited before it's posted.
  *
@@ -26,11 +22,12 @@
  */
 import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { createHash } from 'node:crypto';
-import { ghApiJson } from '@once-upon-a-diff/foundation/gh';
+import { github as host } from '@once-upon-a-diff/foundation/gh';
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
+import type { GithubComment } from '@once-upon-a-diff/adapters/host-types';
 import type { Chapter, DraftRow, LocalNote, StoryData } from '@once-upon-a-diff/contracts/types';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';
@@ -45,26 +42,7 @@ export interface CommentLike {
   body?: string | null;
 }
 
-/** One of the gh user's comments on a PR. */
-export interface GithubComment {
-  state: 'posted' | 'pending';
-  path: string | null;
-  line: number;
-  body: string;
-  url: string | null;
-}
-
-/** What `gh api` gives back for a comment or a review: just what's read here. */
-interface GhItem {
-  id?: number;
-  user?: { login?: string } | null;
-  state?: string;
-  path?: string;
-  line?: number | null;
-  original_line?: number | null;
-  body?: string;
-  html_url?: string;
-}
+export type { GithubComment };
 
 /** A dismissal (or an Add to my review) the bridge keeps for a draft. */
 export interface MarkEntry {
@@ -165,18 +143,12 @@ export function bestMatch<C extends CommentLike>(
   return best;
 }
 
-/** Every page of a list endpoint. */
-const ghList = async (path: string): Promise<GhItem[]> =>
-  ghApiJson<GhItem[]>(path, { paginate: true });
-const viewerLogin = async (): Promise<string | null> =>
-  (await ghApiJson<{ login?: string } | null>('user'))?.login || null;
-
 let login: string | null = null;
 let loginFailedAt = 0;
 const LOGIN_RETRY_MS = GITHUB_WINDOWS.loginRetry;
 
 /**
- * The gh user's login (`gh api user`), kept once known. Null when gh can't say; a failure isn't tried again for a
+ * The gh user's login, kept once known. Null when gh can't say; a failure isn't tried again for a
  * minute, so a poll doesn't wait on gh each time.
  */
 export async function ghLogin(): Promise<string | null> {
@@ -187,7 +159,7 @@ export async function ghLogin(): Promise<string | null> {
     return null;
   }
   try {
-    login = await viewerLogin();
+    login = await host.viewer();
   } catch {
     loginFailedAt = Date.now();
   }
@@ -209,66 +181,10 @@ async function githubComments(
     return hit.value;
   }
   if (!login) {
-    login = await viewerLogin();
+    login = await host.viewer();
   }
-  const base = `repos/${repo}/pulls/${Number(number)}`;
-  const [reviewComments, reviews, issueComments] = await Promise.all([
-    ghList(`${base}/comments?per_page=100`),
-    ghList(`${base}/reviews?per_page=100`),
-    ghList(`repos/${repo}/issues/${Number(number)}/comments?per_page=100`),
-  ]);
-  const mine = (item: GhItem) => item && item.user && item.user.login === login;
-  const out: GithubComment[] = [];
-  for (const comment of reviewComments.filter(mine)) {
-    out.push({
-      state: 'posted',
-      path: comment.path as string,
-      line: comment.line || comment.original_line || 0,
-      body: comment.body as string,
-      url: comment.html_url as string,
-    });
-  }
-  for (const comment of issueComments.filter(mine)) {
-    out.push({
-      state: 'posted',
-      path: null,
-      line: 0,
-      body: comment.body as string,
-      url: comment.html_url as string,
-    });
-  }
-  for (const review of reviews.filter(mine)) {
-    if (review.state === 'PENDING') {
-      const pending = await ghList(`${base}/reviews/${review.id}/comments?per_page=100`);
-      for (const comment of pending) {
-        out.push({
-          state: 'pending',
-          path: comment.path as string,
-          line: comment.line || comment.original_line || 0,
-          body: comment.body as string,
-          url: review.html_url || null,
-        });
-      }
-      if (review.body) {
-        out.push({
-          state: 'pending',
-          path: null,
-          line: 0,
-          body: review.body,
-          url: review.html_url || null,
-        });
-      }
-    } else if (review.body) {
-      out.push({
-        state: 'posted',
-        path: null,
-        line: 0,
-        body: review.body,
-        url: review.html_url as string,
-      });
-    }
-  }
-  const value = { login: login as string, comments: out };
+  const comments = await host.reviewerComments(repo, Number(number), login);
+  const value = { login: login as string, comments };
   cache.set(key, { at: Date.now(), value });
   return value;
 }

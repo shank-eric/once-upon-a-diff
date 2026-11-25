@@ -10,6 +10,7 @@
   },
   "exports": {
     "./fixtures/sessions/*": "./test/fixtures/claude-code/sessions/*",
+    "./github": "./src/github/index.ts",
     "./*": "./src/*.ts"
   },
   "scripts": {

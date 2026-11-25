@@ -21,7 +21,7 @@ const folders = (dir: string) =>
 
 // the folders each package holds (the folders of a package without tiers; the tiers' folders are in UNITS)
 const FOLDERS: Record<string, string[]> = {
-  adapters: ['claude-sessions', 'stores'],
+  adapters: ['claude-sessions', 'github', 'stores'],
   foundation: [],
   stories: [],
   state: TIERS.state,
@@ -140,7 +140,10 @@ test('each tier holds the folders listed here, and no loose file', () => {
 // What a package exports besides its sources: a file another package reads by name, never by a `../` path.
 const EXTRA_EXPORTS: Record<string, Record<string, string>> = {
   state: { './test/*': './test/*.ts' },
-  adapters: { './fixtures/sessions/*': './test/fixtures/claude-code/sessions/*' },
+  adapters: {
+    './fixtures/sessions/*': './test/fixtures/claude-code/sessions/*',
+    './github': './src/github/index.ts',
+  },
   foundation: { './node-version.mjs': './src/node-version.mjs' },
 };
 
