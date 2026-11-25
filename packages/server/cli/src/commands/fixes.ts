@@ -19,6 +19,7 @@ import {
 import { recordFix, type RecordedFix } from '@once-upon-a-diff/core/features/runs/service';
 import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { clearMark, parseFiles, setMark } from '@once-upon-a-diff/state/queues/requests/working';
+import { refreshFixClaims } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { storyIdOf } from './inbox.ts';
 import { out } from '../output.ts';
 import { given } from '../options.ts';
@@ -87,6 +88,7 @@ function working(home: string, cfg: Config, opts: CliOpts) {
   const files = given(opts.files) ? parseFiles(opts.files) : null;
   const mark = setMark(home, story, consumer, { files, request: request && request.id });
   new Listening(home).touchHandling(consumer); // a long change keeps its listener live
+  refreshFixClaims(home, consumer); // and its fix claims fresh
   out(
     `${files ? 'Marked' : 'Still marked'}: ${mark.files.map((file) => file.path).join(', ')} on ${story}, being changed by ${consumer}. ` +
       'Run it again on a long change, and clear it with --done <sha>.',

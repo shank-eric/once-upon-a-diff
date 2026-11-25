@@ -23,7 +23,11 @@ import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { updateJson } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
-import { QUESTION_RELAY_STALL_MS, QUESTION_STALL_MS } from '@once-upon-a-diff/terms/liveness';
+import {
+  QUESTION_BACKLOG_MS,
+  QUESTION_RELAY_STALL_MS,
+  QUESTION_STALL_MS,
+} from '@once-upon-a-diff/terms/liveness';
 import { listeners, type Listener } from '../../records/listeners/listeners.ts';
 import type { Inbox } from './inbox.ts';
 
@@ -276,7 +280,7 @@ export function clearAsking(home: string, id: string): void {
 
 /** Where an unanswered question stands: queued, being worked on by a session, or worked on and gone quiet. */
 export interface QuestionStatus {
-  state: 'queued' | 'relaying' | 'working' | 'stalled';
+  state: 'queued' | 'relaying' | 'working' | 'stalled' | 'expired';
   by: string | null;
   /** the session that relayed it to `by`, the story's agent */
   via: string | null;
@@ -291,15 +295,21 @@ export interface QuestionStatus {
  * says it is handling this question (`handling`), or while the handover or the session's last note is under QUESTION_STALL_MS
  * old. A session that took it and went back to waiting, or went away, without answering is stalled once it has been
  * quiet that long. A listener back in `wait` is no sign of work on it. A relayed question is `relaying` until the agent
- * says something (`once-upon asking`), and stalls after QUESTION_RELAY_STALL_MS instead.
+ * says something (`once-upon asking`), and stalls after QUESTION_RELAY_STALL_MS instead. A question no session took, asked
+ * (`askedAt`) QUESTION_BACKLOG_MS ago or more, is `expired`: no wait hands it over any more.
  */
 export function statusOf(
   handed: Handed[string] | undefined,
   asking: Asking[string] | undefined,
   handling: boolean,
   now = Date.now(),
+  askedAt: string | null = null,
 ): QuestionStatus {
   if (!handed && !asking) {
+    const expired = askedAt && now - (Date.parse(askedAt) || now) >= QUESTION_BACKLOG_MS;
+    if (expired) {
+      return { state: 'expired', by: null, via: null, since: null, note: null, note_at: null };
+    }
     return { state: 'queued', by: null, via: null, since: null, note: null, note_at: null };
   }
   const signs = [handed?.at, asking?.at].map((time) => Date.parse(time || '') || 0);
@@ -328,6 +338,7 @@ export function statusOf(
 export function withMarks<
   Q extends {
     id: string;
+    at?: string;
     step?: number | null;
     chapter_key?: string | null;
     answers: { at: string }[];
@@ -359,7 +370,13 @@ export function withMarks<
     held: !!marks.held[question.id],
     status: question.answers.length
       ? null
-      : statusOf(handed[question.id], asking[question.id], handling.has(question.id), now),
+      : statusOf(
+          handed[question.id],
+          asking[question.id],
+          handling.has(question.id),
+          now,
+          question.at,
+        ),
   }));
 }
 

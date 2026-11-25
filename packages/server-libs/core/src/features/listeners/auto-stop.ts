@@ -16,7 +16,7 @@
  * lets the idle window run out.
  */
 import { repoKey } from '@once-upon-a-diff/terms/ids';
-import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
+import { isFixClaimed, readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { readJson, writeFileAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
@@ -64,7 +64,7 @@ function lastSeen(stories: StoryStore, id: string): number | null {
 export function inHand(home: string, consumer: string, story: string): string | null {
   const fixes = Object.values(readFixes(home)).filter(
     (request) =>
-      request.story === story && request.claimed_by === consumer && request.status === 'pending',
+      request.story === story && request.claimed_by === consumer && isFixClaimed(request),
   );
   if (fixes.length) {
     return plural(fixes.length, 'fix request');

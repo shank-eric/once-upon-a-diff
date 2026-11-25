@@ -10,8 +10,13 @@ import {
   listenPrompt,
   type Listener,
 } from '@once-upon-a-diff/state/records/listeners/listeners';
-import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
+import {
+  isFixClaimed,
+  readFixes,
+  refreshFixClaims,
+} from '@once-upon-a-diff/state/queues/requests/fixes';
 import { parseFiles, workingOf } from '@once-upon-a-diff/state/queues/requests/working';
+import { handOverLines } from '@once-upon-a-diff/core/features/listeners/hand-over';
 import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { clearCache } from '@once-upon-a-diff/core/features/review/drafts';
 import type { DraftsAnswer, FixNote, FixesView, Pulse } from '@once-upon-a-diff/contracts/types';
@@ -669,5 +674,114 @@ describe('"being changed" marks', () => {
       { path: 'a.js', ranges: [[3, 3]] },
       { path: 'b.js', ranges: [[9, 9]] },
     ]);
+  });
+});
+
+describe('a fix claim expires when its claimant goes quiet, and a live session refreshes it', () => {
+  /** A pending claim by session-a: claimed `claimedAgo` ago, refreshed `refreshedAgo` ago (never, when null: stored before refreshed_at). */
+  const claimed = (home: string, claimedAgo: number, refreshedAgo: number | null) =>
+    writeJson(path.join(home, 'fixes.json'), {
+      f1: {
+        id: 'f1',
+        story: STORY,
+        repo: 'acme/widgets',
+        kind: 'github',
+        notes: [],
+        requested_at: new Date(Date.now() - claimedAgo - 1000).toISOString(),
+        status: 'pending',
+        claimed_by: 'session-a',
+        claimed_at: new Date(Date.now() - claimedAgo).toISOString(),
+        ...(refreshedAgo === null
+          ? {}
+          : { refreshed_at: new Date(Date.now() - refreshedAgo).toISOString() }),
+      },
+    });
+  const LONG = SESSION_QUIET_MS * 3;
+
+  test('a refreshed claim silent for 30 minutes goes back to queued and is handed out again', async () => {
+    const home = tmp('home');
+    githubStory(path.join(home, STORY));
+    claimed(home, LONG, SESSION_QUIET_MS - 60_000);
+    assert.equal(isFixClaimed(readFixes(home).f1), true);
+    claimed(home, LONG, SESSION_QUIET_MS + 60_000);
+    assert.equal(isFixClaimed(readFixes(home).f1), false);
+    const handed = await waitFor(home, '--story', STORY);
+    assert.equal(handed.length, 1, 'a second session takes the stale claim');
+    assert.notEqual(readFixes(home).f1.claimed_by, 'session-a');
+  });
+
+  test('a claim stored before refreshed_at existed stays claimed however old', async () => {
+    const home = tmp('home');
+    githubStory(path.join(home, STORY));
+    claimed(home, SESSION_QUIET_MS * 1000, null);
+    assert.equal(isFixClaimed(readFixes(home).f1), true);
+    assert.deepEqual(await waitFor(home, '--story', STORY), [], 'not handed out again');
+    refreshFixClaims(home, 'session-a');
+    assert.equal(readFixes(home).f1.refreshed_at, undefined, 'and a refresh leaves it as it was');
+  });
+
+  test('once-upon working refreshes its consumer’s claims and leaves claimed_at', async () => {
+    const home = tmp('home');
+    githubStory(path.join(home, STORY));
+    claimed(home, LONG, SESSION_QUIET_MS + 60_000);
+    const before = readFixes(home).f1.claimed_at;
+    refreshFixClaims(home, 'someone-else');
+    assert.equal(isFixClaimed(readFixes(home).f1), false, 'only the claimant refreshes');
+    const result = await runCli(home, [
+      'working',
+      '--story',
+      STORY,
+      '--consumer',
+      'session-a',
+      '--files',
+      'src/a.js',
+    ]);
+    assert.equal(result.code, 0, result.stderr);
+    assert.equal(isFixClaimed(readFixes(home).f1), true);
+    assert.equal(readFixes(home).f1.claimed_at, before, 'claimed_at is still the first time');
+    assert.deepEqual(await waitFor(home, '--story', STORY), [], 'not handed out again');
+  });
+
+  test('a session that keeps waiting past 30 minutes keeps its claim, with no working call', async () => {
+    const home = tmp('home');
+    githubStory(path.join(home, STORY));
+    claimed(home, LONG, SESSION_QUIET_MS - 60_000);
+    // the claim is nearly stale and the claimant's wait asks again: that is a sign of life
+    writeJson(path.join(home, 'fixes.json'), {
+      ...readFixes(home),
+      f1: {
+        ...readFixes(home).f1,
+        refreshed_at: new Date(Date.now() - SESSION_QUIET_MS + 30_000).toISOString(),
+      },
+    });
+    await waitFor(home, '--story', STORY, '--consumer', 'session-a');
+    const refreshed = Date.parse(readFixes(home).f1.refreshed_at as string);
+    assert.ok(Date.now() - refreshed < 10_000, 'the wait refreshed it');
+    assert.equal(isFixClaimed(readFixes(home).f1, Date.now() + SESSION_QUIET_MS - 60_000), true);
+  });
+  test('a refreshed claim left on an approved story is not handed to a wait 30 minutes on', async () => {
+    const home = tmp('home');
+    githubStory(path.join(home, STORY), { meta: { head_oid: 'c'.repeat(40) } });
+    writeJson(path.join(home, 'state', STORY, 'review.json'), {
+      approval: { at: new Date().toISOString(), head_oid: 'c'.repeat(40), base_oid: null },
+    });
+    claimed(home, LONG, SESSION_QUIET_MS + 60_000); // the editor never reported it: stale, and the story is approved
+    assert.deepEqual(await waitFor(home, '--repo', 'acme/widgets'), [], 'not handed out');
+    assert.equal(readFixes(home).f1.claimed_by, 'session-a');
+  });
+
+  test('the hand-over tells a session to start its wait again before it waits for the drafted-notes OK', () => {
+    const lines = handOverLines({
+      type: 'fix_request',
+      id: 'f1',
+      story: STORY,
+      repo: 'acme/widgets',
+      kind: 'github',
+      notes: [{ id: 'n1', path: 'a.js', side: 'RIGHT', line: 1, body: 'x', from_draft: true }],
+    } as unknown as Printable).join('\n');
+    const wait = lines.indexOf('Start the wait again');
+    assert.ok(wait >= 0, lines);
+    assert.ok(wait < lines.indexOf('0. Notes marked'), 'the wait comes before the OK step');
+    assert.ok(wait < lines.indexOf('once-upon working'), 'and before working');
   });
 });

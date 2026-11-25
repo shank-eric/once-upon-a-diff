@@ -40,6 +40,7 @@ import type { Inbox } from './inbox.ts';
 import type { Listener } from '../../records/listeners/listeners.ts';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { ServedStory, StoryMeta } from '@once-upon-a-diff/stories/types';
+import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { toSide } from '@once-upon-a-diff/terms/line-refs';
 import { fixState } from '@once-upon-a-diff/terms/fix-notes';
 
@@ -50,6 +51,8 @@ export type { RequestNote, FixRequest };
 type NoteStory = Pick<ServedStory, 'id' | 'meta' | 'ref'>;
 
 const RECENT_REQUESTS = 10;
+/** A claim is written again no more often than this (a wait refreshes it every few seconds). */
+const REFRESH_EVERY_MS = 60_000;
 /** The longest a note's text can be. */
 export const MAX_NOTE_BODY = 8000;
 
@@ -58,16 +61,47 @@ const failure = (status: number, message: string) => Object.assign(new Error(mes
 
 const fixesFile = (home: string) => path.join(home, 'fixes.json');
 /**
- * fixes.json as a queue: a wait's claim on a fix request lasts until it's reported on or taken back. Unlike a build claim
- * (SESSION_QUIET_MS in terms/liveness) it never goes stale on a clock: nothing refreshes a fix claim, so a fix that takes
- * longer than a window would be handed to a second session while the first is still editing its worktree.
+ * fixes.json as a queue: a wait's claim on a fix request lasts until it's reported on or taken back, or until the claimant
+ * goes quiet for SESSION_QUIET_MS (terms/liveness). `refreshed_at` is the last sign of life: `once-upon working` and the
+ * claimant's own waits (`refreshFixClaims`) write it, so a long fix of a live session stays its own.
  */
 const fixesQueue = (home: string) =>
   new RequestQueue<FixRequest>(fixesFile(home), {
-    claimFreshMs: null,
+    claimFreshMs: SESSION_QUIET_MS,
+    refreshable: true,
     check: readFixRequest,
     strict: strictFixRequest,
   });
+
+/** Is this pending fix request held by a session whose claim is still fresh? (Not when it went quiet: then it is queued again.) */
+export const isFixClaimed = (request: FixRequest, now = Date.now()): boolean =>
+  request.status === 'pending' && !!request.claimed_by && !fixesQueue('').queued(request, now);
+
+/** Does this pending fix request belong to `consumer`'s claim? */
+const heldBy = (request: FixRequest, consumer: string) =>
+  request.status === 'pending' && request.claimed_by === consumer;
+
+/**
+ * Says `consumer` is still at its fix requests: their claims count from now (`refreshed_at`; `claimed_at` stays the first
+ * time, which `fixed` reads as the fixer run's start). A claim stored before `refreshed_at` existed never expires, so it is
+ * left alone here too.
+ */
+export function refreshFixClaims(home: string, consumer: string): void {
+  const stale = (request: FixRequest) =>
+    heldBy(request, consumer) &&
+    !!request.refreshed_at &&
+    Date.now() - Date.parse(request.refreshed_at) > REFRESH_EVERY_MS;
+  // look without the lock first: a wait asks every few seconds, and most of the time there is nothing to refresh
+  if (!Object.values(readFixes(home)).some(stale)) {
+    return;
+  }
+  const now = new Date().toISOString();
+  fixesQueue(home).update((all) => {
+    for (const request of Object.values(all).filter(stale)) {
+      request.refreshed_at = now;
+    }
+  });
+}
 export const readFixes = (home: string): Record<string, FixRequest> => fixesQueue(home).all();
 /** Runs `work` under the lock that fixes.json and every story's notes.json are written under. */
 const locked = <T>(home: string, work: () => T): T => withLock(fixesFile(home), work);
@@ -400,24 +434,31 @@ const handOverEntry = (request: FixRequest) => ({
 
 /**
  * The pending, unclaimed requests `consumer` (waiting with `scope`: {repo}, {story} or neither) should take now,
- * claimed for it. A repo or catch-all wait leaves a story's requests to that story's live listener.
+ * claimed for it, for a story `inReview`. A repo or catch-all wait leaves a story's requests to that story's live listener.
  */
 export function fixesToHand(
   home: string,
   consumer: string,
   scope: { repo?: string | null; story?: string | null },
-  { live = null }: { live?: Listener[] | null } = {},
+  {
+    live = null,
+    inReview = () => true,
+  }: { live?: Listener[] | null; inReview?: (story: string) => boolean } = {},
 ) {
   const storyListeners = fixListeners(home, live).filter(
     (listener) => listener.story && listener.consumer !== consumer,
   );
   const mine = (request: FixRequest) => {
+    if (!inReview(request.story)) {
+      return false; // a claim left behind on an approved story goes back to queued, but is never handed out
+    }
     if (scope.story) {
       return request.story === scope.story;
     }
     const inRepo = !scope.repo || (!!request.repo && sameRepo(request.repo, scope.repo));
     return inRepo && !storyListeners.some((listener) => listener.story === request.story);
   };
+  refreshFixClaims(home, consumer); // a wait still running is the session's sign of life
   return fixesQueue(home).take(consumer, mine).map(handOverEntry);
 }
 

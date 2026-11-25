@@ -368,6 +368,12 @@ describe('unread answers', () => {
           'stalled',
         );
         assert.equal(statusOf(undefined, undefined, true, later).state, 'queued');
+        const asked = new Date(Date.now() - 25 * 60 * 60_000).toISOString();
+        assert.equal(statusOf(undefined, undefined, false, Date.now(), asked).state, 'expired');
+        assert.equal(
+          statusOf(undefined, undefined, false, Date.now(), new Date().toISOString()).state,
+          'queued',
+        );
 
         const missing = await run('asking', '--question', 'q_nope', '--note', 'x');
         assert.notEqual(missing.code, 0);

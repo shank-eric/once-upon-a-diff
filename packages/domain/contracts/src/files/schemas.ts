@@ -235,6 +235,7 @@ const queued = {
   requested_at: string(),
   claimed_by: absent(string()),
   claimed_at: absent(string()),
+  refreshed_at: absent(string()),
   done_at: absent(string()),
 };
 

@@ -15,6 +15,7 @@ export interface Queued {
   requested_at: string;
   claimed_by?: string;
   claimed_at?: string;
+  refreshed_at?: string;
   done_at?: string;
 }
 
@@ -115,10 +116,13 @@ function mergeWrite(
 export class RequestQueue<R extends Queued> {
   declare file: string;
   declare claimFreshMs: number | null;
+  declare refreshable: boolean;
   declare check: ((value: unknown) => R | null) | null;
   declare strict: ((value: unknown, key: string) => string[]) | null;
   /**
    * `claimFreshMs`: how long a claim lasts with no refresh before the request is queued again; null, for good.
+   * `refreshable`: claims are stamped with `refreshed_at` and expire on it, not on `claimed_at` (which stays the claim's first
+   * time); a claim with no `refreshed_at` (one stored before it existed) never expires.
    * `check`: one of the contracts package's readers for the file's record (contracts/src/files/schemas.ts). A record it
    * refuses is invisible to this queue (never listed, claimed or finished) and is carried through every write untouched,
    * since a write rewrites the whole file. With no `check` every record is taken as it is.
@@ -131,16 +135,19 @@ export class RequestQueue<R extends Queued> {
     file: string,
     {
       claimFreshMs,
+      refreshable = false,
       check = null,
       strict = null,
     }: {
       claimFreshMs: number | null;
+      refreshable?: boolean;
       check?: ((value: unknown) => R | null) | null;
       strict?: ((value: unknown, key: string) => string[]) | null;
     },
   ) {
     this.file = file;
     this.claimFreshMs = claimFreshMs;
+    this.refreshable = refreshable;
     this.check = check;
     this.strict = strict;
   }
@@ -211,6 +218,11 @@ export class RequestQueue<R extends Queued> {
     );
   }
 
+  /** What a new claim carries besides `claimed_at`. */
+  private refreshStamp(stamp: string): { refreshed_at?: string } {
+    return this.refreshable ? { refreshed_at: stamp } : {};
+  }
+
   /** Pending and not claimed, or its claim went stale. */
   queued(request: R, now = Date.now()): boolean {
     if (request.status !== 'pending') {
@@ -219,8 +231,17 @@ export class RequestQueue<R extends Queued> {
     if (this.claimFreshMs === null) {
       return !request.claimed_by;
     }
-    const since = Date.parse(request.claimed_at || '') || 0;
-    return !(since && now - since < this.claimFreshMs);
+    return !request.claimed_by || this.claimWentStale(request, now);
+  }
+
+  /** Has this claim gone `claimFreshMs` with no sign of life? (A claim stored before `refreshed_at` existed, on a refreshable queue, never does.) */
+  private claimWentStale(request: R, now: number): boolean {
+    if (this.refreshable && !request.refreshed_at) {
+      return false;
+    }
+    const lastSign = this.refreshable ? request.refreshed_at : request.claimed_at;
+    const since = Date.parse(lastSign || '') || 0;
+    return !(since && now - since < (this.claimFreshMs as number));
   }
 
   /**
@@ -237,7 +258,12 @@ export class RequestQueue<R extends Queued> {
         .filter((request) => this.queued(request, now) && mine(request))
         .sort((first, second) => Date.parse(first.requested_at) - Date.parse(second.requested_at));
       for (const request of taken) {
-        Object.assign(request, { claimed_by: consumer, claimed_at: new Date(now).toISOString() });
+        const stamp = new Date(now).toISOString();
+        Object.assign(request, {
+          claimed_by: consumer,
+          claimed_at: stamp,
+          ...this.refreshStamp(stamp),
+        });
       }
       return taken;
     });
@@ -254,6 +280,7 @@ export class RequestQueue<R extends Queued> {
       Object.assign(all[key], {
         claimed_by: consumer || all[key].claimed_by || 'cli',
         claimed_at: new Date().toISOString(),
+        ...this.refreshStamp(new Date().toISOString()),
       });
       return all[key];
     });

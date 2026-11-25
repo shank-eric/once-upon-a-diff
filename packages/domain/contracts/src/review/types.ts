@@ -34,14 +34,14 @@ export interface Question {
   held?: boolean;
   /** when you last read its answer */
   read_at?: string | null;
-  /** where a question with no answer stands: queued, a session working on it, or one that went quiet */
+  /** where a question with no answer stands: queued, a session working on it, or one that went quiet, or one nobody took in a day */
   status?: QuestionStatus | null;
   answers: Answer[];
 }
 
 /** What a session has said about the question it is answering. */
 interface QuestionStatus {
-  state: 'queued' | 'relaying' | 'working' | 'stalled';
+  state: 'queued' | 'relaying' | 'working' | 'stalled' | 'expired';
   /** the session working on it */
   by: string | null;
   /** the session that relayed it to `by`, the agent that built the story */

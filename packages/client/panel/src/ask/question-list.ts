@@ -79,7 +79,7 @@ export function questionTotals(list: Question[]) {
 export function waitingText(
   question: Pick<Question, 'handed_to' | 'status'>,
   { listening = null, quietAt = '' }: { listening?: boolean | null; quietAt?: string } = {},
-): { state: 'queued' | 'working' | 'stalled'; text: string; note: string | null } {
+): { state: 'queued' | 'working' | 'stalled' | 'expired'; text: string; note: string | null } {
   const status = question.status;
   const session = status?.by || question.handed_to || 'the Claude session';
   if (status?.state === 'working') {
@@ -94,6 +94,13 @@ export function waitingText(
     return {
       state: 'queued',
       text: `Waiting for ${status.via || 'the relay'} to pass it to ${session}, which built this story`,
+      note: null,
+    };
+  }
+  if (status?.state === 'expired') {
+    return {
+      state: 'expired',
+      text: 'Nobody will pick this up: ask again, or dismiss it.',
       note: null,
     };
   }

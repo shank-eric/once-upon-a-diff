@@ -263,7 +263,12 @@ function entriesToHand(input: HandInput): Printable[] {
     ),
   ];
   if (input.fixes) {
-    entries.push(...fixesToHand(home, consumer, scope));
+    const stories = new StoryStore({ home });
+    entries.push(
+      ...fixesToHand(home, consumer, scope, {
+        inReview: (story) => stopReason({ stories, story }) === null,
+      }),
+    );
   }
   if (input.builds) {
     entries.push(...input.builds.toHand(consumer, { repo: input.repo, story: input.story }));

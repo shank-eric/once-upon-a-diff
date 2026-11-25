@@ -96,7 +96,10 @@ test('the totals say which questions a session is on and which answers are unrea
 });
 
 test('a question with no answer says who has it, or that nobody does', () => {
-  const status = (state: 'queued' | 'working' | 'stalled', note: string | null = null) => ({
+  const status = (
+    state: 'queued' | 'working' | 'stalled' | 'expired',
+    note: string | null = null,
+  ) => ({
     state,
     by: state === 'queued' ? null : 'repo-acme',
     since: null,
@@ -119,6 +122,9 @@ test('a question with no answer says who has it, or that nobody does', () => {
     waitingText({ handed_to: null, status: status('queued') }, { listening: false }).text,
     /No Claude session is listening/,
   );
+  const expired = waitingText({ handed_to: null, status: status('expired') });
+  assert.equal(expired.state, 'expired');
+  assert.match(expired.text, /Nobody will pick this up: ask again/);
   const stalled = waitingText(
     { handed_to: 'repo-acme', status: status('stalled') },
     { quietAt: '4:32 PM' },

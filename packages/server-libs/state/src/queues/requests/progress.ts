@@ -4,7 +4,7 @@
  * way to an in-progress line, and the agent board puts the PR's card in Working.
  */
 import { storyBuildKey } from '@once-upon-a-diff/terms/ids';
-import { readFixes } from './fixes.ts';
+import { isFixClaimed, readFixes } from './fixes.ts';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { type Build, type Builds } from './builds.ts';
 import { isRebuild } from '@once-upon-a-diff/stories/rebuild';
@@ -73,10 +73,10 @@ export function requestFor(
     if (fix.status === 'pending' && (forStory || forPr)) {
       found.push({
         kind: 'fix',
-        state: fix.claimed_by ? 'building' : 'queued',
+        state: isFixClaimed(fix) ? 'building' : 'queued',
         requested_at: fix.requested_at,
-        claimed_by: fix.claimed_by || null,
-        claimed_at: fix.claimed_at || null,
+        claimed_by: isFixClaimed(fix) ? fix.claimed_by || null : null,
+        claimed_at: isFixClaimed(fix) ? fix.claimed_at || null : null,
       });
     }
   }

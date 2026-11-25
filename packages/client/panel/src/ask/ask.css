@@ -156,7 +156,8 @@
   color: var(--ou-fg-muted);
   font-style: italic;
 }
-#ou-panel .ou-qa .ou-wait-stalled {
+#ou-panel .ou-qa .ou-wait-stalled,
+#ou-panel .ou-qa .ou-wait-expired {
   color: var(--ou-warn, var(--ou-fg-muted));
 }
 #ou-panel .ou-qa .ou-wnote {
