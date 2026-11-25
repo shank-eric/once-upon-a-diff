@@ -59,6 +59,16 @@ function prLinks(): PrLink[] {
   return out;
 }
 
+/** True when every change was inside one of our own tags. */
+function allOurs(mutations: MutationRecord[]) {
+  return mutations.every(
+    (mutation) =>
+      mutation.target.nodeType === 1 &&
+      (mutation.target as Element).closest &&
+      (mutation.target as Element).closest(`[${ATTR}]`),
+  );
+}
+
 export function createPullListPage() {
   const tags = createPrTags({
     attr: ATTR,
@@ -103,16 +113,7 @@ export function createPullListPage() {
 
   // GitHub (and Refined GitHub) redraw list rows; put badges back after any change, debounced
   const observer = new MutationObserver((mutations) => {
-    const ours = mutations.every(
-      (mutation) =>
-        mutation.target.nodeType === 1 &&
-        (mutation.target as Element).closest &&
-        (mutation.target as Element).closest(`[${ATTR}]`),
-    );
-    if (ours) {
-      return;
-    }
-    if (!pending) {
+    if (!allOurs(mutations) && !pending) {
       pending = setTimeout(() => {
         pending = 0;
         scan();

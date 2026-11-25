@@ -18,47 +18,52 @@ type FileEntry = { rel: string; partial?: boolean; note?: string | null; lines?:
 const chaptersLabel = (prefix: string, steps: number[], list: (steps: number[]) => string) =>
   `${prefix}${steps.length > 1 ? 's' : ''} ${list(steps)}`;
 
+/** The line under the file's name: where it's finished, or what this chapter covers of it. */
+function whyText(
+  story: PanelContext['story'],
+  file: FileEntry,
+  step: number,
+  status: FileStatus | null,
+): string {
+  if (step === 0) {
+    return chaptersLabel('chapter', story.chaptersOf(file.rel), story.chapterList);
+  }
+  if (status && status.kind === 'later') {
+    return file.partial && file.note ? `here: ${file.note}` : ''; // a later chapter finishes it: no tag here
+  }
+  return `${status ? status.text : ''}${file.partial && status && file.note ? ` (here: ${file.note})` : ''}`;
+}
+
+function lineItems(context: PanelContext, file: FileEntry) {
+  return (file.lines || []).map((line) => {
+    const side = toSide(line.side);
+    const span =
+      line.end && line.end !== line.start ? `s ${line.start}–${line.end}` : ` ${line.start}`;
+    const range = `${side === 'L' ? 'old ' : ''}line${span}`;
+    const link = context.refs.jumpProps(
+      file.rel,
+      { side, start: line.start, end: line.end || line.start },
+      line.moved,
+    );
+    return html`<li><span ...${link}>${range}</span>${line.label ? ` ${line.label}` : null}</li>`;
+  });
+}
+
 export function createFileList(context: PanelContext) {
   const { story, state } = context;
   const { data } = story;
 
-  /** The line under the file's name: where it's finished, or what this chapter covers of it. */
-  function whyText(file: FileEntry, step: number, status: FileStatus | null): string {
-    if (step === 0) {
-      return chaptersLabel('chapter', story.chaptersOf(file.rel), story.chapterList);
-    }
-    if (status && status.kind === 'later') {
-      return file.partial && file.note ? `here: ${file.note}` : ''; // a later chapter finishes it: no tag here
-    }
-    return `${status ? status.text : ''}${file.partial && status && file.note ? ` (here: ${file.note})` : ''}`;
-  }
-
-  function lineItems(file: FileEntry) {
-    return (file.lines || []).map((line) => {
-      const side = toSide(line.side);
-      const span =
-        line.end && line.end !== line.start ? `s ${line.start}–${line.end}` : ` ${line.start}`;
-      const range = `${side === 'L' ? 'old ' : ''}line${span}`;
-      const link = context.refs.jumpProps(
-        file.rel,
-        { side, start: line.start, end: line.end || line.start },
-        line.moved,
-      );
-      return html`<li><span ...${link}>${range}</span>${line.label ? ` ${line.label}` : null}</li>`;
-    });
-  }
-
   /** One file's row in step `step`'s list. */
   function fileItem(file: FileEntry, step: number): VNode {
     const status = context.fileStatus(file.rel, step);
-    const why = whyText(file, step, status);
+    const why = whyText(story, file, step, status);
     // a file this chapter finishes: a Mark viewed button, which the viewed tracker keeps in step with its Viewed toggle
     const mark = !!(step && status && status.kind === 'mark');
     const whyContent = mark
       ? html`${context.viewed.markButton(file.rel, false)}${why.slice((status as FileStatus).text.length)}`
       : why;
     const whyKind = status && status.kind !== 'later' ? ` ou-st-${status.kind}` : '';
-    const lines = lineItems(file);
+    const lines = lineItems(context, file);
     const viewed = context.viewed.fileMark(file.rel, mark);
     const classes = [
       context.filter.seen.missing.includes(file.rel) && 'ou-missing',

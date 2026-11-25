@@ -35,6 +35,25 @@ function takeStoryMap(data: StoryData): string {
   return overview;
 }
 
+/** How a step is named: "chapter 3", or "Since you read it" for a new-commits chapter. */
+function chapterNames(data: StoryData, numbers: Array<number | null>) {
+  const isNew = (step: number): boolean =>
+    !!(data.chapters[step - 1] && data.chapters[step - 1].since);
+  const chapterNumber = (step: number): number | null => numbers[step - 1];
+  const newTitle = (step: number): string =>
+    String(data.chapters[step - 1].title || 'Since you read it')
+      .replace(/:.*$/, '')
+      .trim();
+  /** "chapter 3", or "Since you read it" for a new-commits chapter */
+  const chapterName = (step: number): string =>
+    isNew(step) ? `“${newTitle(step)}”` : `chapter ${chapterNumber(step)}`;
+  const chapterShortName = (step: number): string =>
+    isNew(step) ? 'new' : `ch ${chapterNumber(step)}`;
+  const chapterList = (steps: number[]): string =>
+    steps.map((step) => (isNew(step) ? 'new' : chapterNumber(step))).join(', ');
+  return { isNew, chapterNumber, chapterName, chapterShortName, chapterList };
+}
+
 /**
  * The panel's read-only view of a story (a deep copy of the input, with the story map moved to the Overview).
  * Steps are 1-based chapter indexes; 0 is the Overview.
@@ -51,20 +70,10 @@ export function createStoryModel(input: StoryData) {
   // or in the "Since you read it" chapter that lists it. Every earlier chapter leaves it untagged: no pill, no status line.
   const finishedIn = finishedInOf(data.chapters);
   const numbers = chapterNumbers(data.chapters);
-  const isNew = (step: number): boolean =>
-    !!(data.chapters[step - 1] && data.chapters[step - 1].since);
-  const chapterNumber = (step: number): number | null => numbers[step - 1];
-  const newTitle = (step: number): string =>
-    String(data.chapters[step - 1].title || 'Since you read it')
-      .replace(/:.*$/, '')
-      .trim();
-  /** "chapter 3", or "Since you read it" for a new-commits chapter */
-  const chapterName = (step: number): string =>
-    isNew(step) ? `“${newTitle(step)}”` : `chapter ${chapterNumber(step)}`;
-  const chapterShortName = (step: number): string =>
-    isNew(step) ? 'new' : `ch ${chapterNumber(step)}`;
-  const chapterList = (steps: number[]): string =>
-    steps.map((step) => (isNew(step) ? 'new' : chapterNumber(step))).join(', ');
+  const { isNew, chapterNumber, chapterName, chapterShortName, chapterList } = chapterNames(
+    data,
+    numbers,
+  );
   const chaptersOf = (rel: string): number[] =>
     data.chapters
       .map((chapter, index) => (chapter.files.some((file) => file.rel === rel) ? index + 1 : 0))

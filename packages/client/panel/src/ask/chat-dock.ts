@@ -31,21 +31,80 @@ export interface ChatCounts {
   unread: number;
 }
 
-export function createChatDock(context: PanelContext) {
+function countLine(counts: ChatCounts): string {
+  const parts = [
+    counts.open > 0 && plural(counts.open, 'question'),
+    counts.working > 0 && `${counts.working} being worked on`,
+    counts.waiting > 0 && `${counts.waiting} waiting`,
+    counts.unread > 0 && plural(counts.unread, 'unread answer'),
+  ].filter(Boolean);
+  return parts.join(' · ');
+}
+
+/** Resizing the dock: dragging its top edge (a closed dock does not drag), and the panel's own resizes. */
+function createDockResize(context: PanelContext, showHeight: (height: number) => number) {
   const { state, opts, shell } = context;
+  const { $, root } = shell;
+  let bottom = 0;
+  const drag = createDrag({
+    onStart: () => {
+      const dock = $('.ou-chat');
+      if (!state.chatOpen || !dock) {
+        return false;
+      }
+      dock.classList.add('ou-chat-dragging');
+      bottom = dock.getBoundingClientRect().bottom;
+    },
+    onMove: (event) => {
+      state.chatHeight = showHeight(bottom - event.clientY);
+    },
+    onEnd: () => {
+      context.saveState();
+      opts.onLayout?.({ chatHeight: state.chatHeight });
+      $('.ou-chat')?.classList.remove('ou-chat-dragging');
+    },
+  });
+  const onResize = () => {
+    if (state.chatOpen) {
+      showHeight(state.chatHeight);
+    }
+  };
+  window.addEventListener('resize', onResize);
+  // the panel is mounted before its stylesheet arrives, so the open dock is first shown within an unstyled panel's
+  // height: show it at the saved height again once the panel has its real size
+  const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
+  sizeWatch?.observe(root);
+  return { drag, onResize, sizeWatch };
+}
+
+/** The dock: the header and its counts, the questions, and under them the hint, the who line and the Ask box. */
+function dockView(
+  context: PanelContext,
+  dock: { counts: ChatCounts; handlers: object; toggle: () => void },
+) {
+  const { state, opts } = context;
+  const { counts, toggle } = dock;
+  const open = state.chatOpen;
+  const line = countLine(counts);
+  return html`<section class=${open ? 'ou-chat ou-open' : 'ou-chat'} aria-label="Questions for Claude" hidden=${!opts.ask && !opts.loadQuestions}>
+    <div class="ou-chatgrip" title="Drag to resize" ...${dock.handlers}></div>
+    <${Disclosure} open=${open} class="ou-chathead" arrowClass="ou-chatarrow" title="Open or close the questions" onToggle=${toggle}>
+      <span class="ou-chatlabel">Ask Claude</span><span class=${counts.unread > 0 ? 'ou-chatcount ou-unread' : 'ou-chatcount'}>${line || null}</span>
+    </${Disclosure}>
+    <div class="ou-chatbody"><div class="ou-questions">${context.questions ? context.questions.view() : null}</div></div>
+    <div class="ou-chatfoot">
+      ${context.statusLight ? context.statusLight.hintView() : null}
+      ${context.statusLight ? context.statusLight.whoView() : null}
+      ${context.questions ? context.questions.askView() : null}
+    </div>
+  </section>`;
+}
+
+export function createChatDock(context: PanelContext) {
+  const { state, shell } = context;
   const { $, root } = shell;
   let counts: ChatCounts = { open: 0, waiting: 0, working: 0, unread: 0 };
   const scroller = () => $('.ou-chatbody');
-
-  function countLine(): string {
-    const parts = [
-      counts.open > 0 && plural(counts.open, 'question'),
-      counts.working > 0 && `${counts.working} being worked on`,
-      counts.waiting > 0 && `${counts.waiting} waiting`,
-      counts.unread > 0 && plural(counts.unread, 'unread answer'),
-    ].filter(Boolean);
-    return parts.join(' · ');
-  }
 
   /**
    * Shows the dock at height, kept within the panel, and returns what it showed. The saved height (state.chatHeight)
@@ -104,54 +163,10 @@ export function createChatDock(context: PanelContext) {
     }
   }
 
-  // resize by dragging the top edge: a closed dock does not drag
-  let bottom = 0;
-  const drag = createDrag({
-    onStart: () => {
-      const dock = $('.ou-chat');
-      if (!state.chatOpen || !dock) {
-        return false;
-      }
-      dock.classList.add('ou-chat-dragging');
-      bottom = dock.getBoundingClientRect().bottom;
-    },
-    onMove: (event) => {
-      state.chatHeight = showHeight(bottom - event.clientY);
-    },
-    onEnd: () => {
-      context.saveState();
-      opts.onLayout?.({ chatHeight: state.chatHeight });
-      $('.ou-chat')?.classList.remove('ou-chat-dragging');
-    },
-  });
-  const onResize = () => {
-    if (state.chatOpen) {
-      showHeight(state.chatHeight);
-    }
-  };
-  window.addEventListener('resize', onResize);
-  // the panel is mounted before its stylesheet arrives, so the open dock is first shown within an unstyled panel's
-  // height: show it at the saved height again once the panel has its real size
-  const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
-  sizeWatch?.observe(root);
+  const { drag, onResize, sizeWatch } = createDockResize(context, showHeight);
 
   /** The dock: the header and its counts, the questions, and under them the hint, the who line and the Ask box. */
-  function view() {
-    const open = state.chatOpen;
-    const line = countLine();
-    return html`<section class=${open ? 'ou-chat ou-open' : 'ou-chat'} aria-label="Questions for Claude" hidden=${!opts.ask && !opts.loadQuestions}>
-      <div class="ou-chatgrip" title="Drag to resize" ...${drag.handlers}></div>
-      <${Disclosure} open=${open} class="ou-chathead" arrowClass="ou-chatarrow" title="Open or close the questions" onToggle=${toggle}>
-        <span class="ou-chatlabel">Ask Claude</span><span class=${counts.unread > 0 ? 'ou-chatcount ou-unread' : 'ou-chatcount'}>${line || null}</span>
-      </${Disclosure}>
-      <div class="ou-chatbody"><div class="ou-questions">${context.questions ? context.questions.view() : null}</div></div>
-      <div class="ou-chatfoot">
-        ${context.statusLight ? context.statusLight.hintView() : null}
-        ${context.statusLight ? context.statusLight.whoView() : null}
-        ${context.questions ? context.questions.askView() : null}
-      </div>
-    </section>`;
-  }
+  const view = () => dockView(context, { counts, handlers: drag.handlers, toggle });
 
   return {
     view,

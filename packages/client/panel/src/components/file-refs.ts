@@ -43,44 +43,37 @@ export function placePills(
   });
 }
 
-export function createFileRefs(context: PanelContext) {
-  const { story, state } = context;
-  let linkScope = story.allRels; // the files a diff link can jump to: the step's
-  let stepRefs: ChapterRef[] = []; // the refs the step's text links to: the chapter's
+/** A ref's lines as a jump target (null for a ref to the file). */
+const lineOf = (ref: ChapterRef): LineRef | null =>
+  ref.start === undefined
+    ? null
+    : { side: toSide(ref.side), start: ref.start, end: ref.end ?? ref.start };
+
+function pillHtml(context: PanelContext, rel: string): Html | string {
+  const status = context.fileStatus(rel, context.state.n);
+  if (!status || status.kind === 'later') {
+    return '';
+  }
+  if (status.kind === 'mark') {
+    return markViewedButton(rel, true);
+  }
+  return html`<span class="${chipClass({ tone: 'inherit', size: 'sm', class: `ou-filepill ou-st-${status.kind}` })}" title="${status.text}">${status.short}</span>`;
+}
+
+/** A click that jumps to a file or line (for a node that has its own look). */
+function jumpClick(context: PanelContext, rel: string, line: LineRef | null | undefined) {
+  return () => {
+    context.count('panel.file.jump');
+    void context.scroll.jumpTo(rel, line ?? null);
+  };
+}
+
+/** The status pills on a file's mentions, and what has been pilled so far. */
+function createPills(context: PanelContext) {
+  const { state } = context;
   let pilled = new Set(); // files whose pill the story already drew in this step
   let answerPilled = new Set(); // files whose pill an answer has drawn in the answers' current draw
   let pillMarks: string[] | null = null; // while a chapter's story is drawn: each file mention, in reading order
-
-  /** Starts a step's text: its diff links jump among these files, its `ref:` links are these refs, and no pill is drawn yet. */
-  function startStep(scope: string[], refs: ChapterRef[] = []) {
-    linkScope = scope;
-    stepRefs = refs;
-    pilled = new Set();
-  }
-  /** Starts a draw of the answers (all of the dock's): each file gets one pill in it, however often the dock is redrawn in a step. */
-  function startAnswers() {
-    answerPilled = new Set();
-  }
-  const inScope = (rel: string) => linkScope.includes(rel);
-  /** The step's ref with this id, or null. */
-  const refById = (id: string): ChapterRef | null => stepRefs.find((ref) => ref.id === id) || null;
-  /** A ref's lines as a jump target (null for a ref to the file). */
-  const lineOf = (ref: ChapterRef): LineRef | null =>
-    ref.start === undefined
-      ? null
-      : { side: toSide(ref.side), start: ref.start, end: ref.end ?? ref.start };
-  /** Draws something whose text links by its own refs (an answer's) with those as the refs, then puts the step's back. */
-  function withRefs<T>(refs: ChapterRef[] | undefined, draw: () => T): T {
-    const saved = stepRefs;
-    stepRefs = refs || [];
-    try {
-      return draw();
-    } finally {
-      stepRefs = saved;
-    }
-  }
-  /** The story file a path names, exactly, or null: a draft comment's path is the file's full path. */
-  const fileOf = (path: string): string | null => (story.allPaths.has(path) ? path : null);
 
   /**
    * The status pill on a file's mention. While a chapter's story is drawn (pillMarks set), each mention leaves a
@@ -99,17 +92,7 @@ export function createFileRefs(context: PanelContext) {
       return '';
     }
     answerPilled.add(rel);
-    return pillHtml(rel);
-  }
-  function pillHtml(rel: string): Html | string {
-    const status = context.fileStatus(rel, state.n);
-    if (!status || status.kind === 'later') {
-      return '';
-    }
-    if (status.kind === 'mark') {
-      return markViewedButton(rel, true);
-    }
-    return html`<span class="${chipClass({ tone: 'inherit', size: 'sm', class: `ou-filepill ou-st-${status.kind}` })}" title="${status.text}">${status.short}</span>`;
+    return pillHtml(context, rel);
   }
   /** A chapter's story with its pill markers filled in: the status on each file's last mention, nothing on the earlier ones. */
   function storyWithPills(draw: () => Html) {
@@ -124,8 +107,55 @@ export function createFileRefs(context: PanelContext) {
     for (const rel of marks) {
       pilled.add(rel);
     }
-    return raw(placePills(markup, marks, pillHtml));
+    return raw(placePills(markup, marks, (rel) => pillHtml(context, rel)));
   }
+
+  return {
+    pill,
+    storyWithPills,
+    /** A step's text starts: no pill is drawn yet. */
+    startStep() {
+      pilled = new Set();
+    },
+    /** A draw of the answers starts. */
+    startAnswers() {
+      answerPilled = new Set();
+    },
+  };
+}
+
+export function createFileRefs(context: PanelContext) {
+  const { story } = context;
+  let linkScope = story.allRels; // the files a diff link can jump to: the step's
+  let stepRefs: ChapterRef[] = []; // the refs the step's text links to: the chapter's
+  const pills = createPills(context);
+  const { pill, storyWithPills } = pills;
+
+  /** Starts a step's text: its diff links jump among these files, its `ref:` links are these refs, and no pill is drawn yet. */
+  function startStep(scope: string[], refs: ChapterRef[] = []) {
+    linkScope = scope;
+    stepRefs = refs;
+    pills.startStep();
+  }
+  /** Starts a draw of the answers (all of the dock's): each file gets one pill in it, however often the dock is redrawn in a step. */
+  function startAnswers() {
+    pills.startAnswers();
+  }
+  const inScope = (rel: string) => linkScope.includes(rel);
+  /** The step's ref with this id, or null. */
+  const refById = (id: string): ChapterRef | null => stepRefs.find((ref) => ref.id === id) || null;
+  /** Draws something whose text links by its own refs (an answer's) with those as the refs, then puts the step's back. */
+  function withRefs<T>(refs: ChapterRef[] | undefined, draw: () => T): T {
+    const saved = stepRefs;
+    stepRefs = refs || [];
+    try {
+      return draw();
+    } finally {
+      stepRefs = saved;
+    }
+  }
+  /** The story file a path names, exactly, or null: a draft comment's path is the file's full path. */
+  const fileOf = (path: string): string | null => (story.allPaths.has(path) ? path : null);
 
   /** The props for a node that jumps to a file or line when clicked: refNode's, plus the click. */
   function jumpProps(
@@ -133,16 +163,8 @@ export function createFileRefs(context: PanelContext) {
     line: LineRef | null | undefined,
     moved?: boolean,
   ): Record<string, unknown> {
-    return { ...refNode(rel, line, moved), onClick: jumpClick(rel, line) };
+    return { ...refNode(rel, line, moved), onClick: jumpClick(context, rel, line) };
   }
-  /** A click that jumps to a file or line (for a node that has its own look). */
-  function jumpClick(rel: string, line: LineRef | null | undefined) {
-    return () => {
-      context.count('panel.file.jump');
-      void context.scroll.jumpTo(rel, line ?? null);
-    };
-  }
-
   return {
     startStep,
     startAnswers,
@@ -154,7 +176,7 @@ export function createFileRefs(context: PanelContext) {
     pill,
     storyWithPills,
     jumpProps,
-    jumpClick,
+    jumpClick: (rel: string, line: LineRef | null | undefined) => jumpClick(context, rel, line),
   };
 }
 

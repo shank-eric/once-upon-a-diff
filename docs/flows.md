@@ -141,7 +141,7 @@ flowchart LR
 |---|---|---|---|
 | 1 | `library` | the Ask form's submit calls the host's `ask` | `packages/client/panel/src/ask/questions.ts` (`opts.ask(`) |
 | 2 | `library` | on the local page, `ask` is the panel's shared bridge option | `packages/client/panel/src/host/bridge-options.ts` (`ask`) |
-| 2' | `app` | on GitHub, the extension supplies its own `ask` over the service worker | `packages/client/extension/src/content/pages/files-changed.ts` (`ROUTES.questionAsk`) |
+| 2' | `app` | on GitHub, the extension supplies its own `ask` over the service worker | `packages/client/extension/src/content/pages/files-changed-panel.ts` (`ROUTES.questionAsk`) |
 | 3 | `contracts` | the route: `POST /api/stories/<id>/questions`, any key of the story's | `packages/domain/contracts/src/story/routes.ts` (`questionAsk`) |
 | 4 | `app` | the story route checks the body and appends the question | `packages/server/server/src/routes/questions.ts` (`app.inbox.append(`) |
 | 5 | `service` | `Inbox.append` gives it an id and a time | `packages/server-libs/state/src/queues/requests/inbox.ts` (`append`) |

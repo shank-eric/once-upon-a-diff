@@ -13,6 +13,26 @@ import type { PrRef } from '../tag-model.ts';
 import type { PageRoute } from '../route.ts';
 
 const ATTR = 'data-ou-convo';
+type PrTags = ReturnType<typeof createPrTags>;
+
+/** Our tag's host after the title, made (again) when it's missing or is for another PR. */
+function tagHostOnPage(tags: PrTags, pr: PrRef & { key: string }) {
+  let host = document.querySelector(`[${ATTR}]`);
+  if (host && host.getAttribute(ATTR) !== pr.key) {
+    host.remove();
+    host = null;
+  }
+  if (host) {
+    return host;
+  }
+  const title = titleElement();
+  if (!title) {
+    return null;
+  }
+  host = tags.hostFor(pr);
+  title.after(host);
+  return host;
+}
 
 export function createConversationPage() {
   const tags = createPrTags({
@@ -23,30 +43,11 @@ export function createConversationPage() {
   let pr: (PrRef & { key: string }) | null = null;
   let busy = false;
 
-  /** Our tag's host after the title, made (again) when it's missing or is for another PR. */
-  function tagHostOnPage() {
-    let host = document.querySelector(`[${ATTR}]`);
-    if (host && host.getAttribute(ATTR) !== pr!.key) {
-      host.remove();
-      host = null;
-    }
-    if (host) {
-      return host;
-    }
-    const title = titleElement();
-    if (!title) {
-      return null;
-    }
-    host = tags.hostFor(pr!); // only called with a PR
-    title.after(host);
-    return host;
-  }
-
   function render() {
     if (!pr || !tags.resultOf(pr)) {
       return;
     }
-    const host = tagHostOnPage();
+    const host = tagHostOnPage(tags, pr);
     if (host) {
       tags.show(host, pr);
     }

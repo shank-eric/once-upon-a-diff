@@ -49,6 +49,35 @@ const sameIntent = (one: Intent, two: Intent) =>
   one.number === two.number &&
   one.branch === two.branch;
 
+/** One waiting intent at `clock`: sends its ping when due; null once it is dropped or has had both pings. */
+function advance(
+  one: Pending,
+  clock: number,
+  landed: ReturnType<typeof conversationPr>,
+  send: (body: Intent) => void,
+): Pending | null {
+  const age = clock - one.at;
+  if (age > DROP_MS) {
+    return null;
+  }
+  // a PR just opened lands on its own page: now its number is known
+  const number =
+    one.number ??
+    (one.reason === 'open' && landed && landed.repo.toLowerCase() === one.repo.toLowerCase()
+      ? landed.number
+      : undefined);
+  const next: Pending = { ...one, ...(number ? { number } : {}) };
+  const due =
+    (next.pings === 0 && age >= FIRST_PING_MS) || (next.pings === 1 && age >= SECOND_PING_MS);
+  // a fork's PR has no branch of this repo to name: it waits for its number
+  if (due && (next.branch || next.number)) {
+    const { at: _at, pings, ...body } = next;
+    send(body);
+    next.pings = pings + 1;
+  }
+  return next.pings < 2 ? next : null;
+}
+
 /**
  * The pings. `add` takes an intent, `tick` sends what is due: `pathname` is the page's address now, to fill in the number of
  * a PR just opened (the page lands on /owner/repo/pull/N). While an intent waits, a timer of its own ticks too (`timer`, the
@@ -91,26 +120,8 @@ export function createPings({
     const landed = conversationPr(path);
     const keep: Pending[] = [];
     for (const one of list) {
-      const age = clock - one.at;
-      if (age > DROP_MS) {
-        continue;
-      }
-      // a PR just opened lands on its own page: now its number is known
-      const number =
-        one.number ??
-        (one.reason === 'open' && landed && landed.repo.toLowerCase() === one.repo.toLowerCase()
-          ? landed.number
-          : undefined);
-      const next: Pending = { ...one, ...(number ? { number } : {}) };
-      const due =
-        (next.pings === 0 && age >= FIRST_PING_MS) || (next.pings === 1 && age >= SECOND_PING_MS);
-      // a fork's PR has no branch of this repo to name: it waits for its number
-      if (due && (next.branch || next.number)) {
-        const { at: _at, pings, ...body } = next;
-        void call(body).catch(() => undefined);
-        next.pings = pings + 1;
-      }
-      if (next.pings < 2) {
+      const next = advance(one, clock, landed, (body) => void call(body).catch(() => undefined));
+      if (next) {
         keep.push(next);
       }
     }

@@ -26,51 +26,109 @@ interface Box {
   explain: string | null;
 }
 
+/** What a rebuild from `step` keeps and re-tells, said before they ask. */
+function explain(context: PanelContext, step: number): string {
+  if (step <= 1) {
+    return 'A Claude session tells the whole story again on the current diff, at the same link. Drafts whose line is still in the diff are kept, the others are kept and flagged, and questions move to the chapter that tells their file.';
+  }
+  const fresh = context.freshness.current;
+  const stale =
+    fresh && fresh.state === 'stale'
+      ? ` ${fresh.local ? 'The branch' : 'The PR'} has commits this story doesn’t tell yet, so Update, or Rebuild story on the Overview, may fit better.`
+      : '';
+  const kept =
+    step === 2
+      ? 'Chapter 1 stays exactly as it is.'
+      : `Chapters 1–${step - 1} stay exactly as they are.`;
+  return `${kept} Chapter ${step} and the ones after it are told again, and every file and hunk the kept chapters don’t tell still gets a place. Their drafts and questions are kept.${stale}`;
+}
+
+/** The box for `step`: its button's words, and the explanation when its form is `open`. */
+function boxFor(
+  context: PanelContext,
+  step: number,
+  current: RebuildView | null,
+  formFor: number | null,
+): Box {
+  const isPending = rebuildPending(current);
+  let label = step ? 'Rebuild from here…' : 'Rebuild story…';
+  const title = step
+    ? 'Keep the chapters before this one and tell this one and the rest again'
+    : 'Tell the whole story again on the current diff';
+  if (isPending) {
+    label = (current as RebuildView).state === 'building' ? 'Rebuilding…' : 'Rebuild queued';
+  }
+  const open = formFor === step && !isPending;
+  return { step, label, title, pending: isPending, explain: open ? explain(context, step) : null };
+}
+
+/** The "what should change" form: Queue rebuild sends its text, Cancel closes it. */
+function rebuildForm(form: {
+  explain: string;
+  draft: string;
+  sending: boolean;
+  onSubmit: (text: string) => void;
+  onInput: (text: string) => void;
+  onCancel: () => void;
+}) {
+  const onSubmit = (event: Event) => {
+    event.preventDefault();
+    const text = (event.currentTarget as HTMLElement).querySelector(
+      'textarea',
+    ) as HTMLTextAreaElement;
+    form.onSubmit(text.value);
+  };
+  return html`<form class="ou-rebuild-form" onSubmit=${onSubmit}><p class="ou-quiet">${form.explain}</p><textarea rows="3" aria-label="What should change" placeholder=${GUIDANCE_PLACEHOLDER} onInput=${(
+    event: Event,
+  ) =>
+    form.onInput(
+      (event.currentTarget as HTMLTextAreaElement).value,
+    )}>${form.draft}</textarea><div class="ou-rebuild-btns"><button type="submit" disabled=${form.sending}>Queue rebuild</button><${LinkButton} type="button" data-rebuild-cancel="" onClick=${form.onCancel}>Cancel</${LinkButton}></div></form>`;
+}
+
+const rebuildStatusView = (current: RebuildView | null, statusText: string) =>
+  html`<div class=${current && current.state === 'failed' ? 'ou-rebuilding ou-failed' : 'ou-rebuilding'} role="status" hidden=${!statusText}>${statusText || null}</div>`;
+
+/** The button that opens the form. */
+const rebuildOpenButton = (box: Box, onOpen: () => void) =>
+  html`<button type="button" class="ou-rebuild-open" title=${box.title} disabled=${box.pending} onClick=${onOpen}>${box.label}</button>`;
+
+const rebuildSentMessage = (step: number) =>
+  step > 1
+    ? `Asked for a rebuild from chapter ${step}. A Claude session picks it up from the inbox.`
+    : 'Asked for a rebuild of the whole story. A Claude session picks it up from the inbox.';
+
+/** Asks for the rebuild from `step`: the pulse's new rebuild and the message to show, or the message of what went wrong. */
+async function askForRebuild(context: PanelContext, step: number, guidance: string) {
+  try {
+    const answer = await context.opts.requestRebuild!(rebuildAsk(step, guidance)); // the form shows only with it
+    return { ok: true, rebuild: answer && answer.rebuild, message: rebuildSentMessage(step) };
+  } catch (e) {
+    const why = e && (e as Error).message ? (e as Error).message : e;
+    return { ok: false, rebuild: null, message: `Couldn't ask for a rebuild: ${why}` };
+  }
+}
+
+/** The box for the step on screen, unless the panel can't ask for a rebuild or the chapter is an automatic one. */
+function boxShown(context: PanelContext, current: RebuildView | null, formFor: number | null) {
+  const chapter = context.chapter();
+  if (!context.opts.requestRebuild || (chapter && chapter.auto)) {
+    return null;
+  }
+  return boxFor(context, context.state.n, current, formFor);
+}
+
 export function createRebuild(context: PanelContext) {
-  const { state, opts, shell } = context;
+  const { shell } = context;
   let current: RebuildView | null = null; // the pulse's rebuild
   let formFor: number | null = null; // the step whose "what should change" box is open
   let draft = ''; // what they typed, kept across redraws
-  let statusText = '';
   let box: Box | null = null;
   let sending = false;
 
-  const pending = () => rebuildPending(current);
-
-  /** What a rebuild from `step` keeps and re-tells, said before they ask. */
-  function explain(step: number): string {
-    if (step <= 1) {
-      return 'A Claude session tells the whole story again on the current diff, at the same link. Drafts whose line is still in the diff are kept, the others are kept and flagged, and questions move to the chapter that tells their file.';
-    }
-    const fresh = context.freshness.current;
-    const stale =
-      fresh && fresh.state === 'stale'
-        ? ` ${fresh.local ? 'The branch' : 'The PR'} has commits this story doesn’t tell yet, so Update, or Rebuild story on the Overview, may fit better.`
-        : '';
-    const kept =
-      step === 2
-        ? 'Chapter 1 stays exactly as it is.'
-        : `Chapters 1–${step - 1} stay exactly as they are.`;
-    return `${kept} Chapter ${step} and the ones after it are told again, and every file and hunk the kept chapters don’t tell still gets a place. Their drafts and questions are kept.${stale}`;
-  }
-
-  function boxOf(step: number): Box {
-    let label = step ? 'Rebuild from here…' : 'Rebuild story…';
-    const title = step
-      ? 'Keep the chapters before this one and tell this one and the rest again'
-      : 'Tell the whole story again on the current diff';
-    if (pending()) {
-      label = (current as RebuildView).state === 'building' ? 'Rebuilding…' : 'Rebuild queued';
-    }
-    const open = formFor === step && !pending();
-    return { step, label, title, pending: pending(), explain: open ? explain(step) : null };
-  }
-
   /** Works out the status line and the box for the step on screen, and has the panel draw them. */
   function render() {
-    statusText = rebuildLine(current);
-    const chapter = context.chapter();
-    box = !opts.requestRebuild || (chapter && chapter.auto) ? null : boxOf(state.n);
+    box = boxShown(context, current, formFor);
     sending = false; // the form is drawn afresh
     shell.redraw();
   }
@@ -78,10 +136,7 @@ export function createRebuild(context: PanelContext) {
   // ---------- views
 
   /** The line under the toolbar. */
-  function statusView() {
-    const failed = !!current && current.state === 'failed';
-    return html`<div class=${failed ? 'ou-rebuilding ou-failed' : 'ou-rebuilding'} role="status" hidden=${!statusText}>${statusText || null}</div>`;
-  }
+  const statusView = () => rebuildStatusView(current, rebuildLine(current));
 
   /** The button that opens the form, or the form, at the foot of the body. */
   function boxView() {
@@ -90,58 +145,47 @@ export function createRebuild(context: PanelContext) {
     }
     const { step } = box;
     if (box.explain !== null) {
-      const onSubmit = (event: Event) => {
-        event.preventDefault();
-        const text = (event.currentTarget as HTMLElement).querySelector(
-          'textarea',
-        ) as HTMLTextAreaElement;
-        send(step, text.value);
-      };
-      return html`<form class="ou-rebuild-form" onSubmit=${onSubmit}><p class="ou-quiet">${box.explain}</p><textarea rows="3" aria-label="What should change" placeholder=${GUIDANCE_PLACEHOLDER} onInput=${(
-        event: Event,
-      ) => {
-        draft = (event.currentTarget as HTMLTextAreaElement).value;
-      }}>${draft}</textarea><div class="ou-rebuild-btns"><button type="submit" disabled=${sending}>Queue rebuild</button><${LinkButton} type="button" data-rebuild-cancel="" onClick=${() => {
-        formFor = null;
-        render();
-      }}>Cancel</${LinkButton}></div></form>`;
+      return rebuildForm({
+        explain: box.explain,
+        draft,
+        sending,
+        onSubmit: (text) => send(step, text),
+        onInput: (text) => {
+          draft = text;
+        },
+        onCancel: () => {
+          formFor = null;
+          render();
+        },
+      });
     }
-    return html`<button type="button" class="ou-rebuild-open" title=${box.title} disabled=${box.pending} onClick=${() => {
+    return rebuildOpenButton(box, () => {
       formFor = step;
       render();
       shell.$('.ou-rebuild-form textarea')?.focus();
-    }}>${box.label}</button>`;
+    });
   }
 
   async function send(step: number, guidance: string) {
     sending = true;
     shell.redraw();
-    try {
-      const answer = await opts.requestRebuild!(rebuildAsk(step, guidance)); // the form shows only with it
+    const outcome = await askForRebuild(context, step, guidance);
+    if (outcome.ok) {
       formFor = null;
       draft = '';
-      current = (answer && answer.rebuild) || current;
-      shell.message(
-        step > 1
-          ? `Asked for a rebuild from chapter ${step}. A Claude session picks it up from the inbox.`
-          : 'Asked for a rebuild of the whole story. A Claude session picks it up from the inbox.',
-      );
-    } catch (e) {
-      shell.message(
-        `Couldn't ask for a rebuild: ${e && (e as Error).message ? (e as Error).message : e}`,
-      );
+      current = outcome.rebuild || current;
     }
+    shell.message(outcome.message);
     render();
   }
 
   /** The pulse's `rebuild`: redraw when it changed. */
   function update(next: RebuildView | null | undefined) {
     const value = next || null;
-    if (JSON.stringify(value) === JSON.stringify(current)) {
-      return;
+    if (JSON.stringify(value) !== JSON.stringify(current)) {
+      current = value;
+      render();
     }
-    current = value;
-    render();
   }
 
   return {

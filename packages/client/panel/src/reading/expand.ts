@@ -103,6 +103,44 @@ async function waitFor<T>(test: () => T, milliseconds: number): Promise<T> {
   return test();
 }
 
+/** One click on whichever expander moves the diff toward `line`: false when it can't (no block, no step, an unsafe control, nothing moved). */
+async function clickExpander(
+  page: PanelContext['page'],
+  rel: string,
+  sha: string,
+  side: Side,
+  line: number,
+): Promise<boolean> {
+  const block = page.blockOf(rel);
+  if (!block) {
+    return false;
+  }
+  const tableRows = [...block.el.querySelectorAll('tr')];
+  const rows = tableRows.map((row) => page.rowModel(row, sha, side));
+  const step = expandStep(rows, line);
+  if (!step) {
+    return false;
+  }
+  const allButton = step.far > EXPAND_ALL_FAR ? page.expandAllButton(block.el) : null;
+  const gapRow = rows[step.at] as Extract<ExpandRow, { gap: ExpandDir[] }>; // expandStep only stops at a gap
+  const control = allButton || gapRow.controls[step.dir];
+  if (!page.isSafeToClick(control)) {
+    return false;
+  }
+  const labelBefore = page.labelOf(control);
+  control.click();
+  const moved = await waitFor(() => {
+    const current = page.blockOf(rel);
+    return (
+      current &&
+      (!control.isConnected ||
+        current.el.querySelectorAll('tr').length !== tableRows.length ||
+        page.labelOf(control) !== labelBefore)
+    );
+  }, 8000);
+  return !!moved;
+}
+
 /** expandTo, for one panel. A newer call (or cancel) makes an older one stop between clicks. */
 export function createExpander(context: PanelContext) {
   const { page } = context;
@@ -146,34 +184,7 @@ export function createExpander(context: PanelContext) {
       if (page.isDrawn(page.lineCell(rel, side as Side, line))) {
         return true;
       }
-      block = page.blockOf(rel);
-      if (!block) {
-        return false;
-      }
-      const tableRows = [...block.el.querySelectorAll('tr')];
-      const rows = tableRows.map((row) => page.rowModel(row, sha, side as Side));
-      const step = expandStep(rows, line);
-      if (!step) {
-        return false;
-      }
-      const allButton = step.far > EXPAND_ALL_FAR ? page.expandAllButton(block.el) : null;
-      const gapRow = rows[step.at] as Extract<ExpandRow, { gap: ExpandDir[] }>; // expandStep only stops at a gap
-      const control = allButton || gapRow.controls[step.dir];
-      if (!page.isSafeToClick(control)) {
-        return false;
-      }
-      const labelBefore = page.labelOf(control);
-      control.click();
-      const moved = await waitFor(() => {
-        const current = page.blockOf(rel);
-        return (
-          current &&
-          (!control.isConnected ||
-            current.el.querySelectorAll('tr').length !== tableRows.length ||
-            page.labelOf(control) !== labelBefore)
-        );
-      }, 8000);
-      if (!moved) {
+      if (!(await clickExpander(page, rel, sha, side as Side, line))) {
         return false;
       }
     }

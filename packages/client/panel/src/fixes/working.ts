@@ -45,38 +45,50 @@ const rangesText = (ranges: LineRanges) =>
         .join(', ')})`
     : '';
 
+/** One line per session at work, over the step list. */
+function bannerView(context: PanelContext, marks: WorkingMark[]) {
+  return marks.map((mark) => {
+    const files = mark.files.slice(0, MAX_FILES_NAMED).map((file, index) => {
+      const rel = relOf(file.path, context.story.allRels);
+      return html`${index > 0 && ', '}<code data-rel=${rel} onClick=${context.refs.jumpClick(rel, null)}>${rel}</code>${rangesText(file.ranges || [])}`;
+    });
+    const more =
+      mark.files.length > MAX_FILES_NAMED && ` and ${mark.files.length - MAX_FILES_NAMED} more`;
+    return html`<${Banner} tone="warn" class="ou-beingchg" role="status">Being changed by <b>${mark.consumer}</b>: ${files}${more}<span class="ou-quiet"> · since ${shortDateTime(mark.started_at)}</span></${Banner}>`;
+  });
+}
+
+/** Dims the page's blocks of the files being changed (and undims the rest). */
+function dimBlocks(context: PanelContext, changing: ReturnType<typeof changingOf>) {
+  for (const el of document.querySelectorAll('[data-ou-changing]')) {
+    el.removeAttribute('data-ou-changing');
+  }
+  for (const [rel, who] of Object.entries(changing)) {
+    const block = context.page.blockOf(rel);
+    if (block) {
+      block.el.setAttribute('data-ou-changing', who.consumer);
+    }
+  }
+}
+
+const stepTagView = (who: { consumer: string } | null) =>
+  who
+    ? html`<span class="ou-chgby" title=${`Being changed by ${who.consumer}`}>• being changed</span>`
+    : null;
+
+const fileTagView = (who: { consumer: string; ranges: LineRanges } | undefined) =>
+  who
+    ? html`<span class="ou-chgby">being changed by ${who.consumer}${rangesText(who.ranges)}</span>`
+    : null;
+
 export function createWorking(context: PanelContext) {
   const { story, opts, shell } = context;
   let marks: WorkingMark[] = [];
 
   const byRel = () => changingOf(marks, story.allRels);
 
-  /** One line per session at work, over the step list. */
-  function bannerView() {
-    return marks.map((mark) => {
-      const files = mark.files.slice(0, MAX_FILES_NAMED).map((file, index) => {
-        const rel = relOf(file.path, story.allRels);
-        return html`${index > 0 && ', '}<code data-rel=${rel} onClick=${context.refs.jumpClick(rel, null)}>${rel}</code>${rangesText(file.ranges || [])}`;
-      });
-      const more =
-        mark.files.length > MAX_FILES_NAMED && ` and ${mark.files.length - MAX_FILES_NAMED} more`;
-      return html`<${Banner} tone="warn" class="ou-beingchg" role="status">Being changed by <b>${mark.consumer}</b>: ${files}${more}<span class="ou-quiet"> · since ${shortDateTime(mark.started_at)}</span></${Banner}>`;
-    });
-  }
-
   /** Dims the page's blocks of the files being changed (and undims the rest). */
-  function dimPage() {
-    const changing = byRel();
-    for (const el of document.querySelectorAll('[data-ou-changing]')) {
-      el.removeAttribute('data-ou-changing');
-    }
-    for (const [rel, who] of Object.entries(changing)) {
-      const block = context.page.blockOf(rel);
-      if (block) {
-        block.el.setAttribute('data-ou-changing', who.consumer);
-      }
-    }
-  }
+  const dimPage = () => dimBlocks(context, byRel());
 
   /** The marks that touch step `step`'s files: who is changing the first of them, or null. */
   const stepWho = (step: number) => {
@@ -87,21 +99,11 @@ export function createWorking(context: PanelContext) {
 
   /** A step's row in the step list: is a session changing a file of it, and the tag that says who. */
   const stepChanging = (step: number) => !!stepWho(step);
-  function stepTag(step: number) {
-    const who = stepWho(step);
-    return who
-      ? html`<span class="ou-chgby" title=${`Being changed by ${who.consumer}`}>• being changed</span>`
-      : null;
-  }
+  const stepTag = (step: number) => stepTagView(stepWho(step));
 
   /** A file's row in the file list: is a session changing it, and the tag that says who and which lines. */
   const fileChanging = (rel: string) => !!byRel()[rel];
-  function fileTag(rel: string) {
-    const who = byRel()[rel];
-    return who
-      ? html`<span class="ou-chgby">being changed by ${who.consumer}${rangesText(who.ranges)}</span>`
-      : null;
-  }
+  const fileTag = (rel: string) => fileTagView(byRel()[rel]);
 
   /** The marks changed: the line, the rows' tags and the page. */
   function render() {
@@ -140,7 +142,7 @@ export function createWorking(context: PanelContext) {
 
   return {
     render,
-    bannerView,
+    bannerView: () => bannerView(context, marks),
     refresh,
     dimPage,
     destroy,
