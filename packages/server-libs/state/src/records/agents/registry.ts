@@ -461,6 +461,42 @@ export class AgentRegistry {
   }
 
   /**
+   * The SessionEnd hook's end (`agent end-session`): closes every run still open for the session `sid` (the first 8 of its
+   * id), at once and not at the sweep's next look. Only a running or fixing run ends: one parked on a question, a plan check
+   * or a story review waits for a person and stays open, as the sweep leaves it. Never an editor's run (an editor outlives its authors' sessions' end by design) or a
+   * standing helper; a parent session's own run (`--self`) ends with its session as the sweep ends it. Each is finished
+   * `stopped`, outcome "its session ended", `--by auto-finish`, so a resumed session's own later finish replaces it.
+   * Returns the runs it closed.
+   */
+  endSessionRuns(sid: string, now: Date = new Date()): LedgerAgent[] {
+    const ended: LedgerAgent[] = [];
+    for (const agent of this.agents()) {
+      if (
+        agent.sid !== sid ||
+        !isSweptRunState(agent.state) ||
+        agent.kind === 'editor' ||
+        agent.standing
+      ) {
+        continue;
+      }
+      try {
+        this.finish(agent.name, {
+          sid: agent.sid,
+          run: agent.run,
+          state: 'stopped',
+          outcome: 'its session ended',
+          by: 'auto-finish',
+          at: now,
+        });
+        ended.push(agent);
+      } catch {
+        // another writer closed it first: the run is over either way
+      }
+    }
+    return ended;
+  }
+
+  /**
    * The card an id names, as a run on it needs it: the stored card with that id (any id; it can be dropped or landed, and then
    * takes no runs). Null when none stores it, so a made-up or not yet backfilled `ic_` id is refused.
    */

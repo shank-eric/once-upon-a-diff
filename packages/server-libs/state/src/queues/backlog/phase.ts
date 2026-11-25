@@ -10,6 +10,7 @@
  */
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
 import { sameRepo } from '@once-upon-a-diff/terms/ids';
+import { isSilentPast } from '@once-upon-a-diff/terms/run-windows';
 import {
   STALE_MS,
   runIsLive,
@@ -402,7 +403,7 @@ function rowFixesDue({ latestCritic, when, nowMs }: PhaseFacts): PhaseVerdict {
   const due =
     latestCritic?.state === 'done' &&
     (latestCritic.findings ?? 0) > 0 &&
-    nowMs - (msOf(latestCritic.ended) ?? nowMs) <= STALE_MS &&
+    !isSilentPast(msOf(latestCritic.ended) ?? nowMs, nowMs, STALE_MS) &&
     (when ?? 0) <= (msOf(latestCritic.ended) ?? 0);
   return due ? phaseOf('checks', '4', msOf(latestCritic.ended)) : NEXT_ROW;
 }

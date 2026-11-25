@@ -7,10 +7,8 @@
 import { isFinished } from './agents.ts';
 import { lastActivity, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BoardHelper, BoardSession } from '@once-upon-a-diff/contracts/types';
+import { HELPER_IDLE_MS, isSilentPast } from '@once-upon-a-diff/terms/run-windows';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
-
-/** A helper with no event this long is left off the row (its session may be live, but nobody has asked it anything). */
-const HELPER_IDLE_MS = 8 * 3600 * 1000;
 
 export const isStandingHelper = (agent: Pick<LedgerAgent, 'standing'>): boolean =>
   agent.standing === true;
@@ -32,7 +30,7 @@ export function standingHelpers(
       !isStandingHelper(agent) ||
       isFinished(agent) ||
       !last ||
-      nowMs - last.getTime() > HELPER_IDLE_MS
+      isSilentPast(last.getTime(), nowMs, HELPER_IDLE_MS)
     ) {
       continue;
     }

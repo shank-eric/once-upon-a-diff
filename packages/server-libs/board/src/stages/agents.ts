@@ -22,6 +22,7 @@ import {
 } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { isEndState } from '@once-upon-a-diff/contracts/files/agent-states';
+import { isSilentPast } from '@once-upon-a-diff/terms/run-windows';
 import {
   STALE_MS,
   runIsStale,
@@ -57,7 +58,7 @@ export const NO_PARENT = 'No live session';
 /** A waiting or review agent whose last event is this old is left behind, as the iTerm hook does: no board card, no count. */
 export function forgotten(agent: LedgerAgent, nowMs: number): boolean {
   const since = lastActivity(agent);
-  return !!since && nowMs - since.getTime() > STALE_MS;
+  return !!since && isSilentPast(since.getTime(), nowMs, STALE_MS);
 }
 
 const AGENT_STATUS: Record<LedgerAgent['state'], BoardStatus> = {

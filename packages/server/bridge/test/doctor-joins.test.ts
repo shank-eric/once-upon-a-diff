@@ -220,3 +220,15 @@ test('Proxy: reports (INFO, no warning) when puma-dev’s link exists and a port
   assert.match(warned, /all interfaces.*refuses non-loopback/);
   assert.match(warned, /\*:80, \*:443/);
 });
+
+test('doctor prints every time window from the one module: the listener, run and GitHub windows', async () => {
+  const { ALL_WINDOWS } = await import('@once-upon-a-diff/foundation/windows');
+  const { lines: all } = await lines(world());
+  const windows = line(all, 'Windows');
+  assert.ok(windows.startsWith('INFO'), windows);
+  for (const row of ALL_WINDOWS) {
+    assert.ok(windows.includes(`${row.name} `), `${row.name} is printed`);
+  }
+  assert.ok(windows.includes('github.watcherCache 3 min'), windows);
+  assert.ok(windows.includes('STALE_MS 24 h'), windows);
+});

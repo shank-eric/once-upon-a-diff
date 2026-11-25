@@ -5,6 +5,7 @@
  * (`--fix`), which compacts the logs that only grow, archives what goes and keeps the latest old log (compact-logs.ts, also `once-upon compact`) and folds old reviewed.json and
  * approved.json files into review.json (convert-review-files.ts).
  */
+import { ALL_WINDOWS, windowText } from '@once-upon-a-diff/foundation/windows';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -727,6 +728,17 @@ const reviewFilesCheck: Check = ({ home, fix }) => {
 };
 
 /** In the order they are reported. */
+/** The one list of time windows (foundation's ALL_WINDOWS), as `name value` pairs on one INFO line, so a reader sees what counts as live. */
+function windowsCheck(): Finding[] {
+  return [
+    {
+      level: 'INFO',
+      name: 'Windows',
+      detail: ALL_WINDOWS.map((row) => `${row.name} ${windowText(row.millis)}`).join(', '),
+    },
+  ];
+}
+
 const CHECKS: Check[] = [
   nodeCheck,
   gitCheck,
@@ -745,6 +757,7 @@ const CHECKS: Check[] = [
   repoCheck,
   logsCheck,
   reviewFilesCheck,
+  windowsCheck,
 ];
 
 /** Prints the findings and the count of FAILs and WARNs; true when nothing FAILed. */

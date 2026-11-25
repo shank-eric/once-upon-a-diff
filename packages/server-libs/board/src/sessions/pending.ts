@@ -18,9 +18,10 @@ import {
   writePending,
 } from '@once-upon-a-diff/adapters/claude-sessions/pending-listen';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
+import { PENDING_LISTEN_MS } from '@once-upon-a-diff/terms/run-windows';
 
-/** How long a queued request waits for a session. */
-export const PENDING_LISTEN_MS = 15 * 60 * 1000;
+/** How long a queued request waits for a session (the window is terms/run-windows). */
+export { PENDING_LISTEN_MS };
 
 /** What a request is for: a repo's listener, or one story's (its repo, else its checkout, say where the session is). */
 export interface PendingTarget {

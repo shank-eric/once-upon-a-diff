@@ -23,6 +23,12 @@ import {
   isSweptRunState,
   isWorkingRunState,
 } from '@once-upon-a-diff/terms/run-states';
+import {
+  QUIET_MS,
+  STALE_MS,
+  STORYTELLER_STALE_MS,
+  isSilentPast,
+} from '@once-upon-a-diff/terms/run-windows';
 import { jsonLines } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { ledgerTime, lastActivity, type LedgerAgent } from './ledger.ts';
 import { AGENT_KINDS, type AgentKind } from './agent-types.ts';
@@ -45,17 +51,7 @@ export function canonicalKind(raw: unknown): AgentKind | null {
   return (AGENT_KINDS as readonly string[]).includes(kind) ? (kind as AgentKind) : null;
 }
 
-/** A run with no event this long is taken to be dead: it holds no build slot, and an unnamed beat does not land on it. */
-export const STALE_MS = 24 * 3600 * 1000;
-
-/**
- * A work run (running or fixing) whose own subagent transcript, and every event of its own, has been silent this long is dead
- * (board/stages/dead-runs.ts). Only a run whose transcript is found is judged by it: with none, STALE_MS stands.
- */
-export const QUIET_MS = 30 * 60 * 1000;
-
-/** A storyteller with no event this long is dead (the sweep never closes it): it is not working and holds no gate. */
-export const STORYTELLER_STALE_MS = 3600 * 1000;
+export { STALE_MS, QUIET_MS, STORYTELLER_STALE_MS };
 
 /**
  * How long a run may stay silent before it is read as dead: an hour for a working storyteller, STALE_MS for the rest. A run
@@ -79,7 +75,7 @@ export const staleAfterMs = (agent: { kind?: string | null; state?: string | nul
 export const runIsStale = (
   run: Parameters<typeof lastActivity>[0] & { kind?: string | null; state?: string | null },
   nowMs: number,
-): boolean => nowMs - (lastActivity(run)?.getTime() ?? nowMs) > staleAfterMs(run);
+): boolean => isSilentPast(lastActivity(run)?.getTime() ?? nowMs, nowMs, staleAfterMs(run));
 
 /** Open and not stale: a run that is going. The one test every "live run" rule asks. */
 export const runIsLive = (

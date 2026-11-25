@@ -371,6 +371,36 @@ test(
 );
 
 test(
+  "board-status.sh on SessionEnd ends the session's open runs but an editor's, and no other session's",
+  { skip: !has('jq') },
+  async () => {
+    const script = path.join(ROOT, 'extras/hooks/board-status.sh');
+    const home = tmp('session-end-hook');
+    const bin = tmp('session-end-bin');
+    writeExecutable(path.join(bin, 'once-upon'), `exec "${process.execPath}" "${CLI_BIN}" "$@"`);
+    const env = { ONCE_UPON_HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+    const registry = new AgentRegistry(home);
+    registry.start({ name: 'ou-a', sid: 'abcdef01', kind: 'author', task: 'x' });
+    registry.start({ name: 'ed', sid: 'abcdef01', kind: 'editor', task: 'x' });
+    registry.start({ name: 'ou-b', sid: '12345678', kind: 'author', task: 'x' });
+    const input = JSON.stringify({
+      hook_event_name: 'SessionEnd',
+      session_id: 'abcdef01-1111-4222-8333-444444444444',
+    });
+    const run = await runScript(script, [], env, input);
+    assert.equal(run.code, 0);
+    assert.deepEqual(
+      registry.agents().map((one) => [one.name, one.state]),
+      [
+        ['ou-a', 'stopped'],
+        ['ed', 'running'],
+        ['ou-b', 'running'],
+      ],
+    );
+  },
+);
+
+test(
   'auto-finish-run.sh logs every stop, ends the run of a subagent that stopped with it running, and does nothing else',
   { skip: !has('python3') },
   async () => {

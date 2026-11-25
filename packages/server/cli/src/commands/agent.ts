@@ -25,6 +25,7 @@ import {
 } from '@once-upon-a-diff/core/features/runs/service';
 import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { shortSha } from '@once-upon-a-diff/terms/text';
+import { SID_RE } from '@once-upon-a-diff/terms/patterns';
 import { out } from '../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
@@ -42,6 +43,7 @@ const USAGE =
   '                              with none of --commit, --pr, --branch and --card, a registered branch that moved since the start is recorded as the result\n' +
   '       once-upon agent ack NAME [--sid SID8]   acknowledge a failed run: it stops holding its card in Waiting (a failed run only)\n' +
   "       once-upon agent auto-finish --transcript PATH [--session ID]   the SubagentStop hook's verb: ends the run of a subagent that stopped with it still running (always exits 0)\n" +
+  "       once-upon agent end-session --session ID   the SessionEnd hook's verb: ends the session's open runs but an editor's (always exits 0)\n" +
   '       once-upon agent sweep [--dry-run]\n' +
   '       once-upon agent list [--all] [--json]';
 
@@ -94,6 +96,17 @@ function autoFinish({ home, opts }: Call) {
       session: text(opts.session),
     });
     return ended ? out(`${ended} auto-finished`) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** `agent end-session`: the SessionEnd hook calls this when a Claude session ends: it closes that session's open runs (never an editor's). It never fails. */
+function endSession({ home, opts }: Call) {
+  try {
+    const session = text(opts.session)?.slice(0, 8) ?? '';
+    const ended = SID_RE.test(session) ? runRegistry(home).endSessionRuns(session) : [];
+    return ended.length ? out(`${ended.length} run(s) of session ${session} ended`) : undefined;
   } catch {
     return undefined;
   }
@@ -263,7 +276,12 @@ function finish({ home, opts, mirror, warn, name, sid, run, prefer, who }: Call)
 }
 
 /** The verbs that take no run's name. */
-const UNNAMED: Record<string, Verb> = { sweep, 'auto-finish': autoFinish, list };
+const UNNAMED: Record<string, Verb> = {
+  sweep,
+  'auto-finish': autoFinish,
+  'end-session': endSession,
+  list,
+};
 
 /** The verbs on one run, by its name. */
 const NAMED: Record<string, Verb> = { ack, start, state, beat, finish };
@@ -323,7 +341,17 @@ async function agent(home: string, _cfg: Config, opts: CliOpts) {
 export const agentCommands: Command[] = [
   {
     name: 'agent',
-    subs: ['start', 'state', 'beat', 'finish', 'ack', 'auto-finish', 'sweep', 'list'],
+    subs: [
+      'start',
+      'state',
+      'beat',
+      'finish',
+      'ack',
+      'auto-finish',
+      'end-session',
+      'sweep',
+      'list',
+    ],
     usage: [
       '  once-upon agent start NAME --kind author|critic|helper|research|storyteller --task TEXT   register an agent the board shows (its sid comes from the session; prints its id and run)',
       "                                                                                   --card ID: the card it works on, which gives it its repo and branch (a critic, fixer or storyteller needs one; --role says which, and --kind, --lane and a --repo, --branch or --pr the card already answers are refused); --pr or --branch on a card with no branch becomes the card's branch. --lane is ignored without a card",
@@ -335,6 +363,7 @@ export const agentCommands: Command[] = [
       '  once-upon agent finish NAME [--state done|failed|stopped] [--outcome TEXT]       it is over: --commit, --pr, --branch and --card say what it made',
       '  once-upon agent ack NAME [--sid SID8]                                            acknowledge a failed run: it stops holding its card in Waiting and no longer reads as failed (a failed run only)',
       '  once-upon agent auto-finish --transcript PATH [--session ID]                     the SubagentStop hook (extras/hooks/auto-finish-run.sh) runs it: ends the run of a subagent that stopped with it still running or fixing, as failed for an author or critic (outcome "stopped without agent finish"), else done (outcome auto-finished). Its own finish later replaces that. Always exits 0',
+      '  once-upon agent end-session --session ID                                         the SessionEnd hook (extras/hooks/board-status.sh) runs it: ends every running or fixing run of that session (stopped, outcome "its session ended"), never one parked on a question, plan or review, never an editor\'s or a standing helper\'s. Always exits 0',
       '  once-upon agent sweep [--dry-run]                                                stop runs silent for 24 hours that owe beats (running or fixing); agent start does it as it writes',
       '                                                                                   only authors and critics; never one parked on a question, plan or review, nor a helper of any kind, a storyteller or an editor',
       '  once-upon agent list [--all] [--json]                                            the registered agents (open ones, or all)',

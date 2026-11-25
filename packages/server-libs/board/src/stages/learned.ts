@@ -18,9 +18,10 @@ import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
 import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { SessionLearned } from './sessions.ts';
 import type { BuildContext, Work } from './types.ts';
+import { NEW_PR_MS } from '@once-upon-a-diff/terms/run-windows';
 
-/** A PR of yours opened this recently is a card of its own, with no story or session. */
-export const NEW_PR_MS = 24 * 3600 * 1000;
+/** A PR of yours opened this recently is a card of its own, with no story or session (the window is terms/run-windows). */
+export { NEW_PR_MS };
 
 /** The ids of the started cards whose work merged with no merge time and no landing, and that carry no first-noticed time yet. */
 export function mergeNoticedOf(

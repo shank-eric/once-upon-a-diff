@@ -84,6 +84,12 @@ case "$event" in
     ;;
   SessionEnd)
     rm -f "$file"
+    # the session's open runs end with it (an editor's never does): the registry's own verb, never holding the hook
+    if command -v once-upon >/dev/null 2>&1 && [ "$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null)" -ge 24 ] 2>/dev/null; then
+      once-upon agent end-session --session "$sid" >/dev/null 2>&1
+    elif command -v fnm >/dev/null 2>&1; then
+      fnm exec --using=24 once-upon agent end-session --session "$sid" >/dev/null 2>&1
+    fi
     ;;
 esac
 exit 0
