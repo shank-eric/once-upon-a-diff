@@ -1,0 +1,5 @@
+{
+  "name": "subagent-rows",
+  "version": "0.1.0",
+  "description": "Once Upon's subagent rows: each subagent's newest beat and model in its row, and agents waiting on you above the prompt (from board_progress_file and board_ledger_file)"
+}

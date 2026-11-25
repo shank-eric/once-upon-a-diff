@@ -9,6 +9,7 @@ import {
   agentHooksText,
   installHooksText,
   listenHookBlock,
+  subagentRowsText,
 } from '@once-upon-a-diff/core/features/sessions/hook-setup';
 import { ROOT } from './script-helpers.ts';
 
@@ -62,6 +63,29 @@ test('install-hooks also prints the optional agent hooks beside the listen scrip
   assert.equal(
     agentHooksText('/x/y/listen-pending.sh').join('\n').includes('/x/y/require-beats.sh'),
     true,
+  );
+});
+
+test('install-hooks also prints how to load the subagent-rows mod, naming a real mod folder, and writes nothing', async () => {
+  const claude = tmp('install-hooks-mod-claude');
+  const run = await runCli(tmp('install-hooks-mod-home'), ['install-hooks'], {
+    CLAUDE_CONFIG_DIR: claude,
+  });
+  assert.equal(run.code, 0, run.stderr);
+  const mod = path.join(ROOT, 'extras/mods/subagent-rows');
+  const block = blockOf(run.stdout.split('\n'), 2);
+  assert.deepEqual(block, { env: { CLAUDE_CODE_PLUGIN_DIRS: mod } });
+  assert.match(run.stdout, new RegExp(`claude --plugin-dir '?${mod}`));
+  assert.match(run.stdout, /subagentStatusLine/);
+  const hooks = JSON.parse(readFileSync(path.join(mod, 'hooks/hooks.json'), 'utf8'));
+  for (const file of hooks.modules) {
+    assert.ok(statSync(path.join(mod, 'hooks', file)).isFile(), `${file} exists`);
+  }
+  assert.ok(statSync(path.join(mod, '.claude-plugin/plugin.json')).isFile());
+  assert.ok(
+    subagentRowsText('/x/extras/hooks/listen-pending.sh')
+      .join('\n')
+      .includes('/x/extras/mods/subagent-rows'),
   );
 });
 

@@ -75,6 +75,32 @@ export function agentHooksText(script = listenHookPath()): string[] {
   ];
 }
 
+export const SUBAGENT_ROWS_MOD = 'subagent-rows';
+
+/** The subagent-rows mod's folder: extras/mods/subagent-rows, beside the extras/hooks folder the listen script is in. */
+export const subagentRowsModPath = (script = listenHookPath()): string =>
+  path.join(path.dirname(script), '..', 'mods', SUBAGENT_ROWS_MOD);
+
+/**
+ * The optional subagent-rows mod (beat rows in the subagent panel, waiting agents above the prompt), which replaces
+ * extras/subagent-statusline.py now that Claude Code is dropping `subagentStatusLine`. Printed after the agent hooks
+ * by `install-hooks`; never written for you.
+ */
+export function subagentRowsText(script = listenHookPath()): string[] {
+  const mod = subagentRowsModPath(script);
+  const env = { env: { CLAUDE_CODE_PLUGIN_DIRS: mod } };
+  return [
+    '',
+    "Optional, for the subagent panel: the subagent-rows mod shows each subagent's newest beat and model in its row, and agents waiting on you in a band above the prompt.",
+    `It is at ${mod}. Load it for one session with:`,
+    `  claude --plugin-dir ${shellQuote(mod)}`,
+    `or always, by merging this into ${path.join(claudeConfigDir(), 'settings.json')} (add it to any CLAUDE_CODE_PLUGIN_DIRS you already have, separated by ":"):`,
+    ...JSON.stringify(env, null, 2).split('\n'),
+    '',
+    'Claude Code has deprecated the `subagentStatusLine` setting (extras/subagent-statusline.py): remove it once the mod is loaded and its rows look right.',
+  ];
+}
+
 /** Whether the settings name the listen hook: true, false, or 'unreadable'. */
 export const listenHookWired = (configDir = claudeConfigDir()): boolean | 'unreadable' =>
   settingsMention(configDir, LISTEN_HOOK);

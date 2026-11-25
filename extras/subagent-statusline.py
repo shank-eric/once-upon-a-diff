@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Subagent panel rows: show each running agent's newest progress beat.
+"""DEPRECATED: Claude Code is dropping `subagentStatusLine`, which runs this. Use the mod in mods/subagent-rows instead.
+
+Subagent panel rows: show each running agent's newest progress beat.
 
 Claude Code runs this for subagentStatusLine with the panel's rows as JSON on
 stdin. Beats come from the file named by `board_progress_file` in Once Upon's config.json
