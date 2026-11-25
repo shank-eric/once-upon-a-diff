@@ -18,7 +18,7 @@ import {
 import type { BacklogStore } from './backlog.ts';
 import { runsOf } from './phase.ts';
 import type { BacklogItem } from './types.ts';
-import { isClosed } from './card-state.ts';
+import { isClosed, isSomeday, resetAtMs } from './card-state.ts';
 
 /** A card is not asked about again for this long after its last ask, answered or not (so a gh outage or a PR still open costs one ask per window). */
 const WINDOW_MS = GITHUB_WINDOWS.landMergedAsk;
@@ -39,7 +39,7 @@ function workBeganAt(item: BacklogItem, agents: LedgerAgent[]): number | null {
     return null;
   }
   // a reopened card's old runs and PR are behind it: its work begins no earlier than the reopen
-  const reopened = item.parked_at ? Date.parse(item.parked_at) : NaN;
+  const reopened = resetAtMs(item);
   return Math.max(Math.min(...times), Number.isNaN(reopened) ? -Infinity : reopened);
 }
 
@@ -49,15 +49,14 @@ function endedBeforeWork(pr: MergedPr | ClosedPr, began: number): boolean {
   return !(Date.parse(endedAt) >= began);
 }
 
-/** Whether a card may land by its PR: not landed, dropped, held or someday, with a branch and repo, and its work begun (a card only added with a branch is not). */
+/** Whether a card may land by its PR: not landed, dropped or someday, with a branch and repo, and its work begun (a card only added with a branch is not). */
 function landable(
   item: BacklogItem,
   agents: LedgerAgent[],
 ): item is BacklogItem & { repo: string; branch: string } {
   return (
     !isClosed(item) &&
-    !item.hold &&
-    !item.someday &&
+    !isSomeday(item) &&
     hasRepoAndBranch(item) &&
     workBeganAt(item, agents) !== null
   );

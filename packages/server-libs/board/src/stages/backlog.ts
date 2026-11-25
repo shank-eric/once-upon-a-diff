@@ -43,6 +43,7 @@ import {
   isStarted,
   ridesOnWork,
   waitsOn,
+  resetAtMs,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /**
@@ -160,13 +161,13 @@ export function markLandedWorks(
 }
 
 /**
- * A parked card (on hold, set aside for someday, or reopened with `backlog reopen`) is not working a local story told before its
- * latest mark (`parked_at`): that story is not the card's work, so it does not put the card in Ready. The work card on the
+ * A someday or reopened card (`backlog reopen`) is not working a local story told before its latest mark (`reset_at`; a hold is
+ * not one: an on hold card keeps its work): that story is not the card's work, so it does not put the card in Ready. The work card on the
  * card's branch loses that story (and is taken off the board when nothing else is on it), which leaves the card in Backlog. A
  * story told after the mark counts as usual. The branch is the item's, or one its runs registered (a reopen forgets the branch a
  * start set). A card with a PR follows its PR, and a landed card is markLandedWorks's. It changes `cards`.
  */
-export function ignoreStoriesBeforePark(
+export function ignoreStoriesBeforeResetAt(
   items: BacklogItem[],
   cards: BoardCard[],
   stories: Map<string, StoryFacts>,
@@ -174,8 +175,8 @@ export function ignoreStoriesBeforePark(
   homes: Homes = NO_HOMES,
 ): void {
   for (const item of items) {
-    const parkedMs = Date.parse(item.parked_at ?? '');
-    if (isClosed(item) || Number.isNaN(parkedMs)) {
+    const sinceMs = resetAtMs(item);
+    if (isClosed(item) || Number.isNaN(sinceMs)) {
       continue;
     }
     // the card's own home by id; each run's registered branch is another place, found by its branch
@@ -192,7 +193,7 @@ export function ignoreStoriesBeforePark(
         continue;
       }
       const card: BoardCard = found;
-      if (Date.parse(stories.get(found.story.id)?.built_at ?? '') >= parkedMs) {
+      if (Date.parse(stories.get(found.story.id)?.built_at ?? '') >= sinceMs) {
         continue;
       }
       if (card.sessions.length || card.agents.length) {

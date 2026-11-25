@@ -46,7 +46,7 @@ import { editorsOf } from './editors.ts';
 import { carriedKeys } from '@once-upon-a-diff/state/queues/backlog/phase';
 import {
   addBacklogCards,
-  ignoreStoriesBeforePark,
+  ignoreStoriesBeforeResetAt,
   markLandedWorks,
   nestCardAgents,
   keepWorkWorking,
@@ -210,7 +210,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     [...stories, ...localStoryList].map((story) => [story.id, story]),
   );
   markLandedWorks(backlogItems, cards, nowMs, byStory, agents, homes);
-  ignoreStoriesBeforePark(backlogItems, cards, byStory, agents, homes);
+  ignoreStoriesBeforeResetAt(backlogItems, cards, byStory, agents, homes);
 
   // the columns, now that every card has its sessions and agents; a Ready card whose branch moved past its story is Working
   placeCards(

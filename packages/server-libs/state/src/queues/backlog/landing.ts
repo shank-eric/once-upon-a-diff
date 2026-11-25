@@ -3,7 +3,8 @@
  * registry's finish events carry `result.commit` (and `result.card`); the card's tip is the newest such commit. A card has
  * landed when its tip is in the deployed range, as the commit itself (a fast-forward), as a picked sha (a batch deploy's
  * cherry-picks), or as the same patch (a rebase, or a pick whose sha changed). A card whose tip matched nothing stays open and
- * is reported, so a person closes it by id (`backlog done ID`). A held card is never closed here.
+ * is reported, so a person closes it by id (`backlog done ID`). A card on hold lands like any other (a deploy closes it, and
+ * `backlog reopen` is the way back), but is not reported while its tip is not in the range: it is paused.
  */
 import { authorStamp, commitOf, commitsInRange, patchId } from '@once-upon-a-diff/adapters/git';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
@@ -11,7 +12,7 @@ import { STALE_MS, movesWith, runIsOpen, type AgentEvent } from '../../records/a
 import { lastActivity, type LedgerAgent } from '../../records/agents/ledger.ts';
 import type { BacklogItem } from './types.ts';
 import { isWorkRun, namedByRuns, runsOf } from './phase.ts';
-import { isClosed } from './card-state.ts';
+import { isClosed, isOnHold } from './card-state.ts';
 
 /**
  * Each card's tip from the raw finish events (the folded registry keeps only a run's last result, and a rerun hides the
@@ -104,7 +105,6 @@ export interface LandRange {
 /** What `landItems` found. `open` is the cards still open that an agent holds or work started on, with why. */
 export interface LandResult {
   landed: { item: BacklogItem; sha: string }[];
-  held: BacklogItem[];
   open: { item: BacklogItem; why: string }[];
 }
 
@@ -153,19 +153,10 @@ function shaLandedBy(repo: string, range: LandRange): (tip: string) => string | 
   };
 }
 
-/** A card whose tip went live: landed, unless it is held (a held card is never closed here). */
-function landOrHold(result: LandResult, item: BacklogItem, sha: string): void {
-  if (item.hold) {
-    result.held.push(item);
-  } else {
-    result.landed.push({ item, sha });
-  }
-}
-
-/** Whether a card that did not land is still work to report: of this repo (one with no repo counts), not held, and named by a run or started. */
+/** Whether a card that did not land is still work to report: of this repo (one with no repo counts), not on hold, and named by a run or started. */
 function holdsWork(item: BacklogItem, repoName: string | null, agents: LedgerAgent[]): boolean {
   const mine = !item.repo || !repoName || sameRepo(item.repo, repoName);
-  return mine && !item.hold && (namedByRuns(item, agents) || item.state === 'started');
+  return mine && !isOnHold(item) && (namedByRuns(item, agents) || item.state === 'started');
 }
 
 /**
@@ -183,7 +174,7 @@ export function landItems(
   nowMs = Date.now(),
 ): LandResult {
   const landedSha = shaLandedBy(repo, range);
-  const result: LandResult = { landed: [], held: [], open: [] };
+  const result: LandResult = { landed: [], open: [] };
   for (const item of items) {
     if (isClosed(item)) {
       continue;
@@ -192,7 +183,7 @@ export function landItems(
     const tip = recorded ? commitOf(repo, recorded) : null;
     const sha = tip ? landedSha(tip) : null;
     if (sha) {
-      landOrHold(result, item, sha);
+      result.landed.push({ item, sha });
     } else if (holdsWork(item, repoName, agents)) {
       result.open.push({
         item,

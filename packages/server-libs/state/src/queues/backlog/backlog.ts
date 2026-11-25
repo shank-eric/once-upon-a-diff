@@ -18,8 +18,8 @@
  *   {op:'edit',  id, title?, note?, repo?, story?, by, at}   only the fields that changed; an empty note, repo or story clears it. An open item only; a started one takes the story alone
  *   {op:'claim', id, agent, sid?, session?, worktree?, by, at}   retired (ADR-29: a card's runs say who works it): nothing writes it now, an old row is read for
  *                                              its `worktree` (the card's checkout until a `link` says another) and ends someday
- *   {op:'hold',  id, on, by, at}              the card lands by hand: a deploy or a merged PR never marks it done (landing.ts, land-merged.ts), only `done ID` does.
- *                                              `on:false` clears it; a reopen clears it too
+ *   {op:'hold',  id, on, reason?, by, at}     the card is on hold: paused, out of the board's columns (the On hold section) while its work still counts.
+ *                                              No author starts on it. `on:false` releases it; a done, a drop or a reopen clears it too
  *   {op:'skip_critic', id, on, by, at}        the card's critic is skipped by hand: a built card with no passing critic reads Ready (phase.ts row 5)
  *                                              instead of Waiting. `on:false` clears it; a reopen clears it too
  *   {op:'after', id, other?, by, at}          the card waits for card `other` to land: the board shows it in Agent checks, never Waiting, until that card lands or is dropped
@@ -43,6 +43,7 @@ import {
   SESSION_RE,
   STORY_ID_RE,
 } from '@once-upon-a-diff/terms/patterns';
+import { isOpenRunState } from '@once-upon-a-diff/terms/run-states';
 import { canonicalRepo } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { CARD_SOURCES, readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
@@ -62,7 +63,9 @@ import {
   isDropped,
   isLanded,
   isListed,
+  isOnHold,
   isOpenState,
+  isSomeday,
   isStarted,
   ridesOnWork,
   waitsOn,
@@ -149,7 +152,7 @@ export interface BacklogStorage {
   drop(id: string, who?: string | null, closedAt?: string | null): BacklogItem;
   reopen(id: string, who?: string | null): BacklogItem;
   done(id: string, input?: DoneInput): BacklogItem;
-  hold(id: string, held: boolean, who?: string | null): BacklogItem;
+  hold(id: string, held: boolean, who?: string | null, reason?: string | null): BacklogItem;
   skipCritic(id: string, skipped: boolean, who?: string | null): BacklogItem;
   after(id: string, other: string | null, who?: string | null): BacklogItem;
   someday(id: string, aside: boolean, who?: string | null, agents?: LedgerAgent[]): BacklogItem;
@@ -172,7 +175,6 @@ export const foldBacklog = (text: string): BacklogItem[] =>
 
 interface BacklogMarks {
   reopened?: string;
-  hold?: string;
   someday?: string;
 }
 
@@ -181,7 +183,7 @@ interface BacklogFold {
   items: Map<string, BacklogItem>;
   /** what each item was added with, which a reopen goes back to (a start overwrote the branch and the repo) */
   added: Map<string, { branch: string | null; repo: string | null }>;
-  /** when each item was last reopened, put on hold and set aside, which `parked_at` reads */
+  /** when each item was last reopened and set aside, which `reset_at` reads */
   marks: Map<string, BacklogMarks>;
   order: string[];
 }
@@ -268,6 +270,7 @@ function foldDone({ event, item, when }: BacklogStep<'done'>): void {
   }
   item.landed_sha = item.landed_sha || event.sha || null;
   item.someday = false;
+  releaseHold(item);
 }
 
 function foldLink({ event, item }: BacklogStep<'link'>): void {
@@ -293,14 +296,24 @@ function foldClaim({ event, item }: BacklogStep<'claim'>): void {
   item.someday = false;
 }
 
-function foldHold({ fold, event, item, when }: BacklogStep<'hold'>): void {
-  if (notDropped(item)) {
-    item.hold = event.on !== false;
-    fold.marks.set(item.id, {
-      ...fold.marks.get(item.id),
-      hold: item.hold ? when : undefined,
-    });
+/** A hold ends: the flag, its reason and its time go together. */
+function releaseHold(item: BacklogItem): void {
+  item.hold = false;
+  item.hold_reason = null;
+  item.hold_at = null;
+}
+
+function foldHold({ event, item, when }: BacklogStep<'hold'>): void {
+  if (!notLanded(item)) {
+    return;
   }
+  if (event.on === false) {
+    releaseHold(item);
+    return;
+  }
+  item.hold = true;
+  item.hold_reason = event.reason || null;
+  item.hold_at = when;
 }
 
 function foldSkipCritic({ event, item }: BacklogStep<'skip_critic'>): void {
@@ -350,6 +363,7 @@ function foldDrop({ event, item, when }: BacklogStep<'drop'>): void {
     item.state = 'dropped';
     item.dropped_at = event.closed_at || when;
     item.someday = false;
+    releaseHold(item);
   }
 }
 
@@ -363,7 +377,6 @@ function foldReopen({ fold, item, when }: BacklogStep<'reopen'>): void {
   fold.marks.set(item.id, {
     ...fold.marks.get(item.id),
     reopened: when,
-    hold: undefined,
     someday: undefined,
   });
   item.started_at = null;
@@ -372,7 +385,7 @@ function foldReopen({ fold, item, when }: BacklogStep<'reopen'>): void {
   item.landed_sha = null;
   item.branch = fold.added.get(item.id)?.branch ?? null;
   item.repo = fold.added.get(item.id)?.repo ?? null;
-  item.hold = false;
+  releaseHold(item);
   item.critic_skipped = false;
   item.someday = false;
 }
@@ -448,19 +461,13 @@ const BACKLOG_STEPS: { [Op in BacklogEvent['op']]?: (step: BacklogStep<Op>) => v
   move: foldMove,
 };
 
-/** A mark counts while it stands: a start ends someday, and hold or someday off end theirs. */
-function parkedAt(item: BacklogItem, mark: BacklogMarks): string | null {
-  const times = [
-    mark.reopened,
-    item.hold ? mark.hold : undefined,
-    item.someday ? mark.someday : undefined,
-  ]
+/** A mark counts while it stands: a start ends someday, and someday off ends its own. A hold is not one: it keeps the card's work. */
+function resetAt(item: BacklogItem, mark: BacklogMarks): string | null {
+  const times = [mark.reopened, item.someday ? mark.someday : undefined]
     .filter((time): time is string => !!time)
     .sort();
   return times.length ? times[times.length - 1] : null;
 }
-
-// card-state-fold:end
 
 /** The items the events fold to, by id, oldest first. */
 export function foldBacklogEvents(events: BacklogEvent[]): BacklogItem[] {
@@ -477,10 +484,11 @@ export function foldBacklogEvents(events: BacklogEvent[]): BacklogItem[] {
   }
   for (const [id, mark] of fold.marks) {
     const item = fold.items.get(id) as BacklogItem;
-    item.parked_at = parkedAt(item, mark);
+    item.reset_at = resetAt(item, mark);
   }
   return fold.order.map((id) => fold.items.get(id) as BacklogItem);
 }
+// card-state-fold:end
 
 const cardSource = (value: string): CardSource => {
   if (!(CARD_SOURCES as readonly string[]).includes(value)) {
@@ -692,13 +700,22 @@ export class BacklogStore implements BacklogStorage {
     return this.find(id);
   }
 
-  /** Marks the card as landing by hand (or clears that): a deploy leaves it open, `done ID` closes it. */
-  hold(id: string, held: boolean, who?: string | null): BacklogItem {
+  /** Puts the card on hold, with the reason when given (or releases it): paused, its work still counts. A closed card has none to hold. */
+  hold(id: string, held: boolean, who?: string | null, reason?: string | null): BacklogItem {
     const item = this.find(id);
-    if (isDropped(item)) {
-      throw new Error(`${id} was dropped`);
+    if (isClosed(item)) {
+      throw new Error(
+        `${id} is ${displayStateOf(item)}, only a card still open or started can be on hold`,
+      );
     }
-    this.append({ op: 'hold', id, on: held, by: clean(who, 'the name', BY_MAX) || 'cli' });
+    const why = held ? clean(reason, 'the reason', NOTE_MAX, true) : '';
+    this.append({
+      op: 'hold',
+      id,
+      on: held,
+      ...(why ? { reason: why } : {}),
+      by: clean(who, 'the name', BY_MAX) || 'cli',
+    });
     return this.find(id);
   }
 
@@ -993,6 +1010,20 @@ function placeStarted(
   };
 }
 
+/**
+ * The `on_hold` mark of the board card an on hold item sits on: its reason and when. None while a run on the card is live
+ * (it stays in its column until that run ends, then moves to the On hold section).
+ */
+function onHoldMark(
+  item: BacklogItem,
+  views: BoardAgent[],
+): { on_hold?: NonNullable<BoardCard['on_hold']> } {
+  if (!isOnHold(item) || views.some((view) => isOpenRunState(view.state))) {
+    return {};
+  }
+  return { on_hold: { reason: item.hold_reason ?? null, at: item.hold_at ?? null } };
+}
+
 /** The board card of a shown backlog item. */
 function backlogCardOf(
   item: BacklogItem,
@@ -1034,6 +1065,7 @@ function backlogCardOf(
           outside: { sha: outside.tip, branch: item.branch, repo: item.repo, path: outside.path },
         }
       : {}),
+    ...onHoldMark(item, views),
     backlog: {
       id: item.id,
       added_by: item.added_by,
@@ -1046,7 +1078,7 @@ function backlogCardOf(
               links: link ?? null,
             }
           : null,
-      ...(item.someday && item.state === 'open' && column === 'backlog'
+      ...(isSomeday(item) && item.state === 'open' && column === 'backlog'
         ? { someday: true as const }
         : {}),
       start_line: startLine(item),
@@ -1060,10 +1092,10 @@ function backlogCardOf(
 /**
  * The card an item that rides on work (`ridesOnWork`) sits on: for a started or landed one, `cardOnBranch`. An open one that only
  * has a PR sits on that PR's own work card, never on whatever else is on its branch: a PR that closed shows no card, and its branch
- * may be reused by another PR or a session. A held or reopened card with a draft PR rides on nothing: it is held on its own.
+ * may be reused by another PR or a session. A reopened or someday card with a draft PR rides on nothing: it is a card of its own.
  */
 export function cardRiddenOn(
-  item: Pick<BacklogItem, 'state' | 'branch' | 'repo' | 'landed_at' | 'pr' | 'hold' | 'parked_at'>,
+  item: Pick<BacklogItem, 'state' | 'branch' | 'repo' | 'landed_at' | 'pr' | 'reset_at'>,
   cards: BoardCard[],
 ): BoardCard | undefined {
   const startedOrLanded = !isOpenState(item) || isLanded(item);
@@ -1073,7 +1105,7 @@ export function cardRiddenOn(
   const prCard = cards.find(
     (card) => card.kind === 'work' && card.pr?.number === item.pr && sameRepo(card.repo, item.repo),
   );
-  // a held or reopened card yields to a draft PR: it shows as held on its own, a ready PR carries it
+  // a reopened or someday card yields to a draft PR: it shows on its own, a ready PR carries it
   return prCard && yieldsToDraftPr(item, prCard) ? undefined : prCard;
 }
 
@@ -1087,6 +1119,7 @@ function mergedIntoWorkCard(
   const work = ridesOnWork(item) ? homeOf(item) : undefined;
   if (work) {
     mergeIntoWork(work, item, views);
+    Object.assign(work, onHoldMark(item, work.agents));
     if (waits) {
       placeWaitingWork(work, waits);
     }

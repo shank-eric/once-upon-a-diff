@@ -1,12 +1,12 @@
 /**
- * What a card says about itself: the one home of the state questions a card answers (listed, dropped, landed, closed, held,
- * where it stands, whether it rides on work). Callers read the card through these, never `state === 'dropped'` or `landed_at`
+ * What a card says about itself: the one home of the state questions a card answers (listed, dropped, landed, closed, on hold,
+ * someday, where it stands, whether it rides on work). Callers read the card through these, never `state === 'dropped'` or `landed_at`
  * written out; only the fold in backlog.ts, which writes those fields, reads them raw (test/card-state-guard.test.ts).
  */
 import type { BacklogItem } from './types.ts';
 
-/** Where a card stands on its own record: dropped beats landed beats started beats held (hold or parked) beats open. */
-export type CardStanding = 'open' | 'started' | 'held' | 'landed' | 'dropped';
+/** Where a card stands on its own record: dropped beats landed beats on hold beats someday beats started beats open. */
+export type CardStanding = 'open' | 'started' | 'onhold' | 'someday' | 'landed' | 'dropped';
 
 /**
  * Whether the Backlog column, the lists and the checks that decide what a card IS see it: a card someone added (or an agent's,
@@ -32,19 +32,19 @@ export const isStarted = (item: Pick<BacklogItem, 'state'>): boolean => item.sta
 /** Whether a card is still open (not started, not dropped). */
 export const isOpenState = (item: Pick<BacklogItem, 'state'>): boolean => item.state === 'open';
 
-/** A card on hold or reopened (or set aside): `parked_at` is its latest mark. */
-export const isParked = (item: Pick<BacklogItem, 'hold' | 'parked_at'>): boolean =>
-  !!item.hold || !!item.parked_at;
-
 /** Whether a card is set aside for someday. */
-export const isSomeday = (item: Pick<BacklogItem, 'someday'>): boolean => !!item.someday;
+export const isSomeday = (item: { someday?: boolean }): boolean => !!item.someday;
 
-/** Whether the card lands by hand: a deploy and a merged PR never close it. */
+/** Whether the card is on hold: paused by hand, out of the board's columns, its work still counts. A done, a drop or a reopen ends it. */
 export const isOnHold = (item: Pick<BacklogItem, 'hold'>): boolean => !!item.hold;
 
-/** Where a card stands: one answer from its state, landing and hold marks. */
+/** When the card's slate was last wiped (reopened or set aside as someday), in ms; NaN when it never was. A hold never counts. */
+export const resetAtMs = (item: Pick<BacklogItem, 'reset_at'>): number =>
+  item.reset_at ? Date.parse(item.reset_at) : NaN;
+
+/** Where a card stands: one answer from its state, landing, hold and someday marks. */
 export function standingOf(
-  item: Pick<BacklogItem, 'state' | 'landed_at' | 'hold' | 'parked_at'>,
+  item: Pick<BacklogItem, 'state' | 'landed_at' | 'hold' | 'someday'>,
 ): CardStanding {
   if (isDropped(item)) {
     return 'dropped';
@@ -52,10 +52,13 @@ export function standingOf(
   if (isLanded(item)) {
     return 'landed';
   }
-  if (isStarted(item)) {
-    return 'started';
+  if (isOnHold(item)) {
+    return 'onhold';
   }
-  return isParked(item) ? 'held' : 'open';
+  if (isSomeday(item)) {
+    return 'someday';
+  }
+  return isStarted(item) ? 'started' : 'open';
 }
 
 /** The word a card shows for its state: `done` once its work landed (a dropped card keeps `dropped`), else its state. */
@@ -74,12 +77,12 @@ export function ridesOnWork(
   );
 }
 
-/** Whether an open, held or reopened card with a PR stays off that PR's work card because the PR is a draft. */
+/** Whether an open card that was reopened (or set aside) with a PR stays off that PR's work card because the PR is a draft. */
 export function yieldsToDraftPr(
-  item: Pick<BacklogItem, 'state' | 'landed_at' | 'pr' | 'hold' | 'parked_at'>,
+  item: Pick<BacklogItem, 'state' | 'landed_at' | 'pr' | 'reset_at'>,
   prCard: { pr?: { draft?: boolean } | null },
 ): boolean {
-  return isOpenState(item) && !isLanded(item) && !!item.pr && isParked(item) && !!prCard.pr?.draft;
+  return isOpenState(item) && !isLanded(item) && !!item.pr && !!item.reset_at && !!prCard.pr?.draft;
 }
 
 /** The card this one waits for, while that card is still open (unknown, landed and dropped read as no wait: the mark clears itself). */

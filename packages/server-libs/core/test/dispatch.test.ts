@@ -78,13 +78,13 @@ test('an author starts its run on the card, writes no claim and prints a brief n
   );
 });
 
-test('a preflight refusal writes nothing: no card, a dropped or landed card, a held card for an author, an unknown role, no success check', async () => {
+test('a preflight refusal writes nothing: no card, a dropped or landed card, an on hold card for an author, an unknown role, no success check', async () => {
   const ctx = world();
   await refused(ctx.dispatch({ card: 'bl_nothere1' }), /no backlog item/);
   await refused(ctx.dispatch({ role: 'boss' as 'author' }), /the role must be one of/);
   await refused(ctx.dispatch({ check: undefined }), /success check/);
   ctx.store.hold(ctx.card, true);
-  await refused(ctx.dispatch(), /held/);
+  await refused(ctx.dispatch(), new RegExp(`on hold.*backlog hold ${ctx.card} --off`));
   ctx.store.hold(ctx.card, false);
   ctx.store.done(ctx.card, {});
   await refused(ctx.dispatch(), /landed|done/);

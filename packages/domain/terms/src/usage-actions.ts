@@ -56,6 +56,7 @@ export const ACTIONS = {
   'board.lane.toggle': { area: 'Board frontend' },
   'board.idle.toggle': { area: 'Board frontend' },
   'board.someday.toggle': { area: 'Board frontend' },
+  'board.onhold.toggle': { area: 'Board frontend' },
   'board.notes.copy': { area: 'Board frontend' },
   'board.voice.tab': { area: 'Voice' },
   'board.backlog.addOpen': { area: 'Backlog' },

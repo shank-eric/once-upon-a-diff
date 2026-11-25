@@ -235,18 +235,19 @@ test('moved turns Ready into Working; a failed agent is Error before Ship and th
 
 // layer 2: where a backlog record sits
 type Item = Parameters<typeof cardRiddenOn>[0] & Parameters<typeof ridesOnWork>[0];
-const RECORDS: Record<string, Partial<Item>> = {
+// an on hold record has the mark `hold`, which placement never reads: it sits where an unheld one does
+const RECORDS: Record<string, Partial<Item & { hold: boolean }>> = {
   open: {},
   someday: { someday: true },
   hold: { hold: true },
-  reopened: { parked_at: '2026-11-20T00:00:00Z' },
+  reopened: { reset_at: '2026-11-20T00:00:00Z' },
   started: { state: 'started' },
   landed: { landed_at: '2026-11-20T00:00:00Z' },
   'landed+someday': { landed_at: '2026-11-20T00:00:00Z', someday: true },
   dropped: { state: 'dropped' },
 };
 const PR_KINDS = ['none', 'ready', 'draft', 'merged'];
-// record|pr: 'alone' (its own Backlog card), 'card' (rides on the card it finds), 'held' (rides on nothing found: held on its own)
+// record|pr: 'alone' (its own Backlog card), 'card' (rides on the card it finds), 'yields' (rides on nothing found: a draft PR's card does not carry it)
 const PLACED: Record<string, string> = {
   'open|none': 'alone',
   'open|ready': 'card',
@@ -258,11 +259,11 @@ const PLACED: Record<string, string> = {
   'someday|merged': 'alone',
   'hold|none': 'alone',
   'hold|ready': 'card',
-  'hold|draft': 'held',
+  'hold|draft': 'card',
   'hold|merged': 'card',
   'reopened|none': 'alone',
   'reopened|ready': 'card',
-  'reopened|draft': 'held',
+  'reopened|draft': 'yields',
   'reopened|merged': 'card',
   'started|none': 'card',
   'started|ready': 'card',
@@ -301,8 +302,7 @@ test('a record rides on work, or sits alone, by its state, PR and branch', () =>
       landed_at: null,
       pr: pr === 'none' ? null : 7,
       someday: false,
-      hold: false,
-      parked_at: null,
+      reset_at: null,
       ...RECORDS[record],
     };
     const card = {
@@ -316,7 +316,7 @@ test('a record rides on work, or sits alone, by its state, PR and branch', () =>
           : { number: 7, state: pr === 'merged' ? 'merged' : 'open', draft: pr === 'draft' },
     } as never as Parameters<typeof cardRiddenOn>[1][0];
     const rides = ridesOnWork(item);
-    const home = rides && cardRiddenOn(item, [card]) ? 'card' : 'held';
+    const home = rides && cardRiddenOn(item, [card]) ? 'card' : 'yields';
     const placed = rides ? home : 'alone';
     assert.equal(placed, expected, key);
     // no branch: never rides, whatever else is true
@@ -330,7 +330,7 @@ test('decision 5: a card whose PR closed unmerged is dropped, and a dropped reco
   assert.equal(ridesOnWork({ ...dropped, landed_at: null, pr: 7 } as Item), false);
 });
 
-test('decision 4 on the live board: a held card with a draft PR is held on its own even when the PR card is its home', () => {
+test('decision 4 on the live board: a reopened card with a draft PR is shown on its own even when the PR card is its home, and an on hold card rides its PR', () => {
   const draft = {
     kind: 'work',
     repo: 'acme/widgets',
@@ -347,13 +347,13 @@ test('decision 4 on the live board: a held card with a draft PR is held on its o
     landed_at: null,
     pr: 7,
     someday: false,
-    hold: true,
-    parked_at: null,
+    reset_at: null,
   } as never as Parameters<typeof ridingHomeOf>[1];
-  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', draft]]) }, item, [draft]), undefined);
+  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', draft]]) }, item, [draft]), draft);
   assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', ready]]) }, item, [ready]), ready);
-  const reopened = { ...item, hold: false, parked_at: '2026-11-24T10:00:00Z' } as typeof item;
+  const reopened = { ...item, reset_at: '2026-11-24T10:00:00Z' } as typeof item;
   assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', draft]]) }, reopened, [draft]), undefined);
-  const plain = { ...item, hold: false } as typeof item;
-  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', draft]]) }, plain, [draft]), draft);
+  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', ready]]) }, reopened, [ready]), ready);
+  const onHold = { ...item, hold: true } as typeof item;
+  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', draft]]) }, onHold, [draft]), draft);
 });

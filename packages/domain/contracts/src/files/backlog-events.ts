@@ -33,7 +33,8 @@ const stamped = { id, at: lenient(string()), by: lenient(string()) };
  *   {op:'edit',  id, title?, note?, repo?, story?, by, at}
  *   {op:'claim', id, agent, sid?, session?, worktree?, by, at}   retired (ADR-29): nothing writes it, an old row is read for its `worktree`
  *                                              (the card's checkout until a `link` says another) and ends someday
- *   {op:'hold' | 'someday' | 'skip_critic', id, on, by, at}
+ *   {op:'hold', id, on, reason?, by, at}   on hold: the card is paused (out of the board's columns, its work still counts); `reason` says why
+ *   {op:'someday' | 'skip_critic', id, on, by, at}
  *   {op:'after', id, other?, by, at}   the card waits for another card to land (no `other` clears it)
  * What each means, and how they fold into items, is state/src/queues/backlog/backlog.ts.
  */
@@ -83,7 +84,12 @@ const BacklogEventSchema = variant('op', [
     session: lenient(pipe(string(), regex(SESSION_RE))),
     worktree: lenient(string()),
   }),
-  looseObject({ op: literal('hold'), ...stamped, on: lenient(boolean()) }),
+  looseObject({
+    op: literal('hold'),
+    ...stamped,
+    on: lenient(boolean()),
+    reason: lenient(string()),
+  }),
   looseObject({ op: literal('someday'), ...stamped, on: lenient(boolean()) }),
   looseObject({ op: literal('skip_critic'), ...stamped, on: lenient(boolean()) }),
   looseObject({ op: literal('after'), ...stamped, other: lenient(string()) }),

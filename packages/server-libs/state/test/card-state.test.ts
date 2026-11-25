@@ -7,8 +7,10 @@ import {
   isClosed,
   isDropped,
   isLanded,
-  isParked,
+  isOnHold,
+  isSomeday,
   standingOf,
+  resetAtMs,
   yieldsToDraftPr,
   type CardStanding,
 } from '../src/queues/backlog/card-state.ts';
@@ -18,16 +20,18 @@ const card = (over: Record<string, unknown> = {}) => ({
   state: 'open' as 'open' | 'started' | 'dropped',
   landed_at: null as string | null,
   hold: false,
-  parked_at: null as string | null,
+  someday: false,
+  reset_at: null as string | null,
   ...over,
 });
 
 const TABLE: [string, ReturnType<typeof card>, CardStanding, boolean][] = [
   ['open', card(), 'open', false],
-  ['open and held', card({ hold: true }), 'held', false],
-  ['open and reopened', card({ parked_at: LANDED }), 'held', false],
+  ['open and on hold', card({ hold: true }), 'onhold', false],
+  ['open and reopened (no standing of its own)', card({ reset_at: LANDED }), 'open', false],
+  ['open and someday', card({ someday: true }), 'someday', false],
   ['started', card({ state: 'started' }), 'started', false],
-  ['started and held', card({ state: 'started', hold: true }), 'started', false],
+  ['started and on hold', card({ state: 'started', hold: true }), 'onhold', false],
   ['open and landed', card({ landed_at: LANDED }), 'landed', true],
   ['started and landed', card({ state: 'started', landed_at: LANDED }), 'landed', true],
   ['landed and held', card({ landed_at: LANDED, hold: true }), 'landed', true],
@@ -44,10 +48,16 @@ for (const [name, item, standing, closed] of TABLE) {
   });
 }
 
-test('isParked is hold or a parked mark', () => {
-  assert.equal(isParked(card()), false);
-  assert.equal(isParked(card({ hold: true })), true);
-  assert.equal(isParked(card({ parked_at: LANDED })), true);
+test('isOnHold is the hold mark alone: someday and a reopen are not it', () => {
+  assert.equal(isOnHold(card()), false);
+  assert.equal(isOnHold(card({ hold: true })), true);
+  assert.equal(isOnHold(card({ someday: true, reset_at: LANDED })), false);
+  assert.equal(isSomeday(card({ someday: true })), true);
+});
+
+test('resetAtMs reads the someday or reopen time, never a hold', () => {
+  assert.equal(resetAtMs(card({ reset_at: LANDED })), Date.parse(LANDED));
+  assert.ok(Number.isNaN(resetAtMs(card({ hold: true }))));
 });
 
 test('displayStateOf says done for a landed card, dropped stays dropped', () => {
@@ -62,11 +72,15 @@ test('closedAtMs reads the drop time, else the landing time', () => {
   assert.ok(Number.isNaN(closedAtMs({ dropped_at: null, landed_at: null })));
 });
 
-test('yieldsToDraftPr only for an open parked card with a PR whose card is a draft', () => {
-  const held = { ...card({ hold: true }), pr: 7 };
+test('yieldsToDraftPr only for an open reopened or someday card with a PR whose card is a draft: a hold keeps its work, so it rides', () => {
+  const held = { ...card({ reset_at: LANDED }), pr: 7 };
   assert.equal(yieldsToDraftPr(held, { pr: { draft: true } }), true);
   assert.equal(yieldsToDraftPr(held, { pr: { draft: false } }), false);
-  assert.equal(yieldsToDraftPr({ ...held, hold: false }, { pr: { draft: true } }), false);
+  assert.equal(yieldsToDraftPr({ ...held, reset_at: null }, { pr: { draft: true } }), false);
+  assert.equal(
+    yieldsToDraftPr({ ...held, ...card({ hold: true }), pr: 7 }, { pr: { draft: true } }),
+    false,
+  );
   assert.equal(yieldsToDraftPr({ ...held, pr: null }, { pr: { draft: true } }), false);
   assert.equal(yieldsToDraftPr({ ...held, state: 'started' }, { pr: { draft: true } }), false);
 });

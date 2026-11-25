@@ -44,8 +44,12 @@ function isWarm(card: BoardCard, now: number): boolean {
   return rested.length > 0 && now - Math.max(...rested) < WARM_MS;
 }
 
-/** A Backlog card in the Someday section: out of the Backlog column's lanes and count (the section lists it). */
-const isSomeday = (card: BoardCard) => card.column === 'backlog' && !!card.backlog?.someday;
+/** A card on hold (`backlog hold`): out of every column and its count, listed in the On hold section. The server leaves the mark off a card with a live run. */
+const isOnHold = (card: BoardCard) => !!card.on_hold;
+
+/** A Backlog card in the Someday section: out of the Backlog column's lanes and count (the section lists it). On hold wins: a held card is listed once, under On hold. */
+const isSomeday = (card: BoardCard) =>
+  card.column === 'backlog' && !!card.backlog?.someday && !isOnHold(card);
 
 /** Someone else's PR with nothing on you and no session of yours on it: the ball is in its author's court. */
 const isOnAuthor = (card: BoardCard) =>
@@ -58,21 +62,24 @@ const isOnAuthor = (card: BoardCard) =>
  */
 export function arrange(data: BoardData, hideOnAuthor: boolean, now: number) {
   const shown = (card: BoardCard) => !(hideOnAuthor && isOnAuthor(card));
-  const inColumns = (card: BoardCard) => shown(card) && !isSomeday(card);
+  const inColumns = (card: BoardCard) => shown(card) && !isSomeday(card) && !isOnHold(card);
   const all = data.lanes.flatMap((lane) => lane.cards);
   const cards = all.filter(shown);
   const columns = COLUMNS.filter(
     (column) => column.always || cards.some((card) => card.column === column.id),
   );
   const count = (id: BoardColumn) =>
-    cards.filter((card) => card.column === id && !isSomeday(card)).length;
+    cards.filter((card) => card.column === id && !isSomeday(card) && !isOnHold(card)).length;
   const someday = data.lanes
     .map((lane) => ({ name: lane.name, cards: lane.cards.filter(isSomeday) }))
+    .filter((group) => group.cards.length);
+  const onHold = data.lanes
+    .map((lane) => ({ name: lane.name, cards: lane.cards.filter(isOnHold) }))
     .filter((group) => group.cards.length);
   const idle = data.lanes
     .flatMap((lane) =>
       lane.cards
-        .filter((card) => card.column === 'idle')
+        .filter((card) => card.column === 'idle' && !isOnHold(card))
         .map((card) => ({ lane: lane.name, card })),
     )
     .sort(
@@ -86,6 +93,8 @@ export function arrange(data: BoardData, hideOnAuthor: boolean, now: number) {
     count,
     someday,
     somedayCount: someday.reduce((sum, group) => sum + group.cards.length, 0),
+    onHold,
+    onHoldCount: onHold.reduce((sum, group) => sum + group.cards.length, 0),
     onAuthorCount: all.filter(isOnAuthor).length,
     // a column lists its cards by lane, the lane's label right above its cards (so the two are never far apart)
     lanesOf: (column: BoardColumn) =>

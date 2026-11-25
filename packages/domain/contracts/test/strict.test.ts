@@ -152,6 +152,12 @@ const ACCEPTED: [string, unknown, (v: unknown) => string[], (v: unknown) => unkn
   ['move', backlog('move', { before: 'bl_abc123' }), strictBacklogEvent, readBacklogEvent],
   ['hold', backlog('hold', { on: true }), strictBacklogEvent, readBacklogEvent],
   [
+    'hold with a reason',
+    backlog('hold', { on: true, reason: 'waiting on the vendor' }),
+    strictBacklogEvent,
+    readBacklogEvent,
+  ],
+  [
     'question',
     entry('question', { step: 2, chapter: 'c', file: null, text: 'why?', url: null }),
     strictInboxEntry,

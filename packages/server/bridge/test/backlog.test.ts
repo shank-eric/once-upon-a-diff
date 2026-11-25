@@ -1323,6 +1323,22 @@ test('the CLI: someday takes a card out of list, list --someday shows the sectio
   assert.notEqual((await runCli(home, ['backlog', 'someday', 'bl_nothere1'])).code, 0);
 });
 
+test('the CLI: backlog hold --reason-file and --reason - store the text, not drop it', async () => {
+  const home = tmp('backlog-hold-reason-file');
+  const added = await runCli(home, ['backlog', 'add', 'Paused', '--repo', '']);
+  const id = /^(bl_[a-z0-9]+) added/.exec(added.stdout)?.[1] as string;
+  const reasonFile = path.join(tmp('backlog-hold-reason-text'), 'reason.txt');
+  writeFileSync(reasonFile, 'waiting on the vendor, a long reason\n');
+  const held = await runCli(home, ['backlog', 'hold', id, '--reason-file', reasonFile]);
+  assert.equal(held.code, 0, held.stderr);
+  const reasonOf = () =>
+    readFileSync(path.join(home, 'backlog.jsonl'), 'utf8')
+      .split('\n')
+      .filter((line) => line.includes('"hold"'))
+      .map((line) => JSON.parse(line).reason);
+  assert.deepEqual(reasonOf(), ['waiting on the vendor, a long reason']);
+});
+
 test('POST /api/board/backlog/someday moves a card in and out of the Someday section', async () => {
   const home = tmp('backlog-someday-route');
   writeJson(path.join(home, 'config.json'), {

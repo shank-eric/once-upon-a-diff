@@ -221,6 +221,9 @@ function cardNotes(card: BoardCard, bits: AnswerBits, now: number): string[] {
   if (card.building) {
     notes.push(buildingNote(card.building, now));
   }
+  if (card.on_hold) {
+    notes.push(card.on_hold.reason ? `on hold: ${card.on_hold.reason}` : 'on hold');
+  }
   if (card.from_backlog?.length) {
     notes.push(`from backlog: ${card.from_backlog.map((item) => item.title).join(', ')}`);
   }

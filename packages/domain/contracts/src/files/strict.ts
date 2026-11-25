@@ -189,7 +189,7 @@ const StrictBacklogEvent = variant('op', [
     session: maybe(matches(SESSION_RE, 'a session id')),
     worktree: maybe(text),
   }),
-  looseObject({ op: literal('hold'), ...stamped, on: boolean() }),
+  looseObject({ op: literal('hold'), ...stamped, on: boolean(), reason: maybe(text) }),
   looseObject({ op: literal('someday'), ...stamped, on: boolean() }),
   looseObject({ op: literal('skip_critic'), ...stamped, on: boolean() }),
   looseObject({ op: literal('after'), ...stamped, other: maybe(card) }),

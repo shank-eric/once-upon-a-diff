@@ -303,7 +303,7 @@ flowchart LR
 | 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog.ts` (`store.done(`) |
 | 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/backlog.ts` (`done(id: string`) |
 
-A card the script couldn't match is printed, to close by hand with `once-upon backlog done <id> --sha <sha>`. A card held with `backlog hold` is never marked by a deploy.
+A card the script couldn't match is printed, to close by hand with `once-upon backlog done <id> --sha <sha>`. A card on hold (`backlog hold`) is paused, not exempt: a deploy that lands its commit closes it like any other (a done or a drop clears the hold).
 
 **Or land by merged PR** (a repo with no `deploy-local.sh`; the card needs a branch, a repo and a start, and no author run)
 

@@ -35,6 +35,9 @@ export type ColumnsView = {
   /** The Someday section under the Backlog column: closed until opened, remembered. */
   somedayOpen: boolean;
   onToggleSomeday: () => void;
+  /** The On hold section under the Backlog column: closed until opened, remembered. */
+  onHoldOpen: boolean;
+  onToggleOnHold: () => void;
   /** The Blank strip's sessions, by repo (narrowed to the repo filter's lane). */
   blank: BoardData['blank'];
   /** The editors, narrowed to the repo filter's lane: the strip above the columns. */
@@ -74,6 +77,7 @@ function Column(props: { column: (typeof COLUMNS)[number]; view: ColumnsView }) 
       return html`<div class="ou-board-lane" key=${group.name}><${LaneHead} column=${column} name=${group.name} total=${group.cards.length} folded=${folded} onFold=${view.onFold} />${!folded && html`<ul class="ou-board-cards" ...${slot.listProps ?? {}}>${group.cards.map((card) => view.renderCard(card))}</ul>`}</div>`;
     })}
     ${column.id === 'backlog' && layout.somedayCount > 0 && html`<${Someday} view=${view} />`}
+    ${column.id === 'backlog' && layout.onHoldCount > 0 && html`<${OnHold} view=${view} />`}
   </section>`;
 }
 
@@ -84,6 +88,16 @@ function Someday(props: { view: ColumnsView }) {
   return html`<div class="ou-board-someday" data-someday>
     <h3 class="ou-board-lane-label"><${Disclosure} open=${somedayOpen} class="ou-board-lane-toggle" attrs=${{ 'data-someday-toggle': true }} onToggle=${view.onToggleSomeday} title="Cards kept for maybe someday, out of the main Backlog"> Someday <span class="ou-board-lane-count">${layout.somedayCount}</span></${Disclosure}></h3>
     ${somedayOpen && layout.someday.map((group) => html`<div class="ou-board-lane" key=${group.name}><h3 class="ou-board-lane-label">${group.name}</h3><ul class="ou-board-cards">${group.cards.map((card) => view.renderCard(card))}</ul></div>`)}
+  </div>`;
+}
+
+/** The Backlog column's On hold section: paused cards from any column, each with its reason; a heading with its count, closed unless opened. */
+function OnHold(props: { view: ColumnsView }) {
+  const { view } = props;
+  const { layout, onHoldOpen } = view;
+  return html`<div class="ou-board-someday" data-on-hold>
+    <h3 class="ou-board-lane-label"><${Disclosure} open=${onHoldOpen} class="ou-board-lane-toggle" attrs=${{ 'data-on-hold-toggle': true }} onToggle=${view.onToggleOnHold} title="Cards paused with backlog hold: out of the columns, their work still counts"> On hold <span class="ou-board-lane-count">${layout.onHoldCount}</span></${Disclosure}></h3>
+    ${onHoldOpen && layout.onHold.map((group) => html`<div class="ou-board-lane" key=${group.name}><h3 class="ou-board-lane-label">${group.name}</h3><ul class="ou-board-cards">${group.cards.map((card) => view.renderCard(card))}</ul></div>`)}
   </div>`;
 }
 

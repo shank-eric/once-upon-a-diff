@@ -320,28 +320,45 @@ test('"still in progress" is not said of a run that has gone stale', () => {
   assert.match(lab.land(lab.store, lab.base, tip).open[0].why, /still in progress/);
 });
 
-test('a held card is never marked by a deploy, hold --off clears it, and done closes it by hand', () => {
+test('a card on hold is paused, not exempt: a deploy lands it, done and drop clear the hold, a closed card takes none', () => {
   const lab = world();
   const item = lab.store.add({ title: 'Cutover', repo: 'acme/widgets' });
-  assert.equal(lab.store.hold(item.id, true).hold, true);
+  assert.equal(lab.store.hold(item.id, true, null, 'part of it ships elsewhere').hold, true);
+  assert.equal(lab.store.hold(item.id, false).hold, false);
+  lab.store.hold(item.id, true);
   lab.branch('feat/h');
   const tip = lab.edit(3, 'h change');
   lab.run('ou-h', item.id, tip);
-  const held = lab.land(lab.store, lab.base, tip);
-  assert.deepEqual(held.landed, []);
+  const landing = lab.land(lab.store, lab.base, tip);
   assert.deepEqual(
-    held.held.map((one) => one.id),
+    landing.landed.map((one) => one.item.id),
     [item.id],
   );
-  assert.equal(lab.store.hold(item.id, false).hold, false);
-  assert.equal(lab.land(lab.store, lab.base, tip).landed.length, 1);
-  lab.store.hold(item.id, true);
-  assert.equal(lab.store.done(item.id, { sha: tip.slice(0, 7) }).landed_sha, tip.slice(0, 7));
-  // a drop then a reopen clears it
+  // a deploy's own landing clears the hold, as a hand-written done does
+  const done = lab.store.done(item.id, { sha: tip.slice(0, 7) });
+  assert.equal(done.landed_sha, tip.slice(0, 7));
+  assert.equal(done.hold, false);
+  assert.throws(() => lab.store.hold(item.id, true), /only a card still open or started/);
+  // a drop clears it (so a reopen starts clean)
   const other = lab.store.add({ title: 'Other', repo: 'acme/widgets' });
-  lab.store.hold(other.id, true);
-  lab.store.drop(other.id);
+  lab.store.hold(other.id, true, null, 'later');
+  const dropped = lab.store.drop(other.id);
+  assert.deepEqual([dropped.hold, dropped.hold_reason], [false, null]);
   assert.equal(lab.store.reopen(other.id).hold, false);
+});
+
+test('a card on hold is not reported as still open when a deploy leaves it out: it is paused', () => {
+  const lab = world();
+  const item = lab.store.add({ title: 'Paused', repo: 'acme/widgets' });
+  lab.store.start(item.id, { branch: 'feat/p', repo: 'acme/widgets' });
+  lab.store.hold(item.id, true);
+  lab.branch('feat/q');
+  const tip = lab.edit(3, 'q change');
+  lab.run('ou-p', item.id, null);
+  const result = lab.land(lab.store, lab.base, tip);
+  assert.deepEqual([result.landed, result.open], [[], []]);
+  lab.store.hold(item.id, false);
+  assert.equal(lab.land(lab.store, lab.base, tip).open.length, 1);
 });
 
 test('a card with a run and no tip, or a tip from another repo, is reported and left alone', () => {
@@ -388,7 +405,7 @@ test('the CLI: land marks and reports without a branch, --dry-run writes nothing
   assert.notEqual(gone.code, 0);
   assert.match(gone.stderr, /by ID/);
   const hold = await runCli(lab.home, ['backlog', 'hold', quiet.id], {}, lab.repo);
-  assert.match(hold.stdout, /held/);
+  assert.match(hold.stdout, /on hold.*backlog unhold/);
   assert.equal(lab.store.items().find((one) => one.id === quiet.id)?.hold, true);
 });
 

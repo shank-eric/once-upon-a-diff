@@ -523,7 +523,7 @@ export class AutoReview {
       }
       if ('mergedAt' in ended) {
         store.done(card.id, { mergedAt: ended.mergedAt, by: 'merged-pr' });
-      } else if (!isClosed(card) && !card.hold) {
+      } else if (!isClosed(card)) {
         store.drop(card.id, 'closed-pr', ended.closedAt);
       }
     } catch {

@@ -35,7 +35,7 @@ test('every branch of cardPhase names its row', () => {
     ['1', cardPhase(plain, [run({})], NOW)],
     ['1', cardPhase(plain, [run({ state: 'waiting' })], NOW)],
     ['1', cardPhase(plain, [run({ state: 'plan' })], NOW)],
-    ['1b', cardPhase({ ...plain, parked_at: minutes(10).toISOString() }, [done], NOW)],
+    ['1b', cardPhase({ ...plain, reset_at: minutes(10).toISOString() }, [done], NOW)],
     ['2', cardPhase(plain, [done, run({ kind: 'critic', name: 'review' })], NOW)],
     ['3', cardPhase(plain, [run({ state: 'failed', ended: minutes(5) })], NOW)],
     [
@@ -202,10 +202,10 @@ test('a landed card (backlog done) is Done, not Ready for your review, whatever 
   assert.equal(cardPhase({ ...landed, landed_at: minutes(90).toISOString() }, [author], NOW), null);
 });
 
-test('row 1b: a park (reopen, hold, someday) newer than every run is Backlog; a run, a beat or a landing after it is not', () => {
+test('row 1b: a park (reopen or someday; a hold is not one) newer than every run is Backlog; a run, a beat or a landing after it is not', () => {
   const parked = (minutesAgo: number) => ({
     ...plain,
-    parked_at: minutes(minutesAgo).toISOString(),
+    reset_at: minutes(minutesAgo).toISOString(),
   });
   // parked after the finished run, with a critic that passed: Backlog, not Ready for your review (row 6) or Waiting (row 5)
   for (const runs of [[done], [done, passed]]) {

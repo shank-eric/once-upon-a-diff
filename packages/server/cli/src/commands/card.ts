@@ -28,7 +28,12 @@ import { out } from '../output.ts';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
-import { displayStateOf, waitsOn } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import {
+  displayStateOf,
+  isOnHold,
+  isSomeday,
+  waitsOn,
+} from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const USAGE =
   'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card backfill [--dry-run] [--days N] [--cardless]';
@@ -196,8 +201,9 @@ function statusJson({ item, stored, runs, archivedRuns, archivedCard, phase }: S
       state: item.state,
       repo: item.repo,
       branch: item.branch,
-      hold: item.hold,
-      someday: item.someday,
+      hold: isOnHold(item),
+      hold_reason: item.hold_reason ?? null,
+      someday: isSomeday(item),
       source: stored?.source ?? null,
       worktree: stored?.worktree ?? null,
       pr: stored?.pr ?? null,
@@ -218,9 +224,10 @@ function statusJson({ item, stored, runs, archivedRuns, archivedCard, phase }: S
 
 function stateLine(item: BacklogItem): string {
   const where = [item.repo, item.branch].filter(Boolean).join(' ');
-  const marks = [item.hold && 'hold', item.someday && 'someday'].filter(Boolean);
+  const marks = [isOnHold(item) && 'on hold', isSomeday(item) && 'someday'].filter(Boolean);
   const state = displayStateOf(item);
-  return `state: ${state}${marks.length ? ` (${marks.join(', ')})` : ''}${where ? `  ${where}` : ''}`;
+  const why = isOnHold(item) && item.hold_reason ? `: ${item.hold_reason}` : '';
+  return `state: ${state}${marks.length ? ` (${marks.join(', ')}${why})` : ''}${where ? `  ${where}` : ''}`;
 }
 
 /** The stored record's own facts, none when the card is only its runs. */

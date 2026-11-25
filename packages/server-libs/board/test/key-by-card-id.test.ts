@@ -13,7 +13,7 @@ import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { assignCards } from '../src/stages/works.ts';
 import { cardHomes, homeOf, NO_HOMES } from '../src/stages/homes.ts';
 import {
-  ignoreStoriesBeforePark,
+  ignoreStoriesBeforeResetAt,
   keepWorkWorking,
   markLandedWorks,
 } from '../src/stages/backlog.ts';
@@ -286,10 +286,10 @@ test('worktreeSection: a folder two stored cards hold is the open card’s, not 
   assert.equal(onFresh.worktrees?.length, 1);
 });
 
-test('ignoreStoriesBeforePark: the card’s home by id for its own branch, and each run’s branch by its own work card', () => {
+test('ignoreStoriesBeforeResetAt: the card’s home by id for its own branch, and each run’s branch by its own work card', () => {
   const backlog = store();
   const item = backlog.add({ title: 'parked', repo: REPO, branch: 'feat/x' });
-  const parked = { ...item, parked_at: new Date(NOW).toISOString() };
+  const parked = { ...item, reset_at: new Date(NOW).toISOString() };
   const story = (id: string) =>
     ({ id, kind: 'local', approved_at: null }) as unknown as BoardCard['story'];
   const onItem = workCard('branch:x', {
@@ -308,7 +308,7 @@ test('ignoreStoriesBeforePark: the card’s home by id for its own branch, and e
   );
   const run = { card: item.id, branch: 'feat/y', repo: REPO, started: new Date(NOW - 1000) };
   const cards = [onItem, onRun];
-  ignoreStoriesBeforePark([parked], cards, built as never, [run as never], homes);
-  assert.equal(onItem.story, null, 'the home’s story was told before the park');
+  ignoreStoriesBeforeResetAt([parked], cards, built as never, [run as never], homes);
+  assert.equal(onItem.story, null, 'the home’s story was told before the reopen');
   assert.equal(cards.includes(onRun), false, 'and so was the run branch’s own work card’s');
 });

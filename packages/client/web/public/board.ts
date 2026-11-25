@@ -217,6 +217,12 @@ function BoardApp() {
     (text) => text === 'true',
     asText,
   );
+  const [onHoldOpen, setOnHoldOpen] = useSetting(
+    'ou-board-onhold-open',
+    false,
+    (text) => text === 'true',
+    asText,
+  );
   const [treesOpen, setTreesOpen] = useSetting('ou-board-worktrees-open', true, isOpen, asText);
   const [hideOnAuthor, setHideOnAuthor] = useSetting(
     'ou-board-hide-on-author',
@@ -278,6 +284,11 @@ function BoardApp() {
     onToggleSomeday: () => {
       usage.count('board.someday.toggle');
       setSomedayOpen(!somedayOpen);
+    },
+    onHoldOpen,
+    onToggleOnHold: () => {
+      usage.count('board.onhold.toggle');
+      setOnHoldOpen(!onHoldOpen);
     },
     // a Backlog item has its own view, the others share the session card's
     renderCard: (card: BoardCard) =>

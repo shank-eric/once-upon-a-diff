@@ -17,7 +17,7 @@ import { LAUNCH, agentCall, renderBrief, type Shape } from './briefs.ts';
 import { defaultBranch, flat, mainCheckout, workPaths } from './checkout.ts';
 import { roundBaseOf, type RoundBase } from './round.ts';
 import { startRun, type RunIo } from './start-run.ts';
-import { isDropped, isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped, isLanded, isOnHold } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** The roles `dispatch` takes: a run's own roles, and the fan-out chapter writer and finisher (runs of the storyteller role). */
 export const DISPATCH_ROLES = [
@@ -111,7 +111,7 @@ function refuseBadShape(input: DispatchInput): void {
   }
 }
 
-/** The card, when a run can be launched for it: one that is there and neither dropped, landed, nor (for an author) held. */
+/** The card, when a run can be launched for it: one that is there and neither dropped, landed, nor (for an author) on hold. */
 function launchableCard(store: BacklogStore, input: DispatchInput): Item {
   const item = store.listed().find((one) => one.id === input.card);
   if (!item) {
@@ -123,9 +123,9 @@ function launchableCard(store: BacklogStore, input: DispatchInput): Item {
   if (isLanded(item)) {
     throw new Error(`${item.id} already landed (done)`);
   }
-  if (input.role === 'author' && item.hold) {
+  if (input.role === 'author' && isOnHold(item)) {
     throw new Error(
-      `${item.id} is held (it lands by hand): release it with once-upon backlog hold ${item.id} --off to launch an author`,
+      `${item.id} is on hold (paused): release it with once-upon backlog hold ${item.id} --off to launch an author`,
     );
   }
   return item;

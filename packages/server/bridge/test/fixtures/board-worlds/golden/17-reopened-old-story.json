@@ -39,6 +39,36 @@
           },
           {
             "agents": [],
+            "ahead": null,
+            "branch": "feat/held-old",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ready",
+            "detail": null,
+            "focus_session": null,
+            "id": "branch:acme/widgets@feat/held-old",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:00:00.000Z",
+            "story": {
+              "approved_at": null,
+              "id": "story-held-old",
+              "kind": "local",
+              "reviewed": false,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "Story of story-held-old"
+          },
+          {
+            "agents": [],
             "backlog": {
               "added_by": "cli",
               "agent": null,
@@ -157,6 +187,10 @@
             "kind": "backlog",
             "lane": "acme/widgets",
             "listening": null,
+            "on_hold": {
+              "at": "2026-10-26T15:00:00.000Z",
+              "reason": null
+            },
             "parent": null,
             "pr": null,
             "repo": "acme/widgets",

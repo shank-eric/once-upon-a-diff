@@ -67,7 +67,7 @@ test('a listed card on the PR is left to MergeLander', async () => {
   assert.equal(card.landed_at, null);
 });
 
-test('a PR closed with its branch deleted drops its stored card at closed_at, and a held one stays', async () => {
+test('a PR closed with its branch deleted drops its stored card at closed_at, a held one too', async () => {
   const closedAt = new Date(Date.now() - 30 * 60000).toISOString();
   const facts = { merged: false, abandoned: true, closed_at: closedAt, why: null, info };
   const { card } = await kickWith(facts, storedCard);
@@ -79,5 +79,6 @@ test('a PR closed with its branch deleted drops its stored card at closed_at, an
     store.hold(id, true);
     return id;
   });
-  assert.equal(held.card.state, 'open');
+  assert.equal(held.card.state, 'dropped');
+  assert.equal(held.card.hold, false);
 });

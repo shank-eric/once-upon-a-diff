@@ -1,5 +1,5 @@
 /*
- * The backlog from the terminal: `once-upon backlog add|list|show|edit|start|done|land|hold|skip-critic|someday|drop|reopen`. It reads and writes the backlog file
+ * The backlog from the terminal: `once-upon backlog add|list|show|edit|start|done|land|hold|unhold|skip-critic|someday|drop|reopen`. It reads and writes the backlog file
  * (state/src/queues/backlog/backlog.ts) in-process, so nothing goes over HTTP; the board shows the items as its Backlog column.
  */
 import { formatTime, isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
@@ -20,6 +20,8 @@ import {
   displayStateOf,
   isDropped,
   isListed,
+  isOnHold,
+  isSomeday,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const USAGE =
@@ -33,7 +35,8 @@ const USAGE =
   '       once-upon backlog move ID --before ID | --top | --bottom\n' +
   '       once-upon backlog done ID [--sha SHA] [--by NAME]\n' +
   '       once-upon backlog land [PICKED_SHA...] --from REF --to REF [--by NAME] [--dry-run]\n' +
-  '       once-upon backlog hold ID [--off]\n' +
+  '       once-upon backlog hold ID [--reason TEXT | --reason-file PATH] [--off]\n' +
+  '       once-upon backlog unhold ID\n' +
   '       once-upon backlog skip-critic ID [--off]\n' +
   '       once-upon backlog after ID OTHER-ID | ID --off\n' +
   '       once-upon backlog someday ID [--off]\n' +
@@ -50,12 +53,10 @@ const reported = (item: BacklogItem): string => {
   return displayStateOf(item);
 };
 
-/** the reported state (marked when a deploy leaves the card to be closed by hand) */
+/** the reported state (marked when the card is on hold or someday) */
 const stateOf = (item: BacklogItem): string => {
   const state = reported(item);
-  const marks = [item.hold && state !== 'done' && 'by hand', item.someday && 'someday'].filter(
-    Boolean,
-  );
+  const marks = [isOnHold(item) && 'on hold', isSomeday(item) && 'someday'].filter(Boolean);
   return marks.length ? `${state} (${marks.join(', ')})` : state;
 };
 
@@ -211,7 +212,7 @@ function listedItems(opts: CliOpts, all: BacklogItem[], later: BacklogItem[]): B
   if (opts.someday) {
     return later;
   }
-  return opts.all ? all : all.filter((item) => !item.someday);
+  return opts.all ? all : all.filter((item) => !isSomeday(item));
 }
 
 function list(call: Call) {
@@ -221,7 +222,7 @@ function list(call: Call) {
   }
   const all = store.listed().filter((item) => opts.all || reported(item) === 'open');
   // the Someday section is collapsed: out of the main list, and printed (expanded) only by --someday
-  const later = all.filter((item) => item.someday);
+  const later = all.filter(isSomeday);
   const items = listedItems(opts, all, later);
   // --all is every card, the implicit ones too (marked)
   const shownItems = opts.all && !opts.someday ? [...items, ...implicit()] : items;
@@ -388,11 +389,6 @@ function land({ home, opts, words, store, who }: Call) {
       out(`${landed.id} done at ${landed.landed_sha}: ${landed.title}`);
     }
   }
-  for (const item of found.held) {
-    out(
-      `${item.id} held, not marked (close it with: once-upon backlog done ${item.id}): ${item.title}`,
-    );
-  }
   for (const { item, why } of found.open) {
     out(
       `${item.id} still open, ${why}. If it landed: once-upon backlog done ${item.id} --sha SHA: ${item.title}`,
@@ -401,12 +397,16 @@ function land({ home, opts, words, store, who }: Call) {
 }
 
 function hold({ opts, store, who, found }: Call) {
-  const held = store.hold(found().id, !opts.off, who);
+  const held = store.hold(found().id, !opts.off, who, text(opts.reason));
   return out(
-    held.hold
-      ? `${held.id} held: neither a deploy nor a merged PR will mark it done, only backlog done ${held.id} does`
-      : `${held.id} released: a deploy or a merged PR can mark it done again`,
+    isOnHold(held)
+      ? `${held.id} on hold: paused, out of the way in the On hold section, its work still counts (backlog hold ${held.id} --off, or backlog unhold ${held.id}, releases it)`
+      : `${held.id} released: back where its runs put it`,
   );
+}
+
+function unhold(call: Call) {
+  return hold({ ...call, opts: { ...call.opts, off: true } });
 }
 
 function skipCritic({ opts, store, who, found }: Call) {
@@ -441,7 +441,7 @@ function someday({ home, opts, store, who, found }: Call) {
   // the ledger says whether the card's run is open (an agent working it)
   const maybe = store.someday(item.id, !opts.off, who, new AgentRegistry(home).agents());
   return out(
-    maybe.someday
+    isSomeday(maybe)
       ? `${maybe.id} someday: out of the main list, in the Someday section (backlog someday ${maybe.id} --off brings it back)`
       : `${maybe.id} back in the backlog, in its old place`,
   );
@@ -534,6 +534,7 @@ const VERBS: Record<string, Verb> = {
   done,
   land,
   hold,
+  unhold,
   'skip-critic': skipCritic,
   after,
   someday,
@@ -565,6 +566,7 @@ export const backlogCommands: Command[] = [
       'done',
       'land',
       'hold',
+      'unhold',
       'skip-critic',
       'after',
       'someday',
@@ -578,7 +580,7 @@ export const backlogCommands: Command[] = [
       '  once-upon backlog done ID [--sha SHA]                                            the work landed: the card goes to Done for an hour',
       '  once-upon backlog land [PICKED_SHA...] --from REF --to REF [--dry-run]           a deploy: mark done the cards whose recorded commit (agent finish --commit) is in the range (a repo with no deploy lands by merged PR: the bridge does it)',
       '  once-upon backlog adopt ID [--title TEXT]                                        an implicit card (a run that did not start in the backlog; list --implicit shows them) becomes a backlog card with the same id',
-      '  once-upon backlog hold ID [--off]                                                the card lands by hand: a deploy or a merged PR never marks it done',
+      '  once-upon backlog hold ID [--reason TEXT] [--off] | unhold ID                    put the card on hold: paused, out of the board columns in a collapsed On hold section, its work still counts; no author starts on it until it is released',
       '  once-upon backlog skip-critic ID [--off]                                         the card needs no critic: built with none passing it is Ready for your review, not Waiting',
       '  once-upon backlog after ID OTHER-ID | ID --off                                   the card waits for another card: Agent checks, labeled "waits for <title>", never Waiting; clears itself when that card lands or is dropped',
       '  once-upon backlog someday ID [--off]                                             maybe someday: out of the main list into a collapsed Someday section (list --someday shows it)',

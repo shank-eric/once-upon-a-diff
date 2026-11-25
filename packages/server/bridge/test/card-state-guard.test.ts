@@ -2,7 +2,8 @@
  * A card answers its own state questions (state/src/queues/backlog/card-state.ts): no source file writes out `state === 'dropped'`
  * or reads `landed_at` as a yes/no (the closed and landed tests). The card-state module and the backlog fold (between its
  * `card-state-fold` markers, which writes those fields) are the only places that read them raw. Times (`Date.parse(x.landed_at ?? '')`)
- * are fine.
+ * are fine. The hold, someday and reset-at marks are the same: ask `isOnHold`, `isSomeday` or `resetAtMs` (a call to a store's own
+ * `.hold(` or `.someday(` method, a CLI option such as `opts.someday` and a usage name such as `board.someday.toggle` are not reads of a card).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,6 +18,8 @@ const OPEN_CODED = [
   /!!?[\w.?]+\.landed_at\b(?!\s*\?\?)/,
   /\.landed_at\s*(&&|\|\||\?\s)/,
   /\bif \([\w.?]*\.landed_at\)/,
+  /(?<!\bopts)\.(hold|someday|reset_at)\b(?!\s*\(|\.\w|')/,
+  /\bparked_at\b/,
 ];
 
 function* sources(dir: string): Generator<string> {
@@ -44,5 +47,9 @@ test('no source writes out a card state check outside card-state.ts and the back
       });
     }
   }
-  assert.deepEqual(found, [], 'use isDropped, isLanded, isClosed or standingOf from card-state.ts');
+  assert.deepEqual(
+    found,
+    [],
+    'use isDropped, isLanded, isClosed, isOnHold, isSomeday, resetAtMs or standingOf from card-state.ts',
+  );
 });

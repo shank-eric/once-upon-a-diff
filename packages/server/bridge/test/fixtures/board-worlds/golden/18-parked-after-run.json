@@ -9,6 +9,36 @@
         "cards": [
           {
             "agents": [],
+            "ahead": null,
+            "branch": "feat/park-held",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ready",
+            "detail": null,
+            "focus_session": null,
+            "id": "branch:acme/widgets@feat/park-held",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:00:00.000Z",
+            "story": {
+              "approved_at": null,
+              "id": "story-park-held",
+              "kind": "local",
+              "reviewed": false,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "Story of story-park-held"
+          },
+          {
+            "agents": [],
             "backlog": {
               "added_by": "cli",
               "agent": {
@@ -94,50 +124,6 @@
             "since": "2026-10-26T12:00:00.000Z",
             "story": null,
             "title": "Card bl_parkfailed"
-          },
-          {
-            "agents": [],
-            "backlog": {
-              "added_by": "cli",
-              "agent": {
-                "links": {
-                  "active": false,
-                  "agent": {
-                    "beat": null,
-                    "ended_at": "2026-10-26T13:00:00.000Z",
-                    "name": "au-park-held",
-                    "outcome": "built",
-                    "state": "done"
-                  },
-                  "merged": false,
-                  "merged_at": null,
-                  "sessions": [],
-                  "worktrees": []
-                },
-                "tried": false
-              },
-              "id": "bl_parkheld",
-              "start_line": "once-upon backlog start bl_parkheld --branch feat/park-held",
-              "started": null
-            },
-            "branch": "feat/park-held",
-            "build": null,
-            "building": null,
-            "can_focus": false,
-            "column": "backlog",
-            "detail": null,
-            "focus_session": null,
-            "id": "backlog:bl_parkheld",
-            "kind": "backlog",
-            "lane": "acme/widgets",
-            "listening": null,
-            "parent": null,
-            "pr": null,
-            "repo": "acme/widgets",
-            "sessions": [],
-            "since": "2026-10-26T12:00:00.000Z",
-            "story": null,
-            "title": "Card bl_parkheld"
           },
           {
             "agents": [

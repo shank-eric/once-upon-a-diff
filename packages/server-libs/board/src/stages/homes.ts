@@ -65,7 +65,7 @@ export function ridingHomeOf(
   cards: BoardCard[],
 ): BoardCard | undefined {
   const own = homes.byCard.get(item.id);
-  // a held or reopened card yields to a draft PR even when that PR's work card is its home: it is held on its own
+  // a reopened or someday card yields to a draft PR even when that PR's work card is its home: it stands on its own
   if (own && yieldsToDraftPr(item, own)) {
     return undefined;
   }

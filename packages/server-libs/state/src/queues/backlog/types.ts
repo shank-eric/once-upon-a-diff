@@ -27,15 +27,19 @@ export interface BacklogItem {
   started_by: string | null;
   dropped_at: string | null;
   /**
-   * when the card was last parked: the latest hold on, someday on or reopen (a story told before it is not the card's work: the
-   * board ignores it). Turning hold or someday off, with the other not on, clears it
+   * when the card's slate was last wiped: the latest someday on or reopen (a story told before it is not the card's work: the
+   * board ignores it). Turning someday off clears it. An on hold card keeps its work, so a hold never sets it
    */
-  parked_at?: string | null;
+  reset_at?: string | null;
   /** when a `done` event recorded the work as landed (started items only), and the sha it landed as, when given */
   landed_at: string | null;
   landed_sha: string | null;
-  /** the card lands by hand: a deploy does not mark it done (part of its work lands outside the repo) */
+  /** on hold: paused by hand. Out of the board's columns (the On hold section), its work still counts, and no author starts on it. A done, a drop or a reopen clears it */
   hold: boolean;
+  /** why the card is on hold, when the hold said (cleared with the hold) */
+  hold_reason?: string | null;
+  /** when the card was put on hold (cleared with the hold) */
+  hold_at?: string | null;
   /** the card's critic is skipped by hand (Eric's call on the board's Waiting): a built card with no passing critic is Ready, not Waiting */
   critic_skipped?: boolean;
   /** the id of a card this one waits for: it shows in Agent checks, not Waiting, until that card lands or is dropped (`waitsOn`) */

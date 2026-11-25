@@ -182,6 +182,11 @@ export interface BoardCard {
     /** the open card this one waits for (`backlog after`): it shows "waits for <title>", and a built one is in Agent checks, never Waiting */
     waits_for?: { id: string; title: string };
   } | null;
+  /**
+   * on hold (`backlog hold`): a paused card the On hold section lists, out of the columns. Set only when no run on the card is
+   * live (a held card with a live run stays in its column until the run ends). Its work, stories and runs still count.
+   */
+  on_hold?: { reason: string | null; at: string | null };
   /** the card this local story's work card began as landed (`backlog done`), and when: the story is Done, then off the board */
   landed?: { card: string; at: string };
   /** backlog items this work card began as: the work's story and column carry on from here */

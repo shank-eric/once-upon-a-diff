@@ -66,7 +66,8 @@ test('backlog.jsonl: the old-form file folds to its items, and the lines the for
   );
   const done = items[2];
   assert.equal(done.landed_sha, '0123456789abcdef0123456789abcdef01234567');
-  assert.equal(done.hold, true);
+  // an old hold row, then a done: the landing cleared the hold
+  assert.equal(done.hold, false);
   assert.equal(items[1].someday, true);
   assert.equal(foldBacklog(fixture('backlog-rejected.jsonl')).length, 0);
   assert.deepEqual(

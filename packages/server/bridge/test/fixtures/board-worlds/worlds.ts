@@ -2239,8 +2239,9 @@ async function record(
   }
 }
 
-// ---- 17. a parked card (reopened with `backlog reopen`, on hold, or set aside for someday) ignores a local story told before the
-// mark: it is in Backlog, not Ready; a story told after the mark counts as usual (Ready). Every story is unreviewed with no PR.
+// ---- 17. a set aside card (reopened with `backlog reopen`, or set aside for someday) ignores a local story told before the
+// mark: it is in Backlog, not Ready; a story told after the mark counts as usual (Ready). A card on hold keeps its work, so a story told
+// before its hold counts (Ready, and the card is marked on hold). Every story is unreviewed with no PR.
 {
   const home = tmp('home');
   const sessions = tmp('sessions');
@@ -2290,7 +2291,7 @@ async function record(
     outcome: 'dropped with the card',
     at: et(9, 0),
   });
-  // a card on hold, and one set aside for someday, whose branch holds an older story
+  // a card on hold (its older story still counts), and one set aside for someday (it does not), each on a branch that holds an older story
   add('bl_heldold', 'feat/held-old');
   events.push({ op: 'hold', id: 'bl_heldold', on: true, by: 'cli', at: et(11, 0).toISOString() });
   add('bl_somedayold', 'feat/someday-old');
@@ -2323,8 +2324,9 @@ async function record(
   await record('17-reopened-old-story', board);
 }
 
-// ---- 18. a parked card (reopened, on hold) whose runs finished before the mark is in Backlog, even with an unreviewed story and a failed
-// or done run behind it; a run opened after the mark takes it out of Backlog.
+// ---- 18. a set aside card (reopened) whose runs finished before the mark is in Backlog, even with an unreviewed story and a failed
+// or done run behind it; a run opened after the mark takes it out of Backlog. A card on hold keeps its work: it follows its runs, as
+// a card never held does (its finished run leaves it no card of its own, and the work card of its story is Ready).
 {
   const home = tmp('home');
   const sessions = tmp('sessions');
@@ -2384,7 +2386,7 @@ async function record(
     at: et(9, 0),
   });
   reopen('bl_parkfailed');
-  // a hold on an open card whose run finished (a started one rides its branch's work card, whatever it is held for)
+  // a hold on an open card whose run finished: it follows its run (a hold is no mark that sends it back to Backlog)
   add('bl_parkheld', 'feat/park-held', false);
   authorRun('au-park-held', 'bl_parkheld', 'feat/park-held', et(8, 2));
   runs.finish('au-park-held', { sid: 'ffffffff', state: 'done', outcome: 'built', at: et(9, 0) });
@@ -2807,7 +2809,8 @@ export function scrubPids(text: string, all: number[]): string {
   }
 
   // 28. a started card whose PR closed unmerged (the merged-PR keeper drops it at GitHub's close time, `closed-pr`): off the board;
-  // a held card with the same PR closed stays where the hold puts it
+  // a held card with the same PR closed: the watcher drops it too (a hold is a pause, not a shield), which no board world runs, so
+  // here it is only a card with a hold row and no drop row
   {
     const { home } = world([
       {
@@ -2897,6 +2900,88 @@ export function scrubPids(text: string, all: number[]): string {
     finished('auth-e', 'bl_waitse0001', 'author', et(13, 30));
     passed('crit-e', 'bl_waitse0001');
     await record('29-waits-for-card', boardOf(home, fakeWatcher([], {}).watcher));
+  }
+
+  // 30. on hold (`backlog hold`) is a pause: the card keeps its work and its runs, and carries `on_hold` (reason, time) for the board's
+  // On hold section. A started card whose planner finished (reason given), an open card with no reason: marked. A card whose author is
+  // running stays visible (no mark) until the run ends; one released with `hold --off` is unmarked
+  {
+    const held = (id: string, extra: Record<string, unknown> = {}) => ({
+      op: 'hold',
+      id,
+      on: true,
+      at: et(12, 0).toISOString(),
+      ...extra,
+    });
+    const started = (id: string, title: string, branch: string) => [
+      { op: 'add', id, title, repo: 'acme/widgets', branch },
+      { op: 'start', id, repo: 'acme/widgets', branch },
+    ];
+    const { home } = world([
+      ...started('bl_holda0001', 'Started, planner finished, on hold', 'feat/h-a'),
+      held('bl_holda0001', { reason: 'waiting on the vendor' }),
+      ...started('bl_holdb0001', 'Started, author running, on hold', 'feat/h-b'),
+      held('bl_holdb0001', { reason: 'paused while it runs' }),
+      { op: 'add', id: 'bl_holdc0001', title: 'Open card on hold', repo: 'acme/widgets' },
+      held('bl_holdc0001'),
+      { op: 'add', id: 'bl_holdd0001', title: 'Open card, hold released', repo: 'acme/widgets' },
+      held('bl_holdd0001', { reason: 'later' }),
+      { op: 'hold', id: 'bl_holdd0001', on: false, at: et(13, 0).toISOString() },
+    ]);
+    const runs = new AgentRegistry(home);
+    const hsid = '44556677';
+    runs.start({
+      sid: hsid,
+      name: 'plan-h',
+      kind: 'helper',
+      task: 'plan',
+      card: 'bl_holda0001',
+      at: et(11, 0),
+    });
+    runs.finish('plan-h', { sid: hsid, at: et(11, 30) });
+    runs.start({
+      sid: hsid,
+      name: 'auth-h',
+      kind: 'author',
+      task: 'build',
+      card: 'bl_holdb0001',
+      at: et(11, 0),
+    });
+    await record('30-on-hold', boardOf(home, fakeWatcher([], {}).watcher));
+  }
+
+  // 31. an open card with an open PR that is on hold rides its PR's work card as any card does, and that card carries `on_hold`;
+  // a done clears a hold, so a landed card is no longer on hold
+  {
+    const { home } = world([
+      {
+        op: 'add',
+        id: 'bl_holdpr0001',
+        title: 'On hold, PR open',
+        repo: 'acme/widgets',
+        branch: 'feat/hold-pr',
+      },
+      { op: 'link', id: 'bl_holdpr0001', pr: 61 },
+      {
+        op: 'hold',
+        id: 'bl_holdpr0001',
+        on: true,
+        reason: 'PR waits for the release',
+        at: et(12, 0).toISOString(),
+      },
+      {
+        op: 'add',
+        id: 'bl_holdland01',
+        title: 'Held, then landed',
+        repo: 'acme/widgets',
+        branch: 'feat/hold-land',
+      },
+      { op: 'start', id: 'bl_holdland01', repo: 'acme/widgets', branch: 'feat/hold-land' },
+      { op: 'hold', id: 'bl_holdland01', on: true, at: et(12, 0).toISOString() },
+      { op: 'done', id: 'bl_holdland01', at: et(13, 0).toISOString() },
+    ]);
+    const infos = [prInfo(61, { title: 'Held PR', branch: 'feat/hold-pr' })];
+    await record('31-on-hold-pr', boardOf(home, fakeWatcher(infos, {}).watcher));
   }
 }
 

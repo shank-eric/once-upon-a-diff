@@ -21,7 +21,7 @@ import {
 import { agentKey } from './claims.ts';
 import { UNKNOWN_READY, readyColumn, type ReadyFacts } from './ready.ts';
 import type { BacklogItem } from './types.ts';
-import { isClosed, isDropped, isListed } from './card-state.ts';
+import { isClosed, isDropped, isListed, isSomeday, resetAtMs } from './card-state.ts';
 
 /** A started item whose work merged or landed, or whose agent finished, stays in Done this long. */
 export const DONE_HOURS = 1;
@@ -165,7 +165,7 @@ export interface CardPhase {
 /** The rows of the table `cardPhase` reads, one line each: the doc comment below and `once-upon card status` both say it from here. */
 export const PHASE_ROWS = {
   '1': 'a work run is open: waiting (a question) is Waiting, parked on your story review is Ready, plan is Agent checks, running or fixing is Working',
-  '1b': 'parked after its last run: a reopen, hold or someday newer than every run on the card (a beat included) is Backlog; a new run after it ends this',
+  '1b': 'set aside after its last run: a reopen or someday newer than every run on the card (a beat included) is Backlog; a new run after it ends this',
   '2': 'a critic is open: Agent checks',
   '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried)',
   '3b': 'a storyteller is running: Agent checks',
@@ -185,7 +185,7 @@ const msOf = (date: Date | null | undefined): number | null => (date ? date.getT
  *
  *   1  a work run is open        waiting (a question) is Waiting, parked on your story review (`review`) is Ready; plan is Agent checks (the plan to check); running or fixing is
  *                                Working. A fix round is the card's run, so it is Working here whether or not it was told `fixing`
- *   1b parked after its runs     a reopen, a hold or a someday (`parked_at`) newer than the last sign of every run on the card: back in Backlog,
+ *   1b set aside after its runs  a reopen or a someday (`reset_at`; a hold is not one: it keeps the work) newer than the last sign of every run on the card: back in Backlog,
  *                                whatever its runs or story say, until a run, a beat or a rebuilt story comes after the park. Read after row 1
  *                                (an open work run) and the landed arm, before the critic, failure and built rows
  *   2  a critic is open          Agent checks, in every repo (an open critic with no sign of life for STALE_MS is dead and holds nothing)
@@ -211,7 +211,7 @@ const msOf = (date: Date | null | undefined): number | null => (date ? date.getT
  */
 export function cardPhase(
   item: Pick<BacklogItem, 'state' | 'repo' | 'branch' | 'critic_skipped'> &
-    Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'parked_at' | 'source'>>,
+    Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'reset_at' | 'source'>>,
   runs: LedgerAgent[],
   nowMs: number,
   ready: ReadyFacts = UNKNOWN_READY,
@@ -231,7 +231,7 @@ export function cardPhase(
 /** What the rows read of a card: its runs, how old they are and whether it is built. */
 interface PhaseFacts {
   item: Pick<BacklogItem, 'state' | 'repo' | 'branch' | 'critic_skipped'> &
-    Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'parked_at' | 'source'>>;
+    Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'reset_at' | 'source'>>;
   runs: LedgerAgent[];
   nowMs: number;
   ready: ReadyFacts;
@@ -336,9 +336,9 @@ function rowLanded({ item, nowMs }: PhaseFacts): PhaseVerdict {
   return tooOld(landedMs, nowMs) ? null : phaseOf('done', '7', landedMs);
 }
 
-/** Row 1b: parked (a reopen, hold or someday) after every run on the card, a beat included: back in Backlog. */
+/** Row 1b: set aside (a reopen or someday) after every run on the card, a beat included: back in Backlog. */
 function rowParked({ item, runs, latestWork }: PhaseFacts): PhaseVerdict {
-  const parkedMs = item.parked_at ? Date.parse(item.parked_at) : NaN;
+  const parkedMs = resetAtMs(item);
   if (
     Number.isNaN(parkedMs) ||
     !latestWork ||
@@ -348,7 +348,7 @@ function rowParked({ item, runs, latestWork }: PhaseFacts): PhaseVerdict {
   ) {
     return NEXT_ROW;
   }
-  // a parked card whose last work run failed or was stopped stays marked tried, as row 3 marks it
+  // a set aside card whose last work run failed or was stopped stays marked tried, as row 3 marks it
   const tried = latestWork.state === 'failed' || latestWork.state === 'stopped';
   return phaseOf('backlog', '1b', parkedMs, tried);
 }
@@ -361,7 +361,7 @@ function rowOpenCritic({ critics, alive }: PhaseFacts): PhaseVerdict {
 /** Row 3: the latest work run failed or stopped. */
 function rowFailed({ item, latestWork }: PhaseFacts): PhaseVerdict {
   // a card you set aside (someday) after its failure is dealt with: it goes back to Backlog, as an acked one does
-  if (latestWork?.state === 'failed' && !isAcked(latestWork) && !item.someday) {
+  if (latestWork?.state === 'failed' && !isAcked(latestWork) && !isSomeday(item)) {
     return phaseOf('error', '3', msOf(latestWork.ended));
   }
   if (latestWork && (latestWork.state === 'failed' || latestWork.state === 'stopped')) {
@@ -521,7 +521,7 @@ function twoAuthorProblems(item: BacklogItem, agents: LedgerAgent[]): string[] {
  */
 export function cardBranchProblems(items: BacklogItem[], agents: LedgerAgent[] = []): string[] {
   return items
-    .filter((item) => !isClosed(item) && !item.someday && !item.branch && isWorked(item, agents))
+    .filter((item) => !isClosed(item) && !isSomeday(item) && !item.branch && isWorked(item, agents))
     .map((item) => `${item.id} has no branch (worked): backlog branch ${item.id} <branch>`);
 }
 
@@ -540,7 +540,7 @@ export function duplicateCardProblems(
   const problems: string[] = [];
   const twins = items.filter(
     (item) =>
-      !isClosed(item) && !!item.branch && !item.someday && runsOf(item, agents).length === 0,
+      !isClosed(item) && !!item.branch && !isSomeday(item) && runsOf(item, agents).length === 0,
   );
   for (const card of stored) {
     const listed = isListed(card);
