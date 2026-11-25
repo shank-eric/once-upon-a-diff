@@ -12,7 +12,8 @@ import {
   type TestBridge,
 } from './helpers.ts';
 import type { Printable } from '@once-upon-a-diff/cli/output';
-import { Builds, CLAIM_FRESH_MS } from '@once-upon-a-diff/state/queues/requests/builds';
+import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
+import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { beat } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 
@@ -304,7 +305,7 @@ describe('once-upon wait hands over build requests, queued until claimed', () =>
     await wait(home, '--consumer', 'one');
     const all = builds.all();
     const key = Object.keys(all)[0];
-    all[key].claimed_at = new Date(Date.now() - CLAIM_FRESH_MS - 1000).toISOString();
+    all[key].claimed_at = new Date(Date.now() - SESSION_QUIET_MS - 1000).toISOString();
     builds.save(all);
     assert.equal(
       builds.stateOf(builds.get('acme/widgets', 1)),
@@ -550,7 +551,7 @@ describe('an agent that builds a story itself (builds --begin, no panel click)',
     assert.equal((await begin(home, 'repo-acme-widgets')).code, 0, 'its own claim refreshes');
     const all = builds.all();
     const key = Object.keys(all)[0];
-    all[key].claimed_at = new Date(Date.now() - CLAIM_FRESH_MS - 1000).toISOString();
+    all[key].claimed_at = new Date(Date.now() - SESSION_QUIET_MS - 1000).toISOString();
     builds.save(all);
     assert.equal((await begin(home)).code, 0, 'a stale claim is free');
     assert.equal(builds.get(REPO, 7)!.claimed_by, 'story-agent');

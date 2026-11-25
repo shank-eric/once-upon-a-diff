@@ -28,7 +28,7 @@ import {
   answeringOf,
   listeners,
   listeningOf,
-  statusOf,
+  panelStatusOf,
   touchHandling,
   type Listener,
 } from '@once-upon-a-diff/state/records/listeners/listeners';
@@ -74,8 +74,8 @@ export class Listening {
   }
 
   /** What the panel's status light shows. */
-  status(input: Omit<Parameters<typeof statusOf>[0], 'home'>) {
-    return statusOf({ home: this.home, ...input });
+  status(input: Omit<Parameters<typeof panelStatusOf>[0], 'home'>) {
+    return panelStatusOf({ home: this.home, ...input });
   }
 
   /** The board's Stop listening: every `wait --repo` for the repo ends on its next look. */

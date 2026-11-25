@@ -19,6 +19,7 @@ import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/
 import { readSettings, stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 import { collapse } from '@once-upon-a-diff/terms/text';
+import { BINDING_FRESH_MS } from '@once-upon-a-diff/terms/liveness';
 import { startOf, pidAlive } from '@once-upon-a-diff/adapters/os';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 
@@ -27,9 +28,6 @@ export interface Binding {
   session: string | null;
   at: string;
 }
-
-/** A binding older than this is stale: the agent's session has long moved on. */
-export const BINDING_FRESH_MS = 24 * 3600 * 1000;
 
 /** An agent name as a brief gives it: short and kebab-case, safe to print into an instruction. */
 export const AGENT_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;

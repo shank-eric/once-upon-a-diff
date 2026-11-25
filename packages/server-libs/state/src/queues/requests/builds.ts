@@ -28,6 +28,7 @@ import { strictBuild } from '@once-upon-a-diff/contracts/files/strict';
 import { RequestQueue } from './queue.ts';
 import { listeners } from '../../records/listeners/listeners.ts';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
+import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { isRebuild, REBUILD_MODES } from '@once-upon-a-diff/stories/rebuild';
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
 import type { Listener } from '../../records/listeners/listeners.ts';
@@ -119,8 +120,6 @@ export interface StoryUpdateRequest {
   story_dir?: string | null;
   requested_at?: unknown;
 }
-
-export const CLAIM_FRESH_MS = 30 * 60 * 1000;
 
 const MAX_GUIDANCE = 2000;
 
@@ -256,7 +255,7 @@ export class Builds {
     this.home = home;
     this.file = path.join(home, 'builds.json');
     this.queue = new RequestQueue<Build>(this.file, {
-      claimFreshMs: CLAIM_FRESH_MS,
+      claimFreshMs: SESSION_QUIET_MS,
       check: readBuild,
       strict: strictBuild,
     });
@@ -291,7 +290,7 @@ export class Builds {
   /**
    * A pending request is "queued" until a listener claims it, then "building" while the claim is fresh.
    * `once-upon wait` claims each request it hands over. On a long build, `once-upon builds --start <id>`
-   * refreshes the claim. A claim with no refresh for CLAIM_FRESH_MS goes back to queued, and the next wait
+   * refreshes the claim. A claim with no refresh for SESSION_QUIET_MS goes back to queued, and the next wait
    * hands it out again.
    */
   stateOf(build: Build | null, now = Date.now()): BuildState {

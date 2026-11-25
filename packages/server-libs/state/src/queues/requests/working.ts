@@ -6,9 +6,10 @@
  *                                          request, started_at, at}}, done: [{consumer, sha, files, at}]}
  *
  * A mark lasts until its session clears it (`working --done`, or `fixed`), and expires when the session goes quiet:
- * no `working` call for MARK_FRESH_MS, or its listener (the wait of the same consumer) stopped beating.
+ * no `working` call for SESSION_QUIET_MS, or its listener (the wait of the same consumer) stopped beating.
  */
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
+import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { listeners } from '../../records/listeners/listeners.ts';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
@@ -27,7 +28,6 @@ interface Working {
   done: { consumer: string; sha: string | null; files: StoredMark['files']; at: string }[];
 }
 
-export const MARK_FRESH_MS = 30 * 60 * 1000;
 const DONE_KEPT = 5;
 const MAX_FILES = 200;
 
@@ -71,7 +71,7 @@ export function parseFiles(spec: unknown): StoredMark['files'] {
 }
 
 /**
- * Is this mark still standing? Not when it's older than MARK_FRESH_MS, nor when its session's listener has gone: it
+ * Is this mark still standing? Not when it's older than SESSION_QUIET_MS, nor when its session's listener has gone: it
  * beat after the mark was made and isn't live now. A listener of the same name that went quiet before the mark
  * (an old wait) doesn't count.
  */
@@ -80,7 +80,7 @@ function markLive(
   beats: Pick<Listener, 'consumer' | 'live' | 'at'>[],
   now = Date.now(),
 ): boolean {
-  if (!(now - Date.parse(mark.at) < MARK_FRESH_MS)) {
+  if (!(now - Date.parse(mark.at) < SESSION_QUIET_MS)) {
     return false;
   }
   const listener = beats.find((beat) => beat.consumer === mark.consumer);

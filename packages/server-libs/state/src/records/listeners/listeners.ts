@@ -27,6 +27,11 @@ import {
   removePendingWhere,
 } from '@once-upon-a-diff/adapters/claude-sessions/pending-listen';
 import { pendingListenKey } from '@once-upon-a-diff/terms/ids';
+import {
+  LISTENER_HANDLING_MS,
+  LISTENER_WAITING_MS,
+  LISTENING_STRETCH_MS,
+} from '@once-upon-a-diff/terms/liveness';
 
 /** A listener's last heartbeat, <home>/listeners/<consumer>.json. */
 interface Beat {
@@ -67,11 +72,6 @@ export interface Listener {
   fixes: boolean;
 }
 
-const WAITING_FRESH_MS = 15000;
-const HANDLING_FRESH_MS = 10 * 60 * 1000;
-/** How long without a history note is still one stretch of listening: a whole handover, which is live that long, and a beat. */
-const STRETCH_GAP_MS = HANDLING_FRESH_MS + WAITING_FRESH_MS;
-
 export function beat(
   home: string,
   consumer: string,
@@ -97,7 +97,7 @@ export function beat(
   }
   // a repo-wide listener (not a story's) is what the board's Listeners lane remembers: the heartbeat is its writer
   if (extra.repo && !extra.story) {
-    noteListener(home, extra.repo, consumer, Date.now(), STRETCH_GAP_MS);
+    noteListener(home, extra.repo, consumer, Date.now(), LISTENING_STRETCH_MS);
   }
 }
 
@@ -109,7 +109,7 @@ export function wasStopped(home: string, consumer: string): boolean {
 
 /**
  * A session still at work on what its wait handed it (`once-upon working`) keeps its handling beat fresh, so its
- * listener stays live past HANDLING_FRESH_MS. A waiting beat is left alone: that wait writes its own.
+ * listener stays live past LISTENER_HANDLING_MS. A waiting beat is left alone: that wait writes its own.
  */
 export function touchHandling(home: string, consumer: string): void {
   const safe = String(consumer || 'default').replace(/[^A-Za-z0-9._-]/g, '_');
@@ -119,7 +119,7 @@ export function touchHandling(home: string, consumer: string): void {
     try {
       writeFileAtomic(file, JSON.stringify({ ...last, at: new Date().toISOString() }));
       if (last.repo && !last.story) {
-        noteListener(home, last.repo, last.consumer, Date.now(), STRETCH_GAP_MS);
+        noteListener(home, last.repo, last.consumer, Date.now(), LISTENING_STRETCH_MS);
       }
     } catch {
       /* the beat stays as it was */
@@ -142,8 +142,8 @@ export function listeners(home: string, now = Date.now()): Listener[] {
     const age = now - Date.parse(beat.at);
     const live =
       beat.state === 'handling'
-        ? age < HANDLING_FRESH_MS
-        : age < WAITING_FRESH_MS && pidAlive(beat.pid);
+        ? age < LISTENER_HANDLING_MS
+        : age < LISTENER_WAITING_MS && pidAlive(beat.pid);
     out.push({
       consumer: beat.consumer,
       pid: beat.pid,
@@ -307,7 +307,7 @@ export function listeningOf(
 }
 
 /** What the panel's status light shows. */
-export function statusOf({
+export function panelStatusOf({
   home,
   version,
   story,

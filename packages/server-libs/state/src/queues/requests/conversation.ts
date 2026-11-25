@@ -23,6 +23,7 @@ import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { updateJson } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
+import { QUESTION_RELAY_STALL_MS, QUESTION_STALL_MS } from '@once-upon-a-diff/terms/liveness';
 import { listeners, type Listener } from '../../records/listeners/listeners.ts';
 import type { Inbox } from './inbox.ts';
 
@@ -273,15 +274,6 @@ export function clearAsking(home: string, id: string): void {
   }
 }
 
-/** No word from the session for this long, and its listener not handling the question: it looks abandoned. */
-export const STALL_MS = 5 * 60 * 1000;
-
-/**
- * A relayed question the agent hasn't said a word about yet has to wait for the owner session to send it (it may be
- * in the middle of a turn) and for the agent to resume, so it gets longer before it counts as gone quiet.
- */
-export const RELAY_STALL_MS = 15 * 60 * 1000;
-
 /** Where an unanswered question stands: queued, being worked on by a session, or worked on and gone quiet. */
 export interface QuestionStatus {
   state: 'queued' | 'relaying' | 'working' | 'stalled';
@@ -296,10 +288,10 @@ export interface QuestionStatus {
 
 /**
  * A question's status from what the wait handed over and the session said since. It is working while a listener's beat
- * says it is handling this question (`handling`), or while the handover or the session's last note is under STALL_MS
+ * says it is handling this question (`handling`), or while the handover or the session's last note is under QUESTION_STALL_MS
  * old. A session that took it and went back to waiting, or went away, without answering is stalled once it has been
  * quiet that long. A listener back in `wait` is no sign of work on it. A relayed question is `relaying` until the agent
- * says something (`once-upon asking`), and stalls after RELAY_STALL_MS instead.
+ * says something (`once-upon asking`), and stalls after QUESTION_RELAY_STALL_MS instead.
  */
 export function statusOf(
   handed: Handed[string] | undefined,
@@ -313,7 +305,7 @@ export function statusOf(
   const signs = [handed?.at, asking?.at].map((time) => Date.parse(time || '') || 0);
   // relayed, and the agent hasn't spoken yet: the owner session still has to send it
   const relaying = !!handed?.via && !asking;
-  const quiet = now - Math.max(...signs) > (relaying ? RELAY_STALL_MS : STALL_MS);
+  const quiet = now - Math.max(...signs) > (relaying ? QUESTION_RELAY_STALL_MS : QUESTION_STALL_MS);
   let state: QuestionStatus['state'] = relaying ? 'relaying' : 'working';
   if (quiet && !handling) {
     state = 'stalled';

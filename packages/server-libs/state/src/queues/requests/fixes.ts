@@ -57,7 +57,11 @@ export const MAX_NOTE_BODY = 8000;
 const failure = (status: number, message: string) => Object.assign(new Error(message), { status });
 
 const fixesFile = (home: string) => path.join(home, 'fixes.json');
-/** fixes.json as a queue: a wait's claim on a fix request lasts until it's reported on or taken back. */
+/**
+ * fixes.json as a queue: a wait's claim on a fix request lasts until it's reported on or taken back. Unlike a build claim
+ * (SESSION_QUIET_MS in terms/liveness) it never goes stale on a clock: nothing refreshes a fix claim, so a fix that takes
+ * longer than a window would be handed to a second session while the first is still editing its worktree.
+ */
 const fixesQueue = (home: string) =>
   new RequestQueue<FixRequest>(fixesFile(home), {
     claimFreshMs: null,

@@ -22,15 +22,12 @@ import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { inHand } from '@once-upon-a-diff/core/features/listeners/auto-stop';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import {
-  RELAY_STALL_MS,
-  STALL_MS,
   markQuestions,
   readHanded,
   statusOf,
   withMarks,
 } from '@once-upon-a-diff/state/queues/requests/conversation';
 import {
-  BINDING_FRESH_MS,
   activeBinding,
   forgetSessions,
   sessionLive,
@@ -40,6 +37,11 @@ import {
 } from '@once-upon-a-diff/state/records/listeners/binding';
 import { relayMessage } from '@once-upon-a-diff/core/features/listeners/relay';
 import { beat, listeningOf } from '@once-upon-a-diff/state/records/listeners/listeners';
+import {
+  BINDING_FRESH_MS,
+  QUESTION_RELAY_STALL_MS,
+  QUESTION_STALL_MS,
+} from '@once-upon-a-diff/terms/liveness';
 import type { Pulse, Question } from '@once-upon-a-diff/contracts/types';
 
 const STORY = 'acme-widgets-7';
@@ -510,11 +512,11 @@ describe('a story bound to the agent that built it', () => {
       ['relaying', 'story-x', 'ou-fix-cache'],
     );
     assert.equal(
-      statusOf({ ...handed, at: ago(STALL_MS + 1) }, undefined, false, now).state,
+      statusOf({ ...handed, at: ago(QUESTION_STALL_MS + 1) }, undefined, false, now).state,
       'relaying',
     );
     assert.equal(
-      statusOf({ ...handed, at: ago(RELAY_STALL_MS + 1) }, undefined, false, now).state,
+      statusOf({ ...handed, at: ago(QUESTION_RELAY_STALL_MS + 1) }, undefined, false, now).state,
       'stalled',
       'the relay never got it to the agent',
     );
@@ -522,7 +524,7 @@ describe('a story bound to the agent that built it', () => {
     const noted = { note: 'reading cache.ts', at: ago(1000), by: 'ou-fix-cache' };
     assert.equal(statusOf(handed, noted, false, now).state, 'working');
     assert.equal(
-      statusOf(handed, { ...noted, at: ago(STALL_MS + 1) }, false, now).state,
+      statusOf(handed, { ...noted, at: ago(QUESTION_STALL_MS + 1) }, false, now).state,
       'stalled',
     );
     // an ordinary handover is unchanged: the usual window, no relay state

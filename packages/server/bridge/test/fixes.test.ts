@@ -11,11 +11,8 @@ import {
   type Listener,
 } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
-import {
-  MARK_FRESH_MS,
-  parseFiles,
-  workingOf,
-} from '@once-upon-a-diff/state/queues/requests/working';
+import { parseFiles, workingOf } from '@once-upon-a-diff/state/queues/requests/working';
+import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { clearCache } from '@once-upon-a-diff/core/features/review/drafts';
 import type { DraftsAnswer, FixNote, FixesView, Pulse } from '@once-upon-a-diff/contracts/types';
 import type { FixRequest } from '@once-upon-a-diff/state/queues/requests/fixes';
@@ -652,7 +649,7 @@ describe('"being changed" marks', () => {
     writeJson(path.join(home, 'state', STORY, 'working.json'), {
       marks: {
         fresh: mark('fresh', 60000),
-        quiet: mark('quiet', MARK_FRESH_MS + 1000),
+        quiet: mark('quiet', SESSION_QUIET_MS + 1000),
         gone: mark('gone', 60000, 120000),
         oldname: mark('oldname', 60000),
       },

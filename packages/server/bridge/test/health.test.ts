@@ -11,7 +11,7 @@ import {
   listeners,
   cliCommand,
   listenPrompt,
-  type statusOf,
+  type panelStatusOf,
 } from '@once-upon-a-diff/state/records/listeners/listeners';
 import {
   repoOfCheckout,
@@ -27,7 +27,7 @@ import {
 import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
 
 /** GET /api/status. */
-type Status = ReturnType<typeof statusOf>;
+type Status = ReturnType<typeof panelStatusOf>;
 
 test('a fresh waiting beat counts as listening, a stale one or a dead process does not, and a handling beat lasts longer', () => {
   const home = tmp('home');
