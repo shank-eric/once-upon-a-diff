@@ -1,0 +1,18 @@
+{
+  "format": ["typescript", "javascript", "tsx", "jsx", "css"],
+  "minLines": 7,
+  "minTokens": 50,
+  "reporters": ["console"],
+  "gitignore": true,
+  "ignore": [
+    "**/node_modules/**",
+    "**/test/fixtures/**",
+    "**/test-results/**",
+    "**/vendor/**",
+    "**/build/**",
+    "**/.output/**",
+    "**/.wxt/**",
+    "**/*.d.ts",
+    "**/golden/**"
+  ]
+}
