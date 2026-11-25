@@ -4,9 +4,13 @@
  */
 import { resolveDefaultBranch } from '@once-upon-a-diff/terms/default-branch';
 import path from 'node:path';
-import { commitOf, defaultBranchOf, worktreeList } from '@once-upon-a-diff/adapters/git';
+import {
+  commitOf,
+  defaultBranchOf,
+  parseWorktreeEntries,
+  worktreeList,
+} from '@once-upon-a-diff/adapters/git';
 import { slug } from '@once-upon-a-diff/terms/ids';
-import { parseWorktreeEntries } from '@once-upon-a-diff/state/records/worktrees/worktrees';
 
 /** The repo's main checkout, found from any of its worktrees or subfolders (the folder itself when git cannot say). */
 export function mainCheckout(dir: string): string {

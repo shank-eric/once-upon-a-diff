@@ -114,6 +114,46 @@ export const revParse = (repo: string, ref: string): string =>
 export const worktreeList = (dir: string): string =>
   runGit(dir, ['worktree', 'list', '--porcelain'], { quiet: true, timeoutMs: 10000 });
 
+/** One linked or main worktree as `git worktree list --porcelain` gives it. */
+export interface WorktreeEntry {
+  path: string;
+  head: string | null;
+  branch: string | null;
+  detached: boolean;
+  locked: boolean;
+  /** why git thinks its folder is gone, when it does */
+  prunable: string | null;
+}
+
+/** The entries of `git worktree list --porcelain` output, the main worktree first. */
+export function parseWorktreeEntries(text: string): WorktreeEntry[] {
+  const found: WorktreeEntry[] = [];
+  for (const block of text.split(/\n\s*\n/)) {
+    const lines = block.split('\n').map((line) => line.trimEnd());
+    const dir = lines.find((line) => line.startsWith('worktree '));
+    if (!dir) {
+      continue;
+    }
+    const branch = lines.find((line) => line.startsWith('branch '));
+    const head = lines.find((line) => line.startsWith('HEAD '));
+    const prunable = lines.find((line) => line === 'prunable' || line.startsWith('prunable '));
+    found.push({
+      path: dir.slice('worktree '.length).trim(),
+      head: head ? head.slice('HEAD '.length).trim() : null,
+      branch: branch
+        ? branch
+            .slice('branch '.length)
+            .trim()
+            .replace(/^refs\/heads\//, '')
+        : null,
+      detached: lines.includes('detached'),
+      locked: lines.some((line) => line === 'locked' || line.startsWith('locked ')),
+      prunable: prunable ? prunable.slice('prunable'.length).trim() || 'prunable' : null,
+    });
+  }
+  return found;
+}
+
 export const topLevel = (repo: string): string =>
   runGit(repo, ['rev-parse', '--show-toplevel']).trim();
 

@@ -14,7 +14,7 @@ import { repoKey } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
-import { parseWorktreeEntries } from '../../records/worktrees/worktrees.ts';
+import { parseWorktreeEntries } from '@once-upon-a-diff/adapters/git';
 import { shownState, type LedgerAgent } from '../../records/agents/ledger.ts';
 import type { BacklogItem } from './types.ts';
 import { runIsOpen } from '../../records/agents/events.ts';

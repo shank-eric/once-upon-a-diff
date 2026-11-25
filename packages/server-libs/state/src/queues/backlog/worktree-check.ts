@@ -5,9 +5,8 @@
  */
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
-import { worktreeList } from '@once-upon-a-diff/adapters/git';
+import { parseWorktreeEntries, worktreeList } from '@once-upon-a-diff/adapters/git';
 import { repoOfCheckout, sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { parseWorktreeEntries } from '../../records/worktrees/worktrees.ts';
 import { runIsOpen } from '../../records/agents/events.ts';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import { workAgent } from './phase.ts';

@@ -19,8 +19,8 @@
  */
 import path from 'node:path';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
-import { judge, parseWorktreeEntries } from './worktrees.ts';
-import { gitVia } from '@once-upon-a-diff/adapters/git';
+import { judge } from './worktrees.ts';
+import { gitVia, parseWorktreeEntries } from '@once-upon-a-diff/adapters/git';
 import { runCommand } from '@once-upon-a-diff/adapters/os';
 import type { JudgeContext, WorktreeFacts, WorktreeScanner } from './worktrees.ts';
 import type { RunResult, Runner } from '@once-upon-a-diff/adapters/os';
