@@ -285,14 +285,17 @@ test('a second no-card start by the same session in the same repo names the earl
   assert.deepEqual((await startRun(dir, helper())).related, []);
 });
 
-test('no related run for another session or repo, branches that differ, or a run on a backlog card', async () => {
+test('no related run for another session, branches that differ, or a run on a backlog card', async () => {
   const dir = home('related-none');
   await startRun(dir, helper({ name: 'one', branch: 'feat/a' }));
   assert.deepEqual((await startRun(dir, helper({ sid: 'ffff0000' }))).related, [], 'other session');
+  const crossRepo = (
+    await startRun(dir, helper({ repo: 'acme/other', name: 'two', branch: 'feat/a' }))
+  ).related;
   assert.deepEqual(
-    (await startRun(dir, helper({ repo: 'acme/other', name: 'two' }))).related,
-    [],
-    'other repo',
+    crossRepo.map((one) => [one.run, one.repo]),
+    [['one', 'acme/widgets']],
+    'another repo is still the same thread: the hint names the earlier repo',
   );
   assert.deepEqual(
     (await startRun(dir, helper({ branch: 'feat/b', name: 'three' }))).related,
@@ -301,7 +304,7 @@ test('no related run for another session or repo, branches that differ, or a run
   );
   assert.equal(
     (await startRun(dir, helper({ name: 'four' }))).related.length,
-    2,
+    3,
     'a side with no branch matches feat/a and feat/b',
   );
   const backlogDir = home('related-backlog');

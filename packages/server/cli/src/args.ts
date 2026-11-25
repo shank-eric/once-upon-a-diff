@@ -11,6 +11,7 @@ const BOOLEAN_FLAGS = new Set([
   'off',
   'final',
   'self',
+  'resume',
   'plan',
   'no-commit',
   'fan-out',

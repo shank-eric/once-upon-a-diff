@@ -1,6 +1,9 @@
 /*
- * A no-card start in a session that already has a recent no-card run on the same repo: the two are likely one piece of work,
- * and each got its own card (ADR-29). `relatedRuns` finds the earlier ones so `agent start` can say how to make it one card.
+ * A no-card start in a session that already has a recent no-card run: the two are likely one piece of work, and each got its
+ * own card (ADR-29). The repo is not compared: a no-card run's repo is the checkout it started in, so one thread that moves
+ * between checkouts (a research agent in Configuration, then ClariFi) is the case to catch; the hint names each card's repo, and
+ * says `--card` on the next start is the way when `backlog drop --into` would refuse the two repos (`dropsInto`).
+ * `relatedRuns` finds the earlier ones so `agent start` can say how to make it one card.
  * Pure: it reads the runs and cards it is given and writes nothing.
  */
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
@@ -18,6 +21,10 @@ export interface RelatedRun {
   run: string;
   card: string;
   title: string;
+  /** the earlier card's repo, null when it has none (the hint says it) */
+  repo: string | null;
+  /** `backlog drop NEW --into` this card is allowed: it refuses two cards that both have a repo and differ, so across repos only `--card` on a start works */
+  dropsInto: boolean;
   minutesAgo: number;
 }
 
@@ -27,7 +34,7 @@ export interface RelatedQuery {
   /** the runs as they stood before this start's sweep, which stamps a stopped run's end at now and so hides when it last did anything */
   agents: LedgerAgent[];
   items: Item[];
-  /** this start's own name, sid, repo and branch */
+  /** this start's own name, sid, repo (only to tell whether a drop into an earlier card is allowed) and branch */
   name: string;
   sid: string;
   repo: string | null;
@@ -38,10 +45,6 @@ export interface RelatedQuery {
 /** A card an agent made that nobody adopted, dropped or landed: what a no-card start leaves behind. */
 const isOpenImplicit = (item: Item | undefined): item is Item =>
   !!item && item.source === 'agent' && !isClosed(item);
-
-/** Both repos name the same repo, or neither names one. */
-const sameOrBothNone = (first: string | null, second: string | null): boolean =>
-  first || second ? sameRepo(first, second) : true;
 
 /** The branches do not tell the two apart: either has none, or they are the same. */
 const branchesAgree = (first: string | null, second: string | null): boolean =>
@@ -61,18 +64,24 @@ const isEarlierNoCardRun = (agent: LedgerAgent, query: RelatedQuery, item?: Item
   isOpenImplicit(item) &&
   madeCard(agent, item);
 
-/** The earlier run's card is on this start's repo and branch. */
+/** The branches do not tell the earlier run's card from this start's: the repo is no test (see the top of the file). */
 const isSameWork = (item: Item, query: RelatedQuery): boolean =>
-  sameOrBothNone(item.repo ?? null, query.repo) && branchesAgree(item.branch ?? null, query.branch);
+  branchesAgree(item.branch ?? null, query.branch);
 
 /** When the run last did anything, in ms; 0 for a run with no time. */
 const activityMs = (agent: LedgerAgent): number => lastActivity(agent)?.getTime() ?? 0;
 
-const relatedOf = (agent: LedgerAgent, item: Item, activeAt: number, now: Date) => ({
+/** `backlog drop --into` refuses only a pair of cards that both name a repo and differ. */
+const canDropInto = (item: Item, query: RelatedQuery): boolean =>
+  !item.repo || !query.repo || sameRepo(item.repo, query.repo);
+
+const relatedOf = (agent: LedgerAgent, item: Item, query: RelatedQuery, activeAt: number) => ({
   run: agent.name,
   card: item.id,
   title: item.title,
-  minutesAgo: Math.max(0, Math.round((now.getTime() - activeAt) / 60_000)),
+  repo: item.repo ?? null,
+  dropsInto: canDropInto(item, query),
+  minutesAgo: Math.max(0, Math.round((query.now.getTime() - activeAt) / 60_000)),
   at: activeAt,
 });
 
@@ -87,7 +96,7 @@ export function relatedRuns(query: RelatedQuery): RelatedRun[] {
       continue;
     }
     if ((found.get(item.id)?.at ?? 0) < activeAt) {
-      found.set(item.id, relatedOf(agent, item, activeAt, query.now));
+      found.set(item.id, relatedOf(agent, item, query, activeAt));
     }
   }
   return [...found.values()]

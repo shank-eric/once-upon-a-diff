@@ -32,9 +32,10 @@ import type { CliOpts, Command } from '../types.ts';
 const USAGE =
   'usage: once-upon agent start NAME [--kind author|critic|helper|research|storyteller | --role author|fixer|critic|storyteller|helper|research] [--standing] --task TEXT|--task-file PATH [--sid SID8] [--model M] [--effort E]\n' +
   '                             [--repo owner/name] [--branch NAME] [--pr N (its head branch, read through gh)] [--cwd DIR] [--card ID | --new-card] [--notes PATH]\n' +
+  '                             [--resume  another pass of this session’s finished run of NAME: same card, a new run, no --task; refused on a landed or dropped card and with --self]\n' +
   '                             [--replaces NAME  the earlier run of this session this one retries: once this one finishes done, that one, if it failed, leaves the board]\n' +
   '                             with --card the card gives the repo and branch and --role says the kind: --kind, --lane, a --repo or --branch the card has, and a --pr when it has a branch, are refused (a card with no branch takes --pr or --branch and is stamped with it); --lane is ignored without a card\n' +
-  '                             a start with no --card in a session whose earlier no-card run (same repo, active in the last 4 hours) has its own card prints a hint on stderr: backlog drop NEW --into EARLIER makes it one card\n' +
+  '                             a start with no --card in a session whose earlier no-card run (on any repo, active in the last 4 hours) has its own card prints a hint on stderr: backlog drop NEW --into EARLIER makes it one card\n' +
   '       once-upon agent state NAME --state running|waiting|review|plan|fixing [--outcome TEXT|--outcome-file PATH] [--findings N] [--notes PATH] [--sid SID8] [--run ID]\n' +
   '       once-upon agent beat NAME N/M STEP [NOTE...] [--sid SID8] [--no-mirror]\n' +
   '       once-upon agent finish NAME [--state done|failed|stopped] [--outcome TEXT|--outcome-file PATH] [--commit SHA] [--pr N] [--branch NAME] [--card ID] [--findings N] [--notes PATH] [--sid SID8] [--run ID]\n' +
@@ -131,11 +132,20 @@ function relatedHint(started: StartedRun): string {
   if (!related.length || !card) {
     return '';
   }
-  const names = related.map((one) => `${one.run} (${one.card}, ${one.minutesAgo}m ago)`).join(', ');
+  const names = related
+    .map(
+      (one) =>
+        `${one.run} (${one.card}, ${one.minutesAgo}m ago${one.repo ? `, on ${one.repo}` : ''})`,
+    )
+    .join(', ');
+  const [latest] = related;
+  // `backlog drop` refuses a card on another repo: a start with --card (which gives the run the card's repo) is the way
+  const how = latest.dropsInto
+    ? `once-upon backlog drop ${card} --into ${latest.card} (or pass --card ${latest.card} on the next start)`
+    : `pass --card ${latest.card} on the next start (${latest.card} is on another repo than this run, so a drop into it would be refused)`;
   return (
     `once-upon: this session already started ${names} with no --card, and this run has its own card ${card}. ` +
-    `If it is the same work, make it one card: once-upon backlog drop ${card} --into ${related[0].card} ` +
-    `(or pass --card ${related[0].card} on the next start). Different work: ignore this.`
+    `If it is the same work, make it one card: ${how}. Different work: ignore this.`
   );
 }
 
@@ -170,6 +180,7 @@ async function start({ home, opts, mirror, warn, sid, who, name, words }: Call) 
       cwd: path.resolve(text(opts.cwd) ?? process.cwd()),
       card: text(opts.card),
       newCard: !!opts['new-card'],
+      resume: !!opts.resume,
       replaces: text(opts.replaces),
       lane: text(opts.lane),
       notes: text(opts.notes),

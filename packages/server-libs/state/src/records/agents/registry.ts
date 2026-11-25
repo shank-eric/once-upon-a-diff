@@ -95,6 +95,8 @@ export interface StartInput extends Target {
   mintedCard?: string | null;
   /** what the run does on a card (`--role`): checked at start, and kept on the start row (a fixer's finish can carry an approval) */
   role?: AgentRole | null;
+  /** `agent start NAME --resume`: another pass of a finished run of the same sid:name, on its card (no task needed; a landed or dropped card refuses) */
+  resume?: boolean;
   /** the name of the earlier run of this session that this one retries: once this run is done, a failed one of that name is off the board */
   replaces?: string | null;
   /** a typed `--lane`: nothing reads a lane tag (a run's lane is its repo's), so it is refused beside a card and otherwise warned about */
@@ -345,8 +347,13 @@ export class AgentRegistry {
         (second.started?.getTime() ?? 0) - (first.started?.getTime() ?? 0),
     )[0];
     if (!best) {
+      // only the caller's own session's finished run can be resumed (--resume finds no other)
+      const own = wanted ?? prefer;
+      const finished = this.agents().some(
+        (one) => one.name === name && one.sid === own && !runIsOpen(one),
+      );
       throw new Error(
-        `no open run of ${name}${wanted ? ` for session ${wanted}` : ''}${target.run ? ` with run ${target.run}` : ''}: start it first`,
+        `no open run of ${name}${wanted ? ` for session ${wanted}` : ''}${target.run ? ` with run ${target.run}` : ''}: start it first${finished ? ` (if you were resumed to continue this work: \`agent start ${name} --resume\` keeps its card)` : ''}`,
       );
     }
     if (runs.length > 1 && !wanted && best.sid !== prefer) {
@@ -472,7 +479,10 @@ export class AgentRegistry {
   ): { cardId: string | null; standing: boolean; mints: boolean } {
     let cardId = optional(input.card, 'the card', BACKLOG_ID_RE);
     const stillOpen = (card: string) => !this.cards || this.cardFacts(card)?.closed === null;
-    if (!cardId && !input.newCard && earlier?.card && stillOpen(earlier.card)) {
+    // a resume stays on the earlier card even when it has closed: joinCard then refuses it, where a restart would mint another
+    const carriesEarlierCard = (card: string | null | undefined): card is string =>
+      !!card && !cardId && !input.newCard && (!!input.resume || stillOpen(card));
+    if (carriesEarlierCard(earlier?.card)) {
       cardId = earlier.card;
     }
     const standing = input.standing ?? earlier?.standing === true;
@@ -489,7 +499,15 @@ export class AgentRegistry {
       const sid = optional(input.sid, 'the session id', SID_RE);
       const earlier = this.agents().find((one) => one.sid === sid && one.name === name);
       const kind = canonicalKind(input.kind ?? earlier?.kind);
-      return !!this.cards && !!name && !!sid && !!kind && this.cardFor(input, earlier, kind).mints;
+      // a resume never makes a card: it stays on the earlier one, or is refused
+      if (input.resume) {
+        return false;
+      }
+      // no card store, or a start missing what it is registered by: refused, so nothing is made
+      if (!this.cards || !name || !sid || !kind) {
+        return false;
+      }
+      return this.cardFor(input, earlier, kind).mints;
     } catch {
       return false;
     }
@@ -500,7 +518,7 @@ export class AgentRegistry {
     input: StartInput,
     warn?: (text: string) => void,
   ): { id: string; run: string; card: string | null } {
-    return withLock(this.file, () => this.startLocked(input, warn));
+    return withLock(this.file, () => this.startLocked(this.withResumedRole(input), warn));
   }
 
   private startLocked(
@@ -552,13 +570,14 @@ export class AgentRegistry {
     }
     // a restart of the same sid:name keeps what the earlier run was registered as, so a resumed standing agent stays standing
     const earlier = this.agents().find((one) => one.sid === sid && one.name === name);
+    this.checkResume(input, earlier, name, sid);
     const kind = canonicalKind(input.kind ?? earlier?.kind);
     if (!kind) {
       throw new Error(
         `the kind must be one of ${AGENT_KINDS.join(', ')} (builder and reviewer still work)`,
       );
     }
-    const task = clean(input.task, 'the task');
+    const task = clean(input.task, 'the task') || (input.resume ? (earlier?.task ?? '') : '');
     if (!task) {
       throw new Error('a task is needed (--task TEXT)');
     }
@@ -567,6 +586,45 @@ export class AgentRegistry {
       throw new Error('--slots is for an editor (once-upon editor start --slots N), 1 to 99');
     }
     return { name, sid, earlier, kind, task, slots };
+  }
+
+  /** A resume needs a finished earlier run of the same sid:name (an open one is carried on with `agent state`), a card to stay on, and no --new-card (which says the opposite). */
+  private checkResume(
+    input: StartInput,
+    earlier: LedgerAgent | undefined,
+    name: string,
+    sid: string,
+  ): void {
+    if (!input.resume) {
+      return;
+    }
+    if (!earlier) {
+      throw new Error(
+        `no earlier run of ${name} in session ${sid} to resume: start it with a task (a resume finds only this session's run of that name)`,
+      );
+    }
+    if (runIsOpen(earlier)) {
+      throw new Error(
+        `${name} is still open (${earlier.state}): a start would end that run as stopped and begin another. Use \`agent state ${name} --state running\` to carry on with the same run`,
+      );
+    }
+    if (input.newCard) {
+      throw new Error('--resume stays on the earlier run’s card, so --new-card is not taken');
+    }
+    if (!earlier.card && !input.card) {
+      throw new Error(`the earlier run of ${name} has no card to resume on: pass --card ID`);
+    }
+  }
+
+  /** A resume carries the earlier run's role, as it carries its kind. */
+  private withResumedRole(input: StartInput): StartInput {
+    if (!input.resume || input.role) {
+      return input;
+    }
+    const name = optional(input.name, 'the name', AGENT_NAME_RE);
+    const sid = optional(input.sid, 'the session id', SID_RE);
+    const role = this.agents().find((one) => one.sid === sid && one.name === name)?.role;
+    return role ? { ...input, role } : input;
   }
 
   /**
@@ -641,7 +699,9 @@ export class AgentRegistry {
       throw new Error(`no backlog card ${cardId}`);
     }
     if (card.closed) {
-      throw new Error(`${cardId} is ${card.closed}: a run cannot start on it`);
+      throw new Error(
+        `${cardId} is ${card.closed}: a run cannot start on it${input.resume ? `; ${name}'s thread ended with it (--resume does not make another card: pass --card ID, or start ${name} again with a task)` : ''}`,
+      );
     }
     if (kind === 'author') {
       this.refuseSecondAuthor(cardId, sid, name, input.at);
@@ -965,7 +1025,7 @@ export class AgentRegistry {
         : named.find((one) => one.autoFinished && (!input.run || one.run === input.run));
     if (named.length && !named.some(runIsOpen) && !autoFinished) {
       throw new Error(
-        `${name} has already finished, so this finish (and any --commit on it) was not recorded: run \`agent start\` for a new run (a fix round is one), then finish that`,
+        `${name} has already finished, so this finish (and any --commit on it) was not recorded: run \`agent start\` for a new run (a fix round is one), then finish that. If you were resumed to continue this work, \`agent start ${name} --resume\` keeps its card`,
       );
     }
     return autoFinished && !named.some(runIsOpen)

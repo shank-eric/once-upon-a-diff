@@ -56,7 +56,7 @@ const fail = (what: string, result: { code?: unknown; stderr: string }) =>
 const NONE = /is on none of the repos this machine works in/;
 
 test('agent start --repo with a typo warns, names the nearest repo, exits 0 and writes the row', async () => {
-  const { cli, rows } = world();
+  const { home, cwd, cli, rows } = world();
   const typo = await cli(
     'agent',
     'start',
@@ -73,8 +73,15 @@ test('agent start --repo with a typo warns, names the nearest repo, exits 0 and 
   assert.match(typo.stderr, /did you mean acme\/widgets\?/);
   assert.equal(rows('agents.jsonl')[0].repo, 'esshank/widgets', 'written as typed');
   // a known repo, in any case, and no --repo at all (the checkout's, which is none here) say nothing
-  for (const args of [['--repo', 'Acme/Widgets'], ['--repo', WIDGETS], []]) {
-    const quiet = await cli('agent', 'start', 'quiet', '--kind', 'helper', '--task', 't', ...args);
+  // (each in a session of its own: a second no-card start in one session gets the related-runs hint, which is no repo check)
+  for (const [index, args] of [['--repo', 'Acme/Widgets'], ['--repo', WIDGETS], []].entries()) {
+    const own = { CLAUDE_CODE_SESSION_ID: `eeeb000${index}-0000-4000-8000-000000000000` };
+    const quiet = await runCli(
+      home,
+      ['agent', 'start', 'quiet', '--kind', 'helper', '--task', 't', ...args],
+      own,
+      cwd,
+    );
     assert.equal(quiet.code, 0, quiet.stderr);
     assert.equal(quiet.stderr, '', args.join(' '));
   }

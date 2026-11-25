@@ -15,6 +15,7 @@ For a session that is not running `/once-upon-editor` (that skill runs a whole b
 4. A brief you write by hand names the agent (a short kebab-case `name`, also in the Agent call's description), registers it just before launching, runs in the background, and tells the agent to:
    - post progress beats with `fnm exec --using=24 once-upon beat <name> <N>/<M> <step> "<few words>"` (plain `once-upon beat` where the shell is on Node 24), where M is the agent's own step count and the last beat is M/M. A failing beat means Node 24 was not found: the agent tells the launching session.
    - run heavy commands through the lock (below).
+   - when it is resumed after it handed back (a SendMessage to a finished agent), register again under its own name with `once-upon agent start <name> --resume`: a new run on the same card, no `--task`; never a new name for the same thread, which makes a new card.
    - end with `once-upon handback <name> --sid <sid8> --outcome "<one line>"`, or the same with `--state waiting --outcome "<question>"` when it needs a decision. A critic finishes with `--findings N` (0 if none). An author hands back as soon as its commit is in, even while its story waits for review. `handback` records the branch tip, branch and card.
 5. The optional `require-beats.sh` PreToolUse hook (`once-upon install-hooks` prints the settings block) refuses an Agent launch whose brief has no `once-upon beat`, or `no-beats` to skip.
 

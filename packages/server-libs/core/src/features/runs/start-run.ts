@@ -72,6 +72,8 @@ export interface RunStartInput {
   cwd: string;
   card?: string | null;
   newCard?: boolean;
+  /** another pass of this session's finished run of the name, on its card (never with `self`) */
+  resume?: boolean;
   replaces?: string | null;
   lane?: string | null;
   notes?: string | null;
@@ -145,6 +147,11 @@ function needsBranch<T extends { closed?: unknown; branch?: unknown }>(
 
 /** A name that is a session's own run, or an editor, is refused: those register another way. */
 function refuseOtherRegistration(input: RunStartInput): void {
+  if (input.resume && input.self) {
+    throw new Error(
+      '--resume is for a named agent coming back to its own run: a self run is never resumed (each is named for the moment it starts), so start a new one with --self',
+    );
+  }
   if (input.self) {
     const problem = selfProblem(input);
     if (problem) {
@@ -379,6 +386,7 @@ function startInputOf(
     cwd: input.cwd,
     card,
     newCard: !!input.newCard,
+    ...(input.resume ? { resume: true } : {}),
     replaces: text(input.replaces),
     role: run.role as NonNullable<Parameters<AgentRegistry['start']>[0]['role']> | null,
     lane: text(input.lane),
