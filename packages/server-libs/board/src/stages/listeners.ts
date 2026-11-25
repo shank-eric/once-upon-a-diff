@@ -2,11 +2,8 @@
  * Listeners: a story's own listener marks its card with the session that listens; repos get the Listeners lane. A
  * session can be typed into (Build story, Start listening) when it is at its prompt: not working, not waiting on you.
  */
-import {
-  sessionOfPid,
-  storyListening,
-  type Listener,
-} from '@once-upon-a-diff/core/features/listeners/service';
+import type { Listener } from '@once-upon-a-diff/core/features/listeners/service';
+import { sessionOfPid, storyListening } from '../listeners/board-view.ts';
 import { buildFor, reviewFor } from '../sessions/listening.ts';
 import type { ListeningInput } from '../sessions/listening.ts';
 import type { BoardCard, BoardSession } from '@once-upon-a-diff/contracts/types';

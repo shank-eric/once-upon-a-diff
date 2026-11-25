@@ -13,12 +13,15 @@ import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { readHanded } from '@once-upon-a-diff/state/queues/requests/conversation';
-import type { Listener } from '@once-upon-a-diff/state/records/listeners/listeners';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { SourceStatus } from '@once-upon-a-diff/adapters/status-source';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
-import { readHistory, type History } from '@once-upon-a-diff/state/records/listeners/history';
+import {
+  readHistory,
+  type History,
+  type Listener,
+} from '@once-upon-a-diff/core/features/listeners/service';
 import { run } from '@once-upon-a-diff/adapters/os';
 import type {
   BoardListenerRepo,

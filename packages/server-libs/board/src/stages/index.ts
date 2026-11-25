@@ -34,7 +34,7 @@ import { unreadAnswers } from '@once-upon-a-diff/state/queues/requests/conversat
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { BlankSessions } from '@once-upon-a-diff/adapters/claude-sessions/blank-sessions';
-import { listenersLane } from '@once-upon-a-diff/core/features/listeners/service';
+import { listenersLane } from '../listeners/board-view.ts';
 import { listenCandidates } from '../sessions/listening.ts';
 import type { ListeningInput } from '../sessions/listening.ts';
 import type { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';

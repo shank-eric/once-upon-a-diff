@@ -16,13 +16,8 @@ import type { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-session
 import type { SessionTitles } from '@once-upon-a-diff/adapters/claude-sessions/titles';
 import { readStatusLines } from '@once-upon-a-diff/adapters/claude-sessions/statusline';
 import { phoneReady, readVoice, voiceState } from '@once-upon-a-diff/adapters/larmor';
-import {
-  Listening,
-  adoptHandlers,
-  listeningOnly,
-  parentMap,
-  type Listener,
-} from '@once-upon-a-diff/core/features/listeners/service';
+import { Listening, type Listener } from '@once-upon-a-diff/core/features/listeners/service';
+import { adoptHandlers, listeningOnly, parentMap } from '../listeners/board-view.ts';
 import { pickSource } from '../sessions/sources.ts';
 import { type SourceStatus, type StatusSource } from '@once-upon-a-diff/adapters/status-source';
 import { type LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';

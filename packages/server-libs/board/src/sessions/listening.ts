@@ -1,6 +1,6 @@
 /**
  * The board's other half of "who may be typed into": which sessions Start listening and Build story may use, the prompts they
- * type, and a card's Build story and Review. What listeners there are and the Listeners lane are features/listeners/board-view.ts.
+ * type, and a card's Build story and Review. What listeners there are and the Listeners lane are board/src/listeners/board-view.ts.
  */
 import path from 'node:path';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';

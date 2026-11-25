@@ -16,7 +16,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { runCli, tmp, writeJson } from './helpers.ts';
-import { listenersLane } from '@once-upon-a-diff/core/features/listeners/board-view';
+import { listenersLane } from '@once-upon-a-diff/board/listeners/board-view';
 import { markFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import { noteAsking } from '@once-upon-a-diff/state/queues/requests/conversation';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';

@@ -11,7 +11,7 @@
  *   wait.ts              the loop: take or defer, approvals, relays, the stops.  hand-over.ts: what the session reads after it.
  *   auto-stop.ts         seen.json, the idle windows, the board's Stop listening.
  *   relay.ts             the messages for the agent that built a story.
- *   board-view.ts        which session listens, and the Listeners lane.
+ *   (which session listens, and the Listeners lane, are the board's: board/src/listeners/board-view.ts.)
  */
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import {
@@ -117,14 +117,7 @@ export class Listening {
 // what needs no home
 export { AGENT_RE, answeringOf, ownSession, repoAt };
 export { stoppedEvent, stoppedLines } from './hand-over.ts';
-export {
-  adoptHandlers,
-  listeningOnly,
-  listenersLane,
-  parentMap,
-  sessionOfPid,
-  storyListening,
-} from './board-view.ts';
+export { readHistory, type History } from '@once-upon-a-diff/state/records/listeners/history';
 export type { Binding, Listener };
 export type { Printable } from './hand-over.ts';
 export type { WaitOptions, WaitOutcome } from './wait.ts';

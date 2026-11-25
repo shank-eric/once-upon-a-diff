@@ -73,6 +73,7 @@
       "paths": [
         "packages/server-libs/core/src/features/sessions/",
         "packages/server-libs/board/src/sessions/",
+        "packages/server-libs/board/src/listeners/",
         "packages/server-libs/state/src/records/listeners/",
         "packages/server-libs/core/src/features/listeners/",
         "packages/server-libs/core/src/features/heavy/",

@@ -16,7 +16,7 @@ import {
   listenStoryPromptFor,
   type ListeningInput,
 } from '../src/sessions/listening.ts';
-import { adoptHandlers, sessionOfPid } from '@once-upon-a-diff/core/features/listeners/board-view';
+import { adoptHandlers, sessionOfPid } from '../src/listeners/board-view.ts';
 import { listenPrompt, type Listener } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { type LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import { noteListener, readHistory } from '@once-upon-a-diff/state/records/listeners/history';
