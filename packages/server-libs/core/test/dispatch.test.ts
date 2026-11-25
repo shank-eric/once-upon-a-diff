@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
+import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { dispatchRun, finishRun } from '../src/features/runs/service.ts';
@@ -339,4 +339,68 @@ test('a general-purpose launch (--general) carries the role’s standing rules i
   assert.equal(author.subagentType, 'general-purpose');
   assert.match(author.prompt, /100 tool calls/);
   assert.ok(author.prompt.trimEnd().endsWith('Forward results.'), 'the extra stays last');
+});
+
+test("run from a non-git folder, a card whose repo is in checkouts.json gets that checkout's worktree and notes paths", async () => {
+  const ctx = world();
+  writeFileSync(
+    path.join(ctx.home, 'checkouts.json'),
+    JSON.stringify({ 'acme/widgets': ctx.fixture.main }),
+  );
+  const out = await ctx.dispatch({ cwd: tmp('not-a-checkout') });
+  const trees = path.join(
+    path.dirname(ctx.fixture.main),
+    `${path.basename(ctx.fixture.main)}-worktrees`,
+  );
+  assert.ok(out.prompt.includes(path.join(trees, 'feat-x')));
+  assert.ok(out.prompt.includes(path.join(trees, 'feat-x.notes.md')));
+});
+
+test('a card whose repo has no known checkout is refused when run from a non-git folder', async () => {
+  const ctx = world();
+  await refused(
+    ctx.dispatch({ cwd: tmp('not-a-checkout') }),
+    /no checkout known for acme\/widgets/,
+  );
+  assert.equal(ctx.agents().length, 0);
+});
+
+const ADO = 'https://dev.azure.com/everfi-dev/Platform/_git/dashifi';
+const treesOf = (main: string) => path.join(path.dirname(main), `${path.basename(main)}-worktrees`);
+
+test("run from an Azure DevOps checkout, a card of another repo gets that repo's checkout, not the cwd's", async () => {
+  const ctx = world();
+  const ado = worktreeFixture('dashifi', ADO);
+  writeFileSync(
+    path.join(ctx.home, 'checkouts.json'),
+    JSON.stringify({ 'acme/widgets': ctx.fixture.main }),
+  );
+  const out = await ctx.dispatch({ cwd: ado.main });
+  assert.ok(out.prompt.includes(path.join(treesOf(ctx.fixture.main), 'feat-x')));
+  assert.ok(!out.prompt.includes(treesOf(ado.main)));
+});
+
+test('run from an Azure DevOps checkout, a card of that repo keeps it (https and ssh remotes)', async () => {
+  for (const remote of [ADO, 'git@ssh.dev.azure.com:v3/everfi-dev/Platform/dashifi']) {
+    const ctx = world();
+    const ado = worktreeFixture('dashifi', remote);
+    const card = ctx.store.add({ title: 'ADO card', repo: 'Platform/dashifi' });
+    ctx.store.start(card.id, { branch: 'feat-ado', repo: 'Platform/dashifi' });
+    const out = await ctx.dispatch({ card: card.id, cwd: ado.main });
+    assert.ok(out.prompt.includes(path.join(treesOf(ado.main), 'feat-ado')));
+  }
+});
+
+test('a cwd checkout with no origin is not taken for the card: its repo comes from checkouts.json, else it is refused', async () => {
+  const ctx = world();
+  const bare = worktreeFixture('bare');
+  git(bare.main, 'remote', 'remove', 'origin');
+  await refused(ctx.dispatch({ cwd: bare.main }), /no checkout known for acme\/widgets/);
+  writeFileSync(
+    path.join(ctx.home, 'checkouts.json'),
+    JSON.stringify({ 'acme/widgets': ctx.fixture.main }),
+  );
+  const out = await ctx.dispatch({ cwd: bare.main });
+  assert.ok(out.prompt.includes(path.join(treesOf(ctx.fixture.main), 'feat-x')));
+  assert.equal(ctx.agents().length, 1);
 });

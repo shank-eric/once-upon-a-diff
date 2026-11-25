@@ -10,6 +10,8 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { readSettings, repoSettings, shipsByPr } from '@once-upon-a-diff/foundation/settings';
+import { checkoutFor, checkoutRoot, remoteNamed } from '@once-upon-a-diff/foundation/repos';
+import { remoteUrl } from '@once-upon-a-diff/adapters/git';
 import path from 'node:path';
 import { LAUNCH, agentCall, renderBrief, type Shape } from './briefs.ts';
 import { defaultBranch, flat, mainCheckout, workPaths } from './checkout.ts';
@@ -277,6 +279,34 @@ function startOf(input: DispatchInput, launching: Launching): RunStart {
   };
 }
 
+/** True when `dir` is a checkout whose origin, on any host (GitHub, Azure DevOps, https or ssh), names `repo`. */
+function isCheckoutOf(dir: string, repo: string): boolean {
+  try {
+    checkoutRoot(dir);
+    return remoteNamed(remoteUrl(dir), repo);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The folder the card's checkout is found from: `cwd` only when its origin names the card's repo (a checkout with another
+ * origin, or none, is not the card's), else the checkout checkouts.json (or checkout_dirs) knows for the card's repo, else
+ * a refusal. A card with no repo keeps `cwd`.
+ */
+function checkoutDir(home: string, item: Item, cwd: string): string {
+  if (!item.repo || isCheckoutOf(cwd, item.repo)) {
+    return cwd;
+  }
+  const known = checkoutFor(home, item.repo);
+  if (!known) {
+    throw new Error(
+      `no checkout known for ${item.repo}: run once-upon from a checkout of it, or open it once so checkouts.json has it`,
+    );
+  }
+  return known;
+}
+
 export async function dispatchRun(
   home: string,
   input: DispatchInput,
@@ -293,7 +323,7 @@ export async function dispatchRun(
   const name = nameOf(input, shape, branch);
   refuseNoStory(input);
   const sid = text(input.sid) ?? input.session?.slice(0, 8) ?? '';
-  const main = mainCheckout(input.cwd);
+  const main = mainCheckout(checkoutDir(home, item, input.cwd));
   const { worktree, notes } = workPaths(main, branch);
   if (role === 'fixer') {
     const problem = worktreeProblem(worktree, { repo: item.repo, branch });
