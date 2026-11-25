@@ -19,9 +19,9 @@ import {
 } from 'node:fs';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { heavyHolders, runHeavy } from '../src/heavy-lock.ts';
+import { heavyHolders, runHeavy } from '../src/heavy-lock/index.ts';
 
-const heavyLockModule = new URL('../src/heavy-lock.ts', import.meta.url).href;
+const heavyLockModule = new URL('../src/heavy-lock/index.ts', import.meta.url).href;
 
 const deadPid = () =>
   Number(

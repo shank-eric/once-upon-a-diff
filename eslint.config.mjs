@@ -126,6 +126,14 @@ export default defineConfig(
       'no-negated-condition': 'warn',
     },
   },
+  {
+    // file size: a file past 250 lines is split by what it does (warning only); tests are exempt
+    rules: { 'max-lines': ['warn', 250] },
+  },
+  {
+    files: ['**/test/**', '**/*.test.ts'],
+    rules: { 'max-lines': 'off' },
+  },
   // side effects (only adapters run programs, write files or reach the network): last, so nothing above loosens them
   ...sideEffects,
 );

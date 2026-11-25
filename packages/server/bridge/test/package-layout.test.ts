@@ -21,7 +21,7 @@ const folders = (dir: string) =>
 
 // the folders each package holds (the folders of a package without tiers; the tiers' folders are in UNITS)
 const FOLDERS: Record<string, string[]> = {
-  adapters: ['claude-sessions', 'github', 'stores'],
+  adapters: ['claude-sessions', 'github', 'heavy-lock', 'larmor', 'stores'],
   foundation: [],
   stories: [],
   state: TIERS.state,
@@ -143,6 +143,8 @@ const EXTRA_EXPORTS: Record<string, Record<string, string>> = {
   adapters: {
     './fixtures/sessions/*': './test/fixtures/claude-code/sessions/*',
     './github': './src/github/index.ts',
+    './heavy-lock': './src/heavy-lock/index.ts',
+    './larmor': './src/larmor/index.ts',
   },
   foundation: { './node-version.mjs': './src/node-version.mjs' },
 };
