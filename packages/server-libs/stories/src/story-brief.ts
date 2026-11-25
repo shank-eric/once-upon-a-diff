@@ -11,10 +11,13 @@ import { numberedHunk } from './fragments.ts';
 import { hunkIdsOf, type HunkEntry } from './hunk-ids.ts';
 import { LOCKFILES } from './hunk-coverage.ts';
 import { baseOidOf } from './local-diff.ts';
-import { clip, hasRange, load, ownersOf, repoOf } from './story-tool.ts';
+import { clip, hasRange, load, ownersOf } from './story-tool.ts';
 import type { HunkOwners } from './commit-hunks.ts';
 import type { DiffFile, DiffHunk } from '@once-upon-a-diff/contracts/types';
 import type { RangeOpts, StoryOpts, StoryRun, Thread } from './story-tool.ts';
+
+/** A stored PR's lowercase word as the brief has always printed the host's: upper case. */
+const wire = (word: string | null | undefined) => word?.toUpperCase() ?? word;
 
 const changedLines = (hunk: DiffHunk) => ({
   added: hunk.lines.filter((line) => line.startsWith('+')).length,
@@ -171,26 +174,24 @@ export async function briefStory(opts: StoryOpts, run: StoryRun) {
   }
   const brief = {
     pr: {
-      repo: repoOf(pr),
+      repo: pr.repo,
       number: pr.number,
       title: pr.title,
       url: pr.url,
-      author: pr.author?.login,
-      base: pr.baseRefName,
-      head: pr.headRefName,
-      base_oid: pr.baseRefOid,
-      head_oid: pr.headRefOid,
-      state: pr.state,
-      draft: pr.isDraft,
-      decision: pr.reviewDecision,
-      merge_state: pr.mergeStateStatus,
+      author: pr.author,
+      base: pr.baseBranch,
+      head: pr.headBranch,
+      base_oid: pr.baseOid,
+      head_oid: pr.headOid,
+      state: wire(pr.state),
+      draft: pr.draft,
+      decision: wire(pr.decision),
+      merge_state: wire(pr.mergeState),
       created: pr.createdAt,
       updated: pr.updatedAt,
       merged: pr.mergedAt,
       body: pr.body,
-      requested: (pr.reviewRequests || []).map(
-        (reviewer) => reviewer.login || reviewer.name || reviewer.slug,
-      ),
+      requested: pr.requested,
     },
     totals: totalsOf(files),
     files: files.map((file) => ({
@@ -202,16 +203,16 @@ export async function briefStory(opts: StoryOpts, run: StoryRun) {
       hunks: idsOf(file.rel),
     })),
     hunks,
-    commits: (pr.commits || []).map((commit) => ({
+    commits: pr.commits.map((commit) => ({
       sha: commit.oid.slice(0, 9),
-      at: commit.committedDate,
-      subject: commit.messageHeadline,
-      body: clip(commit.messageBody, 400),
+      at: commit.at,
+      subject: commit.subject,
+      body: clip(commit.body, 400),
     })),
-    reviews: (pr.reviews || []).map((review) => ({
-      by: review.author?.login,
-      state: review.state,
-      at: review.submittedAt,
+    reviews: pr.reviews.map((review) => ({
+      by: review.author,
+      state: wire(review.verdict),
+      at: review.at,
       body: clip(review.body, 400),
     })),
     threads: threads.map((thread) => ({

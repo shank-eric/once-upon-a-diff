@@ -59,6 +59,37 @@ export type MergeState =
 /** A review's verdict; `other` is a dismissed or pending review, or one the host gives no verdict for. */
 export type Verdict = 'approved' | 'changes_requested' | 'commented' | 'other';
 
+/**
+ * A PR as the gather step stored it (pr.json): the facts the story brief and publish read. The host's words are ours
+ * here, lowercased and not collapsed (`decision`, `mergeState` and a review's `verdict` keep every value the host gave,
+ * so a caller can print them back as it got them); a field the file lacks is absent.
+ */
+export interface StoredPr {
+  number?: number;
+  url?: string;
+  /** `owner/name`, from the url ('' when there is none) */
+  repo: string;
+  title?: string;
+  /** the author's login */
+  author?: string;
+  baseBranch?: string;
+  headBranch?: string;
+  baseOid?: string;
+  headOid?: string;
+  state?: string | null;
+  draft?: boolean;
+  decision?: string | null;
+  mergeState?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  mergedAt?: string | null;
+  body?: string;
+  /** who is asked to review: a login, else a name, else a team slug */
+  requested: (string | undefined)[];
+  commits: { oid: string; at: string; subject: string; body: string }[];
+  reviews: { author?: string; verdict?: string | null; at: string; body: string }[];
+}
+
 /** What the host says about one PR (first page of its files aside): the facts the board shows and the reviewed check reads. */
 export interface PullSnapshot {
   number: number | null;

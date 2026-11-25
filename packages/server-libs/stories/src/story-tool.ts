@@ -8,6 +8,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { revParse, diffText, commitDiffTexts } from '@once-upon-a-diff/adapters/git';
 import { readJson } from '@once-upon-a-diff/adapters/stores/fs/json-file';
+import type { StoredPr } from '@once-upon-a-diff/adapters/host-types';
+import { readStoredPr } from '@once-upon-a-diff/foundation/gh';
 import { homeDir } from '@once-upon-a-diff/foundation/settings';
 import { storyIdForPr } from '@once-upon-a-diff/terms/ids';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
@@ -48,34 +50,6 @@ export interface StoryRun {
   print(text: string): void;
   fail(): void;
   extra: TimingExtra;
-}
-
-/** pr.json, from `gh pr view --json` in gather.sh: just what's read here. */
-export interface PrJson {
-  url?: string;
-  number: number;
-  title?: string;
-  author?: { login?: string } | null;
-  baseRefName?: string;
-  headRefName?: string;
-  baseRefOid?: string;
-  headRefOid?: string;
-  state?: string;
-  isDraft?: boolean;
-  reviewDecision?: string;
-  mergeStateStatus?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  mergedAt?: string | null;
-  body?: string;
-  reviewRequests?: { login?: string; name?: string; slug?: string }[];
-  commits?: { oid: string; committedDate: string; messageHeadline: string; messageBody: string }[];
-  reviews?: {
-    author?: { login?: string } | null;
-    state: string;
-    submittedAt: string;
-    body: string;
-  }[];
 }
 
 /** threads.json, from gather.sh. */
@@ -128,7 +102,7 @@ export function readViewed(dir: string): Map<string, string> {
 
 /** What gather.sh left in `dir`: pr.json (required), the parsed pr.diff, threads, checks and viewed. */
 export function load(dir: string) {
-  const pr = readJson<PrJson>(path.join(dir, 'pr.json'));
+  const pr = readStoredPr(dir);
   if (!pr) {
     throw new Error(`no pr.json in ${dir}`);
   }
@@ -139,7 +113,6 @@ export function load(dir: string) {
   return { pr, diff, threads, checks, viewed };
 }
 
-export const repoOf = (pr: PrJson) => (pr.url || '').split('/').slice(3, 5).join('/');
 export const clip = (text: string | undefined, max: number) =>
   text && text.length > max ? `${text.slice(0, max)}…` : text;
 
@@ -205,9 +178,9 @@ export function diffOf(opts: StoryOpts): Map<string, DiffFile> {
  * The chapters.json the bridge already serves for the PR in `dir` (its pr.json), whose unchanged chapters a telling may
  * leave as they are; null for a story not published yet, a local story, or when `dir` is the served folder itself.
  */
-export function servedPlan(dir: string, given?: PrJson): Plan | null {
-  const pr = given || readJson<PrJson>(path.join(dir, 'pr.json'));
-  const repo = pr ? repoOf(pr) : '';
+export function servedPlan(dir: string, given?: StoredPr): Plan | null {
+  const pr = given || readStoredPr(dir);
+  const repo = pr ? pr.repo : '';
   if (!pr || !repo || !pr.number) {
     return null;
   }

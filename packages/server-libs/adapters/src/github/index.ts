@@ -16,6 +16,7 @@ import { pendingReviewCalls } from './pending-review.ts';
 import { pullCalls } from './pull.ts';
 import { ghThrough } from './run.ts';
 
+export { parseStoredPr, readStoredPr } from './stored-pr.ts';
 export { ghApiJson, ghGraphql, isGone, runGh, type GhOptions } from './run.ts';
 
 /**

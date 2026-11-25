@@ -31,21 +31,12 @@ const API_WORDS = /(^|['"`\s(])repos\/|api\.github\.com|graphql|gh api/i;
 /** GitHub's own names for things: ours are in host-types.ts. */
 const FIELD_NAMES =
   /\b(html_url|ahead_by|headRefOid|nameWithOwner|mergeStateStatus|statusCheckRollup|reviewThreads|latestOpinionatedReviews|branchProtectionRule)\b/;
-/** The readers of pr.json: a file the skill writes, so GitHub's field names in it are not a gh call's. */
-const PR_JSON_READERS = new Set([
-  'packages/server-libs/core/src/features/publishing/publish.ts',
-  'packages/server-libs/stories/src/meta.ts',
-  'packages/server-libs/stories/src/story-brief.ts',
-  'packages/server-libs/stories/src/story-tool.ts',
-]);
 
-/** The lines of this text that say GitHub's API shape (1-based), the field names only when `fieldNames`. */
-export function shapeLines(text: string, fieldNames = true): number[] {
+/** The lines of this text that say GitHub's API shape (1-based). */
+export function shapeLines(text: string): number[] {
   return text
     .split('\n')
-    .flatMap((line, index) =>
-      API_WORDS.test(line) || (fieldNames && FIELD_NAMES.test(line)) ? [index + 1] : [],
-    );
+    .flatMap((line, index) => (API_WORDS.test(line) || FIELD_NAMES.test(line) ? [index + 1] : []));
 }
 
 function sourcesUnder(dir: string): string[] {
@@ -63,9 +54,7 @@ function sourcesUnder(dir: string): string[] {
 
 test('nothing above adapters says repos/, graphql or a GitHub field name', () => {
   const hits = ROOTS.flatMap((root) => sourcesUnder(root)).flatMap((file) =>
-    shapeLines(readFileSync(path.join(REPO, file), 'utf8'), !PR_JSON_READERS.has(file)).map(
-      (line) => `${file}:${line}`,
-    ),
+    shapeLines(readFileSync(path.join(REPO, file), 'utf8')).map((line) => `${file}:${line}`),
   );
   assert.deepEqual(
     hits,
@@ -80,6 +69,5 @@ test('the scan sees a path, a query, a gh api call or a field name added back', 
   assert.deepEqual(shapeLines('// runs gh api user'), [1]);
   assert.deepEqual(shapeLines('fetch(`https://api.github.com/repos/${r}`)'), [1]);
   assert.deepEqual(shapeLines('const sha = pull.headRefOid;'), [1]);
-  assert.deepEqual(shapeLines('const sha = pull.headRefOid;', false), []);
   assert.deepEqual(shapeLines("join('skills/once-upon-editor/repos/x.md')"), []);
 });

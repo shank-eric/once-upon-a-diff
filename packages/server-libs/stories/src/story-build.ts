@@ -13,7 +13,7 @@ import { findingsReport, findingsSummary, hasFails } from './story-report.ts';
 import { storyFindings, type Finding } from './quality.ts';
 import { lintTextRefs } from './text-refs.ts';
 import { assignKeys, chapterProblems } from './validate.ts';
-import { diffOf, load, ownersOf, readPlan, repoOf, servedPlan } from './story-tool.ts';
+import { diffOf, load, ownersOf, readPlan, servedPlan } from './story-tool.ts';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
 import type { Plan } from './chapters.ts';
 import type { MapFile, StoryOpts, StoryRun } from './story-tool.ts';
@@ -121,7 +121,7 @@ export async function buildStory(opts: StoryOpts, run: StoryRun): Promise<Built>
     throw new Error(refusal);
   }
   writeJsonAtomic(path.join(dir, 'file-map.json'), {
-    pr: `${repoOf(pr)}#${pr.number}`,
+    pr: `${pr.repo}#${pr.number}`,
     mode: plan.mode || 'journey',
     files: map.files,
     chapters: map.chapters,

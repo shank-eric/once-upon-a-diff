@@ -6,7 +6,7 @@
 import { githubHost } from '@once-upon-a-diff/adapters/github';
 import { ghEnv } from './settings.ts';
 
-export { isGone } from '@once-upon-a-diff/adapters/github';
+export { isGone, readStoredPr } from '@once-upon-a-diff/adapters/github';
 
 /** The host's domain calls, run with the environment config.json asks for. */
 export const github = githubHost(() => ghEnv());

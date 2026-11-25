@@ -8,6 +8,7 @@ import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { readJson } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import type { LocalMoved } from '@once-upon-a-diff/contracts/types';
+import { readStoredPr } from '@once-upon-a-diff/foundation/gh';
 import { repoOfCheckout } from '@once-upon-a-diff/foundation/repos';
 import type { Prefs } from '@once-upon-a-diff/foundation/settings';
 import type { StoryMeta } from './types.ts';
@@ -230,12 +231,9 @@ export function prAuthorOf(dir: string, meta: StoryMeta): string | null {
   }
   for (const folder of [dir, meta.source]) {
     if (folder) {
-      const pr = readJson<{ author?: { login?: string } | null }>(
-        path.join(folder, 'pr.json'),
-        null,
-      );
-      if (pr && pr.author && pr.author.login) {
-        return pr.author.login;
+      const author = readStoredPr(folder)?.author;
+      if (author) {
+        return author;
       }
     }
   }

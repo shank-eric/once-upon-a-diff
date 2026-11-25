@@ -1,5 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import type { StoredPr } from '@once-upon-a-diff/adapters/host-types';
+import { readStoredPr } from '@once-upon-a-diff/foundation/gh';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds, type Build } from '@once-upon-a-diff/state/queues/requests/builds';
 import {
@@ -27,17 +29,6 @@ export type Rebuilt = {
   counts: { carried: number; unmapped: number };
 };
 
-/** once-upon's pr.json: just what publish reads. */
-interface PrJson {
-  url?: string;
-  number?: number;
-  title?: string;
-  author?: { login?: string } | null;
-  headRefOid?: string;
-  baseRefOid?: string;
-  headRefName?: string;
-}
-
 /** The story's pending rebuild request, or null. */
 export function pendingRebuild(builds: Builds, id: string, meta: StoryMeta): Build | null {
   const build = builds.rebuildOf(id, meta);
@@ -60,12 +51,12 @@ export function publishPrStory(
   }: { dir: string; id?: string; allowUncovered: boolean; onNote?: (note: string) => void },
 ): { id: string; dest: string; note: string | null } {
   const source = path.resolve(dir);
-  const pr = readJson<PrJson>(path.join(source, 'pr.json'), null);
-  const repo = pr && pr.url ? pr.url.split('/').slice(3, 5).join('/') : null;
+  const pr = readStoredPr(source);
+  const repo = pr && pr.repo ? pr.repo : null;
   if (!repo || !pr!.number) {
     throw new Error(`${source} doesn't say which PR it is (no pr.json naming it)`);
   }
-  const prJson = pr as PrJson & { number: number }; // named above
+  const prJson = pr as StoredPr & { number: number }; // named above
   const id = wantedId || storyIdForPr(repo, prJson.number);
   const builds = new Builds(home);
   const meta: StoryMeta = { kind: 'github', repo, number: prJson.number };
@@ -119,10 +110,10 @@ export function publishPrStory(
     number: prJson.number,
     url: prJson.url,
     pr_title: prJson.title || null,
-    pr_author: prJson.author?.login || null, // whose PR it is: Fix before push is on only for the viewer's own
-    head_oid: prJson.headRefOid || null, // the commit the story was told from
-    base_oid: prJson.baseRefOid || null,
-    head_ref: prJson.headRefName || null, // the PR's branch, where a fix request's change goes
+    pr_author: prJson.author || null, // whose PR it is: Fix before push is on only for the viewer's own
+    head_oid: prJson.headOid || null, // the commit the story was told from
+    base_oid: prJson.baseOid || null,
+    head_ref: prJson.headBranch || null, // the PR's branch, where a fix request's change goes
     source,
     published_at: new Date().toISOString(),
   });
@@ -134,7 +125,7 @@ export function publishPrStory(
   try {
     builds.settle(repo, prJson.number, {
       story: id,
-      head: prJson.headRefOid || null,
+      head: prJson.headOid || null,
       published: true,
       note,
     });

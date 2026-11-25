@@ -67,6 +67,64 @@ test('brief prints the PR and its hunk ids, writes hunks.txt and counts the hunk
   assert.equal(run.extra.hunks, 1);
 });
 
+test("the brief's pr, commits and reviews blocks print the host's words as pr.json holds them", async () => {
+  const dir = scratch();
+  writeJson(path.join(dir, 'pr.json'), {
+    url: 'https://github.com/acme/widgets/pull/41',
+    number: 41,
+    title: 'Widgets',
+    author: { login: 'ann' },
+    baseRefName: 'main',
+    headRefName: 'feature',
+    baseRefOid: 'b'.repeat(40),
+    headRefOid: 'a'.repeat(40),
+    state: 'OPEN',
+    isDraft: false,
+    reviewDecision: 'CHANGES_REQUESTED',
+    mergeStateStatus: 'HAS_HOOKS',
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-02T00:00:00Z',
+    mergedAt: null,
+    body: 'Body',
+    reviewRequests: [{ login: 'bo' }, { name: 'Cy' }, { slug: 'team' }],
+    commits: [
+      { oid: 'a'.repeat(40), committedDate: 'c1', messageHeadline: 'Add', messageBody: 'More' },
+    ],
+    reviews: [
+      { author: { login: 'bo' }, state: 'DISMISSED', submittedAt: 'r1', body: 'No' },
+      { author: null, state: 'APPROVED', submittedAt: 'r2', body: 'Yes' },
+    ],
+  });
+  const { run, seen } = collect();
+  await briefStory(opts(dir), run);
+  const brief = JSON.parse(seen.printed);
+  assert.deepEqual(brief.pr, {
+    repo: 'acme/widgets',
+    number: 41,
+    title: 'Widgets',
+    url: 'https://github.com/acme/widgets/pull/41',
+    author: 'ann',
+    base: 'main',
+    head: 'feature',
+    base_oid: 'b'.repeat(40),
+    head_oid: 'a'.repeat(40),
+    state: 'OPEN',
+    draft: false,
+    decision: 'CHANGES_REQUESTED',
+    merge_state: 'HAS_HOOKS',
+    created: '2026-01-01T00:00:00Z',
+    updated: '2026-01-02T00:00:00Z',
+    merged: null,
+    body: 'Body',
+    requested: ['bo', 'Cy', 'team'],
+  });
+  assert.deepEqual(brief.commits, [{ sha: 'a'.repeat(9), at: 'c1', subject: 'Add', body: 'More' }]);
+  assert.deepEqual(brief.reviews, [
+    { by: 'bo', state: 'DISMISSED', at: 'r1', body: 'No' },
+    { state: 'APPROVED', at: 'r2', body: 'Yes' },
+  ]);
+});
+
 test('brief with neither pr.json nor a range throws, and says what to pass', async () => {
   const { run } = collect();
   await assert.rejects(briefStory(opts(tmp('empty')), run), /no pr\.json in .*--repo <checkout>/);
