@@ -271,10 +271,12 @@ function page(home: string, cfg: Config, opts: CliOpts) {
   }
 }
 
-function publish(home: string, _cfg: Config, opts: CliOpts) {
-  if (!opts.dir) {
-    throw new Error('usage: once-upon publish --dir <once-upon folder>');
-  }
+/**
+ * Publishes a once-upon folder where the bridge serves it and binds it to `--agent`, saying what it did on stderr; returns
+ * where it went. Reads only `dir`, `id`, `allow-uncovered` and `agent`. It prints nothing on stdout: `publish` prints the
+ * place, `story build` and `story publish` say it in their own words.
+ */
+export function publishFolder(home: string, opts: CliOpts): string {
   const agent = agentOf(opts);
   const { id, dest } = publishPrStory(home, {
     dir: opts.dir as string,
@@ -283,7 +285,14 @@ function publish(home: string, _cfg: Config, opts: CliOpts) {
     onNote: (note) => process.stderr.write(`${note}\n`),
   });
   bindStory(home, id, agent);
-  out(dest);
+  return dest;
+}
+
+function publish(home: string, _cfg: Config, opts: CliOpts) {
+  if (!opts.dir) {
+    throw new Error('usage: once-upon publish --dir <once-upon folder>');
+  }
+  out(publishFolder(home, opts));
 }
 
 export const storyCommands: Command[] = [

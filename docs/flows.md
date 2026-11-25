@@ -78,8 +78,8 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 19 | `outside` | the once-upon skill gathers the PR with `gh`, writes the chapters and runs `story.mjs build`, which checks them and runs `once-upon publish` itself | `skills/once-upon/bin/story.ts` (`publish`) |
-| 20 | `app` | `publish`, run by `story.ts build` | `packages/server/cli/src/commands/stories.ts` (`publish`) |
+| 19 | `outside` | the once-upon skill gathers the PR with `gh`, writes the chapters and runs `story.mjs build` (`once-upon story build`), which checks them and publishes them itself | `packages/server/cli/src/commands/story-verbs.ts` (`publishStory`) |
+| 20 | `app` | `publish`, run in process by `once-upon story build` | `packages/server/cli/src/commands/stories.ts` (`publish`) |
 | 21 | `service` | places the story's folder: `.once-upon/<id>/` in the repo's checkout when the bridge knows it, else `~/.once-upon/<id>/` | `packages/server-libs/core/src/features/publishing/publish.ts` (`storyDirFor`) |
 | 22 | `service` | **copies `chapters.json` and `file-map.json`** into that folder, through the adapter's `copyFileAtomic` | `packages/server-libs/core/src/features/publishing/publish.ts` (`copyFileAtomic`) |
 | 23 | `service` | **writes `meta.json`** last, with the head it was told from, through the adapter's `writeJsonAtomic` | `packages/server-libs/core/src/features/publishing/publish.ts` (`writeJsonAtomic`) |

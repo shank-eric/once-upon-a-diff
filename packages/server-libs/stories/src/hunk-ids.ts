@@ -1,6 +1,6 @@
 /*
  * Hunk ids: every hunk of a diff has one, `h1`, `h2`, ... in diff order across all its files (binary files and files with
- * no hunks have none). `story.ts brief` lists them, and a plan chapter says `"hunks": ["h7", "h8"]` instead of typing a
+ * no hunks have none). `once-upon story brief` lists them, and a plan chapter says `"hunks": ["h7", "h8"]` instead of typing a
  * ref object for each: expandHunks turns the ids into refs on the hunk's own lines, which cover it (hunk-coverage.ts).
  *
  * Ids are against the story's diff (pr.diff, or a local story's local.diff), never the display variant (local-w.diff).

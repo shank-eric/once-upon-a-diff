@@ -9,6 +9,7 @@ import { resolveLongText } from './options.ts';
 import { bridgeCommands } from './commands/bridge.ts';
 import { configCommands } from './commands/config.ts';
 import { storyCommands } from './commands/stories.ts';
+import { storyVerbCommands } from './commands/story-verbs.ts';
 import { inboxCommands } from './commands/inbox.ts';
 import { draftCommands } from './commands/drafts.ts';
 import { buildCommands } from './commands/builds.ts';
@@ -36,6 +37,7 @@ const COMMANDS = new Map<string, Command>(
     ...bridgeCommands,
     ...configCommands,
     ...storyCommands,
+    ...storyVerbCommands,
     ...inboxCommands,
     ...draftCommands,
     ...buildCommands,
@@ -70,6 +72,7 @@ const HELP_ORDER = [
   'local',
   'bind',
   'page',
+  'story',
   'backlog',
   'agent',
   'dispatch',

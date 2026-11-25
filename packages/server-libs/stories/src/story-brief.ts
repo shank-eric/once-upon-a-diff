@@ -1,0 +1,217 @@
+/*
+ * `once-upon story brief`: what Claude reads to plan a story: files, commits, reviews, threads, CI, viewed, and each hunk's
+ * id, with the numbered diff written to D/hunks.txt. A local story passes --repo R --base B --head H in place of pr.json.
+ */
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { commitsBetween, diffText, revParse } from '@once-upon-a-diff/adapters/git';
+import { writeFileAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
+import { parseUnifiedDiff } from './diff.ts';
+import { numberedHunk } from './fragments.ts';
+import { hunkIdsOf, type HunkEntry } from './hunk-ids.ts';
+import { LOCKFILES } from './hunk-coverage.ts';
+import { baseOidOf } from './local-diff.ts';
+import { clip, hasRange, load, repoOf } from './story-tool.ts';
+import type { DiffFile, DiffHunk } from '@once-upon-a-diff/contracts/types';
+import type { RangeOpts, StoryOpts, StoryRun, Thread } from './story-tool.ts';
+
+const changedLines = (hunk: DiffHunk) => ({
+  added: hunk.lines.filter((line) => line.startsWith('+')).length,
+  removed: hunk.lines.filter((line) => line.startsWith('-')).length,
+});
+
+/** The brief's totals over a diff's files. */
+const totalsOf = (files: DiffFile[]) => ({
+  files: files.length,
+  added: files.reduce((sum, file) => sum + file.stats.added, 0),
+  removed: files.reduce((sum, file) => sum + file.stats.removed, 0),
+});
+
+/** The hunks of a diff for the brief: [{id, path, side, start, end, added, removed, header}], and ids by file. */
+function hunkList(diff: Map<string, DiffFile>) {
+  const entries = hunkIdsOf(diff);
+  const hunks = entries.map((entry) => ({
+    id: entry.id,
+    path: entry.rel,
+    side: entry.side,
+    start: entry.start,
+    end: entry.end,
+    ...changedLines(entry.hunk),
+    header: entry.hunk.header,
+  }));
+  const idsOf = (rel: string) =>
+    entries.filter((entry) => entry.rel === rel).map((entry) => entry.id);
+  return { entries, hunks, idsOf };
+}
+
+/**
+ * hunks.txt: the diff as the storyteller reads it, one block per hunk under its id with the line numbers to cite (R new
+ * side, L old side). A deleted file or a lockfile needs no refs (listing it covers it), so it prints only its header.
+ */
+function hunksText(diff: Map<string, DiffFile>, entries: HunkEntry[]): string {
+  const out: string[] = [
+    'Hunk ids for chapters.json: a chapter lists `"hunks": ["h7", "h8"]` and each id becomes a ref on that hunk (the file must be in the chapter\'s `files`).',
+    '',
+  ];
+  for (const file of diff.values()) {
+    const own = entries.filter((entry) => entry.rel === file.rel);
+    const head = `### ${file.rel} (${file.binary ? 'binary' : file.kind}, +${file.stats.added} -${file.stats.removed})`;
+    if (file.binary || !own.length) {
+      out.push(head, '');
+    } else if (file.kind === 'deleted' || LOCKFILES.test(file.rel)) {
+      out.push(
+        `${head} ${own[0].id}-${own[own.length - 1].id}: listing the file covers it, no refs needed`,
+        '',
+      );
+    } else {
+      out.push(head);
+      for (const entry of own) {
+        const { added, removed } = changedLines(entry.hunk);
+        out.push(
+          `## ${entry.id}  ${entry.side}${entry.start}-${entry.end}  +${added} -${removed}  ${entry.hunk.header}`.trimEnd(),
+          ...numberedHunk(entry.hunk),
+        );
+      }
+      out.push('');
+    }
+  }
+  return out.join('\n');
+}
+
+/**
+ * The brief of a local story (no pr.json): `--repo <checkout> --base <ref> --head <ref>`, the range `once-upon local`
+ * tells. The commits and the diff are the range's, as the local flow makes them.
+ */
+function localBrief(opts: RangeOpts) {
+  const repo = path.resolve(opts.repo);
+  const headOid = revParse(repo, opts.head);
+  const baseOid = headOid && baseOidOf(repo, opts.base, headOid); // the merge-base, as the local flow diffs
+  if (!baseOid || !headOid) {
+    throw new Error(`can't resolve ${opts.base}..${opts.head} in ${repo}`);
+  }
+  return {
+    diff: parseUnifiedDiff(diffText(repo, baseOid, headOid)),
+    local: {
+      repo,
+      base: opts.base,
+      head: opts.head,
+      base_oid: baseOid,
+      head_oid: headOid,
+      title: `${path.basename(repo)}: ${opts.base}..${opts.head}`,
+    },
+    commits: commitsBetween(repo, baseOid, headOid).map((commit) => ({
+      sha: commit.sha.slice(0, 9),
+      at: commit.at,
+      subject: commit.subject,
+    })),
+  };
+}
+
+/** Prints the brief as JSON and writes D/hunks.txt: from D/pr.json, or for a local story from its --repo, --base and --head. */
+export async function briefStory(opts: StoryOpts, run: StoryRun) {
+  const { dir } = opts;
+  if (!existsSync(path.join(dir, 'pr.json'))) {
+    if (!hasRange(opts)) {
+      throw new Error(
+        `no pr.json in ${dir}: for a local story pass --repo <checkout> --base <ref> --head <ref>`,
+      );
+    }
+    const local = localBrief(opts);
+    const { entries, hunks, idsOf } = hunkList(local.diff);
+    writeFileAtomic(path.join(dir, 'hunks.txt'), hunksText(local.diff, entries));
+    run.extra.hunks = hunks.length;
+    const files = [...local.diff.values()];
+    run.print(
+      `${JSON.stringify(
+        {
+          local: local.local,
+          totals: totalsOf(files),
+          files: files.map((file) => ({
+            rel: file.rel,
+            kind: file.kind,
+            stats: file.stats,
+            hunks: idsOf(file.rel),
+          })),
+          commits: local.commits,
+          hunks,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    return;
+  }
+  const { pr, diff, threads, checks, viewed } = load(dir);
+  const files = [...diff.values()];
+  const { entries, hunks, idsOf } = hunkList(diff);
+  writeFileAtomic(path.join(dir, 'hunks.txt'), hunksText(diff, entries));
+  run.extra.hunks = hunks.length;
+  const byPath: Record<string, Thread[]> = {};
+  for (const thread of threads) {
+    (byPath[thread.path] ||= []).push(thread);
+  }
+  const checksByState: Record<string, number> = {};
+  for (const check of checks) {
+    checksByState[check.bucket] = (checksByState[check.bucket] || 0) + 1;
+  }
+  const brief = {
+    pr: {
+      repo: repoOf(pr),
+      number: pr.number,
+      title: pr.title,
+      url: pr.url,
+      author: pr.author?.login,
+      base: pr.baseRefName,
+      head: pr.headRefName,
+      base_oid: pr.baseRefOid,
+      head_oid: pr.headRefOid,
+      state: pr.state,
+      draft: pr.isDraft,
+      decision: pr.reviewDecision,
+      merge_state: pr.mergeStateStatus,
+      created: pr.createdAt,
+      updated: pr.updatedAt,
+      merged: pr.mergedAt,
+      body: pr.body,
+      requested: (pr.reviewRequests || []).map(
+        (reviewer) => reviewer.login || reviewer.name || reviewer.slug,
+      ),
+    },
+    totals: totalsOf(files),
+    files: files.map((file) => ({
+      rel: file.rel,
+      kind: file.kind,
+      stats: file.stats,
+      threads: (byPath[file.rel] || []).length,
+      viewed: viewed.get(file.rel) || null,
+      hunks: idsOf(file.rel),
+    })),
+    hunks,
+    commits: (pr.commits || []).map((commit) => ({
+      sha: commit.oid.slice(0, 9),
+      at: commit.committedDate,
+      subject: commit.messageHeadline,
+      body: clip(commit.messageBody, 400),
+    })),
+    reviews: (pr.reviews || []).map((review) => ({
+      by: review.author?.login,
+      state: review.state,
+      at: review.submittedAt,
+      body: clip(review.body, 400),
+    })),
+    threads: threads.map((thread) => ({
+      path: thread.path,
+      line: thread.line,
+      resolved: thread.resolved,
+      outdated: thread.outdated,
+      posts: thread.posts.map((post) => ({ by: post.by, at: post.at, body: clip(post.body, 500) })),
+    })),
+    ci: {
+      counts: checksByState,
+      failing: checks
+        .filter((check) => check.bucket === 'fail')
+        .map((check) => ({ name: check.name, link: check.link })),
+    },
+  };
+  run.print(JSON.stringify(brief, null, 2) + '\n');
+}

@@ -58,6 +58,8 @@ const CONTRACTS = '^packages/domain/contracts/';
 const TERMS = '^packages/domain/terms/';
 const TEST_KIT = '^packages/domain/test-kit/';
 const INSTRUMENTATION = '^packages/server/bridge/instrumentation/';
+const SKILLS = '^skills/';
+const ONCE_UPON_ENTRY = '^packages/server/bridge/bin/once-upon\\.mjs$';
 
 // code that ships to a browser (no Node built-ins)
 const BROWSER = `^packages/(client/(panel|github-page|extension/src)|client-libs/(bridge-client|ui-kit)|domain/(contracts|terms))/|${WEB}`;
@@ -285,9 +287,17 @@ export default {
     ),
     rule(
       'instrumentation-is-for-the-shims',
-      'instrumentation (the usage probe) is preloaded by the entry shims (bin/once-upon.mjs, skills/once-upon/bin/story.mjs) and by tests: nothing in src/ imports it (it imports the session adapter, never the other way)',
+      'instrumentation (the usage probe) is preloaded by the entry shims (bin/once-upon.mjs, which skills/once-upon/bin/story.mjs runs) and by tests: nothing in src/ imports it (it imports the session adapter, never the other way)',
       { path: [ENGINE, SERVER, CLI] },
       { path: INSTRUMENTATION },
+    ),
+    // the skill's helper (skills/once-upon/bin) is a shim that runs `once-upon story`: it reaches no package internal. Its one import,
+    // the shell's entry, is the single edge the plugin card (bl_mvudmcdy90c99f) replaces
+    rule(
+      'skills-reach-only-the-cli-entry',
+      'a skill reaches no package internal: its helper runs the `once-upon` CLI through the shell entry (packages/server/bridge/bin/once-upon.mjs) and imports nothing else under packages/',
+      { path: SKILLS },
+      { path: '^packages/', pathNot: ONCE_UPON_ENTRY },
     ),
     rule(
       'bridge-not-the-client',

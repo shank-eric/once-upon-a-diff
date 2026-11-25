@@ -35,6 +35,8 @@ const FIELD_NAMES =
 const PR_JSON_READERS = new Set([
   'packages/server-libs/core/src/features/publishing/publish.ts',
   'packages/server-libs/stories/src/meta.ts',
+  'packages/server-libs/stories/src/story-brief.ts',
+  'packages/server-libs/stories/src/story-tool.ts',
 ]);
 
 /** The lines of this text that say GitHub's API shape (1-based), the field names only when `fieldNames`. */

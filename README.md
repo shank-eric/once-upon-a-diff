@@ -672,7 +672,7 @@ To trace a click or a command through the code, start with [`docs/flows.md`](doc
   - `test/`: the unit tests for the tag, its components (in a linkedom DOM) and Hide whitespace. The browser tests that load it (`yarn test:extension`, `yarn test:expand`) are the bridge's, in `packages/server/bridge/test/browser/`, since they start a bridge.
 - `agents/`: the Claude Code agent definitions the editor launches by type, linked by `scripts/link-agents.sh`.
 - `skills/once-upon-listen/`: the Claude Code skill behind **Start listening**.
-- `skills/once-upon/`: the Claude Code skill that writes PR stories. Its `bin/story.ts` (run through `bin/story.mjs`, behind the same Node check) imports the bridge's and the contracts package's chapter code from this checkout. Both skills read your house rules (see [Personal settings](#personal-settings)).
+- `skills/once-upon/`: the Claude Code skill that writes PR stories. Its `bin/story.mjs` runs `once-upon story <verb>` (`packages/server/cli/src/commands/story-verbs.ts`, over the stories package), behind the CLI's own Node check, so the skill carries no code of its own and one `../../../packages` path (the shell's entry). Both skills read your house rules (see [Personal settings](#personal-settings)).
 
 ## Credits
 

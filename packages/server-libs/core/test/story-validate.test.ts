@@ -228,7 +228,7 @@ test('rebuilding an older story from chapter 2: its kept chapter may have been g
       '',
     ].join('\n'),
   );
-  // what `story.ts build` writes: chapter 1 as published, and now with the key assignKeys gave it
+  // what `once-upon story build` writes: chapter 1 as published, and now with the key assignKeys gave it
   const served = JSON.parse(readFileSync(path.join(dest, 'chapters.json'), 'utf8'));
   writeJson(path.join(dir, 'chapters.json'), {
     chapters: [

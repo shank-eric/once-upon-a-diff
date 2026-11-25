@@ -365,6 +365,25 @@ const CASES: [string, string, string, string[]][] = [
     `import { execFile } from 'node:child_process';`,
     [IMPORTS],
   ],
+  // a skill's helper runs the CLI, it does not run programs or write files itself
+  [
+    'a skill helper runs a program',
+    'skills/once-upon/bin/probe.mjs',
+    `import { execFileSync } from 'node:child_process';`,
+    [IMPORTS],
+  ],
+  [
+    'a skill helper writes a file',
+    'skills/once-upon/bin/probe.ts',
+    `import { unlinkSync } from 'node:fs';`,
+    [IMPORTS],
+  ],
+  [
+    'a skill helper loads a module',
+    'skills/once-upon/bin/probe.mjs',
+    `await import('./once-upon.mjs');`,
+    [],
+  ],
 ];
 
 for (const [name, filePath, code, expected] of CASES) {

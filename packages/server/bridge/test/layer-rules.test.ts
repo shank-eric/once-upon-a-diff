@@ -69,6 +69,7 @@ const NO_ROUTES = 'cli-and-core-have-no-route-table';
 const APPS_NOT_ADAPTERS = 'apps-use-the-engine-not-adapters';
 const USAGE_APPS = 'usage-for-apps-only';
 const BOARD_SERVER = 'board-is-the-servers';
+const SKILLS_ENTRY = 'skills-reach-only-the-cli-entry';
 
 // the packages the matrix crosses: each one's folder, and a `leaf.ts` in it for the others to import
 const PACKAGES: Record<string, string> = {
@@ -529,11 +530,24 @@ const PROBES: Probe[] = [
   ],
   ['foundation/test/uses-fixture.ts', 'foundation/test/fixture-leaf.ts', null],
 
+  // --- a skill's helper reaches the CLI through the shell's entry, and no package internal ---
+  ['skills/once-upon/bin/to-foundation.ts', `${FOUNDATION}/leaf.ts`, SKILLS_ENTRY],
+  ['skills/once-upon/bin/to-adapters.ts', `${ADAPTERS}/leaf.ts`, SKILLS_ENTRY],
+  ['skills/once-upon/bin/to-cli.ts', 'cli/src/leaf.ts', SKILLS_ENTRY],
+  ['skills/once-upon/bin/to-contracts.ts', 'contracts/src/leaf.ts', SKILLS_ENTRY],
+  ['skills/once-upon/bin/ok-entry.ts', 'bridge/bin/once-upon.mjs', null],
+
   ...MATRIX_PROBES,
 ];
 
+/** A skill's file sits at the repo root of the temp tree (`skills/once-upon/bin/x.ts`), outside packages/. */
+const isSkill = (file: string) => file.startsWith('skills/');
+
 /** A probe path starts with a package's name (`core/src/x.ts`); in the temp tree it sits in its group's folder (`server-libs/core/src/x.ts`). */
 const real = (file: string) => {
+  if (isSkill(file)) {
+    return `../${file}`;
+  }
   const [name, ...rest] = file.split('/');
   return [dirOf(name), ...rest].join('/');
 };
@@ -547,7 +561,7 @@ const CLIENT_SIDE = ['client', 'client-libs'];
  * imports its apps (the vendored Preact the pages serve excepted).
  */
 const groupRules = (file: string, target: Target): string[] => {
-  if (typeof target !== 'string') {
+  if (typeof target !== 'string' || isSkill(file)) {
     return [];
   }
   const [fromGroup, toGroup] = [groupOf(file), groupOf(target)];
@@ -631,7 +645,7 @@ test('each rule in the dependency-cruiser config fires on its probe, and on noth
   const stdout = await new Promise<string>((resolve) => {
     execFile(
       process.execPath,
-      [DEPCRUISE, '--config', CONFIG, '--output-type', 'json', 'packages'],
+      [DEPCRUISE, '--config', CONFIG, '--output-type', 'json', 'packages', 'skills'],
       { cwd: dir, maxBuffer: 1 << 26 },
       (_err, out) => resolve(out),
     );
@@ -643,7 +657,7 @@ test('each rule in the dependency-cruiser config fires on its probe, and on noth
   ).summary.violations;
   const found = violations.map((one) => `${one.from} ${one.rule.name}`).sort();
   const expected = PROBES.flatMap((probe) =>
-    expectedRules(probe).map((name) => `packages/${real(probe[0])} ${name}`),
+    expectedRules(probe).map((name) => `${path.normalize(`packages/${real(probe[0])}`)} ${name}`),
   ).sort();
   const count = (list: string[], one: string) => list.filter((item) => item === one).length;
   assert.deepEqual(

@@ -7,7 +7,7 @@
  * points where the page has no lines, a chapter that does not open or close as the skill says, far too many files in one
  * journey step. `warn` is a measure the skill gives as a target (≈300 words, ≈8 files, 2-4 refs): reported, never failing.
  *
- * What the build gate (skills/once-upon/bin/story.ts) already refuses is checked here again by the same functions
+ * What the build gate (`once-upon story build`, story-build.ts) already refuses is checked here again by the same functions
  * (chapterProblems, uncoveredHunks, unfinishedPartials) or, for placement, by the gate's own rule: a file in no
  * chapter, a name not in the diff.
  */

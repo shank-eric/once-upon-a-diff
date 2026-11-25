@@ -13,7 +13,7 @@
  * chapter does not list, a comment without the file's full path or on a line that is not in the diff, or a link to a ref
  * the chapter does not have.
  *
- * Pure: the caller reads and writes the files (skills/once-upon/bin/story.ts `merge`). `sliceOf` is the writer's packet.
+ * Pure: the caller reads and writes the files (`once-upon story merge`, story-fragments.ts). `sliceOf` is the writer's packet.
  */
 import { entryOf, refOf, type Plan, type PlanChapter, type PlanRef } from './chapters.ts';
 import { chapterProblems } from './validate.ts';

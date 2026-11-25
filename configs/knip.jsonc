@@ -10,7 +10,7 @@
   },
   "workspaces": {
     ".": {
-      "entry": ["skills/**/*.ts", "configs/eslint.*.mjs"],
+      "entry": ["skills/**/*.{ts,mjs}", "configs/eslint.*.mjs"],
     },
     "packages/client/extension": {
       "entry": ["src/entrypoints/**/*.ts", "scripts/*.ts"],

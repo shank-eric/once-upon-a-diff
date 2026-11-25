@@ -12,6 +12,7 @@ export type AreaOrNone = Area | 'Unassigned';
 const PATHS: [string, Area][] = [
   ['packages/server-libs/stories/src/', 'Story pipeline'],
   ['packages/server/cli/src/commands/stories.ts', 'Story pipeline'],
+  ['packages/server/cli/src/commands/story-verbs.ts', 'Story pipeline'],
   ['packages/server/server/src/routes/story.ts', 'Story pipeline'],
   ['packages/server/server/src/routes/reads.ts', 'Story pipeline'],
   ['packages/server/server/src/routes/local-story.ts', 'Story pipeline'],
@@ -212,6 +213,7 @@ export const COMMAND_AREAS: Record<string, Area> = {
   bind: 'Listeners and sessions',
   page: 'Story pipeline',
   publish: 'Story pipeline',
+  story: 'Story pipeline',
   comment: 'Review',
   'pr-draft': 'Review',
   drafts: 'Review',

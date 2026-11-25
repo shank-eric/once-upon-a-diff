@@ -219,4 +219,6 @@ export default [
   sideEffectBlock({ files: ['packages/server/server/src/routes/**/*.ts'], networkBan: NO_NETWORK }),
   // the CLI app, over the services only
   sideEffectBlock({ files: ['packages/server/cli/src/**/*.ts'], networkBan: NO_NETWORK }),
+  // the skills' helpers: they run the CLI, they do not run programs or write files themselves
+  sideEffectBlock({ files: ['skills/**/*.{ts,mjs}'], networkBan: NO_NETWORK }),
 ];
