@@ -82,33 +82,12 @@
  *   commentsTitle  heading for the chapter's drafted comments ("Draft comments")
  */
 
-import { STILL_OPEN_MS } from '@once-upon-a-diff/terms/timing';
 import { createStoryModel } from '../state/story-model.ts';
-import { createPanelState, stateHelpers } from '../state/panel-state.ts';
-import { createShell } from './shell.ts';
-import { createFileRefs } from '../components/file-refs.ts';
-import { createMarkdown } from '../components/markdown.ts';
-import { createExpander } from '../reading/expand.ts';
-import { createFilter } from '../reading/filter.ts';
-import { createViewedTracker } from '../reading/viewed.ts';
-import { createFileList } from '../reading/file-list.ts';
-import { createScroller } from '../reading/scroll.ts';
-import { createNavigation } from '../reading/navigation.ts';
-import { createBody } from './body.ts';
-import { createStatusLight } from '../components/status-light-part.ts';
-import { createMarkup } from '../components/markup.ts';
-import { createFreshness } from '../rebuild/freshness-part.ts';
-import { createRebuild } from '../rebuild/rebuild-part.ts';
-import { createReading } from '../reading/reading.ts';
-import { createMarks } from '../rebuild/marks.ts';
-import { createDrafts } from '../drafts/draft-comments.ts';
-import { createQuestions } from '../ask/questions.ts';
-import { createChatDock } from '../ask/chat-dock.ts';
-import { createFixes } from '../fixes/fixes-part.ts';
-import { createWorking } from '../fixes/working.ts';
-import { createPoll } from '@once-upon-a-diff/bridge-client/poll';
-import type { Pulse, StoryData } from '@once-upon-a-diff/contracts/types';
-import type { PanelContext, PanelOptions } from '../host/context.ts';
+import { buildParts, createContext } from './overlay-parts.ts';
+import { createApi } from './overlay-api.ts';
+import { createPulseWatcher } from './overlay-pulse.ts';
+import type { StoryData } from '@once-upon-a-diff/contracts/types';
+import type { PanelOptions } from '../host/context.ts';
 import type { PanelHost } from '../host/host.ts';
 
 export type { PanelContext, PanelOptions } from '../host/context.ts';
@@ -125,185 +104,21 @@ export { requestLine } from '../rebuild/freshness.ts';
 export { rebuildAsk, rebuildLine } from '../rebuild/rebuild.ts';
 export { expandDirOf, expandStep, EXPAND_ALL_FAR } from '../reading/expand.ts';
 
-const HOST_ID = 'once-upon-panel'; // the element on the page; the panel itself lives in its shadow root
-const PANEL_ID = 'ou-panel'; // both are spelled out in panel/css/page.css, panel/css/panel.css and the region sheets
-// the panel's one clock (a createPoll): a tick every 5s while the tab shows, with one pulse call. Without a pulse, questions take
-// every tick while one waits for its answer (else every 6th) and the status light every 6th (30s). Drafts, freshness
-// and reads look every 12th tick (a minute) either way.
-const TICK_MS = 5000;
-const STATUS_EVERY = 6;
-const SLOW_EVERY = 12;
-
-/** A pulse, or {down: true} when the bridge didn't answer. */
-type PulseLook = Partial<Pulse> & { down?: boolean };
-/** The pulse's counters for the parts that look on their own look when it moves. */
-type PartRev = 'questions_rev' | 'fixes_rev' | 'working_rev';
-
 export function storyOverlay(input: StoryData, opts: PanelOptions, host: PanelHost) {
   if (window.__onceUponOverlay) {
     window.__onceUponOverlay.destroy();
   }
   const story = createStoryModel(input);
   const initial = opts.initial || {};
-  // the parts go on below, before any of them is called: each reaches the others through it at call time
-  const context = {
-    hostId: HOST_ID,
-    panelId: PANEL_ID,
-    opts,
-    story,
-    state: createPanelState(story, initial),
-    hostName: opts.host || 'the host page',
-    // when this page loaded: a draft added after it isn't on the page yet
-    pageLoadedAt: (globalThis.performance && performance.timeOrigin) || Date.now(),
-    commentsTitle: opts.commentsTitle || 'Draft comments',
-    count: (name) => host.count(name),
-    rangeLink: (prUrl, since) => host.rangeLink(prUrl, since),
-    backFromRange: (prUrl, since) => host.backFromRange(prUrl, since),
-    canPostDrafts: host.canPostDrafts,
-  } as PanelContext;
-  Object.assign(context, stateHelpers(context));
+  const context = createContext(story, opts, host);
   const { state } = context;
 
-  // the previous pulse. The parts' first loads go out when they are built, before the poll's first load, and a part that failed its
-  // first look must not read as up to date, so the first pulse sets only the starting point and answeredTo stays empty until a good look.
-  let last: PulseLook | null = null;
-  // per part, the counter its last good look answered to
-  const answeredTo: Partial<Record<PartRev, string | number>> = {};
-  let ticks = 0;
-  let asked = false;
-  let slowedOnFocus = false;
-  const pulsePoll = createPoll<PulseLook | null>({
-    everyMs: TICK_MS,
-    // with no pulse there is nothing to load: the tick still runs, for the parts that look on their own share of them
-    load: (signal) =>
-      opts.pulse ? opts.pulse(signal).catch(() => ({ down: true })) : Promise.resolve(null),
-    // a load the poll gave up on (timed out) has no pulse: it reads as down, like one the bridge didn't answer
-    onChange: ({ data: pulse, error }) => {
-      const data: PulseLook | null = error ? { down: true } : pulse;
-      if (!asked) {
-        asked = true; // the first load only sets the starting point
-        if (data && !data.down) {
-          last = data;
-          context.rebuild?.update(data.rebuild);
-          context.freshness?.setRequest(data.request);
-        }
-        return;
-      }
-      ticks++;
-      beat(data);
-      // a focus just ran slow(): the tick its pulse counts as doesn't run it again
-      if (ticks % SLOW_EVERY === 0 && !slowedOnFocus) {
-        slow();
-      }
-      slowedOnFocus = false;
-    },
-  });
+  const pulse = createPulseWatcher(context);
 
-  // each module gets the context and reaches the others through it at call time
-  context.page = host.createPage({
-    shaToPath: story.shaToPath,
-    pathToSha: story.pathToSha,
-    allPaths: story.allPaths,
-    hostId: HOST_ID,
-    panelId: PANEL_ID,
-  });
-  context.shell = createShell(context);
-  context.refs = createFileRefs(context);
-  context.markdown = createMarkdown(context);
-  context.markup = createMarkup(context);
-  context.expander = createExpander(context);
-  context.filter = createFilter(context);
-  context.viewed = createViewedTracker(context);
-  context.fileList = createFileList(context);
-  context.scroll = createScroller(context);
-  context.navigation = createNavigation(context);
-  context.body = createBody(context);
-  context.statusLight = createStatusLight(context);
-  context.freshness = createFreshness(context);
-  context.rebuild = createRebuild(context);
-  context.reading = createReading(context);
-  context.marks = createMarks(context);
-  context.drafts = createDrafts(context);
-  context.fixes = createFixes(context);
-  context.working = createWorking(context);
-  context.chatDock = createChatDock(context);
-  context.questions = createQuestions(context);
+  buildParts(context, host);
   context.shell.isolateKeys();
-  // the parts are built (a constructor that throws leaves no poll behind), and their first loads are already out
-  pulsePoll.start();
-
-  // every part's look at the bridge, on the tick and when the tab gets focus again (a comment drafted or a session
-  // started in the terminal shows up as soon as you come back). With opts.pulse, one cheap call a tick says which
-  // parts changed; without it, each part looks on its own share of the ticks.
-  const slow = () => {
-    context.drafts.refresh(true); // GitHub's posted state isn't in the pulse
-    if (!opts.pulse) {
-      context.fixes.refresh();
-      context.working.refresh();
-    }
-    context.freshness.refresh();
-    context.reading.refresh();
-  };
-  function beat(pulse: PulseLook | null) {
-    if (!pulse) {
-      context.questions.poll(ticks);
-      if (ticks % STATUS_EVERY === 0) {
-        context.statusLight.refresh();
-      }
-      return;
-    }
-    const moved = (key: keyof PulseLook) => !!last && pulse[key] !== last[key];
-    if (opts.onPulse && !pulse.down) {
-      opts.onPulse(pulse as Pulse);
-    }
-    // a part looks again while the pulse's counter is not the one its last good look answered to (a failed look leaves it behind)
-    const lookAt = (key: PartRev, look: () => Promise<boolean>) => {
-      if (pulse.down) {
-        delete answeredTo[key]; // the bridge may come back reset: every part looks again then
-      } else if (pulse[key] !== answeredTo[key]) {
-        const seen = pulse[key];
-        void look().then((ok) => {
-          if (ok) {
-            answeredTo[key] = seen;
-          }
-        });
-      }
-    };
-    lookAt('questions_rev', context.questions.refresh);
-    if (moved('drafts_rev')) {
-      context.drafts.refresh(true);
-    }
-    lookAt('fixes_rev', context.fixes.refresh);
-    lookAt('working_rev', context.working.refresh);
-    if (moved('listening') || moved('answering') || moved('agent') || moved('down')) {
-      context.statusLight.refresh();
-    }
-    if (!pulse.down) {
-      context.rebuild.update(pulse.rebuild);
-      context.freshness.setRequest(pulse.request);
-    }
-    last = pulse;
-  }
-  // a hidden tab doesn't tick, but its page is still open
-  const stillOpenPoll = opts.stillOpen
-    ? createPoll<void>({
-        everyMs: STILL_OPEN_MS,
-        whenHidden: true,
-        load: async (signal) => void (await opts.stillOpen!(signal)),
-        onChange: () => {},
-      })
-    : null;
-  stillOpenPoll?.start();
-  // the poll's own focus load is the pulse; the parts that don't hang on a pulse look here
-  const onFocus = () => {
-    if (!opts.pulse) {
-      context.questions.refresh();
-      context.statusLight.refresh();
-    }
-    slow();
-    slowedOnFocus = true;
-  };
-  window.addEventListener('focus', onFocus);
+  pulse.start();
+  pulse.watchPage();
 
   function destroy() {
     context.reading.leave();
@@ -316,9 +131,7 @@ export function storyOverlay(input: StoryData, opts: PanelOptions, host: PanelHo
     context.drafts.destroy();
     context.navigation.destroy();
     context.scroll.destroy();
-    pulsePoll.stop();
-    stillOpenPoll?.stop();
-    window.removeEventListener('focus', onFocus);
+    pulse.stop();
     context.expander.cancel();
     context.shell.stopResizing();
     context.filter.unhideAll();
@@ -351,39 +164,7 @@ export function storyOverlay(input: StoryData, opts: PanelOptions, host: PanelHo
   context.filter.watch();
   context.navigation.reportPosition();
 
-  const api = {
-    destroy,
-    go: context.navigation.go,
-    apply: context.filter.apply,
-    scrollToLine: context.scroll.scrollToLine,
-    scrollToFile: context.scroll.scrollToFile,
-    jumpTo: context.scroll.jumpTo,
-    refreshQuestions: context.questions.refresh,
-    refreshFixes: context.fixes.refresh,
-    sendFixes: context.fixes.sendNotes,
-    setCollapsed: shell.setCollapsed,
-    state,
-    data: input,
-    readLeave: context.reading.leave,
-    get seen() {
-      return context.filter.seen;
-    },
-    get health() {
-      return context.statusLight.current;
-    },
-    get bodyScroll() {
-      return shell.$('.ou-body')!.scrollTop;
-    },
-    refreshHealth: context.statusLight.refresh,
-    summary() {
-      const chapterCount = story.data.chapters.length;
-      const label = state.n
-        ? `chapter ${state.n} of ${chapterCount}`
-        : `overview (${chapterCount} chapters)`;
-      const seen = context.filter.seen;
-      return `Once Upon a Diff: ${label}, ${seen.shown} of ${context.inChapter().size} files found on the page (${seen.found} file blocks seen, ${story.data.files.length} in the diff)`;
-    },
-  };
+  const api = createApi(context, input);
   window.__onceUponOverlay = api;
   return api;
 }

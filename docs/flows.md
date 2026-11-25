@@ -139,7 +139,7 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 1 | `library` | the Ask form's submit calls the host's `ask` | `packages/client/panel/src/ask/questions.ts` (`opts.ask(`) |
+| 1 | `library` | the Ask form's submit calls the host's `ask` | `packages/client/panel/src/ask/questions-ask.ts` (`opts.ask(`) |
 | 2 | `library` | on the local page, `ask` is the panel's shared bridge option | `packages/client/panel/src/host/bridge-options.ts` (`ask`) |
 | 2' | `app` | on GitHub, the extension supplies its own `ask` over the service worker | `packages/client/extension/src/content/pages/files-changed-panel.ts` (`ROUTES.questionAsk`) |
 | 3 | `contracts` | the route: `POST /api/stories/<id>/questions`, any key of the story's | `packages/domain/contracts/src/story/routes.ts` (`questionAsk`) |
@@ -156,10 +156,10 @@ flowchart LR
 | 14 | `app` | prints the question (with the relay message when it has one) and exits | `packages/server/cli/src/commands/inbox.ts` (`outcome`) |
 | 15 | `outside` | the session answers in chat and runs `once-upon answer --question <id> --file …` |  |
 | 16 | `app` | `answer` **appends an `answer` line** to `inbox.jsonl` | `packages/server/cli/src/commands/inbox.ts` (`messages.append(`) |
-| 17 | `library` | back: the panel's one clock, every 5 s while the tab shows | `packages/client/panel/src/shell/overlay.ts` (`pulsePoll`) |
+| 17 | `library` | back: the panel's one clock, every 5 s while the tab shows | `packages/client/panel/src/shell/overlay-pulse.ts` (`pulsePoll`) |
 | 18 | `library` | one pulse call a tick | `packages/client/panel/src/host/bridge-options.ts` (`ROUTES.storyPulse`) |
 | 19 | `app` | the pulse rereads the inbox and answers a rev per part | `packages/server/server/src/routes/story.ts` (`questions_rev`) |
-| 20 | `library` | the rev moved, so only the questions are fetched again | `packages/client/panel/src/shell/overlay.ts` (`moved`) |
+| 20 | `library` | the rev moved, so only the questions are fetched again | `packages/client/panel/src/shell/overlay-pulse.ts` (`moved`) |
 
 ## 3. Board refresh
 
@@ -225,7 +225,7 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 1 | `library` | the panel's button asks the host for sessions | `packages/client/panel/src/components/status-light-part.ts` (`clickStart`) |
+| 1 | `library` | the panel's button asks the host for sessions | `packages/client/panel/src/components/status-light-listen.ts` (`clickStart`) |
 | 2 | `library` | none, one, or a chooser | `packages/client-libs/ui-kit/src/listen.ts` (`listenPlan`) |
 | 3 | `app` | on GitHub: `GET /api/board/listen-sessions`, with the token through the service worker | `packages/client/extension/src/content/listen.ts` (`ROUTES.boardListenSessions`) |
 | 3' | `app` | on the local page: the story's own route, with the story's key (the board's routes need the board's key) | `packages/client/web/public/local/mount.ts` (`ROUTES.storyListenSessions`) |
@@ -233,7 +233,7 @@ flowchart LR
 | 4' | `app` | the story route, still through `Board`'s one-line delegate (ADR-16) | `packages/server/server/src/routes/story.ts` (`app.board.storyListenSessions(`) |
 | 5 | `service` | the story's repo, then the idle sessions in its checkout | `packages/server-libs/board/src/sessions/sessions.ts` (`storyListenSessions`) |
 | 6 | `service` | candidates from the last board snapshot: never the voice session or one already listening | `packages/server-libs/board/src/sessions/listening.ts` (`listenCandidates`) |
-| 7 | `library` | the reviewer picks (or there's one): the host's `start` | `packages/client/panel/src/components/status-light-part.ts` (`opts.listen!.start(`) |
+| 7 | `library` | the reviewer picks (or there's one): the host's `start` | `packages/client/panel/src/components/status-light-listen.ts` (`opts.listen!.start(`) |
 | 8 | `app` | on GitHub: `POST /api/board/type {kind: 'listen'}` | `packages/client/extension/src/content/listen.ts` (`ROUTES.boardType`) |
 | 8' | `app` | on the local page: `POST /api/stories/<id>/listen`, then the delegate | `packages/server/server/src/routes/story.ts` (`app.board.type('listen'`) |
 | 9 | `app` | the board route | `packages/server/server/src/routes/board.ts` (`app.sessions.type(`) |
@@ -244,7 +244,7 @@ flowchart LR
 | 14 | `outside` | the session runs the once-upon-listen skill, which starts `once-upon wait` in the background |  |
 | 15 | `service` | the wait **writes its `waiting` beat** every 5 s | `packages/server-libs/core/src/features/listeners/wait.ts` (`beat`) |
 | 16 | `app` | back: the pulse says whether a listener is live for the story or its repo | `packages/server/server/src/routes/story.ts` (`Listening`) |
-| 17 | `library` | the light turns green | `packages/client/panel/src/shell/overlay.ts` (`moved`) |
+| 17 | `library` | the light turns green | `packages/client/panel/src/shell/overlay-pulse.ts` (`moved`) |
 
 ## 5. An agent's run, through to its card landing
 

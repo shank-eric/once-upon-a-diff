@@ -16,25 +16,29 @@ const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src');
 
 /** file (under src): [how many hand writes, why]. A count can only fall. */
 const ALLOWED: Record<string, [number, string]> = {
-  'shell/shell.ts': [
-    23,
-    'the frame: the host element and its stylesheets, the width grip’s drag (its classes; the pointer work is ui-kit’s createDrag), the root’s classes and key listener, docking the page',
+  'shell/shell.ts': [2, 'the root’s classes and the document’s docked width'],
+  'shell/shell-elements.ts': [8, 'the host element and its stylesheets, the root’s attributes'],
+  'shell/shell-mount.ts': [
+    13,
+    'the width grip’s drag (its classes; the pointer work is ui-kit’s createDrag), the root’s key listener, docking the page',
   ],
-  'shell/overlay.ts': [1, 'the window’s focus'],
+  'shell/overlay-pulse.ts': [1, 'the window’s focus'],
   'ask/chat-dock.ts': [
     4,
     'the dock’s height drag (a CSS property and a class written at each pointer move, so it is not a redraw; the pointer work is ui-kit’s createDrag) and the window’s resize',
   ],
-  'ask/questions.ts': [
-    3,
-    'the tab showing again, and the Ask box’s text (an uncontrolled textarea: set from the saved draft, cleared after a send)',
+  'ask/questions-watch.ts': [1, 'the tab showing again'],
+  'ask/questions-ask.ts': [
+    2,
+    'the Ask box’s text (an uncontrolled textarea: set from the saved draft, cleared after a send)',
   ],
   'reading/filter.ts': [11, 'the page’s file blocks (hidden marks), its hash and its mutations'],
   'reading/navigation.ts': [1, 'the page’s scroll'],
   'reading/reading.ts': [2, 'the page’s visibility and unload'],
-  'reading/scroll.ts': [4, 'the page’s scrolling and highlight'],
+  'reading/scroll-flash.ts': [2, 'the page’s highlight'],
+  'reading/scroll-settle.ts': [2, 'the page’s scrolling and highlight'],
   'reading/viewed.ts': [2, 'the page’s Viewed toggles'],
-  'components/status-light-part.ts': [
+  'components/status-light-hooks.ts': [
     1,
     'a prop set on a parsed element in a markup hook (the details box), not a node',
   ],
