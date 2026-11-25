@@ -6,6 +6,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
+import { readBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
 import { Board, noPrWatcher } from '../src/board.ts';
 import { columnOf, type ColumnInput } from '../src/columns.ts';
 import { movedCards } from '../src/stages/moved.ts';
@@ -321,4 +322,86 @@ test('the board’s movedPast look: a null answer is asked again after a short w
   now.mock.mockImplementation(() => start + 11000);
   lookups.movedPast('/wt', 'a1', 'b1', 'main');
   assert.equal(calls, 2, 'asked again after BRANCH_CACHE_MS');
+});
+
+type Looks = ReturnType<typeof readBoardLooks>;
+const newestIsMoved = (looks: Looks) =>
+  Object.values(looks.moves).sort((left, right) => right.seen - left.seen)[0]?.moved === true;
+/** Waits until board-looks.json (written by a debounced timer) satisfies `ready`. */
+const savedLooks = async (home: string, ready: (looks: Looks) => boolean) => {
+  for (let i = 0; i < 100; i++) {
+    if (ready(readBoardLooks(home))) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.fail('board-looks.json was not written');
+};
+
+test('a restart over the same home answers a moved pair from the file on the first build, and a pair with no answer keeps the branch’s last one', async () => {
+  const home = tmp('moved-restart-home');
+  const make = (answer: boolean | null) =>
+    new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+      movedPast: () => Promise.resolve(answer),
+      tipOf: () => Promise.resolve({ tip: 'c1', killed: false }),
+    });
+  const first = make(true);
+  const one = (first as unknown as { lookups: Lookups }).lookups;
+  assert.equal(one.movedPast('/wt', 'a1', 'b1', 'main'), null);
+  one.tipOf('/repo', 'ref');
+  await savedLooks(
+    home,
+    (looks) => Object.keys(looks.moves).length > 0 && Object.keys(looks.tips).length > 0,
+  );
+  assert.equal(one.movedPast('/wt', 'a1', 'b1', 'main'), true);
+
+  // restart: the look never answers (null), yet the moved pair is known from the file
+  const second = make(null);
+  const two = (second as unknown as { lookups: Lookups }).lookups;
+  assert.equal(two.movedPast('/wt', 'a1', 'b1', 'main'), true, 'from the file, not a miss');
+  assert.equal(two.tipOf('/repo', 'ref'), 'c1', 'the kept tip stands until a fresh look answers');
+  const moved = movedCards(
+    [workCard()],
+    new Map([['s1', 'a1']]),
+    [{ ...tree, head: 'b1' }],
+    two.movedPast,
+  );
+  assert.equal(moved.size, 1, 'the card is Working, never Ready');
+
+  // a new tip with no answer yet: the branch keeps its last column
+  assert.equal(two.movedPast('/wt', 'a1', 'b2', 'main'), true);
+  // a branch never looked at has no last column: unchanged (null)
+  assert.equal(two.movedPast('/wt', 'z1', 'y1', 'main'), null);
+});
+
+test('a restart keeps the newest answer for a branch, not the last pair in the file', async () => {
+  const home = tmp('moved-restart-newest-home');
+  const answers = new Map([
+    ['b1', true],
+    ['b2', false],
+  ]);
+  const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+    movedPast: (_cwd, _told, tip) => Promise.resolve(answers.get(tip) ?? null),
+  });
+  const one = (board as unknown as { lookups: Lookups }).lookups;
+  one.movedPast('/wt', 'a1', 'b1', 'main');
+  await savedLooks(home, (looks) => Object.keys(looks.moves).length === 1);
+  one.movedPast('/wt', 'a1', 'b2', 'main');
+  await savedLooks(home, (looks) => Object.keys(looks.moves).length === 2);
+  await new Promise((resolve) => setTimeout(resolve, 5)); // b1's use must be later than b2's
+  assert.equal(one.movedPast('/wt', 'a1', 'b1', 'main'), true, 'cached hit, the newest use');
+
+  // the file lists b1 then b2, yet b1 was used last: after a restart a new tip reads true until its look answers
+  await savedLooks(
+    home,
+    (looks) =>
+      Object.values(looks.moves).some((one) => one.moved) &&
+      Object.values(looks.moves).every((one) => one.seen > 0) &&
+      newestIsMoved(looks),
+  );
+  const second = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+    movedPast: () => Promise.resolve(null),
+  });
+  const two = (second as unknown as { lookups: Lookups }).lookups;
+  assert.equal(two.movedPast('/wt', 'a1', 'b3', 'main'), true);
 });

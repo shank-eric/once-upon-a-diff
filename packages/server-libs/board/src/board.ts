@@ -54,6 +54,7 @@ import {
 import type { ListeningInput } from '@once-upon-a-diff/core/features/sessions/listening';
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import { typeLine } from '@once-upon-a-diff/adapters/iterm';
+import { readBoardLooks, writeBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
 import type { StatusSource } from '@once-upon-a-diff/adapters/status-source';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
@@ -109,6 +110,10 @@ const AHEAD_MS = 60000;
 const MOVED_AT_ONCE = 4;
 /** A snapshot waits this long for a session's repo to be looked up, then goes on without it (what was last known, or none). */
 const REPO_WAIT_MS = 500;
+/** A kept moved-past pair nobody has asked about for this long is dropped from the looks file (its story is gone). */
+const MOVES_KEEP_MS = 30 * 24 * 3600 * 1000;
+/** Looks are written to the file at most this often. */
+const LOOKS_SAVE_MS = 1000;
 
 /** How long a build took (ms) and the one-minute load average when it finished. */
 export interface BuildTiming {
@@ -141,6 +146,11 @@ export class Board {
   private moves = new Map<string, { at: number; moved: boolean | null; asking: boolean }>();
   /** where each story's ref was last seen, looked up in the background (tipOf) */
   private tips = new Map<string, { at: number; tip: string | null; asking: boolean }>();
+  /** the last answer for a branch's worktree and the commit it was told at, whatever the tip: stands while a new tip's look has no answer yet */
+  private lastMoved = new Map<string, boolean>();
+  /** when each moves pair was last asked about, for pruning the looks file */
+  private movesSeen = new Map<string, number>();
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
   /** a tip changed since the snapshot was last dropped */
   private tipsMoved = false;
   /** Bumped when what a build read is out of date, so a build that started before it does not fill the cache. */
@@ -235,6 +245,7 @@ export class Board {
     } = {},
   ) {
     this.home = home;
+    this.loadLooks();
     this.stories = stories;
     // a background look in an adapter (iTerm's tabs, Larmor's lines) that found a change: the next poll must show it
     this.stopBackground = onBackgroundChange(() => this.invalidateSoft());
@@ -450,6 +461,58 @@ export class Board {
     return lastKnownRepo(cwd) ?? null;
   }
 
+  /** Starts from the looks the last run kept in the home (board-looks.json): moved pairs as answered, tips and aheads with their time. */
+  private loadLooks(): void {
+    const looks = readBoardLooks(this.home);
+    const now = Date.now();
+    const newest = new Map<string, number>(); // per told: the seen time of the pair that set lastMoved
+    for (const [key, one] of Object.entries(looks.moves)) {
+      if (now - one.seen < MOVES_KEEP_MS) {
+        this.moves.set(key, { at: one.seen, moved: one.moved, asking: false });
+        this.movesSeen.set(key, one.seen);
+        const told = key.slice(0, key.lastIndexOf('\0'));
+        if (one.seen >= (newest.get(told) ?? -1)) {
+          newest.set(told, one.seen);
+          this.lastMoved.set(told, one.moved);
+        }
+      }
+    }
+    for (const [key, one] of Object.entries(looks.tips)) {
+      this.tips.set(key, { ...one, asking: false });
+    }
+    for (const [key, one] of Object.entries(looks.aheads)) {
+      this.aheads.set(key, one);
+    }
+  }
+
+  /** Writes the looks to the file soon (one write for a burst of answers); a failed write is not the build's problem. */
+  private saveLooks(): void {
+    if (this.saveTimer) {
+      return;
+    }
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      const looks: ReturnType<typeof readBoardLooks> = { moves: {}, tips: {}, aheads: {} };
+      for (const [key, one] of this.moves) {
+        if (one.moved !== null) {
+          looks.moves[key] = { moved: one.moved, seen: this.movesSeen.get(key) ?? one.at };
+        }
+      }
+      for (const [key, one] of this.tips) {
+        looks.tips[key] = { at: one.at, tip: one.tip };
+      }
+      for (const [key, one] of this.aheads) {
+        looks.aheads[key] = { at: one.at, count: one.count };
+      }
+      try {
+        writeBoardLooks(this.home, looks);
+      } catch {
+        // the next answer writes again
+      }
+    }, LOOKS_SAVE_MS);
+    this.saveTimer.unref?.();
+  }
+
   /**
    * A PR card's commits ahead of origin, as the checkout of a local story of its branch has them. The look (git
    * ls-remote) runs in the background, at most every AHEAD_MS, and a change drops the kept snapshot. Null when nothing is
@@ -474,6 +537,7 @@ export class Board {
             this.invalidateSoft();
           }
           this.aheads.set(key, { at: Date.now(), count: count ?? last?.count ?? null });
+          this.saveLooks();
         })
         .catch(() => undefined);
     }
@@ -496,25 +560,39 @@ export class Board {
     const key = `${told}\0${tip}`;
     const kept = this.moves.get(key);
     const now = Date.now();
+    // no answer for this tip yet: what the branch's last tip answered stands, so the card keeps its column
+    const unknown = this.lastMoved.get(told) ?? null;
+    if (kept && kept.moved !== null) {
+      this.movesSeen.set(key, now);
+      if (this.lastMoved.get(told) !== kept.moved) {
+        this.lastMoved.set(told, kept.moved);
+        this.saveLooks(); // the file keeps which pair was used last
+      }
+    }
     if (kept && (kept.asking || kept.moved !== null || now - kept.at < BRANCH_CACHE_MS)) {
-      return kept.moved;
+      return kept.moved ?? unknown;
     }
     if ([...this.moves.values()].filter((one) => one.asking).length >= MOVED_AT_ONCE) {
-      return kept?.moved ?? null;
+      return kept?.moved ?? unknown;
     }
     this.moves.set(key, { at: now, moved: null, asking: true });
+    this.movesSeen.set(key, now);
     // the local default branch first: origin's may lag it (never pushed, not fetched), and a patch measured from there would
     // span unrelated commits of the default branch and read a pure rebase as moved
     const bases = defaultBranch ? [defaultBranch, `origin/${defaultBranch}`] : [];
     (this.options.movedPast || branchMovedPastAsync)(checkout, told, tip, bases)
       .then((moved) => {
         this.moves.set(key, { at: Date.now(), moved, asking: false });
+        if (moved !== null) {
+          this.lastMoved.set(told, moved);
+          this.saveLooks();
+        }
         if (moved) {
           this.invalidate(); // an approval's branch moved past it: the card leaves Ready to ship on the next poll
         }
       })
       .catch(() => this.moves.set(key, { at: Date.now(), moved: null, asking: false }));
-    return null;
+    return unknown;
   }
 
   /**
@@ -541,6 +619,7 @@ export class Board {
       // a look git was killed in (under load) keeps the last answer; a ref git can't resolve is null, as on the page (the approval stands)
       const tip = answer.killed ? (last?.tip ?? null) : answer.tip;
       this.tips.set(key, { at: Date.now(), tip, asking: false });
+      this.saveLooks();
       if (tip !== (last?.tip ?? null)) {
         this.tipsMoved = true;
       }
