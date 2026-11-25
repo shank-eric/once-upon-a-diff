@@ -3,7 +3,7 @@
  * `wait` show them.
  */
 import { formatTime, readerOf } from '@once-upon-a-diff/foundation/settings';
-import { updateOf } from '@once-upon-a-diff/state/queues/requests/builds';
+import { updateOf } from '@once-upon-a-diff/state/queues/requests/build-text';
 import { plural, shortSha } from '@once-upon-a-diff/terms/text';
 import type { Printable } from '@once-upon-a-diff/core/features/listeners/service';
 export type { Printable };

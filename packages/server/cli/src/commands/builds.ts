@@ -3,7 +3,8 @@
  * it's built (builds), and finish one (done).
  */
 import { formatTime, readerOf } from '@once-upon-a-diff/foundation/settings';
-import { Builds, buildText, updateOf } from '@once-upon-a-diff/state/queues/requests/builds';
+import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
+import { buildText, updateOf } from '@once-upon-a-diff/state/queues/requests/build-text';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { currentHead } from '@once-upon-a-diff/core/features/review/freshness';
