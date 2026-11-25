@@ -32,6 +32,7 @@ const PATHS: [string, Area][] = [
   ['packages/client/web/', 'Local story page'],
   ['packages/server-libs/board/src/voice.ts', 'Voice'],
   ['packages/server-libs/board/src/worktrees/', 'Worktrees'],
+  ['packages/server-libs/board/src/sessions/', 'Listeners and sessions'],
   ['packages/server-libs/board/src/', 'Board backend'],
   ['packages/server/server/src/routes/board.ts', 'Board backend'],
   ['packages/server-libs/core/src/features/review/', 'Review'],

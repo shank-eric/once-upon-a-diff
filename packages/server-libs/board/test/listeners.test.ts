@@ -8,14 +8,14 @@ import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
 import { registerRuns, type AgentRun } from '@once-upon-a-diff/state/test/helpers';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { Sessions, type SessionsFeed } from '@once-upon-a-diff/core/features/sessions/sessions';
+import { Sessions, type SessionsFeed } from '../src/sessions/sessions.ts';
 import { Board, liveSessions, noPrWatcher } from '../src/board.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import {
   listenCandidates,
   listenStoryPromptFor,
   type ListeningInput,
-} from '@once-upon-a-diff/core/features/sessions/listening';
+} from '../src/sessions/listening.ts';
 import { adoptHandlers, sessionOfPid } from '@once-upon-a-diff/core/features/listeners/board-view';
 import { listenPrompt, type Listener } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { type LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';

@@ -16,7 +16,7 @@ import { columnOf, isBackToYou } from '../src/columns.ts';
 import { BacklogStore, backlogCards } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { gateOf } from '@once-upon-a-diff/state/records/agents/ledger';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '../src/sessions/sources.ts';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { type BoardCard } from '@once-upon-a-diff/contracts/types';

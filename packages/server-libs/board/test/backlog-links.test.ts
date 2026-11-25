@@ -14,7 +14,7 @@ import {
   parseWorktrees,
   startedLinks,
 } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '../src/sessions/sources.ts';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';

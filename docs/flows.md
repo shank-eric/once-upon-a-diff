@@ -103,10 +103,10 @@ The tag turns to Ready. On `/changes` the panel loads `GET /api/stories/<id>` an
 | B1 | `app` | the card's button, after a confirm | `packages/client/web/public/board/columns/card.ts` (`typeInto`) |
 | B2 | `app` | `POST /api/board/type {kind: 'build'}` with the board's key | `packages/client/web/public/board/columns/actions.ts` (`ROUTES.boardType`) |
 | B3 | `app` | the route hands it to the Sessions service | `packages/server/server/src/routes/board.ts` (`app.sessions.type(`) |
-| B4 | `service` | checks the session is at its prompt, and takes the prompt from the card the board built | `packages/server-libs/core/src/features/sessions/sessions.ts` (`build?.session === sessionId`) |
+| B4 | `service` | checks the session is at its prompt, and takes the prompt from the card the board built | `packages/server-libs/board/src/sessions/sessions.ts` (`build?.session === sessionId`) |
 | B5 | `adapter` | **types the line** into the tab: `it2 session run` | `packages/server-libs/adapters/src/iterm.ts` (`'session', 'run'`) |
 
-The click names its card (`card` in the body), so a session that builds for several cards, such as a launcher with three finished authors, gets the clicked card's line (`packages/server-libs/core/src/features/sessions/sessions.ts` (`one.id === card`)). On a finished author's own card in Ready for your review or Ready to ship, the line is a plain request naming the branch and its worktree, typed into the session that launched the author, never the slash command: that session decides who runs the skill (`packages/server-libs/core/src/features/sessions/listening.ts` (`authorBuild`)). When it can't be typed, the card's Copy hands over the line.
+The click names its card (`card` in the body), so a session that builds for several cards, such as a launcher with three finished authors, gets the clicked card's line (`packages/server-libs/board/src/sessions/sessions.ts` (`one.id === card`)). On a finished author's own card in Ready for your review or Ready to ship, the line is a plain request naming the branch and its worktree, typed into the session that launched the author, never the slash command: that session decides who runs the skill (`packages/server-libs/board/src/sessions/listening.ts` (`authorBuild`)). When it can't be typed, the card's Copy hands over the line.
 
 **Review, without a story.** A card with a branch and no story or PR, whose work hasn't shipped (a finished author's commit, or a session alone on an unmerged branch), has **Review**. The bridge makes a storyless review: a by-folder local story over the branch's own commits. It opens on the local page, which has the diff, Create pull request and Push, and no Approve. There, seeing the diff and clicking Push or Create pull request is the approval. A told story keeps Approve before Push.
 
@@ -231,15 +231,15 @@ flowchart LR
 | 3' | `app` | on the local page: the story's own route, with the story's key (the board's routes need the board's key) | `packages/client/web/public/local/mount.ts` (`ROUTES.storyListenSessions`) |
 | 4 | `app` | the board route | `packages/server/server/src/routes/board.ts` (`app.sessions.storyListenSessions(`) |
 | 4' | `app` | the story route, still through `Board`'s one-line delegate (ADR-16) | `packages/server/server/src/routes/story.ts` (`app.board.storyListenSessions(`) |
-| 5 | `service` | the story's repo, then the idle sessions in its checkout | `packages/server-libs/core/src/features/sessions/sessions.ts` (`storyListenSessions`) |
-| 6 | `service` | candidates from the last board snapshot: never the voice session or one already listening | `packages/server-libs/core/src/features/sessions/listening.ts` (`listenCandidates`) |
+| 5 | `service` | the story's repo, then the idle sessions in its checkout | `packages/server-libs/board/src/sessions/sessions.ts` (`storyListenSessions`) |
+| 6 | `service` | candidates from the last board snapshot: never the voice session or one already listening | `packages/server-libs/board/src/sessions/listening.ts` (`listenCandidates`) |
 | 7 | `library` | the reviewer picks (or there's one): the host's `start` | `packages/client/panel/src/components/status-light-part.ts` (`opts.listen!.start(`) |
 | 8 | `app` | on GitHub: `POST /api/board/type {kind: 'listen'}` | `packages/client/extension/src/content/listen.ts` (`ROUTES.boardType`) |
 | 8' | `app` | on the local page: `POST /api/stories/<id>/listen`, then the delegate | `packages/server/server/src/routes/story.ts` (`app.board.type('listen'`) |
 | 9 | `app` | the board route | `packages/server/server/src/routes/board.ts` (`app.sessions.type(`) |
-| 10 | `service` | `Sessions.type`: is the session at its prompt | `packages/server-libs/core/src/features/sessions/sessions.ts` (`typeable`) |
-| 11 | `service` | the same rule as the offer, against a fresh snapshot | `packages/server-libs/core/src/features/sessions/sessions.ts` (`this.feed.snapshot(`) |
-| 12 | `service` | the bridge makes the line itself, and the body never carries text: `/once-upon-listen <repo>` for the repo, or `--story <id>` for the story scope (`packages/server-libs/core/src/features/sessions/listening.ts` (`listenStoryPromptFor`), chosen at `packages/server-libs/core/src/features/sessions/sessions.ts` (`listenStoryPromptFor`)) | `packages/server-libs/core/src/features/sessions/listening.ts` (`listenPromptFor`) |
+| 10 | `service` | `Sessions.type`: is the session at its prompt | `packages/server-libs/board/src/sessions/sessions.ts` (`typeable`) |
+| 11 | `service` | the same rule as the offer, against a fresh snapshot | `packages/server-libs/board/src/sessions/sessions.ts` (`this.feed.snapshot(`) |
+| 12 | `service` | the bridge makes the line itself, and the body never carries text: `/once-upon-listen <repo>` for the repo, or `--story <id>` for the story scope (`packages/server-libs/board/src/sessions/listening.ts` (`listenStoryPromptFor`), chosen at `packages/server-libs/board/src/sessions/sessions.ts` (`listenStoryPromptFor`)) | `packages/server-libs/board/src/sessions/listening.ts` (`listenPromptFor`) |
 | 13 | `adapter` | **types it** into the tab found from the session's tty | `packages/server-libs/adapters/src/iterm.ts` (`typeLine`) |
 | 14 | `outside` | the session runs the once-upon-listen skill, which starts `once-upon wait` in the background |  |
 | 15 | `service` | the wait **writes its `waiting` beat** every 5 s | `packages/server-libs/core/src/features/listeners/wait.ts` (`beat`) |

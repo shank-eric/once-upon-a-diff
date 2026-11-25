@@ -22,7 +22,7 @@ import { noteAsking } from '@once-upon-a-diff/state/queues/requests/conversation
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import type { Listener } from '@once-upon-a-diff/state/records/listeners/listeners';
 
 const modeOf = (file: string) => (statSync(file).mode & 0o777).toString(8);

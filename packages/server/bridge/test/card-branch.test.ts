@@ -6,7 +6,7 @@ import path from 'node:path';
 import { claimAt, git, runCli, tmp, writeJson } from './helpers.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';

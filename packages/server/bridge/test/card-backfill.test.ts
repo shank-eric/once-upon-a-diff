@@ -13,7 +13,7 @@ import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { backfillCardId } from '@once-upon-a-diff/core/features/runs/backfill';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 

@@ -5,7 +5,7 @@
  * Listeners lane with a row per repo: who listens for it, since when, the last request it was handed, or when it last had a
  * listener (listener-history.json, the last week), with Start and Stop.
  *
- * The lane reads only what `LaneInput` names, so the board's own ListeningInput (features/sessions/listening.ts) is passed as
+ * The lane reads only what `LaneInput` names, so the board's own ListeningInput (board/src/sessions/listening.ts) is passed as
  * it is, with `candidatesFor` added, and neither folder imports the other.
  */
 import { canonicalRepo, repoKey } from '@once-upon-a-diff/terms/ids';
@@ -40,7 +40,7 @@ export interface MarkInput {
 
 /** What the Listeners lane needs besides that. */
 export interface LaneInput extends MarkInput {
-  /** the sessions Start listening may type into for a repo (features/sessions/listening.ts listenCandidates) */
+  /** the sessions Start listening may type into for a repo (board/src/sessions/listening.ts listenCandidates) */
   candidatesFor(repo: string): BoardListenerRepo['candidates'];
 }
 

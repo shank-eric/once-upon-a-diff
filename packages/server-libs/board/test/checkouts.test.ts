@@ -11,7 +11,7 @@ import { repoOfCheckout } from '@once-upon-a-diff/foundation/repos';
 import { Board, noPrWatcher } from '../src/board.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { checkoutsOf, pathsIn, type CheckoutFacts } from '../src/worktrees/checkouts.ts';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '../src/sessions/sources.ts';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';

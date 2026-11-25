@@ -9,7 +9,7 @@ import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
 import { BacklogStore, backlogCards } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';

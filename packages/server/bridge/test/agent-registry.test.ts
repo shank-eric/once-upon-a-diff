@@ -14,7 +14,7 @@ import { appendAgentEvent } from '@once-upon-a-diff/adapters/stores/agents-file'
 import { finishedColumn } from '@once-upon-a-diff/board/agent-home';
 import { workingIn } from '@once-upon-a-diff/board/worktrees/worktrees';
 import { gateOf } from '@once-upon-a-diff/state/records/agents/ledger';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';

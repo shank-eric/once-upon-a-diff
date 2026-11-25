@@ -7,8 +7,8 @@ import {
   storyListening,
   type Listener,
 } from '@once-upon-a-diff/core/features/listeners/service';
-import { buildFor, reviewFor } from '@once-upon-a-diff/core/features/sessions/listening';
-import type { ListeningInput } from '@once-upon-a-diff/core/features/sessions/listening';
+import { buildFor, reviewFor } from '../sessions/listening.ts';
+import type { ListeningInput } from '../sessions/listening.ts';
 import type { BoardCard, BoardSession } from '@once-upon-a-diff/contracts/types';
 import type { BuildContext, PinnedVoice } from './types.ts';
 import type { WorktreeFacts } from '../worktrees/worktrees.ts';

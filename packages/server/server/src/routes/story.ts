@@ -214,7 +214,7 @@ function listenRepo(story: ServedStory): string {
   return story.ref.repo;
 }
 
-/** GET: the idle sessions Start listening may type into for the story (the board's rule, core/src/features/sessions/listening.ts). */
+/** GET: the idle sessions Start listening may type into for the story (the board's rule, board/src/sessions/listening.ts). */
 async function listenSessions({ app, send }: Call, story: ServedStory) {
   return send(200, await app.board.storyListenSessions(story.id));
 }

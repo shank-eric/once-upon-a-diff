@@ -8,7 +8,7 @@ import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 
 // Claude Code's session files are read with no promise their format holds: doctor and the board say so when files are
 // there and none can be used, or the folder is gone.

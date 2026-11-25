@@ -11,7 +11,7 @@ import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { cardRunProblems } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { strictAgentEvent } from '@once-upon-a-diff/contracts/files/strict';

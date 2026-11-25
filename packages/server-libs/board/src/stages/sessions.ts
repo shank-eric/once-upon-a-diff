@@ -23,7 +23,7 @@ import {
   parentMap,
   type Listener,
 } from '@once-upon-a-diff/core/features/listeners/service';
-import { pickSource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { pickSource } from '../sessions/sources.ts';
 import { type SourceStatus, type StatusSource } from '@once-upon-a-diff/adapters/status-source';
 import { type LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import type {

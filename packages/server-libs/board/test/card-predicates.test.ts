@@ -2,8 +2,8 @@ import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
-import { hasStory } from '../src/features/sessions/listening.ts';
-import { isLocalStory } from '../src/features/review/story-lists.ts';
+import { hasStory } from '../src/sessions/listening.ts';
+import { isLocalStory } from '@once-upon-a-diff/core/features/review/story-lists';
 
 test('hasStory: a built story, but not a storyless review', () => {
   const story = { id: 's', kind: 'local' } as NonNullable<BoardCard['story']>;

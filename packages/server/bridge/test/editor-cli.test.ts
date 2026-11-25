@@ -8,7 +8,7 @@ import path from 'node:path';
 import { runCli, tmp, writeJson } from './helpers.ts';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 

@@ -9,7 +9,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { Board, noPrWatcher } from '../src/board.ts';
 import { columnOf } from '../src/columns.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
-import { pickSource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { pickSource } from '../src/sessions/sources.ts';
 import { findIt2, itermTabs } from '@once-upon-a-diff/adapters/iterm';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { type StatusSource } from '@once-upon-a-diff/adapters/status-source';

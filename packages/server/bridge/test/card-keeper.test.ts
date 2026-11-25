@@ -13,7 +13,7 @@ import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { Board, type PrWatcher } from '@once-upon-a-diff/board/board';
 import { CardKeeper, MAX_WRITES } from '@once-upon-a-diff/core/features/cards/card-keeper';
 import type { LearnedCard, LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { waitSeam } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';

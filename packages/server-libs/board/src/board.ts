@@ -51,7 +51,7 @@ import {
   type VoiceCommand,
   VoiceCtlError,
 } from '@once-upon-a-diff/adapters/larmor';
-import type { ListeningInput } from '@once-upon-a-diff/core/features/sessions/listening';
+import type { ListeningInput } from './sessions/listening.ts';
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import { typeLine } from '@once-upon-a-diff/adapters/iterm';
 import { readBoardLooks, writeBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
@@ -72,7 +72,7 @@ import type { BuildContext, Lookups } from './stages/types.ts';
 import { onBackgroundChange } from '@once-upon-a-diff/adapters/change-signal';
 import type { StageTimes } from './stages/clock.ts';
 import { takeLoopDelay } from './loop-delay.ts';
-import { Sessions } from '@once-upon-a-diff/core/features/sessions/sessions';
+import { Sessions } from './sessions/sessions.ts';
 import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /**

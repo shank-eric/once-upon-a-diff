@@ -11,7 +11,7 @@ import { markQuestions } from '@once-upon-a-diff/state/queues/requests/conversat
 import { Board, noPrWatcher } from '../src/board.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
-import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
+import { registrySource } from '../src/sessions/sources.ts';
 import { type BranchPr } from '@once-upon-a-diff/state/records/github/github-checks';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import { StoryStore } from '@once-upon-a-diff/stories/store';

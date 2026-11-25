@@ -4,7 +4,7 @@
  * session you use in that repo's checkout, which is told to run the /once-upon-listen skill. The request is made here from
  * a validated repo or story, so nothing the page sent is stored but that; it lapses after 15 minutes.
  */
-import { listeners } from '@once-upon-a-diff/state/records/listeners/listeners';
+import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import {
   readPendingListen,
   type PendingListen,
@@ -55,13 +55,15 @@ export function queueListen(
   target: PendingTarget,
   now = Date.now(),
 ): { key: string; expires: number } {
-  const covered = listeners(home, now).some(
-    (one) =>
-      one.live &&
-      (target.story
-        ? one.story === target.story
-        : !one.story && (!one.repo || (target.repo && sameRepo(one.repo, target.repo)))),
-  );
+  const covered = new Listening(home)
+    .all(now)
+    .some(
+      (one) =>
+        one.live &&
+        (target.story
+          ? one.story === target.story
+          : !one.story && (!one.repo || (target.repo && sameRepo(one.repo, target.repo)))),
+    );
   if (covered) {
     throw new BoardError(409, 'a session is already listening for that');
   }
