@@ -13,7 +13,7 @@ import { findingsReport, findingsSummary, hasFails } from './story-report.ts';
 import { storyFindings, type Finding } from './quality.ts';
 import { lintTextRefs } from './text-refs.ts';
 import { assignKeys, chapterProblems } from './validate.ts';
-import { diffOf, load, readPlan, repoOf, servedPlan } from './story-tool.ts';
+import { diffOf, load, ownersOf, readPlan, repoOf, servedPlan } from './story-tool.ts';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
 import type { Plan } from './chapters.ts';
 import type { MapFile, StoryOpts, StoryRun } from './story-tool.ts';
@@ -88,7 +88,11 @@ export async function buildStory(opts: StoryOpts, run: StoryRun): Promise<Built>
     run.say(`Gave ${keyed.length} chapters a key: ${keyed.join(', ')}`);
   }
   // a chapter's `hunks` ids become refs on those hunks, written back (before the checks below read refs)
-  const hunked = expandHunks(plan, diff);
+  const hunked = expandHunks(
+    plan,
+    diff,
+    ownersOf(opts, diff, (line) => run.say(line)) || undefined,
+  );
   if (hunked.problems.length) {
     throw new Error(`hunks:\n  - ${hunked.problems.join('\n  - ')}`);
   }
@@ -162,7 +166,16 @@ function countedFindings(findings: Finding[], run: StoryRun): Finding[] {
 export async function checkStory(opts: StoryOpts, run: StoryRun): Promise<void> {
   const plan = readPlan(opts.chapters || path.join(opts.dir, 'chapters.json'));
   const served = servedPlan(opts.dir);
-  const findings = countedFindings(storyFindings(plan, diffOf(opts), served), run);
+  const diff = diffOf(opts);
+  const findings = countedFindings(
+    storyFindings(
+      plan,
+      diff,
+      served,
+      ownersOf(opts, diff, (line) => run.say(line)),
+    ),
+    run,
+  );
   const final = opts.final === true;
   run.print(`${findingsReport(findings, final).join('\n')}\n`);
   if (hasFails(findings, final)) {

@@ -1,0 +1,25 @@
+{
+  "title": "Two commits, one file",
+  "overview": "Two commits each change one place in the same file.",
+  "refs": [],
+  "chapters": [
+    {
+      "key": "rename",
+      "title": "Rename the first option",
+      "headline": "The first option gets its new name.",
+      "commit": 1,
+      "files": ["f.ts"],
+      "hunks": ["h1"],
+      "narrative": "The first commit renames the option, [here](ref:h1)."
+    },
+    {
+      "key": "limit",
+      "title": "Raise the limit",
+      "headline": "The limit goes up.",
+      "commit": 2,
+      "files": ["f.ts"],
+      "hunks": ["h2"],
+      "narrative": "The second commit raises the limit in the same file, [here](ref:h2)."
+    }
+  ]
+}

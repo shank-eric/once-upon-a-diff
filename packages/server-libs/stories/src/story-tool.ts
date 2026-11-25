@@ -6,12 +6,13 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { revParse, diffText } from '@once-upon-a-diff/adapters/git';
+import { revParse, diffText, commitDiffTexts } from '@once-upon-a-diff/adapters/git';
 import { readJson } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { homeDir } from '@once-upon-a-diff/foundation/settings';
 import { storyIdForPr } from '@once-upon-a-diff/terms/ids';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
 import { parseUnifiedDiff } from './diff.ts';
+import { hunkOwners, type HunkOwners } from './commit-hunks.ts';
 import { baseOidOf } from './local-diff.ts';
 import { StoryStore } from './store.ts';
 import type { Plan } from './chapters.ts';
@@ -149,6 +150,30 @@ export type RangeOpts = StoryOpts & { repo: string; base: string; head: string }
 export function hasRange(opts: StoryOpts): opts is RangeOpts {
   return (
     typeof opts.repo === 'string' && typeof opts.base === 'string' && typeof opts.head === 'string'
+  );
+}
+
+/** Who made each hunk of a range's diff, by commit (commit-hunks.ts); null without `--repo --base --head`, or for a range with a merge commit. */
+export function ownersOf(
+  opts: StoryOpts,
+  diff: Map<string, DiffFile>,
+  say?: (line: string) => void,
+): HunkOwners | null {
+  if (!hasRange(opts)) {
+    return null;
+  }
+  const repo = path.resolve(opts.repo);
+  const baseOid = baseOidOf(repo, opts.base, revParse(repo, opts.head));
+  const texts = commitDiffTexts(repo, baseOid, opts.head);
+  if (!texts) {
+    say?.(
+      'note: the range has a merge commit, so hunks are not placed by commit (rebase the branch onto its base to use per-commit chapters)',
+    );
+    return null;
+  }
+  return hunkOwners(
+    texts.map((one) => ({ sha: one.sha, diff: parseUnifiedDiff(one.text) })),
+    diff,
   );
 }
 

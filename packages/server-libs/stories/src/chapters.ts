@@ -53,6 +53,8 @@ export interface PlanChapter {
   refs?: PlanRef[];
   /** hunk ids ("h7", from `once-upon story brief`) the chapter tells; `expandHunks` makes refs of them (hunk-ids.ts) */
   hunks?: string[];
+  /** the commit this chapter tells, as a 1-based number (oldest first) or a sha prefix; set when the story's chapters are its commits (commit-hunks.ts) */
+  commit?: string | number;
   comments?: (Partial<DraftComment> & { side?: string })[];
   since?: unknown;
 }

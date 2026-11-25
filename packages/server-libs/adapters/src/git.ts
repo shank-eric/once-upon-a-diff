@@ -338,6 +338,47 @@ export const commitsBetween = (repo: string, baseOid: string, headOid: string): 
   parseCommitLog(runGit(repo, ['log', LOG_FORMAT, '--end-of-options', `${baseOid}..${headOid}`]));
 
 /**
+ * What each commit of `base..head` changed on its own, oldest first: `git diff -M -U0 <parent> <sha>` as text (renames
+ * found, no context lines, so each hunk holds exactly the lines the commit touched). A commit git can't diff (a root
+ * commit) is left out. null when the range has a merge commit: a merge from the base moves the base's coordinates under
+ * the branch's commits, so who made a line cannot be told.
+ */
+export function commitDiffTexts(
+  repo: string,
+  baseOid: string,
+  headOid: string,
+): { sha: string; text: string }[] | null {
+  if (runGit(repo, ['rev-list', '--merges', '--end-of-options', `${baseOid}..${headOid}`]).trim()) {
+    return null;
+  }
+  const out: { sha: string; text: string }[] = [];
+  for (const commit of commitsBetween(repo, baseOid, headOid).reverse()) {
+    try {
+      out.push({
+        sha: commit.sha,
+        text: runGit(repo, [
+          '-c',
+          'core.quotePath=false',
+          'diff',
+          '--no-color',
+          '--no-ext-diff',
+          '--find-renames',
+          '--unified=0',
+          '--src-prefix=a/',
+          '--dst-prefix=b/',
+          '--end-of-options',
+          `${commit.sha}^`,
+          commit.sha,
+        ]),
+      });
+    } catch {
+      // no parent to diff against
+    }
+  }
+  return out;
+}
+
+/**
  * The commits `git log` lists for a range (as `[a..b]`, or `[head, '--not', '--remotes=origin']`); none when git fails.
  * The two options are the only ones allowed: any other entry starting with `-` is refused (none, no git call).
  */

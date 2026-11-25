@@ -10,6 +10,7 @@ import type { DiffFile, DiffHunk } from '@once-upon-a-diff/contracts/types';
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
 import { sidesOf } from './hunk-coverage.ts';
 import type { Plan, PlanChapter, PlanFile, PlanRef } from './chapters.ts';
+import { commitOfChapter, isCommitOf, type HunkOwners } from './commit-owner.ts';
 
 export interface HunkEntry {
   id: string;
@@ -49,11 +50,13 @@ function labelOf(entry: HunkEntry): string {
  * Turns each chapter's `hunks` ids into refs (id = the hunk id, so the text can link `ref:h7`), then drops `hunks`.
  * Changes the plan in place. A plan with no `hunks` is left as it is. Problems, one line each: an id not in the diff, a
  * hunk in a file the chapter does not list (placement stays the plan's call). A ref already named like the hunk is
- * replaced by the hunk's own, wherever the old one points.
+ * replaced by the hunk's own, wherever the old one points. owners (commit-hunks.ts): a chapter with a `commit` gets, for
+ * a hunk its commit made only in part, a ref narrowed to the lines that commit made.
  */
 export function expandHunks(
   plan: Plan,
   diff: Map<string, DiffFile>,
+  owners?: HunkOwners,
 ): { expanded: number; changed: boolean; problems: string[] } {
   const entries = hunkIdsOf(diff);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
@@ -79,12 +82,13 @@ export function expandHunks(
           `${where}: hunk ${id} is not in the diff (it has ${entries.length ? `h1-h${entries.length}` : 'no hunks'})`,
         );
       } else if (listed.includes(entry.rel)) {
+        const own = owners?.get(id)?.find((part) => isCommitOf(commitOfChapter(chapter), part));
         const ref: PlanRef = {
           id,
           path: entry.rel,
           side: entry.side,
-          start: entry.start,
-          end: entry.end,
+          start: own ? own.start : entry.start,
+          end: own ? own.end : entry.end,
           label: labelOf(entry),
           hunk: true, // the chapter listed the hunk by id, which counts as linking it (hunk-coverage.ts)
         };

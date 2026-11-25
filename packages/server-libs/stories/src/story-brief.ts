@@ -11,7 +11,8 @@ import { numberedHunk } from './fragments.ts';
 import { hunkIdsOf, type HunkEntry } from './hunk-ids.ts';
 import { LOCKFILES } from './hunk-coverage.ts';
 import { baseOidOf } from './local-diff.ts';
-import { clip, hasRange, load, repoOf } from './story-tool.ts';
+import { clip, hasRange, load, ownersOf, repoOf } from './story-tool.ts';
+import type { HunkOwners } from './commit-hunks.ts';
 import type { DiffFile, DiffHunk } from '@once-upon-a-diff/contracts/types';
 import type { RangeOpts, StoryOpts, StoryRun, Thread } from './story-tool.ts';
 
@@ -48,7 +49,11 @@ function hunkList(diff: Map<string, DiffFile>) {
  * hunks.txt: the diff as the storyteller reads it, one block per hunk under its id with the line numbers to cite (R new
  * side, L old side). A deleted file or a lockfile needs no refs (listing it covers it), so it prints only its header.
  */
-function hunksText(diff: Map<string, DiffFile>, entries: HunkEntry[]): string {
+function hunksText(
+  diff: Map<string, DiffFile>,
+  entries: HunkEntry[],
+  owners?: HunkOwners | null,
+): string {
   const out: string[] = [
     'Hunk ids for chapters.json: a chapter lists `"hunks": ["h7", "h8"]` and each id becomes a ref on that hunk (the file must be in the chapter\'s `files`).',
     '',
@@ -67,8 +72,11 @@ function hunksText(diff: Map<string, DiffFile>, entries: HunkEntry[]): string {
       out.push(head);
       for (const entry of own) {
         const { added, removed } = changedLines(entry.hunk);
+        const made = (owners?.get(entry.id) || [])
+          .map((part) => `commit ${part.commit} ${part.side}${part.start}-${part.end}`)
+          .join('; ');
         out.push(
-          `## ${entry.id}  ${entry.side}${entry.start}-${entry.end}  +${added} -${removed}  ${entry.hunk.header}`.trimEnd(),
+          `## ${entry.id}  ${entry.side}${entry.start}-${entry.end}  +${added} -${removed}  ${entry.hunk.header}${made ? `  [made by ${made}]` : ''}`.trimEnd(),
           ...numberedHunk(entry.hunk),
         );
       }
@@ -117,8 +125,15 @@ export async function briefStory(opts: StoryOpts, run: StoryRun) {
       );
     }
     const local = localBrief(opts);
-    const { entries, hunks, idsOf } = hunkList(local.diff);
-    writeFileAtomic(path.join(dir, 'hunks.txt'), hunksText(local.diff, entries));
+    const { entries, hunks: plain, idsOf } = hunkList(local.diff);
+    const owners = ownersOf(opts, local.diff, (line) => run.say(line));
+    const hunks = plain.map((hunk) => {
+      const parts = owners?.get(hunk.id);
+      return parts
+        ? { ...hunk, commits: parts.map(({ commit, start, end }) => ({ commit, start, end })) }
+        : hunk;
+    });
+    writeFileAtomic(path.join(dir, 'hunks.txt'), hunksText(local.diff, entries, owners));
     run.extra.hunks = hunks.length;
     const files = [...local.diff.values()];
     run.print(

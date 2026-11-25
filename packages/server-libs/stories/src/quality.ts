@@ -27,11 +27,14 @@ import {
 import { lintTextRefs } from './text-refs.ts';
 import { chapterProblems, keptChapters } from './validate.ts';
 import { expandHunks } from './hunk-ids.ts';
+import { commitOfChapter } from './commit-owner.ts';
+import { commitProblems, type HunkOwners } from './commit-hunks.ts';
 
 export type Check =
   | 'placement'
   | 'partials'
   | 'hunks'
+  | 'hunk-commit'
   | 'plan'
   | 'refs'
   | 'comments'
@@ -380,22 +383,52 @@ function shapeFindings(plan: Plan): Finding[] {
   return out;
 }
 
+/** The findings of chapters that tell one commit each: a hunk in the wrong commit's chapter, a part of a commit's hunk with no ref in its chapter. */
+function commitFindings(
+  plan: Plan,
+  chapters: Chapter[],
+  diff: Map<string, DiffFile>,
+  owners: HunkOwners | null | undefined,
+  options: { linked: boolean; kept: boolean[] },
+): Finding[] {
+  if (!(plan.chapters || []).some((chapter) => commitOfChapter(chapter) !== undefined)) {
+    return [];
+  }
+  if (!owners) {
+    return [
+      warn(
+        'hunk-commit',
+        'chapters name a commit but no checkout was given to read the commits from (pass --repo --base --head): hunks are not checked by commit',
+      ),
+    ];
+  }
+  const { wrong, missing } = commitProblems(plan, chapters, diff, owners, options);
+  return [
+    ...wrong.map((one) => fail('hunk-commit', `chapter ${one.chapter}: ${one.line}`, one.chapter)),
+    ...missing.map((one) => fail('hunks', `chapter ${one.chapter}: ${one.line}`, one.chapter)),
+  ];
+}
+
 /**
  * Everything wrong or worth a look in a story, fails first. served: the plan already published, whose unchanged (kept)
- * chapters count every ref and are left alone by the chapter rules, as a rebuild's vet does.
+ * chapters count every ref and are left alone by the chapter rules, as a rebuild's vet does. owners: who made each hunk
+ * (commit-hunks.ts), for a story whose chapters say which `commit` they tell; without it those chapters are not checked
+ * by commit (a warning says so).
  */
 export function storyFindings(
   given: Plan,
   diff: Map<string, DiffFile>,
   served?: Plan | null,
+  owners?: HunkOwners | null,
 ): Finding[] {
   // a chapter's `hunks` ids are read as the refs they become at build (a copy: this only reads)
   const plan = structuredClone(given);
-  const hunked = expandHunks(plan, diff);
+  const hunked = expandHunks(plan, diff, owners || undefined);
   const chapters = chaptersOf(plan);
   const kept = keptChapters(plan, served);
   const findings: Finding[] = [
     ...placementFindings(plan, diff),
+    ...commitFindings(plan, chapters, diff, owners, { linked: true, kept }),
     ...uncoveredHunks(chapters, diff, { linked: true, kept }).map((file) =>
       fail(
         'hunks',
