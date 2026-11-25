@@ -10,7 +10,14 @@
  */
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
 import { sameRepo } from '@once-upon-a-diff/terms/ids';
-import { STALE_MS, runIsOpen, runIsWorking, staleAfterMs } from '../../records/agents/events.ts';
+import {
+  STALE_MS,
+  runIsLive,
+  runIsOpen,
+  runIsStale,
+  runIsWorking,
+  runIsWorkingLive,
+} from '../../records/agents/events.ts';
 import {
   isAcked,
   isCritic,
@@ -94,7 +101,7 @@ export function coveringRun(runs: LedgerAgent[], tip: string, nowMs: number): Le
   const head = tip.toLowerCase();
   const covers = (run: LedgerAgent): boolean => {
     if (runIsWorking(run)) {
-      return nowMs - (lastActivity(run)?.getTime() ?? nowMs) <= staleAfterMs(run);
+      return runIsWorkingLive(run, nowMs);
     }
     const commit = run.result?.commit?.toLowerCase() ?? '';
     return (
@@ -295,8 +302,6 @@ function phaseFacts(
 ): PhaseFacts {
   const critics = runs.filter(isCritic);
   const latestWork = runs.filter(isWorkRun).pop();
-  const lastSign = (run: LedgerAgent) =>
-    (run.lastEvent ?? run.started ?? new Date(nowMs)).getTime();
   const settledAt = (run: LedgerAgent) => msOf(run.ended ?? run.lastEvent ?? run.started) ?? 0;
   return {
     item,
@@ -311,7 +316,7 @@ function phaseFacts(
     latestCritic: [...critics].sort((first, second) => settledAt(second) - settledAt(first))[0],
     built: isBuilt(item, runs),
     when: msOf(latestWork?.ended),
-    alive: (run) => isOpenRun(run) && nowMs - lastSign(run) <= staleAfterMs(run),
+    alive: (run) => runIsLive(run, nowMs),
   };
 }
 
@@ -507,11 +512,10 @@ const isWorked = (item: BacklogItem, agents: LedgerAgent[]): boolean => {
   return item.state === 'started' || (!!run && runIsOpen(run));
 };
 
-/** A run still open with no sign of life for STALE_MS. */
+/** A run still open with no sign of life inside its kind's limit (24 hours; a working storyteller's 1). */
 function silentProblems(agent: LedgerAgent, nowMs: number): string[] {
-  const sign = (agent.lastEvent ?? agent.started)?.getTime() ?? nowMs;
-  return runIsOpen(agent) && nowMs - sign > STALE_MS
-    ? [`${agentKey(agent)} is open and silent for over 24 hours`]
+  return runIsOpen(agent) && runIsStale(agent, nowMs)
+    ? [`${agentKey(agent)} is open and silent past its limit`]
     : [];
 }
 

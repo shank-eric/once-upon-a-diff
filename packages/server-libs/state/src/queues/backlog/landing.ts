@@ -8,8 +8,8 @@
  */
 import { authorStamp, commitOf, commitsInRange, patchId } from '@once-upon-a-diff/adapters/git';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { STALE_MS, movesWith, runIsOpen, type AgentEvent } from '../../records/agents/events.ts';
-import { lastActivity, type LedgerAgent } from '../../records/agents/ledger.ts';
+import { movesWith, runIsLive, type AgentEvent } from '../../records/agents/events.ts';
+import { type LedgerAgent } from '../../records/agents/ledger.ts';
 import type { BacklogItem } from './types.ts';
 import { isWorkRun, namedByRuns, runsOf } from './phase.ts';
 import { isClosed, isOnHold } from './card-state.ts';
@@ -79,7 +79,7 @@ function moveRun(runCard: Map<string, string>, finishes: Finish[], key: string, 
 function workInProgress(item: BacklogItem, agents: LedgerAgent[], nowMs: number): boolean {
   return runsOf(item, agents)
     .filter(isWorkRun)
-    .some((run) => runIsOpen(run) && nowMs - (lastActivity(run)?.getTime() ?? nowMs) <= STALE_MS);
+    .some((run) => runIsLive(run, nowMs));
 }
 
 /** Why a card with work on it did not land. */

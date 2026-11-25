@@ -1,12 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  agentChip,
-  agentOnlyChips,
-  startedChips,
-  waitsChip,
-} from '../public/board/backlog/started-chips.ts';
+import { register } from 'node:module';
 import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
+
+// the page loads terms at /assets/terms/: here the same name reaches the package (one hook, before the chips load)
+register(
+  'data:text/javascript,' +
+    encodeURIComponent(
+      `export const resolve = (spec, ctx, next) => next(spec.startsWith('/assets/terms/') ? '@once-upon-a-diff/terms/' + spec.slice(14).replace(/\\.ts$/, '') : spec, ctx);`,
+    ),
+);
+const { agentChip, agentOnlyChips, startedChips, waitsChip } =
+  await import('../public/board/backlog/started-chips.ts');
 
 const links = (extra: Partial<BoardStartedLinks> = {}): BoardStartedLinks => ({
   worktrees: [],

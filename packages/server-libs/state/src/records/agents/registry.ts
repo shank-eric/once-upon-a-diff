@@ -41,8 +41,9 @@ import {
   beatLine,
   foldAgentEvents,
   ledgerLine,
+  runIsLive,
   runIsOpen,
-  runIsWorking,
+  runIsWorkingLive,
   type AgentEvent,
 } from './events.ts';
 import {
@@ -337,8 +338,7 @@ export class AgentRegistry {
         one.name === name &&
         (!wanted || one.sid === wanted) &&
         (!target.run || one.run === target.run) &&
-        runIsOpen(one) &&
-        (wanted || target.run || nowMs - (lastActivity(one)?.getTime() ?? nowMs) <= STALE_MS),
+        (wanted || target.run ? runIsOpen(one) : runIsLive(one, nowMs)),
     );
     const rank = (one: LedgerAgent) => Number(one.sid === prefer);
     const best = [...runs].sort(
@@ -737,8 +737,7 @@ export class AgentRegistry {
         one.kind === 'author' &&
         agentId(one.sid, one.name) !== key &&
         // an author parked at a question or a story review is not working, so it does not block a fixer
-        runIsWorking(one) &&
-        nowMs - (lastActivity(one)?.getTime() ?? nowMs) <= STALE_MS,
+        runIsWorkingLive(one, nowMs),
     );
     if (other) {
       throw new Error(
@@ -993,13 +992,7 @@ export class AgentRegistry {
     if (!wanted && !input.run) {
       // none of the caller's own: refuse when several sessions have a live run (open and not stale, as `open()` counts them)
       const nowMs = (input.at ?? new Date()).getTime();
-      const live = new Set(
-        ofName
-          .filter(
-            (one) => runIsOpen(one) && nowMs - (lastActivity(one)?.getTime() ?? nowMs) <= STALE_MS,
-          )
-          .map((one) => one.sid),
-      );
+      const live = new Set(ofName.filter((one) => runIsLive(one, nowMs)).map((one) => one.sid));
       if (live.size > 1) {
         throw new Error(
           `${name} has open runs in more than one session (${[...live].join(', ')}) and this session is not one of them: pass --sid to say which to finish`,

@@ -3,11 +3,11 @@
  * cannot disagree. An author is the editor's when its run was launched from the editor's session (the run's `session`, which `dispatch` records) or,
  * failing that, when its registered sid is the editor's: one owner each. A slot is held by an author that is working: running,
  * at its plan check, or fixing findings. One at a question or a story review has handed back its slot, a critic, storyteller
- * or helper never held one, and an author silent for STALE_MS is dead. Per editor: two editors on one repo have a pool each.
+ * or helper never held one, and an author silent past its limit (STALE_MS) is dead. Per editor: two editors on one repo have a pool each.
  * Pure: the caller gathers the agents.
  */
-import { STALE_MS, runIsOpen, runIsWorking } from '../../records/agents/events.ts';
-import { lastActivity, type LedgerAgent } from '../../records/agents/ledger.ts';
+import { runIsLive, runIsOpen, runIsWorking } from '../../records/agents/events.ts';
+import { type LedgerAgent } from '../../records/agents/ledger.ts';
 import { DEFAULT_SLOTS } from '../../records/agents/registry.ts';
 
 export { DEFAULT_SLOTS };
@@ -49,11 +49,7 @@ function editorAuthors(
   ];
   return agents
     .filter((agent) => {
-      if (
-        agent.kind !== 'author' ||
-        !runIsOpen(agent) ||
-        nowMs - (lastActivity(agent) ?? agent.started ?? new Date(nowMs)).getTime() > STALE_MS
-      ) {
+      if (agent.kind !== 'author' || !runIsLive(agent, nowMs)) {
         return false;
       }
       const owner = ownerOf(agent, editors);

@@ -7,6 +7,7 @@ import { runGit } from '@once-upon-a-diff/adapters/git';
 import { branchTip } from '@once-upon-a-diff/state/records/agents/made';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
+import { cardRunProblems } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
@@ -1259,4 +1260,49 @@ test('the CLI: a 1,000-character task and outcome go in through a file or stdin,
   assert.equal(field('start', 'task'), long('task', 1000));
   assert.equal(field('state', 'outcome'), long('waiting', 1000));
   assert.equal(field('finish', 'outcome'), long('done', 1000));
+});
+
+test('a storyteller parked at story review for 2 h is still found by state and beat without --sid; a working one is not', () => {
+  const home = tmp('reg-story-parked');
+  const registry = new AgentRegistry(home);
+  const card = new BacklogStore(home).add({ title: 'x', branch: 'x-branch' }).id;
+  registry.start({
+    name: 'tell-a',
+    sid: SID,
+    kind: 'storyteller',
+    card,
+    task: 'story',
+    at: minute(0),
+  });
+  registry.state('tell-a', { state: 'waiting', at: minute(1) });
+  const state = registry.state('tell-a', { state: 'waiting', outcome: 'read', at: minute(120) });
+  assert.equal(state.state, 'waiting');
+  registry.state('tell-a', { state: 'running', at: minute(121) });
+  assert.throws(
+    () => registry.state('tell-a', { state: 'waiting', at: minute(121 + 120) }),
+    /no open run/,
+  );
+});
+
+test('doctor: a story in review for 2 h is no silent problem; a working storyteller silent 2 h is', () => {
+  const home = tmp('reg-story-doctor');
+  const registry = new AgentRegistry(home);
+  const store = new BacklogStore(home);
+  const card = store.add({ title: 'x', branch: 'x-branch' }).id;
+  registry.start({
+    name: 'tell-a',
+    sid: SID,
+    kind: 'storyteller',
+    card,
+    task: 'story',
+    at: minute(0),
+  });
+  registry.state('tell-a', { state: 'waiting', at: minute(1) });
+  const silent = (minutes: number) =>
+    cardRunProblems(store.items(), registry.agents(), minute(minutes).getTime()).filter((line) =>
+      line.includes('silent past'),
+    );
+  assert.deepEqual(silent(1 + 120), []);
+  registry.state('tell-a', { state: 'running', at: minute(2) });
+  assert.equal(silent(2 + 120).length, 1);
 });

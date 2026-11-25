@@ -12,8 +12,6 @@ const PACKAGES = path.join(path.resolve(import.meta.dirname, '../../../..'), 'pa
 const ALLOWED = new Set([
   'domain/terms/src/run-states.ts',
   'domain/contracts/src/files/agent-states.ts',
-  // the board page's unit tests load the file in Node, where the page's `/assets/terms/` import does not resolve
-  'client/web/public/board/backlog/started-chips.ts',
 ]);
 const SET_CODED = [
   /'running',\s*'(waiting|plan|fixing|review)'/,

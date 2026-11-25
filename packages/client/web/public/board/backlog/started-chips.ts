@@ -1,10 +1,11 @@
 /** The chips on a started backlog card: where the work is, from what the bridge linked to it (state/src/queues/backlog/backlog-links.ts). */
 import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
+import { isWorkingRunState } from '/assets/terms/run-states.ts';
 
 /** What a linked registered agent is doing, in a few words: its beat while it runs, "tried" when it failed or stopped. */
 export function agentChip(agent: NonNullable<BoardStartedLinks['agent']>): string {
   const beat = agent.beat;
-  const open = agent.state === 'running' || agent.state === 'plan' || agent.state === 'fixing';
+  const open = isWorkingRunState(agent.state);
   if (agent.state === 'running') {
     return beat ? `${agent.name} ${beat.n}/${beat.of} ${beat.step}` : `${agent.name} running`;
   }

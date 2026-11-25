@@ -24,8 +24,9 @@ import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { isEndState } from '@once-upon-a-diff/contracts/files/agent-states';
 import {
   STALE_MS,
+  runIsStale,
   runIsWorking,
-  staleAfterMs,
+  runIsWorkingLive,
 } from '@once-upon-a-diff/state/records/agents/events';
 import {
   gateOf,
@@ -99,13 +100,12 @@ const droppedCard = (agent: LedgerAgent, items: BacklogItem[]): boolean =>
  * Its last sign of life is its latest event, a beat included.
  */
 function isStale(agent: LedgerAgent, now: number): boolean {
-  const began = lastActivity(agent);
-  return runIsWorking(agent) && !!began && now - began.getTime() > staleAfterMs(agent);
+  return runIsWorking(agent) && runIsStale(agent, now);
 }
 
 /** Open (running, or at a gate) and not stale: work going on now. The one test the agent's own row and a session's launched agents share. */
 export function isRunning(agent: LedgerAgent, now: number): boolean {
-  return runIsWorking(agent) && !isStale(agent, now);
+  return runIsWorkingLive(agent, now);
 }
 
 function agentOf(

@@ -18,9 +18,13 @@
  * run is kept in `earlier` as it stood. Fields the fold does not know are ignored, so later cards can add them.
  * Pure: the store (registry.ts) reads and writes.
  */
-import { isOpenRunState, isWorkingRunState } from '@once-upon-a-diff/terms/run-states';
+import {
+  isOpenRunState,
+  isSweptRunState,
+  isWorkingRunState,
+} from '@once-upon-a-diff/terms/run-states';
 import { jsonLines } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
-import { ledgerTime, type LedgerAgent } from './ledger.ts';
+import { ledgerTime, lastActivity, type LedgerAgent } from './ledger.ts';
 import { AGENT_KINDS, type AgentKind } from './agent-types.ts';
 import {
   KIND_ALIASES,
@@ -53,9 +57,41 @@ export const QUIET_MS = 30 * 60 * 1000;
 /** A storyteller with no event this long is dead (the sweep never closes it): it is not working and holds no gate. */
 export const STORYTELLER_STALE_MS = 3600 * 1000;
 
-/** How long a run may stay silent before the board reads it as dead: an hour for a storyteller, STALE_MS for the rest. */
-export const staleAfterMs = (agent: { kind?: string | null }): number =>
-  agent.kind === 'storyteller' ? STORYTELLER_STALE_MS : STALE_MS;
+/**
+ * How long a run may stay silent before it is read as dead: an hour for a working storyteller, STALE_MS for the rest. A run
+ * parked on a question, plan or story review waits on a person, not the agent, so it keeps STALE_MS whatever its kind.
+ */
+export const staleAfterMs = (agent: { kind?: string | null; state?: string | null }): number =>
+  agent.kind === 'storyteller' && isSweptRunState(agent.state) ? STORYTELLER_STALE_MS : STALE_MS;
+
+/**
+ * The run clocks: one owner for "is this run live". Three windows, each with its own question:
+ * - `staleAfterMs` (here): silent this long and an open run is left behind, so it holds no slot, covers no tip and takes no
+ *   unnamed event. An hour for a working storyteller, STALE_MS (24 h) for every other kind and for any parked run. `runIsStale` / `runIsLive` /
+ *   `runIsWorkingLive` read it; every "live run" rule calls them (registry, slots, implicit, landing, phase, the board).
+ * - `QUIET_MS`: the sweep and the board's dead-runs stage judge a running or fixing run with a transcript by it, not by this.
+ * - flat STALE_MS, by name, where the question is an age and not liveness: `forgotten()` (a parked run waits on a person, not
+ *   the agent), a critic's findings lapsing after it ended (phase.ts rowFixesDue), and the sweep's no-transcript rule.
+ * A run with no sign of life at all counts as "now": live.
+ */
+
+/** Whether a run has been silent past its limit (staleAfterMs, by kind and state): pair it with runIsOpen / runIsWorking. */
+export const runIsStale = (
+  run: Parameters<typeof lastActivity>[0] & { kind?: string | null; state?: string | null },
+  nowMs: number,
+): boolean => nowMs - (lastActivity(run)?.getTime() ?? nowMs) > staleAfterMs(run);
+
+/** Open and not stale: a run that is going. The one test every "live run" rule asks. */
+export const runIsLive = (
+  run: Parameters<typeof runIsStale>[0] & Pick<LedgerAgent, 'state'>,
+  nowMs: number,
+): boolean => runIsOpen(run) && !runIsStale(run, nowMs);
+
+/** Working (running, plan, fixing) and not stale: holds a slot, blocks a second author, covers a branch tip. */
+export const runIsWorkingLive = (
+  run: Parameters<typeof runIsStale>[0] & Pick<LedgerAgent, 'state'>,
+  nowMs: number,
+): boolean => runIsWorking(run) && !runIsStale(run, nowMs);
 
 /** The events in a file's text, in order. Lines that aren't events are skipped. */
 export function parseAgentEvents(text: string): AgentEvent[] {
