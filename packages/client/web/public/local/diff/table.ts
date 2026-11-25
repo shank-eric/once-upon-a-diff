@@ -11,6 +11,7 @@ import { plural } from '/assets/terms/text.ts';
 import { columnCount, foldText, type FoldRow, type Shown } from './rows.ts';
 import { EXPAND_STEP, type Direction } from './expand.ts';
 import { EditorRowView, NoteRowView } from './notes.ts';
+import { hunkMarks, markHtml, markPieces, type Range } from './wordmarks.ts';
 import type { Highlights } from './highlights.ts';
 import type { SplitHalf } from './split.ts';
 import type { DiffHunk, LocalFile } from '/assets/types.ts';
@@ -33,12 +34,30 @@ function codeCell(
   sign: string,
   text: string,
   highlighted: string | null | undefined,
+  marks?: readonly Range[],
 ) {
   if (highlighted != null) {
-    const content = `<span class="ou-local-sign">${sign}</span>${highlighted}`;
+    const shown = marks ? markHtml(highlighted, marks) : highlighted;
+    const content = `<span class="ou-local-sign">${sign}</span>${shown}`;
     return html`<td class=${className} dangerouslySetInnerHTML=${{ __html: content }}></td>`;
   }
+  if (marks) {
+    const pieces = markPieces(text, marks).map((piece) =>
+      piece.marked ? html`<mark class="ou-word">${piece.text}</mark>` : piece.text,
+    );
+    return html`<td class=${className}><span class="ou-local-sign">${sign}</span>${pieces}</td>`;
+  }
   return html`<td class=${className}><span class="ou-local-sign">${sign}</span>${text}</td>`;
+}
+
+/** Word marks of a hunk's changed line pairs, kept for its lines (a new diff makes new lines). */
+const markCache = new WeakMap<readonly string[], [Map<number, Range[]>?, Map<number, Range[]>?]>();
+function marksOf(hunk: DiffHunk, i: number, hideWhitespace: boolean): readonly Range[] | undefined {
+  const slot = hideWhitespace ? 1 : 0;
+  const kept = markCache.get(hunk.lines) || [];
+  kept[slot] ||= hunkMarks(hunk.lines, hideWhitespace);
+  markCache.set(hunk.lines, kept);
+  return kept[slot]!.get(i);
 }
 
 const lineOf = (highlights: Highlights, hunkIndex: number, i: number) =>
@@ -108,7 +127,13 @@ function rowView(
         : html`<tr key=${row.key} class="ou-local-info${out}"><td class="ou-local-num"></td><td class="ou-local-num"></td><td class="ou-local-code">${row.text}</td></tr>`;
     case 'line': {
       const code = (sign: string) =>
-        codeCell('ou-local-code', sign, row.text, lineOf(highlights, row.hunkIndex, row.i));
+        codeCell(
+          'ou-local-code',
+          sign,
+          row.text,
+          lineOf(highlights, row.hunkIndex, row.i),
+          marksOf(file.hunks[row.hunkIndex], row.i, hideWhitespace),
+        );
       if (row.sign === ' ') {
         return html`<tr key=${row.key} class="ou-local-line ou-local-ctx${out}">${numberCell(file, 'L', row.oldNum as number)}${numberCell(file, 'R', row.newNum as number)}${code(' ')}</tr>`;
       }
@@ -130,6 +155,7 @@ function rowView(
             SIGN[cell.kind],
             cell.text,
             lineOf(highlights, row.hunkIndex, cell.i),
+            marksOf(file.hunks[row.hunkIndex], cell.i, hideWhitespace),
           ),
         ];
       };

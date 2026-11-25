@@ -4,6 +4,8 @@
   --ou-local-add-num: #aceebb;
   --ou-local-del-bg: #ffebe9;
   --ou-local-del-num: #ffcecb;
+  --ou-local-add-word: #aceebb;
+  --ou-local-del-word: #ffaba8;
   /* syntax colours: GitHub's, picked to read on its added and removed line backgrounds (comments and the hunk row read the --ou-fg-muted and --ou-bg-accent tokens, which are the same colours) */
   --hl-keyword: #cf222e; --hl-string: #0a3069; --hl-constant: #0550ae;
   --hl-entity: #6639ba; --hl-type: #953800; --hl-tag: #116329;
@@ -14,6 +16,8 @@
     --ou-local-add-num: #3fb9504d;
     --ou-local-del-bg: #f8514926;
     --ou-local-del-num: #f851494d;
+    --ou-local-add-word: #2ea04366;
+    --ou-local-del-word: #f8514966;
     --hl-keyword: #ff7b72; --hl-string: #a5d6ff; --hl-constant: #79c0ff;
     --hl-entity: #d2a8ff; --hl-type: #ffa657; --hl-tag: #7ee787;
   }
@@ -64,6 +68,8 @@
 .ou-local-split .ou-local-n-del { background: var(--ou-local-del-num); }
 .ou-local-split .ou-local-c-add { background: var(--ou-local-add-bg); }
 .ou-local-split .ou-local-n-add { background: var(--ou-local-add-num); }
+.ou-local-add .ou-word, .ou-local-split .ou-local-c-add .ou-word { background: var(--ou-local-add-word); color: inherit; border-radius: 2px; }
+.ou-local-del .ou-word, .ou-local-split .ou-local-c-del .ou-word { background: var(--ou-local-del-word); color: inherit; border-radius: 2px; }
 .ou-local-split .ou-local-c-empty, .ou-local-split .ou-local-n-empty { background: var(--ou-bg-muted); }
 .ou-local-split .ou-local-rnum { border-left: 1px solid var(--ou-border); }
 .ou-local-hunk td { background: var(--ou-bg-accent); color: var(--ou-fg-muted); }

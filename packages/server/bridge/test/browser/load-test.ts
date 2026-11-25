@@ -28,7 +28,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { tmp, writeJson, TOKEN, startBridge, localRepo, runCli, git } from '../helpers.ts';
+import { tmp, writeJson, TOKEN, startBridge, runCli, git } from '../helpers.ts';
 import { SCHEMES, createPixels, primerRule, type ShotOptions } from './pixels.ts';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { boardPageUrl, localPageUrl } from '@once-upon-a-diff/state/records/page-links/page-key';
@@ -214,7 +214,21 @@ writeJson(path.join(home, id, 'chapters.json'), {
   ],
 });
 // a local story too
-const { repo: lrepo, base } = localRepo();
+// localRepo's shape, but one.txt's changed line shares words with its old line, so the local page shows a word mark
+const lrepo = tmp('repo');
+git(lrepo, 'init', '-q', '-b', 'feature');
+writeFileSync(path.join(lrepo, 'one.txt'), 'a\nconst total = one + two;\nc\n');
+writeFileSync(path.join(lrepo, 'gone.txt'), 'bye\n');
+git(lrepo, 'add', '.');
+git(lrepo, 'commit', '-q', '-m', 'base');
+const base = git(lrepo, 'rev-parse', 'HEAD');
+writeFileSync(path.join(lrepo, 'one.txt'), 'a\nconst total = one + three;\nc\nd\n');
+git(lrepo, 'commit', '-q', '-am', 'change one');
+mkdirSync(path.join(lrepo, 'lib'));
+writeFileSync(path.join(lrepo, 'lib/two.js'), 'export const two = 2;\n');
+git(lrepo, 'rm', '-q', 'gone.txt');
+git(lrepo, 'add', '.');
+git(lrepo, 'commit', '-q', '-m', 'add two');
 const lchapters = path.join(tmp('lch'), 'chapters.json');
 writeJson(lchapters, {
   title: 'Local test',
