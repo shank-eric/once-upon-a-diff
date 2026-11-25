@@ -1,47 +1,34 @@
 /**
- * Which column a card goes in: the work moves left to right to merge. The first that fits:
+ * Which column a card goes in: the work moves left to right to merge. The first that fits (the named predicates below hold
+ * the exact tests; stages/agents.ts and cardPhase set the columns that need no approval):
  *
- *   waiting   a session or agent on it is blocked on a question (an agent parked on your story review is not: see ready), or
- *             an agent on it failed (after merged: a failure on a merged card is not news)
- *   checks    an agent on it is at an automated gate (a plan to check, a critic running, a storyteller writing the story,
- *             findings being fixed): the
- *             launching session is the next actor, not you. Above working, because the session is busy exactly while it
- *             checks the plan or fixes the findings, and a running critic is a running agent
- *   working   a session or agent on it is busy, or a session is building, rebuilding or fixing its story, or (a session's own
- *             card) an agent it launched is running, wherever that agent sits
- *   done      the PR merged, or its card landed (`once-upon backlog done`) with no PR: a local story whose work reached the
- *             default branch some other way than a merge you can see (a cherry-pick). The board drops it an hour later
- *   ship      a local story you approved for its current head: ready to ship, with no PR yet and still on this Mac (a new
- *             commit clears the approval; the board drops it after APPROVED_DAYS). Also, with no approval needed (set by
- *             stages/agents.ts and cardPhase, not here): finished work on a branch that is pushed, with GitHub saying it has no PR
- *   back      something is on you: its PR story has a version you haven't opened since it was built (a rebuild, say), or
- *             an unread answer to a question you asked in the story of your own PR, or
- *             someone asked something of you on the PR after your last activity (on your own PR: changes requested, or
- *             an open thread whose last comment is theirs; on someone else's: a reply in an open thread you are in),
- *             or GitHub is waiting on your review
- *   ready     its story is built, it has no PR yet, and you haven't reviewed it, or an agent on it says `[review]` ("done" is not done until you've seen
- *             it), or (set by stages/agents.ts on an agent's own card) a finished author's commit is on a branch with no PR
- *             that is not merged and not pushed yet (pushed with no PR is ship, ready.ts). It is the Mac's side: a card with a PR, whoever wrote it and whatever story it has, is on GitHub's
- *             (back or pr_open), unless it is your own PR whose branch is ahead (commits not pushed yet): that is ready (with its
- *             local story, a PR story you have read or none at all; an unread PR story is still back), or ship once a local story
- *             is approved for the head, and goes back to pr_open when the push makes it 0 ahead. A rebuild of a local story since you opened it is a chip on its card
+ *   done      the PR merged, whatever still runs on it (the board drops it an hour later); a card landed with no PR
+ *             (`isLandedLocal`) is done too, but only after waiting, checks, working and thinking, so it comes below them
+ *   waiting   `isWaiting`
+ *   checks    `hasGate`: the launching session is the next actor, not you. Above working, because the session is busy
+ *             exactly while it checks the plan or fixes the findings, and a running critic is a running agent
+ *   working   `isWorking`
+ *   thinking  a busy session with no work card to sit in (its `thinking` flag, set where the sessions are placed), or a
+ *             research agent still running with no card
+ *   (done)    a card landed with no PR, once nothing above is in progress
+ *   error     a failed agent on the card (after merged and landed: a failure on a done card is not news)
+ *   ship      `isApprovedLocal`; also, with no approval needed, finished work on a pushed branch that GitHub says has no PR
+ *   back      something is on you: `isAskedOfYou`, an unopened new version of its PR story, or an unread answer to a
+ *             question you asked in the story of your own PR
+ *   ready     the Mac's side (`onLocalSide`): a built story you haven't reviewed with no PR yet, an agent's `[review]`
+ *             ("done" is not done until you've seen it), or a finished author's commit on an unpushed branch with no PR. A
+ *             card with a PR is on GitHub's side (back or pr_open) unless it is your own PR with commits not pushed yet
  *   pr_open   pushed with a PR, and nothing waits on you
- *   thinking  a research agent still running with no card to sit in (set by stages/agents.ts on an agent's own card), or a busy
- *             session with no author or fixer run open under its id that is not on a work card (its `thinking` flag, set where the sessions are
- *             placed: a registered one (`agent start --self`) joins no work's card, and one on a branch's work stays on it, so a
- *             work card is never in it)
- *   research  a finished research agent with no card to sit in and no result (set by stages/agents.ts on an agent's own card;
- *             a work card is never in it), or a session that was Thinking and went idle within the finished-agent timer (its
- *             `researched` flag, set where the sessions are placed; never one that launched agents)
- *   error     a session whose tab says error
- *   idle      nothing is happening and there is no PR: a session at its prompt (a lane along the bottom of the page)
+ *   research  a finished research agent with no card and no result, or a session that was Thinking and went idle within the
+ *             finished-agent timer (its `researched` flag; never one that launched agents)
+ *   error     also a session whose tab says error
+ *   idle      nothing is happening and there is no PR
  *
  * A card that would be in ready, but whose branch has moved past the commit its story was told over (a new commit or an
- * amend, not a pure rebase: stages/moved.ts) is in checks instead (a retell is owed; a running agent keeps it in working): what you were to review changed. The
- * story's told commit is back in step after a retell, which puts the card back in ready.
+ * amend, not a pure rebase: stages/moved.ts) is in checks instead: a retell is owed. A retell puts it back in ready.
  *
- * A card in Back to you clears when you mark its story reviewed, open it (the panel records where you stopped and what
- * you read), submit your review on GitHub, or the auto-review rules fire.
+ * A card in Back to you clears when you mark its story reviewed, open it, submit your review on GitHub, or the auto-review
+ * rules fire.
  */
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -166,6 +153,35 @@ export function isApprovedLocal(input: Pick<ColumnInput, 'story' | 'pr' | 'ahead
   return !!input.story?.local && !!input.story.approved && onLocalSide(input);
 }
 
+/** A session or agent on the card is blocked on a question (an agent parked on your story review is not: that is ready). */
+function isWaiting({ sessions, agents }: Pick<ColumnInput, 'sessions' | 'agents'>): boolean {
+  return (
+    sessions.some((session) => session.status === 'waiting') ||
+    agents.some((agent) => agent.state === 'waiting' && !agent.review)
+  );
+}
+
+/** An agent on the card is at an automated gate (a plan to check, a critic running, a story being written, findings being fixed). */
+function hasGate({ agents }: Pick<ColumnInput, 'agents'>): boolean {
+  return agents.some((agent) => agent.gate);
+}
+
+/** A session or agent on the card is busy, or a session is building its story, or an agent a session launched is running. */
+function isWorking({
+  sessions,
+  agents,
+  building,
+  launched,
+}: Pick<ColumnInput, 'sessions' | 'agents' | 'building' | 'launched'>): boolean {
+  return (
+    !!building ||
+    (launched?.running ?? 0) > 0 ||
+    sessions.some((session) => session.status === 'working' && !session.thinking) ||
+    // a storyteller silent for an hour is dead: it is not working, and holds no gate (stages/agents.ts)
+    agents.some((agent) => agent.state === 'running' && !(isStoryteller(agent) && agent.stale))
+  );
+}
+
 /** The column of a card that is being worked on or waits on an answer: Waiting, Checks, Working or Thinking, else null. */
 function inProgressColumn({
   sessions,
@@ -173,22 +189,13 @@ function inProgressColumn({
   building,
   launched,
 }: ColumnInput): BoardColumn | null {
-  if (
-    sessions.some((session) => session.status === 'waiting') ||
-    agents.some((agent) => agent.state === 'waiting' && !agent.review)
-  ) {
+  if (isWaiting({ sessions, agents })) {
     return 'waiting';
   }
-  if (agents.some((agent) => agent.gate)) {
+  if (hasGate({ agents })) {
     return 'checks';
   }
-  if (
-    building ||
-    (launched?.running ?? 0) > 0 ||
-    sessions.some((session) => session.status === 'working' && !session.thinking) ||
-    // a storyteller silent for an hour is dead: it is not working, and holds no gate (stages/agents.ts)
-    agents.some((agent) => agent.state === 'running' && !(isStoryteller(agent) && agent.stale))
-  ) {
+  if (isWorking({ sessions, agents, building, launched })) {
     return 'working';
   }
   if (sessions.some((session) => session.status === 'working' && session.thinking)) {
