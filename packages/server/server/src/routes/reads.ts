@@ -17,6 +17,8 @@ import {
   changedSinceRead,
 } from '@once-upon-a-diff/stories/reads';
 import { SHA_RE, shortSha } from '@once-upon-a-diff/terms/text';
+import { sinceReadView } from '@once-upon-a-diff/core/features/review/since-read';
+import { localOnly } from './story-guards.ts';
 import { HttpError } from '../request.ts';
 import { parseBody } from '../validate.ts';
 import type { StoryData } from '@once-upon-a-diff/contracts/types';
@@ -102,7 +104,21 @@ async function reads({ app, req, body: raw, send }: Call, story: ServedStory) {
   });
 }
 
+/** What changed in the branch's own commits since the reading stopped, for the local page's "since you read it" view. */
+function sinceRead({ app, send }: Call, story: ServedStory) {
+  localOnly(story, "GitHub shows a PR story's newer commits");
+  const key = stateKeyOf(story.id, story.meta);
+  const data = app.stories.load(story.id) as StoryData;
+  const now = readMeta(story.dir);
+  const readsByChapter = readReads(app.home, key);
+  const since = sinceOf(readsByChapter, data.chapters, now.told_head_oid || now.head_oid || null);
+  // the read's own base only: the told base is the new one after a retell, and the core finds the old one from the head
+  const readBase = since.chapter ? readsByChapter[since.chapter]?.base_sha : null;
+  return send(200, sinceReadView(now, since.since_sha, readBase || null));
+}
+
 export const readRoutes: StoryRoute[] = [
   { route: ROUTES.readRead, handle: reads },
   { route: ROUTES.readNote, handle: reads },
+  { route: ROUTES.sinceRead, handle: sinceRead },
 ];

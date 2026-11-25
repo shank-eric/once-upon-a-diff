@@ -27,7 +27,7 @@ function baseOfRead(meta: StoryMeta, reads: Reads, since: Since): string | null 
 }
 
 /** The git command that shows what changed: a diff when the base stayed, a range-diff when it moved too. */
-const commandFor = (
+export const commandFor = (
   baseMoved: boolean,
   { thenBase, sinceSha, base, head }: Record<'thenBase' | 'sinceSha' | 'base' | 'head', string>,
 ) =>

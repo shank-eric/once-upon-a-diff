@@ -282,6 +282,61 @@ export const diffText = (
     headOid,
   ]);
 
+/** The first git that has `merge-tree --write-tree --merge-base` (2.40). */
+const INTERDIFF_GIT = { major: 2, minor: 40 };
+
+/** Why this git can't replay a change with merge-tree, or null when it can (or its version can't be read). */
+function interdiffGitProblem(versionText: string | null): string | null {
+  const found = /(\d+)\.(\d+)/.exec(versionText ?? '');
+  if (!found) {
+    return null;
+  }
+  const [major, minor] = [Number(found[1]), Number(found[2])];
+  if (
+    major > INTERDIFF_GIT.major ||
+    (major === INTERDIFF_GIT.major && minor >= INTERDIFF_GIT.minor)
+  ) {
+    return null;
+  }
+  return `this git is ${major}.${minor}, and comparing a branch's own change needs git ${INTERDIFF_GIT.major}.${INTERDIFF_GIT.minor} or newer (merge-tree --merge-base)`;
+}
+
+const TREE_OID = /^[0-9a-f]{40,64}$/;
+
+/**
+ * What a branch's own change did between two of its ranges: the old branch change replayed onto the new base
+ * (`git merge-tree --write-tree --merge-base`, git 2.40), diffed against the new head, so the commits main gained cancel
+ * out. Answers `{ reason }` instead of text when it can't: git is older than 2.40 (the reason names its version), the replay
+ * conflicts, or git failed (a commit it lacks). `gitVersion` is for a test to say which git it is.
+ */
+export function interdiffText(
+  repo: string,
+  then: { base: string; head: string },
+  now: { base: string; head: string },
+  gitVersion: () => string | null = gitVersionText,
+): { text: string } | { reason: string } {
+  const tooOld = interdiffGitProblem(gitVersion());
+  if (tooOld) {
+    return { reason: tooOld };
+  }
+  const args = ['merge-tree', '--write-tree', `--merge-base=${then.base}`, now.base, then.head];
+  try {
+    const tree = runGit(repo, args, { quiet: true }).split('\n')[0].trim();
+    return TREE_OID.test(tree)
+      ? { text: diffText(repo, tree, now.head) }
+      : { reason: 'git gave no result for the replay of the branch change' };
+  } catch (error) {
+    // exit 1 is a conflict, and git still prints the tree it wrote first
+    const out = String((error as { stdout?: unknown }).stdout ?? '');
+    return TREE_OID.test(out.split('\n')[0].trim())
+      ? {
+          reason:
+            'the branch no longer applies cleanly onto its new base, so its own change cannot be separated from main',
+        }
+      : { reason: 'git could not compare the two heads' };
+  }
+}
+
 /** What `blobText` says when it does not answer with the text. */
 export type BlobRefusal = 'gone' | 'binary' | 'too-large';
 

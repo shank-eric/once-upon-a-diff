@@ -425,6 +425,14 @@
    "token+page+view"
   ],
   [
+   "sinceRead",
+   "GET",
+   "/api/stories/:id/since",
+   "since",
+   null,
+   "token+page+view"
+  ],
+  [
    "viewed",
    "POST",
    "/api/stories/:id/viewed",

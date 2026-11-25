@@ -315,6 +315,19 @@ export interface FileLines {
   lines: string[];
 }
 
+/**
+ * GET .../since: a local story's own change as it was when the reviewer read it against now, per file, with main's new
+ * commits left out. Not available (with the `git range-diff` command to run by hand) when the branch no longer replays cleanly.
+ */
+export interface SinceReadView {
+  available: boolean;
+  reason: string | null;
+  from: string | null;
+  to: string | null;
+  command: string | null;
+  files: LocalFile[];
+}
+
 /** POST .../viewed. */
 export interface ViewedAnswer {
   path: string;

@@ -14,6 +14,7 @@ import {
   commitsBetween,
   commitsInRange,
   diffText,
+  interdiffText,
   isAncestor,
   isAncestorAsync,
   mergeBase,
@@ -131,4 +132,18 @@ test('commitOf with a timeout gives up on a git that hangs, and answers null', a
     process.env.PATH = before;
   }
   assert.ok(Date.now() - started < 5000, 'the call outlived its timeout');
+});
+
+test('interdiffText on a git older than 2.40 says so, naming the version', () => {
+  const ends = { base: 'a'.repeat(40), head: 'b'.repeat(40) };
+  const result = interdiffText(
+    process.cwd(),
+    ends,
+    ends,
+    () => 'git version 2.39.5 (Apple Git-154)',
+  );
+  assert.ok('reason' in result);
+  assert.match(result.reason, /2\.39/);
+  assert.match(result.reason, /2\.40/);
+  assert.doesNotMatch(result.reason, /applies cleanly/);
 });

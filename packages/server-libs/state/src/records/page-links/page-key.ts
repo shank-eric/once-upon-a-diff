@@ -30,6 +30,7 @@ export const viewKey = (token: string, story: string): string =>
  * A list of what is allowed, so a route added later is refused to read-only links until someone adds it here:
  *  - reading the story and its page state: the story, version, pulse, freshness, status, working, prefs, ui, seen,
  *    position, read marks and the drafted comments with their marks and Add to fix before push
+ *  - since: GET only, what changed in the branch's own commits since the reader read (git, read-only)
  *  - Ask: questions
  *  - Viewed marks: viewed
  *  - Expand: lines (the text of a file of the diff at its head, so the page can show the unchanged lines around a hunk)
@@ -51,6 +52,7 @@ const VIEW_KEY_MAY: Record<string, readonly string[]> = {
   seen: ['POST'],
   position: ['POST'],
   read: ['GET', 'POST'],
+  since: ['GET'],
   drafts: ['GET', 'POST'],
   questions: ['GET', 'POST'],
   viewed: ['POST'],

@@ -128,6 +128,7 @@ const VIEW_KEY_REACH = [
   'GET ',
   'GET version',
   'GET pulse',
+  'GET since',
   'GET freshness',
   'GET status',
   'GET working',
