@@ -106,7 +106,7 @@ test('the board holds an approval until its background tip look says the branch 
   assert.equal(asked.length, 1, 'one look for the pair, not one per build');
   // the branch moves: the kept tip is looked at again when it is older than the keep time (the clock is real here)
   tip = 'b'.repeat(40);
-  board['tips'].set(`${checkout}\0HEAD`, { at: 0, tip: approved, asking: false });
+  board['looks']['tips'].set(`${checkout}\0HEAD`, { at: 0, tip: approved, asking: false });
   assert.equal(await column(), 'ship', 'still the kept tip: the build did not wait on git');
   assert.equal(
     await until(column, (found) => found === 'ready', 5),
@@ -199,41 +199,45 @@ test('a stale branch or worktree list answers at once, is looked at again in the
   let clock = Date.now();
   const settled = () =>
     until(
-      () => board['refreshing'].size,
+      () => board['looks']['refreshing'].size,
       (running) => running === 0,
     );
-  assert.equal(await board['branchOf'](checkout, clock), 'main');
+  assert.equal(await board['looks']['branchOf'](checkout, clock), 'main');
   git(checkout, 'checkout', '-q', '-b', 'feat/next');
   clock += 60000;
-  const before = board['generation'];
+  const before = board['cache']['generation'];
   assert.equal(
-    await board['branchOf'](checkout, clock),
+    await board['looks']['branchOf'](checkout, clock),
     'main',
     'the kept answer, without waiting',
   );
   await settled();
-  assert.equal(await board['branchOf'](checkout, clock), 'feat/next', 'the background look landed');
-  assert.ok(board['generation'] > before, 'and the kept snapshot was dropped');
+  assert.equal(
+    await board['looks']['branchOf'](checkout, clock),
+    'feat/next',
+    'the background look landed',
+  );
+  assert.ok(board['cache']['generation'] > before, 'and the kept snapshot was dropped');
   // unchanged answers leave the snapshot alone
   clock += 60000;
-  const same = board['generation'];
-  await board['branchOf'](checkout, clock);
+  const same = board['cache']['generation'];
+  await board['looks']['branchOf'](checkout, clock);
   await settled();
-  assert.equal(board['generation'], same);
+  assert.equal(board['cache']['generation'], same);
   // the worktree list the same way
   assert.deepEqual(
-    (await board['worktreesOf'](checkout, clock)).map((tree) => tree.branch),
+    (await board['looks']['worktreesOf'](checkout, clock)).map((tree) => tree.branch),
     ['feat/next'],
   );
   git(checkout, 'checkout', '-q', 'main');
   clock += 60000;
   assert.deepEqual(
-    (await board['worktreesOf'](checkout, clock)).map((tree) => tree.branch),
+    (await board['looks']['worktreesOf'](checkout, clock)).map((tree) => tree.branch),
     ['feat/next'],
   );
   await settled();
   assert.deepEqual(
-    (await board['worktreesOf'](checkout, clock)).map((tree) => tree.branch),
+    (await board['looks']['worktreesOf'](checkout, clock)).map((tree) => tree.branch),
     ['main'],
   );
 });
@@ -282,8 +286,8 @@ test('an approved story whose branch moved and was then deleted stays approved o
       .flatMap((lane) => lane.cards)
       .find((card) => card.story?.id === 'local-told')?.column;
   const age = () =>
-    board['tips'].set(`${checkout}\0HEAD`, {
-      ...board['tips'].get(`${checkout}\0HEAD`)!,
+    board['looks']['tips'].set(`${checkout}\0HEAD`, {
+      ...board['looks']['tips'].get(`${checkout}\0HEAD`)!,
       at: 0,
       asking: false,
     });
@@ -323,10 +327,14 @@ test('a closed board no longer invalidates on a background change', async () => 
   });
   await board.snapshot();
   announceChange();
-  assert.equal(board['cache'], null, 'an open board drops its snapshot on a background change');
+  assert.equal(
+    board['cache']['cache'],
+    null,
+    'an open board drops its snapshot on a background change',
+  );
   await board.snapshot();
-  assert.ok(board['cache'], 'built again');
+  assert.ok(board['cache']['cache'], 'built again');
   board.close();
   announceChange();
-  assert.ok(board['cache'], 'a closed board keeps its snapshot');
+  assert.ok(board['cache']['cache'], 'a closed board keeps its snapshot');
 });

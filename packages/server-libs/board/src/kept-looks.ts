@@ -1,0 +1,454 @@
+/** KeptLooks: the board's background looks (branches, worktrees, tips, ahead counts, moved-past pairs) and the file that keeps them. */
+import {
+  AHEAD_MS,
+  BRANCH_CACHE_MS,
+  LOOKS_SAVE_MS,
+  MOVED_AT_ONCE,
+  MOVES_KEEP_MS,
+  REPO_WAIT_MS,
+  TIPS_AT_ONCE,
+  TIP_MS,
+} from './board-constants.ts';
+import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
+import { lastKnownRepo, repoOfCheckoutAsync } from '@once-upon-a-diff/foundation/repos';
+import {
+  branchMovedPastAsync,
+  commitOfAsync,
+  isAncestorAsync,
+  runGitAsync,
+} from '@once-upon-a-diff/adapters/git';
+import { aheadOf } from '@once-upon-a-diff/stories/pull-request';
+import { parseWorktrees } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { readBoardLooks, writeBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
+import type { BoardCard } from '@once-upon-a-diff/contracts/types';
+import type { Lookups } from './stages/types.ts';
+import type { BoardOptions } from './board-options.ts';
+
+/** What the looks need of the Board: its home, its options, and the two ways to drop the kept snapshot. */
+export interface LooksHost {
+  home: string;
+  options: BoardOptions;
+  invalidate(): void;
+  invalidateSoft(): void;
+}
+
+/** The board's kept answers about checkouts, branches, tips and commits, looked up in the background so a build never waits on git. */
+export class KeptLooks {
+  private host: LooksHost;
+
+  private branches = new Map<string, { at: number; branch: string | null }>();
+
+  /** whether a branch's commits are in its repo's main checkout (mergedLocally), kept a few seconds */
+  private landed = new Map<string, { at: number; merged: boolean; mergedAt: number | null }>();
+
+  /** a checkout's worktrees (git worktree list), kept a few seconds */
+  private trees = new Map<string, { at: number; list: Worktree[] }>();
+
+  /** the background looks on kept answers gone stale (refreshKept), by what they look at */
+  private refreshing = new Set<string>();
+
+  /** commits ahead of origin per checkout and branch, looked up in the background (kickAhead) */
+  private aheads = new Map<string, { at: number; count: number | null }>();
+
+  /** whether a tip moved past a commit, by the pair of shas (immutable, so an answer is never stale); a null (the look failed or timed out) is asked again after BRANCH_CACHE_MS */
+  private moves = new Map<string, { at: number; moved: boolean | null; asking: boolean }>();
+
+  /** where each story's ref was last seen, looked up in the background (tipOf) */
+  private tips = new Map<string, { at: number; tip: string | null; asking: boolean }>();
+
+  /** the last answer for a branch's worktree and the commit it was told at, whatever the tip: stands while a new tip's look has no answer yet */
+  private lastMoved = new Map<string, boolean>();
+
+  /** when each moves pair was last asked about, for pruning the looks file */
+  private movesSeen = new Map<string, number>();
+
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** a tip changed since the snapshot was last dropped */
+  private tipsMoved = false;
+
+  /** whether `repoOf` last answered for a folder in time, as against the last known repo */
+  private repoAnswers = new Map<string, boolean>();
+
+  /** what the build stages ask of this Board's caches */
+  readonly lookups: Lookups = {
+    branchOf: (cwd, now) => this.branchOf(cwd, now),
+    repoOf: (cwd) => this.repoOf(cwd),
+    repoAnswered: (cwd) => this.repoAnswers.get(cwd) ?? false,
+    worktreesOf: (cwd, now) => this.worktreesOf(cwd, now),
+    mergedLocally: (trees, branch, now) => this.mergedLocally(trees, branch, now),
+    aheadFor: (found, branch) => this.aheadFor(found, branch),
+    tipOf: (repo, ref) => this.tipOf(repo, ref),
+    movedPast: (checkout, told, tip, defaultBranch) =>
+      this.movedPast(checkout, told, tip, defaultBranch),
+  };
+
+  constructor(host: LooksHost) {
+    this.host = host;
+    this.loadLooks();
+  }
+
+  /**
+   * The GitHub repo of a session's folder, without holding the snapshot up: it waits for the lookup (timed out and
+   * kept per folder in config/repos.ts) only a moment, then goes on with what was last known. A lookup that finishes
+   * later drops the kept snapshot, so the next one has it.
+   */
+  private async repoOf(cwd: string): Promise<string | null> {
+    const lookup = (this.host.options.repoOf || repoOfCheckoutAsync)(cwd);
+    let timer: NodeJS.Timeout | undefined;
+    const late = Symbol('late');
+    const first = await Promise.race([
+      lookup,
+      new Promise<typeof late>((resolve) => {
+        timer = setTimeout(() => resolve(late), REPO_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    this.repoAnswers.set(cwd, first !== late);
+    if (first !== late) {
+      return first;
+    }
+    void lookup.then(() => this.host.invalidateSoft());
+    return lastKnownRepo(cwd) ?? null;
+  }
+
+  /** Starts from the looks the last run kept in the home (board-looks.json): moved pairs as answered, tips and aheads with their time. */
+  private loadLooks(): void {
+    const looks = readBoardLooks(this.host.home);
+    const now = Date.now();
+    const newest = new Map<string, number>(); // per told: the seen time of the pair that set lastMoved
+    for (const [key, one] of Object.entries(looks.moves)) {
+      if (now - one.seen < MOVES_KEEP_MS) {
+        this.moves.set(key, { at: one.seen, moved: one.moved, asking: false });
+        this.movesSeen.set(key, one.seen);
+        const told = key.slice(0, key.lastIndexOf('\0'));
+        if (one.seen >= (newest.get(told) ?? -1)) {
+          newest.set(told, one.seen);
+          this.lastMoved.set(told, one.moved);
+        }
+      }
+    }
+    for (const [key, one] of Object.entries(looks.tips)) {
+      this.tips.set(key, { ...one, asking: false });
+    }
+    for (const [key, one] of Object.entries(looks.aheads)) {
+      this.aheads.set(key, one);
+    }
+  }
+
+  /** Writes the looks to the file soon (one write for a burst of answers); a failed write is not the build's problem. */
+  private saveLooks(): void {
+    if (this.saveTimer) {
+      return;
+    }
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = null;
+      const looks: ReturnType<typeof readBoardLooks> = { moves: {}, tips: {}, aheads: {} };
+      for (const [key, one] of this.moves) {
+        if (one.moved !== null) {
+          looks.moves[key] = { moved: one.moved, seen: this.movesSeen.get(key) ?? one.at };
+        }
+      }
+      for (const [key, one] of this.tips) {
+        looks.tips[key] = { at: one.at, tip: one.tip };
+      }
+      for (const [key, one] of this.aheads) {
+        looks.aheads[key] = { at: one.at, count: one.count };
+      }
+      try {
+        writeBoardLooks(this.host.home, looks);
+      } catch {
+        // the next answer writes again
+      }
+    }, LOOKS_SAVE_MS);
+    this.saveTimer.unref?.();
+  }
+
+  /**
+   * A PR card's commits ahead of origin, as the checkout of a local story of its branch has them. The look (git
+   * ls-remote) runs in the background, at most every AHEAD_MS, and a change drops the kept snapshot. Null when nothing is
+   * ahead.
+   */
+  private aheadFor(
+    found: { story: string | null; checkout: string; count?: number },
+    branch: string,
+  ): BoardCard['ahead'] {
+    const key = `${found.checkout}\0${branch}`;
+    const kept = this.aheads.get(key);
+    const now = Date.now();
+    if (!kept || now - kept.at >= AHEAD_MS) {
+      // the old answer stays until the new one arrives, and a failed look keeps it
+      this.aheads.set(key, { at: now, count: kept?.count ?? null });
+      (this.host.options.aheadOf || aheadOf)(found.checkout, branch)
+        .then((answer) => {
+          // a diverged branch is an answer too: origin's tip is not behind the head, so nothing here is new to push
+          const count = answer === 'diverged' ? 0 : answer;
+          const last = this.aheads.get(key);
+          if (count !== null && last?.count !== count) {
+            this.host.invalidateSoft();
+          }
+          this.aheads.set(key, { at: Date.now(), count: count ?? last?.count ?? null });
+          this.saveLooks();
+        })
+        .catch(() => undefined);
+    }
+    // the look at origin is exact once it has answered (0 included); until then the scanner's count, if the caller has one
+    const count = kept?.count ?? found.count;
+    return count ? { count, story: found.story } : null;
+  }
+
+  /**
+   * Whether a tip has moved past the commit a story or an author's work was reviewed at (Lookups.movedPast). The look runs in
+   * the background (a few at a time, the rest on a later poll), so the board build never waits on git; an answer of true drops
+   * the kept snapshot.
+   */
+  private movedPast(
+    checkout: string,
+    told: string,
+    tip: string,
+    defaultBranch: string | null,
+  ): boolean | null {
+    const key = `${told}\0${tip}`;
+    const kept = this.moves.get(key);
+    const now = Date.now();
+    // no answer for this tip yet: what the branch's last tip answered stands, so the card keeps its column
+    const unknown = this.lastMoved.get(told) ?? null;
+    if (kept && kept.moved !== null) {
+      this.movesSeen.set(key, now);
+      if (this.lastMoved.get(told) !== kept.moved) {
+        this.lastMoved.set(told, kept.moved);
+        this.saveLooks(); // the file keeps which pair was used last
+      }
+    }
+    if (kept && (kept.asking || kept.moved !== null || now - kept.at < BRANCH_CACHE_MS)) {
+      return kept.moved ?? unknown;
+    }
+    if ([...this.moves.values()].filter((one) => one.asking).length >= MOVED_AT_ONCE) {
+      return kept?.moved ?? unknown;
+    }
+    this.moves.set(key, { at: now, moved: null, asking: true });
+    this.movesSeen.set(key, now);
+    // the local default branch first: origin's may lag it (never pushed, not fetched), and a patch measured from there would
+    // span unrelated commits of the default branch and read a pure rebase as moved
+    const bases = defaultBranch ? [defaultBranch, `origin/${defaultBranch}`] : [];
+    (this.host.options.movedPast || branchMovedPastAsync)(checkout, told, tip, bases)
+      .then((moved) => {
+        this.moves.set(key, { at: Date.now(), moved, asking: false });
+        if (moved !== null) {
+          this.lastMoved.set(told, moved);
+          this.saveLooks();
+        }
+        if (moved) {
+          this.host.invalidate(); // an approval's branch moved past it: the card leaves Ready to ship on the next poll
+        }
+      })
+      .catch(() => this.moves.set(key, { at: Date.now(), moved: null, asking: false }));
+    return unknown;
+  }
+
+  /**
+   * Where a story's ref is, as the last background look saw it (Lookups.tipOf). The build never waits on git: the look
+   * (git rev-parse) runs a few at a time, at most every TIP_MS for a checkout and ref, and a tip that moved drops the kept
+   * snapshot once the lookups in flight are in, so an approval the branch has left lapses on the next poll.
+   */
+  private tipOf(repo: string, ref: string): string | null {
+    const key = `${repo}\0${ref}`;
+    const kept = this.tips.get(key);
+    const now = Date.now();
+    const due = !kept || (!kept.asking && now - kept.at >= TIP_MS);
+    if (due && [...this.tips.values()].filter((one) => one.asking).length < TIPS_AT_ONCE) {
+      this.tips.set(key, { at: now, tip: kept?.tip ?? null, asking: true });
+      this.askTip(key, repo, ref);
+    }
+    return kept?.tip ?? null;
+  }
+
+  private askTip(key: string, repo: string, ref: string): void {
+    const ask = this.host.options.tipOf || commitOfAsync;
+    void ask(repo, ref).then((answer) => {
+      const last = this.tips.get(key);
+      // a look git was killed in (under load) keeps the last answer; a ref git can't resolve is null, as on the page (the approval stands)
+      const tip = answer.killed ? (last?.tip ?? null) : answer.tip;
+      this.tips.set(key, { at: Date.now(), tip, asking: false });
+      this.saveLooks();
+      if (tip !== (last?.tip ?? null)) {
+        this.tipsMoved = true;
+      }
+      if (this.tipsMoved && ![...this.tips.values()].some((one) => one.asking)) {
+        this.tipsMoved = false;
+        this.host.invalidate(); // a head that moved changes a card's column (an approval drops): shown at once, not a poll late
+      }
+    });
+  }
+
+  /** A checkout's current branch (null when detached or not a repo), kept a few seconds. */
+  private async branchOf(cwd: string, now: number): Promise<string | null> {
+    const kept = this.branches.get(cwd);
+    if (kept && now - kept.at < BRANCH_CACHE_MS) {
+      return kept.branch;
+    }
+    if (kept) {
+      // stale: answer with it and look again in the background, so one build in a few never waits on git
+      this.refreshKept(`branch\0${cwd}`, async () => {
+        const branch = await this.lookBranch(cwd, kept);
+        this.branches.set(cwd, { at: now, branch });
+        return branch !== kept.branch;
+      });
+      return kept.branch;
+    }
+    const branch = await this.lookBranch(cwd, kept);
+    this.branches.set(cwd, { at: now, branch });
+    return branch;
+  }
+
+  /**
+   * Runs `look` in the background for a kept answer gone stale, one per key at a time, and drops the kept snapshot when
+   * it says the answer changed (true).
+   */
+  private refreshKept(key: string, look: () => Promise<boolean>, hard = false): void {
+    if (this.refreshing.has(key)) {
+      return;
+    }
+    this.refreshing.add(key);
+    look()
+      .then((changed) => {
+        if (changed) {
+          // `hard`: what the look found changes a card's place (a PR arrived), so the next poll waits for a build that shows it
+          if (hard) {
+            this.host.invalidate();
+          } else {
+            this.host.invalidateSoft();
+          }
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => this.refreshing.delete(key));
+  }
+
+  private async lookBranch(
+    cwd: string,
+    kept: { branch: string | null } | undefined,
+  ): Promise<string | null> {
+    // symbolic-ref also answers on a branch with no commits yet, and fails when HEAD is detached
+    const out = await runGitAsync(cwd, ['symbolic-ref', '--short', 'HEAD'], { timeout: 3000 });
+    // a lookup that timed out under load keeps the last good branch; any other failure (detached, not a repo) is no branch
+    let branch: string | null = null;
+    if (out.code === 0 && out.stdout.trim()) {
+      branch = out.stdout.trim();
+    } else if (out.killed) {
+      branch = kept?.branch ?? null;
+    }
+    return branch;
+  }
+
+  /** The worktrees of a checkout's repo (every checkout of it, this one included), kept a few seconds; none when it isn't a repo; the last good list when the call times out. */
+  private async worktreesOf(cwd: string, now: number): Promise<Worktree[]> {
+    const kept = this.trees.get(cwd);
+    if (kept && now - kept.at < BRANCH_CACHE_MS) {
+      return kept.list;
+    }
+    if (kept) {
+      this.refreshKept(`trees\0${cwd}`, async () => {
+        const list = await this.lookWorktrees(cwd, kept.list);
+        this.trees.set(cwd, { at: now, list });
+        return JSON.stringify(list) !== JSON.stringify(kept.list);
+      });
+      return kept.list;
+    }
+    const list = await this.lookWorktrees(cwd, undefined);
+    this.trees.set(cwd, { at: now, list });
+    return list;
+  }
+
+  private async lookWorktrees(cwd: string, kept: Worktree[] | undefined): Promise<Worktree[]> {
+    const out = await (this.host.options.worktreeListRun || runGitAsync)(
+      cwd,
+      ['worktree', 'list', '--porcelain'],
+      { timeout: this.host.options.worktreeListMs ?? 3000 },
+    );
+    // a list that timed out under load keeps the last good one, so a card does not lose its worktree for a few seconds;
+    // any other failure (git's 128 for a deleted folder or a non-repo) is no list
+    let list: Worktree[] = [];
+    if (out.code === 0) {
+      list = parseWorktrees(out.stdout);
+    } else if (out.killed) {
+      list = kept ?? [];
+    }
+    return list;
+  }
+
+  /**
+   * Whether a branch's work is in the repo's main line with no PR to say so (a fast-forward into the main checkout's
+   * branch, as Larmor's work lands): the branch has moved since it was created (its reflog) and its tip is in the main
+   * checkout's branch, main or master, local or origin's. A branch with no commits of its own is not merged.
+   */
+  private async mergedLocally(
+    trees: Worktree[],
+    branch: string,
+    now: number,
+  ): Promise<{ at: number | null } | null> {
+    const main = trees[0];
+    if (!main || !trees.some((tree) => tree.branch === branch)) {
+      return null;
+    }
+    const key = `${main.path}@${branch}`;
+    const kept = this.landed.get(key);
+    if (kept && now - kept.at < BRANCH_CACHE_MS) {
+      return kept.merged ? { at: kept.mergedAt } : null;
+    }
+    if (kept) {
+      this.refreshKept(
+        `landed\0${key}`,
+        async () => {
+          const looked = await this.lookMerged(main, branch);
+          this.landed.set(key, { at: now, ...looked });
+          return looked.merged !== kept.merged || looked.mergedAt !== kept.mergedAt;
+        },
+        true,
+      );
+      return kept.merged ? { at: kept.mergedAt } : null;
+    }
+    const looked = await this.lookMerged(main, branch);
+    this.landed.set(key, { at: now, ...looked });
+    return looked.merged ? { at: looked.mergedAt } : null;
+  }
+
+  private async lookMerged(
+    main: Worktree,
+    branch: string,
+  ): Promise<{ merged: boolean; mergedAt: number | null }> {
+    const log = await runGitAsync(
+      main.path,
+      ['reflog', 'show', '--format=%H', `refs/heads/${branch}`],
+      { timeout: 3000 },
+    );
+    const shas = log.code === 0 ? log.stdout.split('\n').filter(Boolean) : [];
+    let merged = false;
+    let mergedAt: number | null = null;
+    if (shas.length > 1 && shas[0] !== shas[shas.length - 1]) {
+      const lines = defaultBranchCandidates(main.branch)
+        .filter((name) => name !== branch)
+        .flatMap((name) => [`refs/heads/${name}`, `refs/remotes/origin/${name}`]);
+      for (const line of [...new Set(lines)]) {
+        if (await isAncestorAsync(main.path, `refs/heads/${branch}`, line, 3000)) {
+          merged = true;
+          break;
+        }
+      }
+      if (merged) {
+        // when it landed: the branch tip's commit time (a fast-forward keeps its commits' own times)
+        const tip = await runGitAsync(
+          main.path,
+          ['log', '-1', '--format=%ct', `refs/heads/${branch}`],
+          {
+            timeout: 3000,
+          },
+        );
+        const seconds = tip.code === 0 ? Number(tip.stdout.trim()) : NaN;
+        mergedAt = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;
+      }
+    }
+    return { merged, mergedAt };
+  }
+}

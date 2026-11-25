@@ -61,7 +61,9 @@ test('a build that throws leaves what the board remembers (sessions seen, the li
     source,
     now: () => clock,
   });
-  const kept = () => board as unknown as { seen: Map<string, unknown>; listeningNow: unknown };
+  const kept = () =>
+    (board as unknown as { builder: { seen: Map<string, unknown>; listeningNow: unknown } })
+      .builder;
 
   await board.snapshot();
   const seenBefore = [...kept().seen.entries()];

@@ -1223,12 +1223,12 @@ async function record(
   });
   await board.snapshot();
   await (board as any).scanner.idle();
-  (board as any).invalidate();
+  board.refresh();
   await record('4-backlog-worktrees', board, {
     asked: async () => asked.slice(),
   });
   await (board as any).scanner.idle();
-  (board as any).invalidate();
+  board.refresh();
   results['4b-backlog-worktrees-again'] = { board: await board.snapshot(), asked: asked.slice() };
 }
 
@@ -2134,12 +2134,12 @@ async function record(
   });
   await board.snapshot();
   await (board as any).scanner.idle();
-  (board as any).invalidate();
+  board.refresh();
   // the first build with the scan asks git, a few looks at a time; each next build asks the rest, and the answers are in the one after
   for (let round = 0; round < 3; round++) {
     await board.snapshot();
     await Promise.all(looks);
-    (board as any).invalidate();
+    board.refresh();
   }
   await record('15-ready-moved', board);
 }
@@ -2664,7 +2664,7 @@ export function scrubPids(text: string, all: number[]): string {
     // the first build has no ahead answer (it is looked up in the background); the answers are in by the next
     await board.snapshot();
     await new Promise((resolve) => setTimeout(resolve, 200));
-    (board as any).invalidate();
+    board.refresh();
     await record('25-pr-ahead-local', board);
   }
 
@@ -2749,11 +2749,11 @@ export function scrubPids(text: string, all: number[]): string {
     );
     await board.snapshot();
     await (board as any).scanner.idle();
-    (board as any).invalidate();
+    board.refresh();
     // the first build reads the scan; the origin look of d answers 0 in the background, and the next build has it
     await board.snapshot();
     await new Promise((resolve) => setTimeout(resolve, 200));
-    (board as any).invalidate();
+    board.refresh();
     await record('26-pr-ahead-no-story', board);
   }
 

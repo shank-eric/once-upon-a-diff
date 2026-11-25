@@ -187,7 +187,7 @@ flowchart LR
 | 6 | `app` | the bridge recognizes the board's key (`packages/server/server/src/index.ts` (`sameToken`)), and lets it reach only the routes whose table entry allows it; any other route is a 403 | `packages/server/server/src/index.ts` (`boardKeyMay`) |
 | 7 | `app` | the route | `packages/server/server/src/routes/board.ts` (`app.board.snapshot(`) |
 | 8 | `service` | a 2 s cache, one build in flight for every caller, and a generation so a stale build can't refill it | `packages/server-libs/board/src/board.ts` (`async snapshot(`) |
-| 9 | `service` | the build gathers its context and runs the stages | `packages/server-libs/board/src/board.ts` (`buildBoard`) |
+| 9 | `service` | the build gathers its context and runs the stages | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
 | 10 | `service` | the stages, in order | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
 | 11 | `service` | live sessions, their status, branches and repos | `packages/server-libs/board/src/stages/sessions.ts` (`liveRegistry`) |
 | 12 | `adapter` | **reads `~/.claude/sessions/<pid>.json`**, live pids only | `packages/server-libs/adapters/src/claude-sessions/live-sessions.ts` (`liveRegistry`) |
@@ -301,7 +301,7 @@ flowchart LR
 | 20 | `service` | which cards' commits went live: the recorded tip itself is in the range; or a commit with its patch id is (a rebase or a clean pick); or, for a batch deploy's picked sha whose patch changed, the commit with the tip's author stamp (`packages/server-libs/state/src/queues/backlog/landing.ts` (`pickOf`)) | `packages/server-libs/state/src/queues/backlog/landing.ts` (`landItems`) |
 | 21 | `adapter` | `git rev-list` over the range | `packages/server-libs/adapters/src/git.ts` (`commitsInRange`) |
 | 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog.ts` (`store.done(`) |
-| 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/backlog.ts` (`done(id: string`) |
+| 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/backlog-store.ts` (`done(id: string`) |
 
 A card the script couldn't match is printed, to close by hand with `once-upon backlog done <id> --sha <sha>`. A card on hold (`backlog hold`) is paused, not exempt: a deploy that lands its commit closes it like any other (a done or a drop clears the hold).
 

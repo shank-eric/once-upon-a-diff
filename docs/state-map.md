@@ -135,16 +135,16 @@ All of them reset on restart, and none is shared with CLI processes.
 | Cache | Where | TTL | Bound |
 |---|---|---|---|
 | `statusCache` (story list and builds, for PR tags) | `server/routes/catalog.ts` | 5 s, cleared on a build or rebuild request | one |
-| Board snapshot | `board/src/board.ts` `CACHE_MS` | 2 s | one |
-| Session branch per cwd | `board/src/board.ts` `branches` | 10 s | grows with cwds |
-| Merged-locally answers and worktree lists per checkout | `board/src/board.ts` `landed`, `trees` | a few seconds | grow per branch and checkout |
-| Commits ahead of origin per checkout and branch (`ls-remote`, in the background) | `board/src/board.ts` `aheads` | 60 s | grows per branch |
-| Per-snapshot lookups: how stories ship, unread answers, local checkouts, the last listening input | `board/src/stages/` (`shipById`, `unreadById`, `localCheckouts`) and `board/src/board.ts` (`listeningNow`) | rebuilt each snapshot | one per story or repo |
-| Status-since per session | `board/src/board.ts` `seen` | none | **grows with every session id seen** |
+| Board snapshot | `board/src/board-constants.ts` `CACHE_MS` | 2 s | one |
+| Session branch per cwd | `board/src/kept-looks.ts` `branches` | 10 s | grows with cwds |
+| Merged-locally answers and worktree lists per checkout | `board/src/kept-looks.ts` `landed`, `trees` | a few seconds | grow per branch and checkout |
+| Commits ahead of origin per checkout and branch (`ls-remote`, in the background) | `board/src/kept-looks.ts` `aheads` | 60 s | grows per branch |
+| Per-snapshot lookups: how stories ship, unread answers, local checkouts, the last listening input | `board/src/stages/` (`shipById`, `unreadById`, `localCheckouts`) and `board/src/board-build.ts` (`listeningNow`) | rebuilt each snapshot | one per story or repo |
+| Status-since per session | `board/src/board-build.ts` `seen` | none | **grows with every session id seen** |
 | Blank-session answers, session titles | `adapters/claude-sessions/blank-sessions.ts`, `titles.ts` `known` | by file size | **grow with every session id** |
-| Worktree scan: facts, merged and superseded answers, histories | `board/src/worktrees/worktrees.ts` (`WorktreeScanner`) | rescans every 10 min (discovery), 5 min (dirty), hourly (size) | per worktree and branch tip |
+| Worktree scan: facts, merged and superseded answers, histories | `board/src/worktrees/worktree-scanner.ts` (`WorktreeScanner`) | rescans every 10 min (discovery), 5 min (dirty), hourly (size) | per worktree and branch tip |
 | Is a session live (for a story's agent binding) | `state/src/records/listeners/binding.ts` | 2 s | per session |
-| In-flight sets: a push per story, a Clean up per path, one phone call at a time | `server/routes/pull-request.ts`, `board/src/worktrees/worktree-clean.ts`, `board/src/board.ts` `phoneBusy` | while running | per story or path |
+| In-flight sets: a push per story, a Clean up per path, one phone call at a time | `server/routes/pull-request.ts`, `board/src/worktrees/worktree-clean.ts`, `board/src/board-actions.ts` `phoneBusy` | while running | per story or path |
 | AutoReview: PR facts, `PrInfo`, branch PRs, requested list | `core/src/features/review/github-watcher.ts` (rules: `merge-rules.ts`) | 3 min (rules 30 min) | **grows with every PR and branch seen** |
 | gh comments per PR, gh login | `core/src/features/review/drafts.ts` | 60 s, login kept until restart | grows per PR |
 | Freshness (head and compare) | `core/src/features/review/freshness.ts` | 60 s | grows per PR and head pair |

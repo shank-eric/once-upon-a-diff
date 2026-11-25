@@ -281,7 +281,7 @@ test('the board’s movedPast look: asked once per pair of shas, a few at a time
       return new Promise((resolve) => held.push(resolve));
     },
   });
-  const { lookups } = board as unknown as { lookups: Lookups };
+  const { lookups } = (board as unknown as { looks: { lookups: Lookups } }).looks;
   assert.equal(lookups.movedPast('/wt', 'a1', 'b1', 'main'), null);
   assert.equal(lookups.movedPast('/wt', 'a1', 'b1', 'main'), null, 'in flight: not asked twice');
   assert.deepEqual(calls, ['a1>b1']);
@@ -313,7 +313,7 @@ test('the board’s movedPast look: a null answer is asked again after a short w
       return Promise.resolve(calls === 1 ? null : true);
     },
   });
-  const { lookups } = board as unknown as { lookups: Lookups };
+  const { lookups } = (board as unknown as { looks: { lookups: Lookups } }).looks;
   const start = Date.now();
   const now = ctx.mock.method(Date, 'now', () => start);
   assert.equal(lookups.movedPast('/wt', 'a1', 'b1', 'main'), null);
@@ -347,7 +347,7 @@ test('a restart over the same home answers a moved pair from the file on the fir
       tipOf: () => Promise.resolve({ tip: 'c1', killed: false }),
     });
   const first = make(true);
-  const one = (first as unknown as { lookups: Lookups }).lookups;
+  const one = (first as unknown as { looks: { lookups: Lookups } }).looks.lookups;
   assert.equal(one.movedPast('/wt', 'a1', 'b1', 'main'), null);
   one.tipOf('/repo', 'ref');
   await savedLooks(
@@ -358,7 +358,7 @@ test('a restart over the same home answers a moved pair from the file on the fir
 
   // restart: the look never answers (null), yet the moved pair is known from the file
   const second = make(null);
-  const two = (second as unknown as { lookups: Lookups }).lookups;
+  const two = (second as unknown as { looks: { lookups: Lookups } }).looks.lookups;
   assert.equal(two.movedPast('/wt', 'a1', 'b1', 'main'), true, 'from the file, not a miss');
   assert.equal(two.tipOf('/repo', 'ref'), 'c1', 'the kept tip stands until a fresh look answers');
   const moved = movedCards(
@@ -384,7 +384,7 @@ test('a restart keeps the newest answer for a branch, not the last pair in the f
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
     movedPast: (_cwd, _told, tip) => Promise.resolve(answers.get(tip) ?? null),
   });
-  const one = (board as unknown as { lookups: Lookups }).lookups;
+  const one = (board as unknown as { looks: { lookups: Lookups } }).looks.lookups;
   one.movedPast('/wt', 'a1', 'b1', 'main');
   await savedLooks(home, (looks) => Object.keys(looks.moves).length === 1);
   one.movedPast('/wt', 'a1', 'b2', 'main');
@@ -403,6 +403,6 @@ test('a restart keeps the newest answer for a branch, not the last pair in the f
   const second = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
     movedPast: () => Promise.resolve(null),
   });
-  const two = (second as unknown as { lookups: Lookups }).lookups;
+  const two = (second as unknown as { looks: { lookups: Lookups } }).looks.lookups;
   assert.equal(two.movedPast('/wt', 'a1', 'b3', 'main'), true);
 });

@@ -1,0 +1,28 @@
+/** How long the board keeps its answers and its background looks, and how many looks run at once. */
+
+/** The board's answers are kept this long, so several open pages cost one round of reads. */
+export const CACHE_MS = 2000;
+/**
+ * What the bridge passes as `staleMs`: a board older than CACHE_MS but younger than this is answered at once while a build runs
+ * behind it (stale-while-revalidate), so a poll never waits out a build that stands the loop still for seconds under load. An
+ * older one (the page was away) waits. A Board with no `staleMs` (the tests' default) always answers with a fresh build.
+ */
+export const STALE_BOARD_MS = 60 * 1000;
+/** A build over this long logs one line: its total, the stages that took 50 ms or more, and the longest the event loop stood still. */
+export const SLOW_BUILD_MS = 500;
+
+export const BRANCH_CACHE_MS = 10000;
+/** How often a story's ref is looked at again (git rev-parse): the board is a poll or two behind a moved branch, the story page is not. */
+export const TIP_MS = 5000;
+/** how many tip looks run at once: a first build asks the rest on later polls */
+export const TIPS_AT_ONCE = 6;
+/** How often a branch's commits-ahead count is looked at again (git ls-remote each time). */
+export const AHEAD_MS = 60000;
+/** how many moved-past looks run at once: a first build over many Ready cards asks the rest on later polls */
+export const MOVED_AT_ONCE = 4;
+/** A snapshot waits this long for a session's repo to be looked up, then goes on without it (what was last known, or none). */
+export const REPO_WAIT_MS = 500;
+/** A kept moved-past pair nobody has asked about for this long is dropped from the looks file (its story is gone). */
+export const MOVES_KEEP_MS = 30 * 24 * 3600 * 1000;
+/** Looks are written to the file at most this often. */
+export const LOOKS_SAVE_MS = 1000;
