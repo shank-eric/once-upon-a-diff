@@ -195,9 +195,9 @@ test('the once-upon-agents skill gives a session outside the editor beats, card-
   assert.ok(read('README.md').includes('once-upon-agents'));
 });
 
-test('the editor skill launches the storyteller with the critic and labels judgment calls "Agent review"', () => {
+test('the editor skill launches the storyteller after the fixer round and labels judgment calls "Agent review"', () => {
   const text = read('skills/once-upon-editor/SKILL.md');
-  assert.match(text, /storyteller launches in this same step as the critic/);
+  assert.match(text, /storyteller does not launch with the critic: it comes after the fixer round/);
   assert.match(text, /chapter comment starting "Agent review:"/);
   assert.match(text, /work across more than one package/);
 });

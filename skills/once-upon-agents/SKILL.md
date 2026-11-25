@@ -29,4 +29,4 @@ Parallel full runs from several repos have exhausted the machine's memory, so he
 
 ## Review before a story
 
-Each branch gets a fresh reviewer (`dispatch <card> --role critic`) and, when the repo builds stories, its storyteller launched in the same step. Step 5 of `/once-upon-editor` has the rest: checking each finding, the fixer round, the "Agent review:" comments on the story.
+Each branch gets a fresh reviewer (`dispatch <card> --role critic`) and, when the repo builds stories, its storyteller launched after the fixer round, on the final head. Step 5 of `/once-upon-editor` has the rest: checking each finding, the fixer round, the "Agent review:" comments on the story.
