@@ -8,7 +8,7 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
-import type { PrFacts } from '@once-upon-a-diff/state/records/github/github-checks';
+import type { PrFacts } from '@once-upon-a-diff/core/features/review/github-checks';
 
 const REPO = 'acme/widgets';
 const MERGED_AT = new Date(Date.now() - 40 * 60000).toISOString();

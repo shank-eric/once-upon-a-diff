@@ -7,7 +7,7 @@ import { branchKey, branchWorkKey, prWorkKey, storyWorkKey } from '@once-upon-a-
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
-import type { BranchPr } from '@once-upon-a-diff/state/records/github/github-checks';
+import type { BranchPr } from '@once-upon-a-diff/core/features/review/github-checks';
 import {
   type LocalEntry,
   localEntries,

@@ -8,7 +8,7 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
-import type { MergedCheck, MergedPr } from '@once-upon-a-diff/state/records/github/merged-pr';
+import type { MergedCheck, MergedPr } from '@once-upon-a-diff/core/features/review/merged-pr';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 

@@ -12,7 +12,7 @@ import { Board, noPrWatcher } from '../src/board.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { registrySource } from '../src/sessions/sources.ts';
-import { type BranchPr } from '@once-upon-a-diff/state/records/github/github-checks';
+import { type BranchPr } from '@once-upon-a-diff/core/features/review/github-checks';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { localEntries, localStories } from '@once-upon-a-diff/core/features/review/story-lists';

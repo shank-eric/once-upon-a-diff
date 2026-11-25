@@ -17,7 +17,7 @@ import {
   addedMark,
   noteAdded,
 } from '@once-upon-a-diff/core/features/review/drafts';
-import { addToPendingReview } from '@once-upon-a-diff/state/records/github/pending-review';
+import { addToPendingReview } from '@once-upon-a-diff/core/features/review/pending-review';
 import { HttpError } from '../request.ts';
 import { parseBody } from '../validate.ts';
 import { draftOf, noteFromDraft } from './draft-notes.ts';

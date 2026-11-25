@@ -34,7 +34,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { AddInput, EditInput, MoveTo } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
-import type { MergedCheck } from '@once-upon-a-diff/state/records/github/merged-pr';
+import type { MergedCheck } from '@once-upon-a-diff/core/features/review/merged-pr';
 import { parseWorktrees } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import { WorktreeScanner, workingIn } from './worktrees/worktrees.ts';
 import type { Runner } from '@once-upon-a-diff/adapters/os';

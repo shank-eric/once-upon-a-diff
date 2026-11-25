@@ -38,7 +38,6 @@ const PATHS: [string, Area][] = [
   ['packages/server-libs/board/src/', 'Board backend'],
   ['packages/server/server/src/routes/board.ts', 'Board backend'],
   ['packages/server-libs/core/src/features/review/', 'Review'],
-  ['packages/server-libs/state/src/records/github/', 'Review'],
   ['packages/server/server/src/routes/github.ts', 'Review'],
   ['packages/server/server/src/routes/push.ts', 'Review'],
   ['packages/server/server/src/routes/pull-request.ts', 'Review'],

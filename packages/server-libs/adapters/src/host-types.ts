@@ -158,3 +158,45 @@ export interface CodeHost {
     comment: PendingComment,
   ): Promise<{ review: string; started: boolean; url: string | null } | null>;
 }
+
+/** A merged PR: its number, the commit it made on the base branch (the merge, the squash or the last rebased commit), when it merged and into what. */
+export interface MergedPr {
+  number: number;
+  merge_oid: string;
+  merged_at: string;
+  base: string;
+}
+/** A PR closed without merging: its number and when GitHub closed it (a merged PR is never one of these: `merged_at` is absent). */
+export interface ClosedPr {
+  number: number;
+  closed_at: string;
+  merged_at?: undefined;
+}
+/** The merged PR a branch has (else its newest PR closed unmerged), or null. Rejects when GitHub can't be asked. */
+export type MergedCheck = (repo: string, branch: string) => Promise<MergedPr | ClosedPr | null>;
+
+/** The PR GitHub has for a branch: an open one, else the latest merged one that the local branch contains. */
+export interface BranchPr {
+  number: number;
+  state: 'open' | 'merged';
+  merged_at: string | null;
+  /** a merged PR's last commit on the branch: what a squash merge shipped, which no ancestor check can see */
+  head_oid?: string;
+  /**
+   * The asked heads (a story's head, its approved head) that the merged PR contains. GitHub can add a commit after
+   * approval (Update branch, an applied suggestion), so a squash merge's last commit is then none of the story's heads
+   * while the approved one is still among the PR's commits.
+   */
+  shipped?: string[];
+}
+/**
+ * `checkout` is the local checkout the branch is in, where a merged PR's head commit is looked for. `heads` are commits
+ * the caller's stories are at (the head, the approved head): a merged PR whose last commit is one of them counts without
+ * the local branch containing it, which a deleted branch (`gh pr merge --delete-branch`) can't.
+ */
+export type BranchCheck = (
+  repo: string,
+  branch: string,
+  checkout: string,
+  heads?: string[],
+) => Promise<BranchPr | null>;

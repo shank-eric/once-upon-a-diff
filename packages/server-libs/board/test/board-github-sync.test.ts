@@ -20,7 +20,7 @@ import type {
   PrCheck,
   PrFacts,
   RequestedCheck,
-} from '@once-upon-a-diff/state/records/github/github-checks';
+} from '@once-upon-a-diff/core/features/review/github-checks';
 import type { BoardCard, PrInfo } from '@once-upon-a-diff/contracts/types';
 
 const START = Date.parse('2026-11-03T20:50:00Z');

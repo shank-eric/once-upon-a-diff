@@ -19,7 +19,7 @@ import type {
   BranchPr,
   PrCheck,
   RequestedCheck,
-} from '@once-upon-a-diff/state/records/github/github-checks';
+} from '@once-upon-a-diff/core/features/review/github-checks';
 import {
   KEEP_MS,
   readGithubAnswers,

@@ -51,7 +51,7 @@ import {
   isGone,
   type RequestedCheck,
   type RequestedPr,
-} from '@once-upon-a-diff/state/records/github/github-checks';
+} from './github-checks.ts';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { markStoryDone, markStoryReviewed, storyHasState, type LocalEntry } from './story-lists.ts';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';

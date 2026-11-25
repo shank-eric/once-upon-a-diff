@@ -1,5 +1,5 @@
 import type { LocalEntry } from '@once-upon-a-diff/core/features/review/story-lists';
-import type { BranchPr, RequestedPr } from '@once-upon-a-diff/state/records/github/github-checks';
+import type { BranchPr, RequestedPr } from '@once-upon-a-diff/core/features/review/github-checks';
 import type { InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
 
 /**

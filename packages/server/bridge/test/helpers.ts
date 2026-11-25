@@ -9,8 +9,8 @@ import type {
   BranchCheck,
   PrCheck,
   RequestedCheck,
-} from '@once-upon-a-diff/state/records/github/github-checks';
-import type { MergedCheck } from '@once-upon-a-diff/state/records/github/merged-pr';
+} from '@once-upon-a-diff/core/features/review/github-checks';
+import type { MergedCheck } from '@once-upon-a-diff/core/features/review/merged-pr';
 import {
   localEntries,
   localStory,

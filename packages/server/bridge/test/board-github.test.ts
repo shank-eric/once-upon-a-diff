@@ -16,8 +16,8 @@ import {
   ghBranchCheck,
   ghPrCheck,
   ghRequestedCheck,
-} from '@once-upon-a-diff/state/records/github/github-checks';
-import { mergeSummary } from '@once-upon-a-diff/state/records/github/merge-rules';
+} from '@once-upon-a-diff/core/features/review/github-checks';
+import { mergeSummary } from '@once-upon-a-diff/core/features/review/merge-rules';
 import { NOW, prStory } from '@once-upon-a-diff/state/test/board-fixtures';
 
 // 3:00 PM EDT

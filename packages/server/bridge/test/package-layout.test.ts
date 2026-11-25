@@ -32,7 +32,7 @@ const FOLDERS: Record<string, string[]> = {
 // the folders in each tier of a package with tiers: one folder per unit, and no loose file in a tier
 const UNITS: Record<string, Record<string, string[]>> = {
   state: {
-    records: ['agents', 'github', 'listeners', 'page-links'],
+    records: ['agents', 'listeners', 'page-links'],
     queues: ['backlog', 'requests'],
   },
   core: {

@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { type PrWatcher } from '../src/board.ts';
 import { type CtlResult } from '@once-upon-a-diff/adapters/larmor';
 import { type StatusSource } from '@once-upon-a-diff/adapters/status-source';
-import { type BranchPr } from '@once-upon-a-diff/state/records/github/github-checks';
+import { type BranchPr } from '@once-upon-a-diff/core/features/review/github-checks';
 import { type PrInfo } from '@once-upon-a-diff/contracts/types';
 import { pause, procStartOf } from '@once-upon-a-diff/state/test/board-fixtures';
 

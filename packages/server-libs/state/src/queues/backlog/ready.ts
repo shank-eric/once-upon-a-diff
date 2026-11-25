@@ -8,7 +8,7 @@
  * still changing what you were to review.
  */
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
-import type { BranchPr } from '../../records/github/github-checks.ts';
+import type { BranchPr } from '@once-upon-a-diff/adapters/host-types';
 
 /** `pr`: GitHub's answer for the branch (`unknown` until it has answered); `pushed`: null when no worktree fact says. */
 export interface ReadyFacts {

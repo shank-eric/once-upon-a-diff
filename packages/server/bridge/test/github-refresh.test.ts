@@ -15,7 +15,7 @@ import {
   LIST_GAP_MS,
   REFRESH_GAP_MS,
 } from '@once-upon-a-diff/core/features/review/github-watcher';
-import type { BranchPr, PrFacts } from '@once-upon-a-diff/state/records/github/github-checks';
+import type { BranchPr, PrFacts } from '@once-upon-a-diff/core/features/review/github-checks';
 import { noPrWatcher, type PrWatcher } from '@once-upon-a-diff/board/stages/pr-watcher';
 import { boardKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';

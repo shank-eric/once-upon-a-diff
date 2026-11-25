@@ -1,26 +1,13 @@
 /** The read-only check that lands a card: the PR for a branch that merged into the repo's default branch (ghMergedCheck). */
 import { github } from '@once-upon-a-diff/foundation/gh';
-import type { LandingPulls } from '@once-upon-a-diff/adapters/host-types';
+import type {
+  ClosedPr,
+  LandingPulls,
+  MergedCheck,
+  MergedPr,
+} from '@once-upon-a-diff/adapters/host-types';
 
-/** A merged PR: its number, the commit it made on the base branch (the merge, the squash or the last rebased commit), when it merged and into what. */
-export interface MergedPr {
-  number: number;
-  merge_oid: string;
-  merged_at: string;
-  base: string;
-}
-/** A PR closed without merging: its number and when GitHub closed it (a merged PR is never one of these: `merged_at` is absent). */
-export interface ClosedPr {
-  number: number;
-  closed_at: string;
-  merged_at?: undefined;
-}
-/** Whether the answer is a PR closed unmerged, not a merged one. */
-export function isClosedUnmerged(pr: MergedPr | ClosedPr): pr is ClosedPr {
-  return !pr.merged_at;
-}
-/** The merged PR a branch has (else its newest PR closed unmerged), or null. Rejects when GitHub can't be asked. */
-export type MergedCheck = (repo: string, branch: string) => Promise<MergedPr | ClosedPr | null>;
+export type { MergedPr, ClosedPr, MergedCheck };
 
 type Pull = LandingPulls['pulls'][number];
 

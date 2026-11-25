@@ -9,12 +9,7 @@ import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { canonicalRepo, repoKey } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
-import {
-  isClosedUnmerged,
-  type ClosedPr,
-  type MergedCheck,
-  type MergedPr,
-} from '../../records/github/merged-pr.ts';
+import type { ClosedPr, MergedCheck, MergedPr } from '@once-upon-a-diff/adapters/host-types';
 import type { BacklogStore } from './backlog.ts';
 import { runsOf } from './phase.ts';
 import type { BacklogItem } from './types.ts';
@@ -43,6 +38,10 @@ function workBeganAt(item: BacklogItem, agents: LedgerAgent[]): number | null {
   return Math.max(Math.min(...times), Number.isNaN(reopened) ? -Infinity : reopened);
 }
 
+/** Whether the answer is a PR closed unmerged, not a merged one. */
+export function isClosedUnmerged(pr: MergedPr | ClosedPr): pr is ClosedPr {
+  return !pr.merged_at;
+}
 /** Whether the PR ended (merged or closed) before the card's work began: a branch name used again, or the PR that already dropped a reopened card. */
 function endedBeforeWork(pr: MergedPr | ClosedPr, began: number): boolean {
   const endedAt = isClosedUnmerged(pr) ? pr.closed_at : pr.merged_at;

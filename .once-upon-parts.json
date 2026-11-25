@@ -46,7 +46,6 @@
       "group": "Bridge",
       "paths": [
         "packages/server-libs/core/src/features/review/",
-        "packages/server-libs/state/src/records/github/",
         "packages/server-libs/state/src/queues/requests/"
       ],
       "note": "GitHub review sync, drafts, and the panel requests sessions answer"

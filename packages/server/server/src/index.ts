@@ -83,8 +83,8 @@ import {
   type BranchCheck,
   type PrCheck,
   type RequestedCheck,
-} from '@once-upon-a-diff/state/records/github/github-checks';
-import { ghMergedCheck, type MergedCheck } from '@once-upon-a-diff/state/records/github/merged-pr';
+} from '@once-upon-a-diff/core/features/review/github-checks';
+import { ghMergedCheck, type MergedCheck } from '@once-upon-a-diff/core/features/review/merged-pr';
 import { UNPACKED_EXTENSION_ID, readSettings } from '@once-upon-a-diff/foundation/settings';
 import { warmRepos } from '@once-upon-a-diff/foundation/repos';
 import type { ApiRoute, App, Body, Call, Send, StoryRoute } from './types.ts';

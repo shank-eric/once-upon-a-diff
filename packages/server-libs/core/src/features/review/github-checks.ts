@@ -7,7 +7,12 @@ import { github } from '@once-upon-a-diff/foundation/gh';
 import { isAncestorAsync } from '@once-upon-a-diff/adapters/git';
 import { rulesRequired } from './merge-rules.ts';
 import { infoOf, latest } from './pr-info.ts';
-import type { PullSnapshot, RequestedPr } from '@once-upon-a-diff/adapters/host-types';
+import type {
+  BranchCheck,
+  BranchPr,
+  PullSnapshot,
+  RequestedPr,
+} from '@once-upon-a-diff/adapters/host-types';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 
 /**
@@ -117,31 +122,7 @@ export type RequestedCheck = () => Promise<RequestedPr[]>;
 
 export const ghRequestedCheck: RequestedCheck = () => github.requestedPulls();
 
-/** The PR GitHub has for a branch: an open one, else the latest merged one that the local branch contains. */
-export interface BranchPr {
-  number: number;
-  state: 'open' | 'merged';
-  merged_at: string | null;
-  /** a merged PR's last commit on the branch: what a squash merge shipped, which no ancestor check can see */
-  head_oid?: string;
-  /**
-   * The asked heads (a story's head, its approved head) that the merged PR contains. GitHub can add a commit after
-   * approval (Update branch, an applied suggestion), so a squash merge's last commit is then none of the story's heads
-   * while the approved one is still among the PR's commits.
-   */
-  shipped?: string[];
-}
-/**
- * `checkout` is the local checkout the branch is in, where a merged PR's head commit is looked for. `heads` are commits
- * the caller's stories are at (the head, the approved head): a merged PR whose last commit is one of them counts without
- * the local branch containing it, which a deleted branch (`gh pr merge --delete-branch`) can't.
- */
-export type BranchCheck = (
-  repo: string,
-  branch: string,
-  checkout: string,
-  heads?: string[],
-) => Promise<BranchPr | null>;
+export type { BranchPr, BranchCheck };
 
 /** Whether a commit is the local branch's tip or behind it (false when the checkout doesn't have the commit). */
 async function onBranch(checkout: string, branch: string, oid: string): Promise<boolean> {

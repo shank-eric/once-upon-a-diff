@@ -4,7 +4,7 @@ import { chmodSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { ghMergedCheck } from '../src/records/github/merged-pr.ts';
+import { ghMergedCheck } from '../src/features/review/merged-pr.ts';
 
 interface Node {
   number: number;
