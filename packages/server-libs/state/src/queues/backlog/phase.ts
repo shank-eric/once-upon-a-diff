@@ -21,10 +21,16 @@ import {
 import { agentKey } from './claims.ts';
 import { UNKNOWN_READY, readyColumn, type ReadyFacts } from './ready.ts';
 import type { BacklogItem } from './types.ts';
-import { isClosed, isDropped, isListed, isSomeday, resetAtMs } from './card-state.ts';
-
-/** A started item whose work merged or landed, or whose agent finished, stays in Done this long. */
-export const DONE_HOURS = 1;
+import {
+  isClosed,
+  isDropped,
+  isListed,
+  isShippedPast,
+  isSomeday,
+  resetAtMs,
+  shippedAt,
+  shippedHours,
+} from './card-state.ts';
 
 /** A run that changes the card's phase: an author's or fixer's (kind author), or an old row with no kind. A researcher's, a helper's or a storyteller's does not: a lookup is not the work. */
 export const isWorkRun = (run: Pick<LedgerAgent, 'kind'>): boolean =>
@@ -201,7 +207,7 @@ const msOf = (date: Date | null | undefined): number | null => (date ? date.getT
  *   6  built                     With a branch: an open PR is PR open; pushed with no PR is Ready to ship (ready.ts); else Ready for
  *                                your review. A repo whose settings say skips_review (`skipsReview`): Ready to ship. Facts not known
  *                                yet keep Ready for your review
- *   7  no branch, or landed      Done for DONE_HOURS after the work ended (a landed card: after it landed), then null (off the board).
+ *   7  no branch, or landed      Done for `board_done_hours` after the work ended (a landed card: after it landed), then null (off the board).
  *                                A landed card (`backlog done`) leaves the review columns whatever its runs or story say, so it is
  *                                read right after row 1 (an open work run), before the critic and storyteller holds and the built rows
  *
@@ -217,8 +223,9 @@ export function cardPhase(
   ready: ReadyFacts = UNKNOWN_READY,
   skipsReview = false,
   waits = false,
+  doneHours = shippedHours(),
 ): CardPhase | null | undefined {
-  const facts = phaseFacts(item, runs, nowMs, ready, skipsReview, waits);
+  const facts = phaseFacts(item, runs, nowMs, ready, skipsReview, waits, doneHours);
   for (const rule of PHASE_RULES) {
     const verdict = rule(facts);
     if (verdict !== NEXT_ROW) {
@@ -234,6 +241,8 @@ interface PhaseFacts {
     Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'reset_at' | 'source'>>;
   runs: LedgerAgent[];
   nowMs: number;
+  /** how long a landed card, or work that ended, stays Done */
+  doneHours: number;
   ready: ReadyFacts;
   skipsReview: boolean;
   /** the card waits for another card that is still open */
@@ -282,6 +291,7 @@ function phaseFacts(
   ready: ReadyFacts,
   skipsReview: boolean,
   waits: boolean,
+  doneHours: number,
 ): PhaseFacts {
   const critics = runs.filter(isCritic);
   const latestWork = runs.filter(isWorkRun).pop();
@@ -292,6 +302,7 @@ function phaseFacts(
     item,
     runs,
     nowMs,
+    doneHours,
     ready,
     skipsReview,
     waits,
@@ -311,8 +322,8 @@ const phaseOf = (
   tried = false,
 ): CardPhase => ({ column, when, tried, row });
 
-const tooOld = (when: number | null, nowMs: number) =>
-  when !== null && nowMs - when > DONE_HOURS * 3600 * 1000;
+const tooOld = (when: number | null, nowMs: number, hours: number) =>
+  when !== null && isShippedPast(when, nowMs, hours);
 
 /** Row 1: a work run is open. */
 function rowOpenWork({ runs }: PhaseFacts): PhaseVerdict {
@@ -327,13 +338,13 @@ function rowOpenWork({ runs }: PhaseFacts): PhaseVerdict {
   return phaseOf(working.state === 'plan' ? 'checks' : 'working', '1', when);
 }
 
-/** Row 7, landed: Done for DONE_HOURS after it landed, whatever its runs say. */
-function rowLanded({ item, nowMs }: PhaseFacts): PhaseVerdict {
-  const landedMs = Date.parse(item.landed_at ?? '');
-  if (Number.isNaN(landedMs)) {
+/** Row 7, landed: Done for `board_done_hours` after it landed, whatever its runs say. */
+function rowLanded({ item, nowMs, doneHours }: PhaseFacts): PhaseVerdict {
+  const landedMs = shippedAt(item, undefined, nowMs);
+  if (landedMs === null) {
     return NEXT_ROW;
   }
-  return tooOld(landedMs, nowMs) ? null : phaseOf('done', '7', landedMs);
+  return tooOld(landedMs, nowMs, doneHours) ? null : phaseOf('done', '7', landedMs);
 }
 
 /** Row 1b: set aside (a reopen or someday) after every run on the card, a beat included: back in Backlog. */
@@ -414,9 +425,9 @@ function rowBuilt({ built, ready, skipsReview, when }: PhaseFacts): PhaseVerdict
   };
 }
 
-/** Row 7: no branch: Done for DONE_HOURS after the work ended. */
-function rowDone({ when, nowMs }: PhaseFacts): PhaseVerdict {
-  return tooOld(when, nowMs) ? null : phaseOf('done', '7', when);
+/** Row 7: no branch: Done for `board_done_hours` after the work ended. */
+function rowDone({ when, nowMs, doneHours }: PhaseFacts): PhaseVerdict {
+  return tooOld(when, nowMs, doneHours) ? null : phaseOf('done', '7', when);
 }
 
 /** The rows in order: the first that fits decides. */

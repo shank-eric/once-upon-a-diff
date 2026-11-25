@@ -791,3 +791,15 @@ test('a bridge start stores the cards of old runs (ic_ ids) before the board bui
     [['ic_oldrun000001', 'agent']],
   );
 });
+
+test('the keeper stamps the time a merge with no merged_at was first noticed, once', () => {
+  const home = tmp('keeper-merge-noticed');
+  const store = new BacklogStore(home);
+  const item = store.add({ title: 'Merged, no time', repo: REPO });
+  store.start(item.id, { branch: 'feat-no-time', by: 'builder' });
+  const keeper = new CardKeeper(home, () => {});
+  const learned: LearnedCards = { cards: [], ended: [], open: [], mergeNoticed: [item.id] };
+  keeper.apply(learned, NOW.getTime());
+  keeper.apply(learned, NOW.getTime() + 5 * HOUR);
+  assert.equal(new BacklogStore(home).items()[0].merge_noticed_at, NOW.toISOString());
+});

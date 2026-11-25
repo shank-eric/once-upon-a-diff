@@ -154,6 +154,23 @@ export class CardKeeper {
     return losers;
   }
 
+  /** Stamps the time a merge with no merge time was first seen on each card named, once (the card keeps the first). */
+  private noticeMerges(ids: string[], items: BacklogItem[], nowMs: number): void {
+    const stamp = new Date(nowMs).toISOString();
+    for (const id of ids) {
+      const item = items.find((one) => one.id === id);
+      if (!item || item.merge_noticed_at || (this.failed.get(id) ?? 0) > nowMs) {
+        continue;
+      }
+      try {
+        this.store.link(id, { mergeNoticedAt: stamp, by: 'keeper' });
+      } catch (err) {
+        this.failed.set(id, nowMs + RETRY_MS);
+        this.log(`card keeper: ${id}: ${(err as Error).message}`);
+      }
+    }
+  }
+
   /** Writes what `learned` has that the stored cards lack. Never throws. */
   apply(learned: LearnedCards, nowMs: number = Date.now()): void {
     try {
@@ -162,6 +179,7 @@ export class CardKeeper {
       }
       this.open = new Set(learned.open.map((one) => prKey(one.repo, one.number)));
       let items = this.store.items();
+      this.noticeMerges(learned.mergeNoticed ?? [], items, nowMs);
       const olderStories = this.olderStories(learned.cards, items);
       let writes = 0;
       for (const raw of learned.cards) {

@@ -13,6 +13,7 @@ import type { BoardCard, BoardSession } from '@once-upon-a-diff/contracts/types'
 import type { BuildContext, PinnedVoice } from './types.ts';
 import type { WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
+import { treeShipState } from '@once-upon-a-diff/terms/shipped';
 
 /** What the listening rules need to know of the sessions. */
 export interface ListenerFacts {
@@ -45,7 +46,7 @@ function shippedBy(ctx: BuildContext, trees: WorktreeFacts[]) {
         !!tree.repo &&
         sameRepo(tree.repo, repo) &&
         tree.branch === branch &&
-        (tree.merged === true || tree.superseded === true),
+        treeShipState(tree) === 'shipped',
     );
 }
 

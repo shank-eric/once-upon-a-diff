@@ -8,7 +8,7 @@
  *
  *   {op:'add',   id, title, note, repo, branch, source?, worktree?, pr?, story?, session?, by, at}   `source` (ADR-29): what made the card, `backlog` when absent
  *   {op:'start', id, branch, repo, by, at}     work began on that branch
- *   {op:'link',  id, repo?, branch?, worktree?, pr?, story?, session?, source?, by, at}   a fact learned about the card, written once onto it. Sets only the
+ *   {op:'link',  id, repo?, branch?, worktree?, pr?, story?, session?, source?, merge_noticed_at?, by, at}   a fact learned about the card, written once onto it. Sets only the
  *                                              fields it carries, on a card that is not dropped or landed; never touches the state, `started_at`, `landed_*`,
  *                                              or `someday`. `source` only as `backlog`: `backlog adopt` lists a card an agent made
  *   {op:'done',  id, sha?, merged_at?, by, at} the work landed (`merged_at`: when its PR merged, so `landed_at` is that time; a local deploy, or the bridge seeing the card's PR merge: land-merged.ts); an open item can land too
@@ -66,12 +66,15 @@ import {
   isOnHold,
   isOpenState,
   isSomeday,
+  isShippedPast,
   isStarted,
   ridesOnWork,
+  shippedAt,
+  shippedHours,
   waitsOn,
   yieldsToDraftPr,
 } from './card-state.ts';
-import { DONE_HOURS, workAgent, type CardPhase } from './phase.ts';
+import { workAgent, type CardPhase } from './phase.ts';
 import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { newId } from '@once-upon-a-diff/foundation/ids';
 import { clean, count, optional } from '@once-upon-a-diff/foundation/input';
@@ -79,8 +82,6 @@ import type { BoardAgent, BoardCard, BoardStartedLinks } from '@once-upon-a-diff
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import type { CardLookup } from '../../records/agents/registry.ts';
 import type { BacklogItem, CardSource } from './types.ts';
-
-export { DONE_HOURS };
 
 const TITLE_MAX = 200;
 const NOTE_MAX = BACKLOG_NOTE_MAX; // long enough for a plan or a repro: the CLI takes one from a file or stdin
@@ -125,6 +126,8 @@ export interface LinkInput {
   session?: string | null;
   /** only `backlog`: lists a card an agent made (`backlog adopt`) */
   source?: 'backlog';
+  /** when the bridge first saw the card's work merged with no merge time (an ISO time; kept once, the first one stays) */
+  mergeNoticedAt?: string | null;
   by?: string | null;
 }
 
@@ -255,6 +258,7 @@ function foldStart({ event, item, when, who }: BacklogStep<'start'>): void {
   // a new start is new work: an earlier landing no longer speaks for it
   item.landed_at = null;
   item.landed_sha = null;
+  item.merge_noticed_at = null;
   item.someday = false;
 }
 
@@ -285,6 +289,7 @@ function foldLink({ event, item }: BacklogStep<'link'>): void {
   item.story = event.story || item.story;
   item.session = event.session || item.session;
   item.source = event.source ?? item.source;
+  item.merge_noticed_at ??= event.merge_noticed_at ?? null;
 }
 
 /** An old row (nothing writes one now): its checkout is the card's until a `link` says another, and it ends someday. */
@@ -650,6 +655,9 @@ export class BacklogStore implements BacklogStorage {
     if (input.source === 'backlog' && !isListed(item)) {
       changes.source = 'backlog';
     }
+    if (input.mergeNoticedAt && !item.merge_noticed_at) {
+      changes.merge_noticed_at = input.mergeNoticedAt;
+    }
     if (Object.keys(changes).length) {
       this.append({ op: 'link', id, ...changes, by: clean(input.by, 'the name', BY_MAX) || 'cli' });
     }
@@ -886,25 +894,6 @@ export const cardLookup =
 export const startLine = (item: Pick<BacklogItem, 'id' | 'branch'>): string =>
   `once-upon backlog start ${item.id} --branch ${item.branch || '<branch>'}`;
 
-/**
- * Whether a started item's work has landed or merged, with when: landed (`done`, a local deploy) is Done at that time,
- * merged is Done at its merge time (else the start). Null while the work is going on. What its runs say is `cardPhase`.
- */
-function endedColumn(
-  links: BoardStartedLinks | undefined,
-  startedMs: number,
-  landedMs: number,
-): { column: 'done'; when: number } | null {
-  if (!Number.isNaN(landedMs)) {
-    return { column: 'done', when: landedMs };
-  }
-  if (links?.merged) {
-    const when = Date.parse(links.merged_at ?? '');
-    return { column: 'done', when: Number.isNaN(when) ? startedMs || 0 : when };
-  }
-  return null;
-}
-
 const lane = (repo: string | null) => canonicalRepo(repo) ?? 'General';
 
 /**
@@ -983,30 +972,30 @@ function placeByRuns(
   return { column: 'backlog', since: item.added_at || null, tried: false, outside: undefined };
 }
 
-/** The place of a started item: Done (for DONE_HOURS) once its work landed or merged, else the place its runs gave it; null when it is gone. */
+/**
+ * The place of a started item: Done (for `board_done_hours`) once its work landed or merged, else the place its runs gave it;
+ * null when it is gone. Landed (`done`, a local deploy) is Done at that time, merged at its merge time, and a merge with no
+ * time at the time we noticed it (`shippedAt`).
+ */
 function placeStarted(
   item: BacklogItem,
   link: BoardStartedLinks | undefined,
   place: Placement,
   nowMs: number,
+  doneHours: number,
 ): Placement | null {
-  const landed = endedColumn(
-    link,
-    Date.parse(item.started_at ?? ''),
-    Date.parse(item.landed_at ?? ''),
-  );
-  if (!landed) {
+  const shippedMs = shippedAt(item, link, nowMs);
+  if (shippedMs === null) {
     return place;
   }
-  // landed or merged: Done for DONE_HOURS from then, as far as is known
-  if (nowMs - landed.when > DONE_HOURS * 3600 * 1000) {
+  if (isShippedPast(shippedMs, nowMs, doneHours)) {
     return null;
   }
   return {
     ...place,
-    column: landed.column,
+    column: 'done',
     tried: false,
-    since: new Date(landed.when).toISOString(),
+    since: new Date(shippedMs).toISOString(),
   };
 }
 
@@ -1146,7 +1135,7 @@ function placeWaitingWork(work: BoardCard, waits: { id: string; title: string })
  *                `agents`; that card's column carries on
  *   no card      it is a card of its own: in Backlog ("started, no session yet" until `links` (backlog-links.ts) finds a
  *                worktree, session or agent) while no run, session or landing says more, in Done once its work merged or
- *                landed (`once-upon backlog done`), and gone DONE_HOURS after that. Its runs decide the rest (`cardPhase`):
+ *                landed (`once-upon backlog done`), and gone `board_done_hours` after that. Its runs decide the rest (`cardPhase`):
  *                finished with a branch, it is Ready; failed or stopped, it is back in Backlog
  *
  * A card is one card: the agents whose runs name it have no card of their own (stages/agents.ts holds them out) and show on
@@ -1162,6 +1151,7 @@ export function backlogCards(
   phases: Map<string, CardPhase | null> = new Map(),
   homeOf: (item: BacklogItem) => BoardCard | undefined = (item) => cardRiddenOn(item, cards),
   waits: Map<string, { id: string; title: string }> = new Map(),
+  doneHours = shippedHours(),
 ): BoardCard[] {
   const shown: BoardCard[] = [];
   for (const original of items) {
@@ -1178,7 +1168,9 @@ export function backlogCards(
     }
     const byRuns = placeByRuns(item, link, phases);
     const place =
-      byRuns && item.state === 'started' ? placeStarted(item, link, byRuns, nowMs) : byRuns;
+      byRuns && item.state === 'started'
+        ? placeStarted(item, link, byRuns, nowMs, doneHours)
+        : byRuns;
     if (place) {
       shown.push(
         backlogCardOf(

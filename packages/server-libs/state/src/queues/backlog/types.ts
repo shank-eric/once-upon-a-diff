@@ -34,6 +34,8 @@ export interface BacklogItem {
   /** when a `done` event recorded the work as landed (started items only), and the sha it landed as, when given */
   landed_at: string | null;
   landed_sha: string | null;
+  /** when the bridge first saw the card's work merged with no merge time known (written once by the card keeper); the Done window counts from it */
+  merge_noticed_at?: string | null;
   /** on hold: paused by hand. Out of the board's columns (the On hold section), its work still counts, and no author starts on it. A done, a drop or a reopen clears it */
   hold: boolean;
   /** why the card is on hold, when the hold said (cleared with the hold) */

@@ -525,5 +525,5 @@ test('a stored PR card whose PR merged long ago, or was closed, is not asked abo
     long,
     watcher({ number: 9, state: 'closed', merged_at: null, branch: 'x' }),
   ).snapshot();
-  assert.deepEqual(asked, [], 'merged past MERGED_HOURS, or closed: not asked again');
+  assert.deepEqual(asked, [], 'merged past the Done window, or closed: not asked again');
 });

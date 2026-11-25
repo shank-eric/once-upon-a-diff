@@ -173,6 +173,7 @@ const StrictBacklogEvent = variant('op', [
     story: maybe(story),
     session: maybe(matches(SESSION_RE, 'a session id')),
     source: maybe(literal('backlog')),
+    merge_noticed_at: maybe(time),
   }),
   looseObject({
     op: literal('assign'),

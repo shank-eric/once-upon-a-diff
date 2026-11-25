@@ -59,7 +59,7 @@ import { groupLanes } from './lanes.ts';
 import { laneLabels } from '@once-upon-a-diff/terms/lane-key';
 import { markListening } from './listeners.ts';
 import { voiceLines } from '@once-upon-a-diff/adapters/larmor';
-import { learnCards } from './learned.ts';
+import { learnCards, mergeNoticedOf } from './learned.ts';
 import { NOTHING_LEARNED } from '@once-upon-a-diff/core/features/cards/learned';
 import type { LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
 import { placeSessions, readLive, readSessionFacts, type SeenSession } from './sessions.ts';
@@ -209,7 +209,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   const byStory = new Map<string, StoryFacts>(
     [...stories, ...localStoryList].map((story) => [story.id, story]),
   );
-  markLandedWorks(backlogItems, cards, nowMs, byStory, agents, homes);
+  markLandedWorks(backlogItems, cards, nowMs, byStory, agents, homes, ctx.settings.doneHours);
   ignoreStoriesBeforeResetAt(backlogItems, cards, byStory, agents, homes);
 
   // the columns, now that every card has its sessions and agents; a Ready card whose branch moved past its story is Working
@@ -330,7 +330,12 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   clock.mark('labelsAndLanes');
   await addSubagentRows(ctx, state.liveness, data, [...read.agents, ...read.editors]);
   clock.mark('addSubagentRows');
-  const learned = state.learn ? await learnCards(ctx, works, placed.learned) : NOTHING_LEARNED;
+  const learned = state.learn
+    ? {
+        ...(await learnCards(ctx, works, placed.learned)),
+        mergeNoticed: mergeNoticedOf(backlogItems, links),
+      }
+    : NOTHING_LEARNED;
   clock.mark('learnCards');
   return { data, listening, seen: placed.seen, learned, times: clock.times };
 }

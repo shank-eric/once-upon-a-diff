@@ -17,6 +17,7 @@ import type { BranchPr } from '@once-upon-a-diff/state/records/github/github-che
 import { readyColumn, readyFactsOf } from '@once-upon-a-diff/state/queues/backlog/ready';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { shortSha, plural } from '@once-upon-a-diff/terms/text';
+import { treeShipState } from '@once-upon-a-diff/terms/shipped';
 import { isDropped, isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /**
@@ -94,13 +95,7 @@ export function pendingReview(
   }
   const tree = findTree(trees, repo, branch);
   const tip = tree?.head?.toLowerCase() ?? '';
-  if (
-    !tree ||
-    !tip ||
-    tree.defaultBranch === branch ||
-    tree.merged !== false ||
-    tree.superseded !== false
-  ) {
+  if (!tree || !tip || tree.defaultBranch === branch || treeShipState(tree) !== 'open') {
     return null;
   }
   const working =

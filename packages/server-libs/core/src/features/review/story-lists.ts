@@ -27,6 +27,7 @@ import { updateReviewRecord } from './review-record.ts';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { InboxLocalStory, InboxStory, ReviewedBy } from '@once-upon-a-diff/contracts/types';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
+import { shippedAtMs, shippedPast } from '@once-upon-a-diff/terms/shipped';
 
 /** What `StoryStore.list` answers: a build lists once and hands it to each reader of the stories. */
 export type StoryList = ReturnType<StoryStore['list']>;
@@ -268,14 +269,14 @@ export interface MergedStory {
   merged_at: string;
 }
 
-/** The stories whose PR merged in the last `hours` hours: merged.json's `merged_at`, else when the bridge noticed. */
+/** The stories whose PR merged in the last `hours` hours (the board's `board_done_hours`): merged.json's `merged_at`, else when the bridge noticed. */
 export function mergedStories(
   stories: StoryStore,
   {
-    hours = 1,
+    hours,
     now = Date.now(),
     list = stories.list(),
-  }: { hours?: number; now?: number; list?: StoryList } = {},
+  }: { hours: number; now?: number; list?: StoryList },
 ): MergedStory[] {
   const found: MergedStory[] = [];
   for (const story of list) {
@@ -295,8 +296,8 @@ export function mergedStories(
     ) {
       continue;
     }
-    const mergedMs = Date.parse(done.merged_at || done.at || '');
-    if (Number.isNaN(mergedMs) || now - mergedMs > hours * 3600 * 1000) {
+    const mergedMs = shippedAtMs(done.merged_at, done.at);
+    if (Number.isNaN(mergedMs) || shippedPast(mergedMs, now, hours)) {
       continue;
     }
     found.push({

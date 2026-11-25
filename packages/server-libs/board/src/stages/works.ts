@@ -19,10 +19,14 @@ import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
-import { isDropped, isLanded, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
-
-/** A merged PR stays on the board this long. */
-export const MERGED_HOURS = 1;
+import {
+  isDropped,
+  isLanded,
+  isListed,
+  isShippedPast,
+  isShippedWithin,
+} from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { shippedAtMs } from '@once-upon-a-diff/terms/shipped';
 
 /** Adds a work to the map, with no session and no local story yet. */
 export function startWork(works: Map<string, Work>, work: Omit<Work, 'sessions' | 'local'>): void {
@@ -281,7 +285,7 @@ function workOfCard(
 }
 
 /**
- * A landed stored card is a merged work for MERGED_HOURS, and the card's `landed_at` is when it merged (the merge time on a
+ * A landed stored card is a merged work for `board_done_hours`, and the card's `landed_at` is when it merged (the merge time on a
  * work merged.json found is replaced by it). A PR that is no work and was not merged here is left to GitHub's lists.
  */
 function startLandedCardWork(
@@ -290,14 +294,14 @@ function startLandedCardWork(
   start: Start,
   card: BacklogItem & { repo: string; pr: number },
 ): void {
-  const landedMs = Date.parse(card.landed_at ?? '');
+  const landedMs = shippedAtMs(card.landed_at);
   const found = workOfCard(ctx.review, works, card);
   if (found?.mergedAt) {
     // the earlier of the two times wins, as the fold does: a landing written later than the merge does not move it
-    if (landedMs < Date.parse(found.mergedAt)) {
+    if (landedMs < shippedAtMs(found.mergedAt)) {
       found.mergedAt = card.landed_at;
     }
-  } else if (!found && ctx.nowMs - landedMs <= MERGED_HOURS * 3600 * 1000) {
+  } else if (!found && isShippedWithin(landedMs, ctx.nowMs, ctx.settings.doneHours)) {
     start({
       key: prWorkKey(card.repo, card.pr),
       repo: card.repo,
@@ -320,10 +324,10 @@ function startOpenCardWork(
   const { nowMs, review } = ctx;
   // a renamed head shows its new branch, and a PR it says merged carries its merge time (so a long-merged one is not asked about again)
   const known = review.info(card.repo, card.pr);
-  const mergedMs = known?.merged_at ? Date.parse(known.merged_at) : NaN;
+  const mergedMs = shippedAtMs(known?.merged_at);
   const settled =
     known?.state === 'closed' ||
-    (known?.state === 'merged' && nowMs - mergedMs > MERGED_HOURS * 3600 * 1000);
+    (known?.state === 'merged' && isShippedPast(mergedMs, nowMs, ctx.settings.doneHours));
   if (!settled) {
     review.kickInfo(card.repo, card.pr, nowMs);
   }
@@ -398,7 +402,11 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
       built: true,
     });
   }
-  for (const merged of mergedStories(ctx.stories, { hours: MERGED_HOURS, now: nowMs, list })) {
+  for (const merged of mergedStories(ctx.stories, {
+    hours: ctx.settings.doneHours,
+    now: nowMs,
+    list,
+  })) {
     start({
       key: prWorkKey(merged.repo, merged.number),
       repo: merged.repo,

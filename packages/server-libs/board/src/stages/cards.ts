@@ -14,10 +14,11 @@ import type {
   PrInfo,
 } from '@once-upon-a-diff/contracts/types';
 import { gateText, plural, shortSha } from '@once-upon-a-diff/terms/text';
+import { shippedAtMs } from '@once-upon-a-diff/terms/shipped';
+import { isShippedPast } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { Moved } from './moved.ts';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import { laneOf } from './lanes.ts';
-import { MERGED_HOURS } from './works.ts';
 import { NO_PARENT } from './agents.ts';
 import type { BuildContext, SessionView, StoryFacts, Work } from './types.ts';
 import type { Launched } from './dispatching.ts';
@@ -148,10 +149,10 @@ function prOf(ctx: BuildContext, work: Work): PrInfo | null {
     return null;
   }
   const { nowMs } = ctx;
-  // a merged PR past MERGED_HOURS is dropped below, so GitHub is not asked about it again
-  const mergedMs = work.mergedAt ? Date.parse(work.mergedAt) : NaN;
+  // a merged PR past `board_done_hours` is dropped below, so GitHub is not asked about it again
+  const mergedMs = shippedAtMs(work.mergedAt);
   const cached = ctx.review.info(work.repo, work.number);
-  if (cached?.state !== 'closed' && !(nowMs - mergedMs > MERGED_HOURS * 3600 * 1000)) {
+  if (cached?.state !== 'closed' && !isShippedPast(mergedMs, nowMs, ctx.settings.doneHours)) {
     ctx.review.kickInfo(work.repo, work.number, nowMs);
   }
   const known = ctx.review.info(work.repo, work.number);
@@ -168,16 +169,19 @@ function prOf(ctx: BuildContext, work: Work): PrInfo | null {
   return stubPr(work.repo, work.number, work.title || `${work.repo}#${work.number}`, work.branch);
 }
 
-/** Whether a PR is closed, or merged longer ago than MERGED_HOURS: nothing of it is shown. */
-function isOver(pr: PrInfo, nowMs: number): boolean {
+/**
+ * Whether a PR is closed, or merged longer ago than `board_done_hours`: nothing of it is shown. A merge with no `merged_at` is
+ * merged when the work says we noticed it (`work.mergedAt`); with neither time it is over, so it cannot stay forever.
+ */
+function isOver(pr: PrInfo, work: Work, nowMs: number, hours: number): boolean {
   if (pr.state === 'closed') {
     return true;
   }
   if (pr.state !== 'merged') {
     return false;
   }
-  const mergedMs = pr.merged_at ? Date.parse(pr.merged_at) : NaN;
-  return Number.isNaN(mergedMs) || nowMs - mergedMs > MERGED_HOURS * 3600 * 1000;
+  const mergedMs = shippedAtMs(pr.merged_at, work.mergedAt);
+  return Number.isNaN(mergedMs) || isShippedPast(mergedMs, nowMs, hours);
 }
 
 /** What a session is doing for the work's story: building, rebuilding or fixing for it (claimed), or a skeleton still being written. */
@@ -282,7 +286,7 @@ function aheadStoryOf(
 function workCard(ctx: BuildContext, facts: CardFacts, work: Work): BoardCard | null {
   let pr = prOf(ctx, work);
   let story: InboxStory | InboxLocalStory | null = work.story ?? work.local;
-  if (pr && isOver(pr, ctx.nowMs)) {
+  if (pr && isOver(pr, work, ctx.nowMs, ctx.settings.doneHours)) {
     pr = null;
     story = null;
   }

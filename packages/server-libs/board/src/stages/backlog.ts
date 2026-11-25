@@ -10,7 +10,6 @@ import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { agentKey, sameAgentView } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {
   cardPhase,
-  DONE_HOURS,
   isWorkRun,
   namedByRuns,
   runsOf,
@@ -36,15 +35,23 @@ import type { BuildContext, StoryFacts, Work } from './types.ts';
 import { readyFactsFor } from './ready-facts.ts';
 import { dirOf } from './worktrees.ts';
 import { branchOfWork } from './works.ts';
+import { shippedAtMs } from '@once-upon-a-diff/terms/shipped';
 import {
   isClosed,
   isDropped,
   isLanded,
+  isShippedWithin,
   isStarted,
   ridesOnWork,
+  shippedHours,
   waitsOn,
   resetAtMs,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
+
+/** A time as the links carry it: ms, or null when it is not known. */
+const atOrNull = (when: number): { at: number | null } => ({
+  at: Number.isNaN(when) ? null : when,
+});
 
 /**
  * Puts each agent whose run names a card on the work or session card of its started item's branch, before the columns are decided
@@ -101,9 +108,9 @@ export function keepWorkWorking(
 /**
  * A card that landed (`backlog done`, with or without a sha; its state may still be `open` if no `start` was written) has
  * finished the local story on its branch's work card, whether or not git can see it (a cherry-pick leaves the story's
- * head in no branch). Before the columns are decided, the work card is marked landed, so it is Done; DONE_HOURS after the
+ * head in no branch). Before the columns are decided, the work card is marked landed, so it is Done; `board_done_hours` after the
  * landing it is taken off the board, which the approval's APPROVED_DAYS never undoes, unless a session or an unfinished
- * agent is still on it, or one that ended after the landing within DONE_HOURS (then it stays, without the story). A forgotten
+ * agent is still on it, or one that ended after the landing within it (then it stays, without the story). A forgotten
  * agent (silent past STALE_MS) is not unfinished. It changes `cards`. The story must be the card's own: one told before the
  * card started or after it landed (or approved after) is another piece of work on the branch; a card's own runs count as its
  * start too, so a story told after the card's first run began is its own even where `started_at` was stamped later (an adopted
@@ -116,9 +123,9 @@ export function markLandedWorks(
   stories: Map<string, StoryFacts>,
   agents: LedgerAgent[] = [],
   homes: Homes = NO_HOMES,
+  doneHours = shippedHours(),
 ): void {
   const silent = new Set(agents.filter((agent) => forgotten(agent, nowMs)).map(agentKey));
-  const doneMs = DONE_HOURS * 3600 * 1000;
   for (const item of items) {
     if (isDropped(item) || !item.branch || !isLanded(item)) {
       continue;
@@ -130,7 +137,7 @@ export function markLandedWorks(
     // the card as it is, not as narrowed: a long-landed one loses its story below
     const card: BoardCard = found;
     const { story } = found;
-    const landedMs = Date.parse(item.landed_at ?? '');
+    const landedMs = shippedAtMs(item.landed_at);
     const builtMs = Date.parse(stories.get(story.id)?.built_at ?? '');
     const approvedMs = Date.parse(story.approved_at ?? '');
     // when the card's work began: its start, or its first run when that was earlier (an adopted card is started late)
@@ -142,7 +149,7 @@ export function markLandedWorks(
     if (builtMs > landedMs || approvedMs > landedMs || builtMs < beganMs) {
       continue;
     }
-    if (nowMs - landedMs <= doneMs) {
+    if (isShippedWithin(landedMs, nowMs, doneHours)) {
       card.landed = { card: item.id, at: item.landed_at ?? '' };
     } else if (
       card.sessions.length ||
@@ -150,7 +157,7 @@ export function markLandedWorks(
         const endedMs = Date.parse(agent.ended_at ?? '');
         return runIsOpen(agent)
           ? !silent.has(agent.key)
-          : endedMs > landedMs && nowMs - endedMs <= doneMs;
+          : endedMs > landedMs && isShippedWithin(endedMs, nowMs, doneHours);
       })
     ) {
       card.story = null;
@@ -317,8 +324,7 @@ export async function readBacklogLinks(
           branchOfWork(ctx.review, work) === branch,
       );
       if (mergedWork) {
-        const when = Date.parse(mergedWork.mergedAt ?? '');
-        return { at: Number.isNaN(when) ? null : when };
+        return atOrNull(shippedAtMs(mergedWork.mergedAt));
       }
       const tree = treesByRepo.get(repoKey(repo))?.find((one) => one.branch === branch);
       if (repo && tree) {
@@ -328,8 +334,7 @@ export async function readBacklogLinks(
       if (found?.state !== 'merged') {
         return null;
       }
-      const when = Date.parse(found.merged_at ?? '');
-      return { at: Number.isNaN(when) ? null : when };
+      return atOrNull(shippedAtMs(found.merged_at));
     },
   };
   const links = new Map<string, BoardStartedLinks>();
@@ -405,6 +410,7 @@ export function addBacklogCards(
         ready,
         !!repoSettings(ctx, item.repo).skips_review,
         waits.has(item.id),
+        ctx.settings.doneHours,
       );
       if (phase !== undefined) {
         phases.set(item.id, phase);
@@ -420,6 +426,7 @@ export function addBacklogCards(
     phases,
     (item) => ridingHomeOf(homes, item, cards),
     waits,
+    ctx.settings.doneHours,
   );
   return added;
 }

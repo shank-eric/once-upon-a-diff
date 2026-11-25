@@ -16,6 +16,7 @@ const ctxOf = (rows: Row[], merged: Record<string, unknown> = {}) =>
   ({
     nowMs: NOW,
     now: new Date(NOW),
+    settings: { doneHours: 1 },
     review: noPrWatcher,
     builds: { pending: () => [] },
     lookups: { tipOf: () => null },

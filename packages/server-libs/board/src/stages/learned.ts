@@ -13,11 +13,33 @@ import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import type { LearnedCard, LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
+import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
+import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
+import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { SessionLearned } from './sessions.ts';
 import type { BuildContext, Work } from './types.ts';
 
 /** A PR of yours opened this recently is a card of its own, with no story or session. */
 export const NEW_PR_MS = 24 * 3600 * 1000;
+
+/** The ids of the started cards whose work merged with no merge time and no landing, and that carry no first-noticed time yet. */
+export function mergeNoticedOf(
+  items: BacklogItem[],
+  links: Map<string, BoardStartedLinks>,
+): string[] {
+  return items
+    .filter((item) => {
+      const link = links.get(item.id);
+      return (
+        item.state === 'started' &&
+        !isLanded(item) &&
+        !item.merge_noticed_at &&
+        !!link?.merged &&
+        !link.merged_at
+      );
+    })
+    .map((item) => item.id);
+}
 
 /** The checkout of `branch` among a session's repo's worktrees, or null. */
 async function worktreeOn(

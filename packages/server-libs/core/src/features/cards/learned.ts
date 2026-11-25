@@ -41,6 +41,8 @@ export interface LearnedCards {
   ended: EndedPr[];
   /** the PRs GitHub said are open this build: a stored PR card is joined by branch only by work that has no PR of its own while its PR is one of these */
   open: EndedPr[];
+  /** the started backlog cards whose work merged with no merge time and no stored `merge_noticed_at`: the keeper stamps the time it first saw it, once */
+  mergeNoticed?: string[];
 }
 
 export const NOTHING_LEARNED: LearnedCards = { cards: [], ended: [], open: [] };

@@ -15,14 +15,13 @@ import {
 } from './helpers.ts';
 import {
   BacklogStore,
-  DONE_HOURS,
   backlogCards,
   cardOnBranch,
   foldBacklog,
   startLine,
 } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { cardPhase } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { waitsOn } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { shippedHours, waitsOn } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
@@ -405,8 +404,8 @@ test('a landed item is Done for an hour from the done event, then off the board;
   assert.throws(() => store.done(item.id, { sha: 'not a sha' }), /sha/);
   const landedMs = Date.parse(landed.landed_at as string);
   const hour = 3600 * 1000;
-  // nothing is linked, and the grace day is long past: a landed item is Done until DONE_HOURS after it landed
-  assert.equal(DONE_HOURS, 1);
+  // nothing is linked, and the grace day is long past: a landed item is Done until `board_done_hours` (an hour here) after it landed
+  assert.equal(shippedHours(), 1);
   const soon = backlogCards(store.items(), [], landedMs + 0.5 * hour);
   assert.deepEqual(
     soon.map((card) => card.column),
@@ -503,8 +502,10 @@ test('a started item with no card is Working until its work ends, then Ready, or
   const merged = linked({ merged: true, merged_at: mergedAt, active: false });
   assert.deepEqual(columnOf(merged, startedAt + 30.5 * hour), ['done']);
   assert.deepEqual(columnOf(merged, startedAt + 32 * hour), []);
-  // merged with no time known counts from the start, so an old one does not linger
-  assert.deepEqual(columnOf(linked({ merged: true, active: false }), startedAt + 25 * hour), []);
+  // merged with no time known counts from when it was noticed (the build's now), as everywhere else
+  assert.deepEqual(columnOf(linked({ merged: true, active: false }), startedAt + 25 * hour), [
+    'done',
+  ]);
   // a Done card still carries the item, with what linked
   const [card] = backlogCards(
     store.items(),
@@ -1518,4 +1519,22 @@ test('a long card is added with --title-file or --title -, a CRLF note reads as 
     0,
   );
   assert.equal((await show(id)).note, null);
+});
+
+test('a started card merged with no merged_at is Done on the first build and off the board board_done_hours after it was first noticed', () => {
+  const store = new BacklogStore(tmp('backlog-merge-noticed'));
+  const item = store.add({ title: 'Merged, no time', repo: 'acme/widgets' });
+  store.start(item.id, { branch: 'feat/no-time', by: 'builder' });
+  const hour = 3600 * 1000;
+  const first = Date.parse(store.items()[0].started_at as string) + 5 * hour;
+  const links = new Map([[item.id, linked({ merged: true, active: false })]]);
+  const columnsAt = (now: number) =>
+    backlogCards(store.items(), [], now, links, new Map(), new Map()).map((card) => card.column);
+  assert.deepEqual(columnsAt(first), ['done'], 'first build: noticed now, so Done');
+  // the keeper stores the first-noticed time; later builds count from it, not from their own now
+  store.link(item.id, { mergeNoticedAt: new Date(first).toISOString(), by: 'keeper' });
+  store.link(item.id, { mergeNoticedAt: new Date(first + 40 * hour).toISOString(), by: 'keeper' });
+  assert.equal(store.items()[0].merge_noticed_at, new Date(first).toISOString(), 'kept once');
+  assert.deepEqual(columnsAt(first + 0.5 * hour), ['done']);
+  assert.deepEqual(columnsAt(first + 2 * hour), [], 'past board_done_hours since first noticed');
 });

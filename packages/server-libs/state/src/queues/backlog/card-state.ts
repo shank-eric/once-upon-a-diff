@@ -3,6 +3,8 @@
  * someday, where it stands, whether it rides on work). Callers read the card through these, never `state === 'dropped'` or `landed_at`
  * written out; only the fold in backlog.ts, which writes those fields, reads them raw (test/card-state-guard.test.ts).
  */
+import { readSettings } from '@once-upon-a-diff/foundation/settings';
+import { shippedAtMs, shippedPast, shippedWithin } from '@once-upon-a-diff/terms/shipped';
 import type { BacklogItem } from './types.ts';
 
 /** Where a card stands on its own record: dropped beats landed beats on hold beats someday beats started beats open. */
@@ -99,3 +101,33 @@ export function waitsOn<T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at'
 /** When a closed card closed (drop time, else landing time), in ms; NaN when it has neither. */
 export const closedAtMs = (item: Pick<BacklogItem, 'dropped_at' | 'landed_at'>): number =>
   Date.parse(item.dropped_at ?? item.landed_at ?? '');
+
+/**
+ * How many hours shipped work stays on the board: the `board_done_hours` setting (1 by default). One window for a finished agent,
+ * a Done card and a merged PR's work. A caller that has the settings already passes `hours` itself; this reads them for the rest.
+ */
+export const shippedHours = (): number => readSettings().board.doneHours;
+
+/**
+ * When a card's work shipped, in ms: its landing time, else (the work merged, as the links found) the merge time, and with none
+ * the time we first noticed it (the card's `merge_noticed_at`, else `noticedMs`, the build's now: the keeper stores it after the first build). Null while the work has not shipped.
+ */
+export function shippedAt(
+  item: Partial<Pick<BacklogItem, 'landed_at' | 'merge_noticed_at'>>,
+  links: { merged: boolean; merged_at: string | null } | undefined,
+  noticedMs: number,
+): number | null {
+  const landedMs = shippedAtMs(item.landed_at);
+  if (!Number.isNaN(landedMs)) {
+    return landedMs;
+  }
+  return links?.merged ? shippedAtMs(links.merged_at, item.merge_noticed_at, noticedMs) : null;
+}
+
+/** Whether a card's work shipped longer ago than the window: off the board. An unknown time is not past. */
+export const isShippedPast = (atMs: number, nowMs: number, hours = shippedHours()): boolean =>
+  shippedPast(atMs, nowMs, hours);
+
+/** Whether a card's work shipped within the window: Done. An unknown time is not within. */
+export const isShippedWithin = (atMs: number, nowMs: number, hours = shippedHours()): boolean =>
+  shippedWithin(atMs, nowMs, hours);
