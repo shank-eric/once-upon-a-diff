@@ -6,7 +6,7 @@ import { readIndex } from '@once-upon-a-diff/stories/placement';
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
 import { inboxStoryProblems, stateFolderProblems } from '../doctor-joins.ts';
-import { type Check, type Finding, type StoryFacts, firstFive, lookAt } from './finding.ts';
+import { type Check, type Finding, type DoctorStoryFacts, firstFive, lookAt } from './finding.ts';
 
 /**
  * The folders under a folder with how many files each holds, and the ones that cannot be read: one folder that cannot be
@@ -58,7 +58,7 @@ function inboxStories(home: string): string[] {
   }
 }
 
-export function readStoryFacts(home: string): StoryFacts {
+export function readStoryFacts(home: string): DoctorStoryFacts {
   const stories = new StoryStore({ home })
     .dirs()
     .map(({ id, dir }) => ({ id, meta: readMeta(dir) }));

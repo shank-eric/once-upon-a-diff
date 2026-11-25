@@ -279,7 +279,7 @@ export {
 } from './registry-start.ts';
 export type {
   BeatInput,
-  CardFacts,
+  RunCardFacts,
   CardLookup,
   FinishInput,
   Mirror,

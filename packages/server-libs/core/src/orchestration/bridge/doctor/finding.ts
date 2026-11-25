@@ -41,7 +41,7 @@ export interface Env {
   keepDays: number;
   items: () => ReturnType<BacklogStore['listed']>;
   agents: () => ReturnType<typeof readAgents>['agents'];
-  stories: () => StoryFacts;
+  stories: () => DoctorStoryFacts;
 }
 
 /** A check reports nothing, one line or several; some of them read files or ask the bridge, so they may be async. */
@@ -76,7 +76,7 @@ export function lookAt(
 }
 
 /** What the story checks and the repo check read: the stories on disk and in the index, the builds, and the ids and state keys they name. */
-export interface StoryFacts {
+export interface DoctorStoryFacts {
   stories: { id: string; meta: ReturnType<typeof readMeta> }[];
   indexed: string[];
   storyIds: Set<string>;

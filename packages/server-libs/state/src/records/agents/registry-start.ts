@@ -14,7 +14,7 @@ import { canonicalKind, runIsOpen, runIsWorkingLive } from './events.ts';
 import { branchTip } from './made.ts';
 import { clean, count, optional } from '@once-upon-a-diff/foundation/input';
 import type { LedgerAgent } from './ledger.ts';
-import type { StartInput, CardFacts, RegistryCore } from './registry-types.ts';
+import type { StartInput, RunCardFacts, RegistryCore } from './registry-types.ts';
 
 /** An editor's slots when it registers with none: the editor skill's own default. */
 export const DEFAULT_SLOTS = 3;
@@ -40,7 +40,7 @@ export const mintsCard = (run: {
  * and the commit check need. The CLI adds `--kind`, which only it can tell from a role.
  */
 export function flagsBesideCard(
-  card: Pick<CardFacts, 'repo' | 'branch'>,
+  card: Pick<RunCardFacts, 'repo' | 'branch'>,
   typed: { repo?: string | null; branch?: string | null; pr?: unknown; lane?: string | null },
 ): string[] {
   return [
@@ -84,7 +84,7 @@ function startGiven(input: StartInput, name: string): StartGiven {
  * The card an id names, as a run on it needs it: the stored card with that id (any id; it can be dropped or landed, and then
  * takes no runs). Null when none stores it, so a made-up or not yet backfilled `ic_` id is refused.
  */
-export function cardFacts(registry: RegistryCore, id: string): CardFacts | null {
+export function cardFacts(registry: RegistryCore, id: string): RunCardFacts | null {
   return registry.cards?.(id) ?? null;
 }
 

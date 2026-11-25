@@ -129,6 +129,10 @@ export function leftUncommitted(
   );
 }
 
+/** The column a finished agent's card lands in. */
+export type AgentHomeStage =
+  'done' | 'research' | 'error' | 'ready' | 'working' | 'ship' | 'pr_open';
+
 /**
  * The column of a finished agent that is not inside a card. No text is read: not the outcome, not the task, only what it
  * registered. In order:
@@ -157,7 +161,7 @@ export function finishedColumn(
     Partial<Pick<LedgerAgent, 'kind' | 'result' | 'uncommitted'>>,
   landed = false,
   pending: PendingReview | null = null,
-): 'done' | 'research' | 'error' | 'ready' | 'working' | 'ship' | 'pr_open' {
+): AgentHomeStage {
   if (agent.state === 'failed') {
     return 'error';
   }

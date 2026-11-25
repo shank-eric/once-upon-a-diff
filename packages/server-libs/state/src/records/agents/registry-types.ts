@@ -88,7 +88,7 @@ export interface Mirror {
 }
 
 /** What the registry needs of a backlog card to check a run that names it (the backlog is a tier above the registry's, so the caller supplies it). */
-export interface CardFacts {
+export interface RunCardFacts {
   id: string;
   /** dropped or landed: no run may start on it */
   closed: 'dropped' | 'landed' | null;
@@ -100,7 +100,7 @@ export interface CardFacts {
   agentMade?: boolean;
 }
 
-export type CardLookup = (id: string) => CardFacts | null;
+export type CardLookup = (id: string) => RunCardFacts | null;
 
 /** What the registry's concern modules use of the registry itself: its file, mirror and cards, and the write, the run lookup and the event base they share. */
 export interface RegistryCore {
