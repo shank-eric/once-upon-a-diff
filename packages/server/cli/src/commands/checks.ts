@@ -71,6 +71,7 @@ export const checkCommands: Command[] = [
     usage: [
       '  once-upon compact [--dry-run] [--keep-days N] [--archive-days N]  shrink agents.jsonl, backlog.jsonl and inbox.jsonl: runs over --archive-days (30) old on a done or dropped card,',
       '                    and the idle stored cards no run names, move to <home>/archive/<store>-YYYY-MM.jsonl (the board never reads it, `card status` does);',
+      '                    a card someone added moves too once done or dropped for archive_done_days (14, config.json) with no open run, its branch gone or merged and its story approved or landed (`backlog reopen` brings a dropped one back);',
       '                    every run keeps its last beat (a finished run newer than --keep-days, 0, keeps all of them); the chapter reads, positions and build lines go;',
       '                    the latest old log is kept as <file>.<yyyymmdd>.bak. --dry-run writes nothing and prints what would change',
     ],

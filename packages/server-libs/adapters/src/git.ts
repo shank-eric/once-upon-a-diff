@@ -466,6 +466,16 @@ export function isAncestor(repo: string, ancestor: string, descendant: string): 
   }
 }
 
+/** Whether main (`upstream`) has every commit of `head` as a cherry-pick or the commit itself (`git cherry` shows no `+` line); false when git can't say. */
+export function isCherryPicked(repo: string, upstream: string, head: string): boolean {
+  try {
+    const lines = runGit(repo, ['cherry', '--end-of-options', upstream, head]).split('\n');
+    return !lines.some((line) => line.startsWith('+'));
+  } catch {
+    return false;
+  }
+}
+
 /** isAncestor without blocking the bridge, with runGitAsync's 20 s limit unless told another. */
 export async function isAncestorAsync(
   repo: string,

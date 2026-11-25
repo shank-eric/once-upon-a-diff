@@ -13,6 +13,7 @@ import { liveCardIds } from '@once-upon-a-diff/state/queues/backlog/implicit';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { out } from '../output.ts';
 import { cardRepoOf, warnTypedRepo } from '../typed-repo.ts';
+import { restoreArchivedCard } from '@once-upon-a-diff/state/queues/backlog/archive';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
@@ -521,6 +522,9 @@ function drop(call: Call) {
   const { opts, words, store, who, implicit, found } = call;
   // an implicit card that was never adopted is only its runs: a drop with no --into takes it (adopted first, then dropped).
   // A card with an open run is refused: it would be left on no card
+  if (words[0]) {
+    restoreArchivedCard(call.home, words[0]);
+  }
   const registry = new AgentRegistry(call.home);
   const agents = registry.agents();
   const fresh = implicit().find((one) => one.id === words[0]);
@@ -563,7 +567,11 @@ function drop(call: Call) {
   );
 }
 
-function reopen({ store, who, found }: Call) {
+function reopen({ home, store, who, words, found }: Call) {
+  // a card `once-upon compact` archived comes back into backlog.jsonl first
+  if (words[0]) {
+    restoreArchivedCard(home, words[0]);
+  }
   const item = found();
   store.reopen(item.id, who);
   return out(`${item.id} reopened: ${item.title}`);
