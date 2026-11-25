@@ -134,6 +134,24 @@ export default defineConfig(
     files: ['**/test/**', '**/*.test.ts'],
     rules: { 'max-lines': 'off' },
   },
+  {
+    // function size and parameter count, warnings only, src and the board and local page sources (tests, fixtures and stories are long by nature)
+    files: [
+      'packages/*/*/src/**/*.{ts,js,mjs,tsx}',
+      'packages/client/web/public/**/*.{ts,js,mjs,tsx}',
+    ],
+    rules: {
+      'max-lines-per-function': [
+        'warn',
+        { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
+      ],
+      'max-params': ['warn', 4],
+    },
+  },
+  {
+    files: ['**/test/**', '**/fixtures/**', '**/*.test.*'],
+    rules: { 'max-lines-per-function': 'off', 'max-params': 'off' },
+  },
   // side effects (only adapters run programs, write files or reach the network): last, so nothing above loosens them
   ...sideEffects,
 );

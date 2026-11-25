@@ -63,6 +63,7 @@ Standing rules for any agent working in Once Upon a Diff. A brief only needs to 
 ## Readability
 
 - Name a long or negated guard as a predicate (`isStale(card)`, not `!a || (b && !c) || d || e`). `guards/long-guard` (over four terms), `complexity`, `sonarjs/cognitive-complexity` and `max-depth` (`eslint.config.mjs`) measure the length and nesting; `no-negated-condition` catches only a negated test that has an `else` or is a ternary.
+- `max-lines-per-function` (80, blanks and comments skipped) and `max-params` (4) warn in `src` only (tests and fixtures are off): split a long function by naming its steps, and pass an options object past four parameters.
 - Ask the rule that already exists; do not restate it. Call the function that owns a condition (a stage, a status, a term in `terms`) instead of rewriting its test inline.
 - Return early, one reason per guard, and put the reason in the guard's name or a short comment. No `else` after a `return` (advice only, no rule checks it).
 - Keep nesting to four levels (`max-depth`): past that, pull the inner block into a named function.
