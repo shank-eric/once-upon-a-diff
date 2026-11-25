@@ -12,7 +12,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
 const SID = 'abcd1234';
 
 /** An approved story on `feature` (two commits over `base`, `main` at base) with its card, and a fixer started on the card. */
-async function approvedCard() {
+async function approvedCard(opts: { approve?: boolean; cardBranch?: string } = {}) {
   const home = tmp('home');
   writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp('sessions') });
   const { repo, base } = localRepo();
@@ -33,10 +33,16 @@ async function approvedCard() {
   const { id } = createLocalStory({ home, repo, base, head: 'feature', chapters });
   const backlog = new BacklogStore(home);
   const item = backlog.add({ title: 'The work', repo: 'acme/widgets' });
-  backlog.start(item.id, { branch: 'feature' });
+  backlog.start(item.id, { branch: opts.cardBranch ?? 'feature' });
+  if (opts.cardBranch) {
+    backlog.link(item.id, { story: id });
+  }
   claimAt(backlog, item.id, 'ship-author', new Date().toISOString(), SID);
   const cli = (...args: string[]) => runCli(home, args);
-  assert.equal((await cli('approve', id)).code, 0);
+  if (opts.approve !== false) {
+    const approved = await cli('approve', id);
+    assert.equal(approved.code, 0, approved.stderr);
+  }
   const first = git(repo, 'rev-parse', 'HEAD');
   const startFixer = async () => {
     const started = await cli(
@@ -111,4 +117,50 @@ test('a rebase after the push still carries: the approved commits are the same, 
   const carried = readApproval(new StoryStore({ home }), id);
   assert.equal(carried?.head_oid, tip);
   assert.equal(carried?.carried?.via, 'rebase');
+});
+
+const commitTwo = (repo: string) => {
+  writeFileSync(path.join(repo, 'two.txt'), 'two\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'two');
+};
+
+test('a fixer’s handback on an unapproved story it left behind says a retell is owed', async () => {
+  const { repo, cli, startFixer } = await approvedCard({ approve: false });
+  await startFixer();
+  commitTwo(repo);
+  const back = await cli('handback', 'fix-it', '--sid', SID);
+  assert.equal(back.code, 0, back.stderr);
+  assert.match(back.stdout, /retell owed: dispatch bl_\w+ --role storyteller/);
+});
+
+test('a carried approval owes no retell', async () => {
+  const { repo, cli, startFixer } = await approvedCard();
+  await startFixer();
+  commitTwo(repo);
+  const back = await cli('handback', 'fix-it', '--sid', SID);
+  assert.match(back.stdout, /approval carried/);
+  assert.doesNotMatch(back.stdout, /retell owed/);
+});
+
+test('a pure rebase owes no retell', async () => {
+  const { repo, cli, startFixer } = await approvedCard({ approve: false });
+  await startFixer();
+  git(repo, 'checkout', '-q', 'main');
+  writeFileSync(path.join(repo, 'other.txt'), 'other\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'main moves');
+  git(repo, 'checkout', '-q', 'feature');
+  git(repo, 'rebase', '-q', 'main');
+  const back = await cli('handback', 'fix-it', '--sid', SID);
+  assert.equal(back.code, 0, back.stderr);
+  assert.doesNotMatch(back.stdout, /retell owed/);
+});
+
+test('a card whose branch was renamed still finds its story by the story it holds', async () => {
+  const { repo, cli, startFixer } = await approvedCard({ approve: false, cardBranch: 'renamed' });
+  await startFixer();
+  commitTwo(repo);
+  const back = await cli('handback', 'fix-it', '--sid', SID);
+  assert.match(back.stdout, /retell owed: dispatch bl_\w+ --role storyteller/);
 });

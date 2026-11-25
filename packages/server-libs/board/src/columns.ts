@@ -37,7 +37,7 @@
  *   idle      nothing is happening and there is no PR: a session at its prompt (a lane along the bottom of the page)
  *
  * A card that would be in ready, but whose branch has moved past the commit its story was told over (a new commit or an
- * amend, not a pure rebase: stages/moved.ts) is in working instead: someone is still changing what you were to review. The
+ * amend, not a pure rebase: stages/moved.ts) is in checks instead (a retell is owed; a running agent keeps it in working): what you were to review changed. The
  * story's told commit is back in step after a retell, which puts the card back in ready.
  *
  * A card in Back to you clears when you mark its story reviewed, open it (the panel records where you stopped and what
@@ -84,7 +84,7 @@ export interface ColumnInput {
   building?: boolean;
   /** a session's own card: how many agents it launched are running now (stages/dispatching.ts), which keep it Working below a question or a gate */
   launched?: { running: number };
-  /** the branch has moved past the commit the story was told over (stages/moved.ts): a card that would be Ready is Working */
+  /** the branch has moved past the commit the story was told over (stages/moved.ts): a card that would be Ready is in Agent checks (retell owed) */
   moved?: boolean;
   /** your own open PR whose branch has commits origin lacks: its work is on the Mac again (see `onLocalSide`) */
   ahead?: boolean;
@@ -196,7 +196,8 @@ function inProgressColumn({
 /** The column a story puts its card in (Ready, or back to you) while its work has no PR or the PR is yours, else null. */
 function storyColumn(input: ColumnInput): BoardColumn | null {
   const { agents, pr, story, moved, ahead } = input;
-  const ready = moved ? 'working' : 'ready';
+  // a moved story with nothing running is a retell owed: Agent checks (a running agent was Working already, above)
+  const ready = moved ? 'checks' : 'ready';
   // an ahead PR is on the Mac's side through its local story only: a PR story keeps the GitHub side's rules for its own arms
   const local = !pr || (onLocalSide(input) && !!story?.local);
   // an answer to a question you asked, unread: back to you on the GitHub side for your own PR, in Ready while there is

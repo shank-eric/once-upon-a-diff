@@ -29,14 +29,14 @@ const story = (over: Partial<NonNullable<ColumnInput['story']>> = {}) => ({
 const column = (input: Partial<ColumnInput>) =>
   columnOf({ sessions: [], agents: [], pr: null, story: story(), ...input });
 
-test('columnOf: a would-be Ready card with a moved branch is Working; nothing else changes', () => {
+test('columnOf: a would-be Ready card with a moved branch is Agent checks (retell owed); nothing else changes', () => {
   assert.equal(column({}), 'ready');
-  assert.equal(column({ moved: true }), 'working');
-  assert.equal(column({ moved: true, story: story({ unread: true }) }), 'working');
-  assert.equal(column({ moved: true, story: story({ answered: 1 }) }), 'working');
+  assert.equal(column({ moved: true }), 'checks');
+  assert.equal(column({ moved: true, story: story({ unread: true }) }), 'checks');
+  assert.equal(column({ moved: true, story: story({ answered: 1 }) }), 'checks');
   assert.equal(
     column({ moved: true, agents: [{ status: 'done', state: 'waiting', review: true }] }),
-    'working',
+    'checks',
   );
   // approved, landed, reviewed and PR cards are not Ready, so a move does not touch them
   assert.equal(column({ moved: true, story: story({ approved: true }) }), 'ship');
@@ -133,8 +133,8 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
   const outside = movedCards([bare], told, [tree], says, [], NOW);
   assert.equal(outside.get(bare)?.covering, null);
   placeCards([bare], new Map(), outside);
-  assert.equal(bare.column, 'working');
-  assert.equal(bare.detail, 'changed outside a run');
+  assert.equal(bare.column, 'checks');
+  assert.equal(bare.detail, 'retell owed: changed outside a run');
   assert.deepEqual(bare.outside, {
     sha: TIP,
     branch: 'feat/x',
@@ -145,14 +145,15 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
   const done = placed();
   const recorded = movedCards([done], told, [tree], says, [fixer()], NOW);
   placeCards([done], new Map(), recorded);
-  assert.equal(done.column, 'working');
-  assert.equal(done.detail, 'fixed in bbbbbbb, story not retold');
+  assert.equal(done.column, 'checks');
+  assert.equal(done.detail, 'retell owed: fixed in bbbbbbb, story not retold');
   assert.equal(done.outside, undefined);
   // a run still going accounts for it too, with the plain text
   const going = placed();
   const live = fixer({ state: 'fixing', ended: null, branch: 'feat/x', result: undefined });
   placeCards([going], new Map(), movedCards([going], told, [tree], says, [live], NOW));
-  assert.equal(going.detail, 'branch moved past its story');
+  // (placed with no agent nested on it, so it reads as owed here; with the run on the card it is Working)
+  assert.equal(going.detail, 'retell owed: branch moved past its story');
   assert.equal(going.outside, undefined);
   // a run of another branch, or a finished one with another commit, does not
   const other = placed();

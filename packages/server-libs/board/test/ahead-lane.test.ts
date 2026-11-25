@@ -96,7 +96,16 @@ test('an ahead PR is never Ready to ship without an approved local story', () =>
   );
 });
 
-test('an ahead PR whose branch moved past what was told is Working', () => {
-  assert.equal(columnOf(input({ story: null, moved: true })), 'working');
-  assert.equal(columnOf(input({ moved: true })), 'working');
+test('an ahead PR whose branch moved past what was told is in Agent checks (retell owed)', () => {
+  assert.equal(columnOf(input({ story: null, moved: true })), 'checks');
+  assert.equal(columnOf(input({ moved: true })), 'checks');
+});
+
+test('a moved story with no agent running is Agent checks (retell owed); a running agent keeps it Working', () => {
+  const none = { sessions: [], agents: [], pr: null, story: local(), moved: true };
+  assert.equal(columnOf(none), 'checks');
+  assert.equal(
+    columnOf({ ...none, agents: [{ status: 'running', state: 'running' }] as never }),
+    'working',
+  );
 });

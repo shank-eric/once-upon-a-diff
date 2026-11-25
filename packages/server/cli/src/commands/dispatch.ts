@@ -11,7 +11,7 @@ import {
   handbackRun,
   roundNote,
 } from '@once-upon-a-diff/core/features/runs/service';
-import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
+import { carryApproval, retellOwed } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { given } from '../options.ts';
@@ -84,7 +84,7 @@ async function dispatch(home: string, _cfg: unknown, opts: CliOpts) {
 const HANDBACK_USAGE =
   'usage: once-upon handback NAME [--state done|failed|stopped|waiting|plan|review] [--outcome TEXT|--outcome-file PATH] [--findings N] [--sid SID8] [--plan] [--no-commit]';
 
-function handback(home: string, _cfg: unknown, opts: CliOpts) {
+async function handback(home: string, _cfg: unknown, opts: CliOpts) {
   const [name] = opts._ || [];
   if (!name) {
     throw new Error(HANDBACK_USAGE);
@@ -108,11 +108,13 @@ function handback(home: string, _cfg: unknown, opts: CliOpts) {
   }
   // a fixer's commit on an approved story's card keeps the approval, as `agent finish` does
   const carried = carryApproval(home, done.run);
+  const retell = await retellOwed(home, done.run);
   return out(
     `${name} finished` +
       (carried
         ? `, approval carried ${shortSha(carried.from)} -> ${shortSha(carried.to)}${carried.via ? ` (${carried.via})` : ''}`
-        : ''),
+        : '') +
+      (retell ? `\nretell owed: dispatch ${retell} --role storyteller` : ''),
   );
 }
 

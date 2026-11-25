@@ -224,11 +224,8 @@ test('active agents and sessions beat every other reachable cell', () => {
   }
 });
 
-test('moved turns Ready into Working; a failed agent is Error before Ship and the story', () => {
-  assert.equal(
-    columnOf(base({ pr: null, ahead: false, story: STORIES.L, moved: true })),
-    'working',
-  );
+test('moved turns Ready into Agent checks; a failed agent is Error before Ship and the story', () => {
+  assert.equal(columnOf(base({ pr: null, ahead: false, story: STORIES.L, moved: true })), 'checks');
   const failed = [{ status: 'x', state: 'failed' }] as never;
   assert.equal(columnOf(base({ agents: failed })), 'error');
 });

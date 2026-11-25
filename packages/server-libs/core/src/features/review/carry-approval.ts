@@ -27,6 +27,7 @@
  */
 import {
   commitLog,
+  branchMovedPastAsync,
   commitOf,
   defaultBranchOf,
   isAncestor,
@@ -299,4 +300,44 @@ export function carryApproval(
   }
   moveApproval(stories, entry, approval, tip, rebasedBase, run.run ?? '', now);
   return { from: approval.head_oid, to: tip, ...(rebasedBase && { via: 'rebase' as const }) };
+}
+
+/**
+ * The card id a finished fixer run owes a retell on: its card has a local story that is not approved (a carried approval counts)
+ * and the branch tip has moved past the commit the story was told over, by the board's own rule (`branchMovedPastAsync`, which
+ * a pure rebase does not trip). The story is the newest on the card's branch, else the one the card holds. Null for any other
+ * run, a landed or dropped card, a story with no told commit, or a story in step.
+ */
+export async function retellOwed(
+  home: string,
+  run: LedgerAgent,
+  now = Date.now(),
+): Promise<string | null> {
+  if (run.role !== 'fixer' || run.state !== 'done' || !run.card) {
+    return null;
+  }
+  const item = new BacklogStore(home).listed().find((one) => one.id === run.card) ?? {
+    repo: run.repo,
+    branch: run.branch,
+    state: 'started',
+    story: null,
+  };
+  if (!item.branch || !item.repo || isDropped(item)) {
+    return null;
+  }
+  const entries = localEntries(new StoryStore({ home }), { now });
+  const entry =
+    (item.story ? entries.find((one) => one.story.id === item.story) : undefined) ??
+    entries.find((one) => one.story.branch === item.branch && sameRepo(one.story.repo, item.repo));
+  if (!entry?.repo_path || !entry.head_ref || !entry.told_head_oid || entry.approval) {
+    return null;
+  }
+  const tip = commitOf(entry.repo_path, entry.head_ref);
+  if (!tip) {
+    return null;
+  }
+  const defaultBranch = defaultBranchOf(entry.repo_path);
+  const bases = defaultBranch ? [defaultBranch, `origin/${defaultBranch}`] : [];
+  const moved = await branchMovedPastAsync(entry.repo_path, entry.told_head_oid, tip, bases);
+  return moved ? run.card : null;
 }

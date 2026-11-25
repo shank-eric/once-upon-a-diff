@@ -420,9 +420,12 @@ function placeError(card: BoardCard): void {
 }
 
 /** A card in Checks names its gates. */
-function placeChecks(card: BoardCard): void {
+function placeChecks(card: BoardCard, moved?: Moved): void {
   const gated = card.agents.filter((agent) => agent.gate);
   card.detail = gated.map(gateText).join(', ');
+  if (!gated.length && moved) {
+    card.detail = `retell owed: ${movedText(moved)}`;
+  }
   card.since = earliest(
     gated.map((agent) =>
       agent.gate?.kind === 'review' || agent.gate?.kind === 'story'
@@ -476,7 +479,7 @@ function placeCard(
       placeError(card);
       break;
     case 'checks':
-      placeChecks(card);
+      placeChecks(card, moved);
       break;
     case 'working':
       placeWorking(card, moved, launched);
@@ -558,7 +561,12 @@ export function placeCards(
         move,
         card.kind === 'session' ? launched.get(card.id.slice(0, 8)) : undefined,
       );
-      if (move && !move.covering && card.column === 'working' && hasRepoAndBranch(card)) {
+      if (
+        move &&
+        !move.covering &&
+        (card.column === 'working' || card.column === 'checks') &&
+        hasRepoAndBranch(card)
+      ) {
         card.outside = { sha: move.tip, branch: card.branch, repo: card.repo, path: move.path };
       }
     }
