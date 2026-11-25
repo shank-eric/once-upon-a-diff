@@ -15,7 +15,14 @@
  *
  * Pure: the caller reads and writes the files (`once-upon story merge`, story-fragments.ts). `sliceOf` is the writer's packet.
  */
-import { entryOf, refOf, type Plan, type PlanChapter, type PlanRef } from './chapters.ts';
+import {
+  entryOf,
+  refOf,
+  type Plan,
+  type PlanChapter,
+  type PlanComment,
+  type PlanRef,
+} from './chapters.ts';
 import { chapterProblems } from './validate.ts';
 import { lineInDiff } from './pointers.ts';
 import { expandHunks } from './hunk-ids.ts';
@@ -30,7 +37,6 @@ function placeOf(ref: PlanRef): string {
 }
 
 /** One drafted comment in a fragment or a plan. */
-type PlanComment = NonNullable<PlanChapter['comments']>[number];
 
 /** What `merge` did with one fragment. */
 export interface FragmentOutcome {

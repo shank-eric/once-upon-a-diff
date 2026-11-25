@@ -23,7 +23,7 @@ import { homeDir } from '@once-upon-a-diff/foundation/settings';
 import { ownerOnly, ensureDir, appendText } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { updateJson } from '@once-upon-a-diff/adapters/stores/fs/lock';
-import { readStoryKinds } from '@once-upon-a-diff/contracts/files/story-kinds';
+import { readStoryKinds, type StoryKind } from '@once-upon-a-diff/contracts/files/story-kinds';
 import { runGit } from '@once-upon-a-diff/adapters/git';
 
 const STORY_FOLDER = '.once-upon';
@@ -145,7 +145,7 @@ export function storyDirFor(
     checkout = null,
     repo = null,
     kind = null,
-  }: { checkout?: string | null; repo?: string | null; kind?: 'github' | 'local' | null } = {},
+  }: { checkout?: string | null; repo?: string | null; kind?: StoryKind | null } = {},
 ): string {
   if (kind) {
     recordKind(home, id, kind);

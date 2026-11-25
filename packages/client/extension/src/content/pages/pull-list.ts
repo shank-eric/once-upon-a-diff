@@ -12,7 +12,7 @@ import { conversationPr, isPullListPage } from '@once-upon-a-diff/github-page/pa
 import { extensionAlive } from '../bridge.ts';
 import { createPrTags } from '../pr-tags.ts';
 import type { PrRef } from '../tag-model.ts';
-import type { Route } from '../route.ts';
+import type { PageRoute } from '../route.ts';
 
 /** A PR's title link on the list, and its row. */
 interface PrLink extends PrRef {
@@ -132,7 +132,7 @@ export function createPullListPage() {
   }
 
   /** Every navigation and coming back to the tab, from the router (the tags' poll looks again on its own). */
-  function route({ kind, navigated, reason }: Route) {
+  function route({ kind, navigated, reason }: PageRoute) {
     if (navigated) {
       enterOrLeave(kind === 'list');
     } else if (kind === 'list' && reason === 'back') {

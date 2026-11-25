@@ -18,12 +18,12 @@ import { shortSha } from '@once-upon-a-diff/terms/text';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** The story approved: its repo and branch, and its id (the cards that hold it, whatever branch they have now). */
-type StoryRef = { repo: string | null; branch: string | null; id?: string };
+type ApproveStoryRef = { repo: string | null; branch: string | null; id?: string };
 
 /** Finishes the story's open storyteller runs as done; returns how many. One that will not finish is warned, never fatal. */
 export function finishStoryRuns(
   home: string,
-  story: StoryRef,
+  story: ApproveStoryRef,
   headOid: string,
   warn: (line: string) => void = () => {},
 ): number {
@@ -42,7 +42,7 @@ export function finishStoryRuns(
  */
 export function finishStoryRunsOnPr(
   home: string,
-  story: StoryRef & { id: string },
+  story: ApproveStoryRef & { id: string },
   pull: { number: number; created_at?: string },
   warn: (line: string) => void = () => {},
 ): number {
@@ -66,7 +66,7 @@ export function finishStoryRunsOnPr(
 
 function finishParkedStorytellers(
   home: string,
-  story: StoryRef,
+  story: ApproveStoryRef,
   outcome: string,
   finishedBy: string,
   warn: (line: string) => void,

@@ -22,6 +22,7 @@ import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/
 import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { updateJson } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
+import type { QuestionStatus } from '@once-upon-a-diff/contracts/review/types';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 import {
   QUESTION_BACKLOG_MS,
@@ -276,18 +277,6 @@ export function clearAsking(home: string, id: string): void {
     delete asking[id];
     writeJsonAtomic(askingFile(home), asking);
   }
-}
-
-/** Where an unanswered question stands: queued, being worked on by a session, or worked on and gone quiet. */
-export interface QuestionStatus {
-  state: 'queued' | 'relaying' | 'working' | 'stalled' | 'expired';
-  by: string | null;
-  /** the session that relayed it to `by`, the story's agent */
-  via: string | null;
-  /** when a session took it */
-  since: string | null;
-  note: string | null;
-  note_at: string | null;
 }
 
 /**

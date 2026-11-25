@@ -15,7 +15,7 @@ import { SinceRead } from '/assets/local/since-read.ts';
 import { PrButtons } from '/assets/local/ship/pull-request.ts';
 import type { LocalStoryData } from '/assets/local/page.ts';
 import type { LocalState } from '/assets/local/store.ts';
-import type { LocalStory } from '/assets/types.ts';
+import type { DiffView, LocalStory } from '/assets/types.ts';
 
 /**
  * "repo · base abc1234 → head def5678 · branch". The page is drawn once the bridge has made the diff, so both commits are known. Its
@@ -128,7 +128,7 @@ export function Top(props: { state: LocalState }) {
   const { local } = story;
   const [notesOpen, setNotesOpen] = useState(false);
   const split = local.diff_view === 'split';
-  const view = (want: 'unified' | 'split') => () => {
+  const view = (want: DiffView) => () => {
     if (want !== local.diff_view) {
       setPref({ diffView: want }, 'the diff view');
     }

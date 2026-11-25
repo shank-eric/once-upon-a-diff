@@ -40,7 +40,7 @@ export interface Question {
 }
 
 /** What a session has said about the question it is answering. */
-interface QuestionStatus {
+export interface QuestionStatus {
   state: 'queued' | 'relaying' | 'working' | 'stalled' | 'expired';
   /** the session working on it */
   by: string | null;

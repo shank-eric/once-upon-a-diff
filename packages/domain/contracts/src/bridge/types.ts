@@ -3,6 +3,9 @@
  * statuses and the small acknowledgements. Types only: nothing here runs.
  */
 
+import type { StoryKind } from '../files/story-kinds.ts';
+import type { DiffView } from '../story/types.ts';
+
 /** A built local story: a branch's story before any PR. The board's Open story goes to its local page, `once-upon reviewed` ticks it off. */
 export interface InboxLocalStory {
   id: string;
@@ -110,7 +113,7 @@ export interface StatusError extends Error {
 }
 
 /** The story panel's width and its questions dock's height, in pixels. */
-interface Layout {
+export interface Layout {
   width?: number;
   chatHeight?: number;
 }
@@ -118,7 +121,7 @@ interface Layout {
 /** The page settings in prefs.json (GET and POST /api/prefs). */
 export interface Prefs {
   hideWhitespace: boolean;
-  diffView: 'unified' | 'split';
+  diffView: DiffView;
   /** the story panel's size, the last one dragged on any page (absent until one is) */
   layout?: Layout;
 }
@@ -174,7 +177,7 @@ export interface Health {
 /** One story in GET /api/stories (the story's folder is not sent). */
 interface StoryListEntry {
   id: string;
-  kind: 'github' | 'local';
+  kind: StoryKind;
   title?: string;
   repo: string | null;
   number: number | null;

@@ -81,7 +81,7 @@ import { clean, count, optional } from '@once-upon-a-diff/foundation/input';
 import type { BoardAgent, BoardCard, BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import type { CardLookup } from '../../records/agents/registry.ts';
-import type { BacklogItem, CardSource } from './types.ts';
+import type { BacklogEvent, BacklogItem, CardSource } from './types.ts';
 
 const TITLE_MAX = 200;
 const NOTE_MAX = BACKLOG_NOTE_MAX; // long enough for a plan or a repro: the CLI takes one from a file or stdin
@@ -162,8 +162,6 @@ export interface BacklogStorage {
   move(id: string, where: MoveTo, who?: string | null): BacklogItem;
   edit(id: string, input: EditInput, who?: string | null): BacklogItem;
 }
-
-type BacklogEvent = NonNullable<ReturnType<typeof readBacklogEvent>>;
 
 /** The events in a file's text, in order. Lines that aren't events are skipped. */
 const parseBacklogEvents = (text: string): BacklogEvent[] =>

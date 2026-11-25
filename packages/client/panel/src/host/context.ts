@@ -11,6 +11,7 @@ import type {
   FixesAct,
   FixesView,
   Freshness,
+  Layout,
   ListenTarget,
   PanelPosition,
   PanelUi,
@@ -31,7 +32,6 @@ import type { Side } from '@once-upon-a-diff/terms/line-refs';
 import type { FileStatus, StoryModel } from '../state/story-model.ts';
 import type { InitialUi } from '../state/initial-ui.ts';
 import type { PanelState } from '../state/panel-state.ts';
-import type { Layout } from '../shell/layout.ts';
 import type { HostPage, PanelHost } from './host.ts';
 import type { Shell } from '../shell/shell.ts';
 import type { FileRefs } from '../components/file-refs.ts';
@@ -51,7 +51,7 @@ import type { Reading } from '../reading/reading.ts';
 import type { Marks } from '../rebuild/marks.ts';
 import type { Drafts } from '../drafts/drafts-part.ts';
 import type { Fixes } from '../fixes/fixes-part.ts';
-import type { Working } from '../fixes/working.ts';
+import type { WorkingView } from '../fixes/working.ts';
 import type { Questions } from '../ask/questions.ts';
 import type { ChatDock } from '../ask/chat-dock.ts';
 
@@ -162,7 +162,7 @@ export interface PanelContext {
   marks: Marks;
   drafts: Drafts;
   fixes: Fixes;
-  working: Working;
+  working: WorkingView;
   chatDock: ChatDock;
   questions: Questions;
   destroy(): void;

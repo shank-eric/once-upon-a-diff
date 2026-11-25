@@ -108,7 +108,7 @@ export function isBackToYou(input: Pick<ColumnInput, 'pr' | 'story'>): boolean {
 }
 
 /** A card's story that is a local one (no PR story). */
-type LocalStory = NonNullable<BoardCard['story']> & { kind: 'local' };
+type BoardLocalStory = NonNullable<BoardCard['story']> & { kind: 'local' };
 
 /**
  * A card with a local story and no PR: the Mac's side, before GitHub has the work. Whether it is Ready, Ready to ship or Done
@@ -116,7 +116,7 @@ type LocalStory = NonNullable<BoardCard['story']> & { kind: 'local' };
  */
 export function isLocalStoryCard<T extends Pick<BoardCard, 'story' | 'pr'>>(
   card: T,
-): card is T & { story: LocalStory; pr: null } {
+): card is T & { story: BoardLocalStory; pr: null } {
   return card.story?.kind === 'local' && !card.pr;
 }
 
@@ -128,7 +128,7 @@ export function isLocalStoryCard<T extends Pick<BoardCard, 'story' | 'pr'>>(
  */
 export function couldBeReady(
   card: BoardCard,
-): card is BoardCard & { story: LocalStory; pr: null; repo: string; branch: string } {
+): card is BoardCard & { story: BoardLocalStory; pr: null; repo: string; branch: string } {
   return (
     card.kind !== 'agent' &&
     isLocalStoryCard(card) &&

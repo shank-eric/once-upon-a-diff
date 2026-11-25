@@ -25,7 +25,7 @@ export interface FileChange {
 }
 
 /** The chapters as freshness reads them: their files, and a "Since you read it" range. */
-type ChapterFiles = { files?: PlanFile[]; since?: { to: string } };
+type FreshnessChapterFiles = { files?: PlanFile[]; since?: { to: string } };
 
 const TTL_MS = GITHUB_WINDOWS.freshness;
 const cache = new Map<string, { at: number; value: unknown }>();
@@ -177,7 +177,7 @@ export const currentHead = (repo: string, number: number | string): Promise<stri
 const fileOf = (file: PlanFile) => (typeof file === 'string' ? file : file.rel);
 
 /** The chapters (1-based) that list one of these files. */
-const touchedBy = (chapters: ChapterFiles[], files: Set<string>) =>
+const touchedBy = (chapters: FreshnessChapterFiles[], files: Set<string>) =>
   chapters
     .map((chapter, i) =>
       (chapter.files || []).some((file) => files.has(fileOf(file))) ? i + 1 : 0,
@@ -191,7 +191,7 @@ const touchedBy = (chapters: ChapterFiles[], files: Set<string>) =>
  * measured against where its branch is now (movedSince). 'n/a' for a story with no told plan, 'unknown' when git can't
  * read the commits it was told over.
  */
-function localFreshness(meta: StoryMeta, chapters: ChapterFiles[]): Freshness {
+function localFreshness(meta: StoryMeta, chapters: FreshnessChapterFiles[]): Freshness {
   const told = meta.told_head_oid;
   const repo = meta.repo_path;
   if (!told || !repo) {
@@ -256,7 +256,7 @@ export function isFinishedUpdateFrom(build: Build | null, story: string): build 
  */
 async function updatedInPlace(
   meta: StoryMeta,
-  chapters: ChapterFiles[],
+  chapters: FreshnessChapterFiles[],
   lastBuild: Build | null,
 ): Promise<FreshUpdate | null> {
   const build = lastBuild;
@@ -302,7 +302,7 @@ async function updatedInPlace(
  */
 export async function freshness(
   meta: StoryMeta,
-  chapters: ChapterFiles[],
+  chapters: FreshnessChapterFiles[],
   { lastBuild = null }: { lastBuild?: Build | null } = {},
 ): Promise<Freshness> {
   const story = meta.head_oid || null;

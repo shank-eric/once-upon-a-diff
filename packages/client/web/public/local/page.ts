@@ -9,7 +9,7 @@ import { dropKeyFromAddress, forgetKey, saveKey, savedKey } from '/assets/local/
 import type { LocalStory, StoryData } from '/assets/types.ts';
 import type { InitialUi, StoryOverlay } from '/assets/panel/shell/overlay.ts';
 import type { Highlighter } from '/assets/local/diff/syntax.ts';
-import type { Layout } from '/assets/panel/shell/layout.ts';
+import type { Layout } from '/assets/types.ts';
 
 /** A local story: one with its diff and the bridge's state for it. */
 export type LocalStoryData = StoryData & { local: LocalStory };

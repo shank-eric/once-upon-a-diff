@@ -18,7 +18,7 @@ import { bridgeOptions } from '@once-upon-a-diff/panel/host/bridge-options';
 import { createHostPage } from '@once-upon-a-diff/github-page/diff-dom';
 import { filesChangedPr } from '@once-upon-a-diff/github-page/pages';
 import { REGION_SHEETS } from '@once-upon-a-diff/panel/shell/sheets';
-import { withLayout, type Layout } from '@once-upon-a-diff/panel/shell/layout';
+import { withLayout } from '@once-upon-a-diff/panel/shell/layout';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { bridgeProblem } from '@once-upon-a-diff/bridge-client/client';
 import { bridge, extensionAlive, usage } from '../bridge.ts';
@@ -30,13 +30,13 @@ import { requestFor, stepOfHash, withAskDock } from '../tag-model.ts';
 import { toast } from '../components/toast.ts';
 import { createWhitespaceCheck, prefsStore } from './hide-whitespace.ts';
 import type { BridgeAnswer } from '../bridge.ts';
-import type { PanelUi } from '../storage.ts';
+import type { StoredPanelUi } from '../storage.ts';
 import type { PrRef } from '../tag-model.ts';
-import type { Route } from '../route.ts';
+import type { PageRoute } from '../route.ts';
 import type { PanelOptions, StoryOverlay } from '@once-upon-a-diff/panel/shell/overlay';
 import type { PanelHost } from '@once-upon-a-diff/panel/host/host';
 import type { FilesChangedPr } from '@once-upon-a-diff/github-page/pages';
-import type { StatusError, StoryData } from '@once-upon-a-diff/contracts/types';
+import type { Layout, StatusError, StoryData } from '@once-upon-a-diff/contracts/types';
 
 /** The PR page on screen, and its story once the bridge has one. */
 interface CurrentPage extends FilesChangedPr {
@@ -44,7 +44,7 @@ interface CurrentPage extends FilesChangedPr {
   id: string | null;
   version: string | null;
   data: StoryData | null;
-  ui: PanelUi;
+  ui: StoredPanelUi;
   overlay: StoryOverlay | null;
   status: string;
   /** why the bridge couldn't answer, when `status` is its failure's message (the code's word, not the message's) */
@@ -451,7 +451,7 @@ export function createFilesChangedPage() {
   };
 
   /** Every URL change, tick, navigation event and coming back to the tab, from the router. */
-  function route({ navigated, reason }: Route) {
+  function route({ navigated, reason }: PageRoute) {
     if (navigated) {
       whitespaceCheck().catch(() => {});
       sync();

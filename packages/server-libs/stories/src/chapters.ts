@@ -59,6 +59,9 @@ export interface PlanChapter {
   since?: unknown;
 }
 
+/** One comment in a chapter's `comments`. */
+export type PlanComment = NonNullable<PlanChapter['comments']>[number];
+
 /** chapters.json: the story as once-upon (or `once-upon local`) wrote it. */
 export interface Plan {
   mode?: string;

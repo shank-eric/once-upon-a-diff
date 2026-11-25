@@ -116,4 +116,4 @@ export function arrange(data: BoardData, hideOnAuthor: boolean, now: number) {
   };
 }
 
-export type Layout = ReturnType<typeof arrange>;
+export type BoardLayout = ReturnType<typeof arrange>;

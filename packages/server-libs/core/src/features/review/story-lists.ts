@@ -32,7 +32,7 @@ import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import { shippedAtMs, shippedPast } from '@once-upon-a-diff/terms/shipped';
 
 /** What `StoryStore.list` answers: a build lists once and hands it to each reader of the stories. */
-export type StoryList = ReturnType<StoryStore['list']>;
+export type StoredStoryList = ReturnType<StoryStore['list']>;
 
 /** How long after it was built a PR story stays in the inbox. */
 const STORY_DAYS = 30;
@@ -52,7 +52,7 @@ export function prStories(
     repo = null,
     now = Date.now(),
     list = stories.list(),
-  }: { repo?: string | null; now?: number; list?: StoryList } = {},
+  }: { repo?: string | null; now?: number; list?: StoredStoryList } = {},
 ): InboxStory[] {
   const cutoff = now - STORY_DAYS * 24 * 3600 * 1000;
   const found: InboxStory[] = [];
@@ -150,7 +150,7 @@ export function localEntries(
     repo?: string | null;
     now?: number;
     /** the stories, when the caller listed them already (a build lists once) */
-    list?: StoryList;
+    list?: StoredStoryList;
     /** where a story's ref is, when the caller keeps tips (the board's build, which must not run git); default: ask git */
     tips?: TipReader;
   } = {},
@@ -272,7 +272,7 @@ export function mergedStories(
     hours,
     now = Date.now(),
     list = stories.list(),
-  }: { hours: number; now?: number; list?: StoryList },
+  }: { hours: number; now?: number; list?: StoredStoryList },
 ): MergedStory[] {
   const found: MergedStory[] = [];
   for (const story of list) {

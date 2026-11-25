@@ -1,5 +1,5 @@
 import { getSettings, lockStorage, setSettings } from '../../settings.ts';
-import { isPageLink, type PageKind } from '../../page-links.ts';
+import { isPageLink, type ExtensionPageKind } from '../../page-links.ts';
 import { bridgeProblem, createClient } from '@once-upon-a-diff/bridge-client/client';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { BRIDGE_TOO_OLD, NOT_THE_BRIDGE } from '../../bridge-words.ts';
@@ -67,7 +67,7 @@ async function test(prefix = '') {
  * Opens the bridge's board in a tab: the link, with its key, is the bridge's to make. `public=1` asks for
  * the proxy's address (https://once-upon.test) when that reaches this machine, so the page sets its cookie in this browser.
  */
-async function openPage(kind: PageKind) {
+async function openPage(kind: ExtensionPageKind) {
   const settings = formSettings();
   const answer = await bridgeWith(settings).call(ROUTES.boardLink, { query: { public: '1' } });
   // only a link of the right shape is opened

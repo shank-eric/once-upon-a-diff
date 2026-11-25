@@ -24,12 +24,11 @@ import { plural, sameSha } from '@once-upon-a-diff/terms/text';
 import { canonical, keptChapters, withoutGoneFiles, withoutKey } from './validate.ts';
 import { uncoveredHunks, sidesOf } from './hunk-coverage.ts';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
-import type { Plan, PlanChapter } from './chapters.ts';
+import type { Plan, PlanChapter, PlanComment } from './chapters.ts';
 import { toSide } from '@once-upon-a-diff/terms/line-refs';
 
 /** What a rebuild's rules read of its request. */
 export type RebuildAskFields = { mode?: string; from_step?: number | null };
-type PlanComment = NonNullable<PlanChapter['comments']>[number];
 
 export const REBUILD_MODES = ['rebuild', 'rebuild_from'];
 export const isRebuild = (build: { mode?: string } | null | undefined): boolean =>

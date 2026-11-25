@@ -1,5 +1,10 @@
 /* The backlog's item type. Types only, so backlog.ts and claims.ts both read it without importing each other. */
 
+import type { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
+
+/** One line of backlog.jsonl, read. */
+export type BacklogEvent = NonNullable<ReturnType<typeof readBacklogEvent>>;
+
 /** What made a card (ADR-29): `backlog` is a card someone added; the others are cards the first fact about some work made. Only `backlog` cards are listed. */
 export type CardSource = 'backlog' | 'agent' | 'session' | 'pr' | 'story';
 

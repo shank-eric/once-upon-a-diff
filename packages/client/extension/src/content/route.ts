@@ -10,7 +10,7 @@ import type { PageKind } from '@once-upon-a-diff/github-page/pages';
 export type RouteReason = 'tick' | 'event' | 'back';
 
 /** What the router tells every page; navigated: the URL changed since the last look. */
-export interface Route {
+export interface PageRoute {
   kind: PageKind;
   navigated: boolean;
   reason: RouteReason;

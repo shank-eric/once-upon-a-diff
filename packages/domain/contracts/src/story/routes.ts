@@ -24,7 +24,7 @@ import type {
 } from '../panel/types.ts';
 import type { DraftsAnswer, FixesView, Question, QuestionMarksAnswer } from '../review/types.ts';
 import type {
-  Approval,
+  ApprovalAnswer,
   NoteAnswer,
   NoteUpdateAnswer,
   PrPushAnswer,
@@ -86,6 +86,6 @@ export const STORY_ROUTES = {
   storyListenSessions: story<undefined, ListenSessions>('GET', 'listen', 'token+page'),
   storyListen: story<In<'listen'>, ListenTyped>('POST', 'listen', 'token+page'),
   storyListenQueue: story<In<'listenQueue'>, ListenQueued>('POST', 'listen', 'token+page', 'queue'),
-  approve: story<In<'approve'>, Approval>('POST', 'approve', 'token+page'),
+  approve: story<In<'approve'>, ApprovalAnswer>('POST', 'approve', 'token+page'),
   prPush: story<In<'prPush'>, PrPushAnswer>('POST', 'pr', 'token+page'),
 } as const;

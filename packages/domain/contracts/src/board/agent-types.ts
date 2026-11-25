@@ -1,6 +1,7 @@
 /*
  * The agent board's agents and editors: their status, beats and gates. Types only: nothing here runs.
  */
+import type { AgentKind } from '../files/agent-kinds.ts';
 import type { RunState } from '@once-upon-a-diff/terms/run-states';
 
 /** Where a card sits on the agent board (GET /api/board). `error` and `idle` columns show only when a card is in them. */
@@ -49,7 +50,7 @@ export interface BoardAgent {
   key: string;
   name: string;
   /** what the agent says it is, when it registered through `once-upon agent start` (null for an old event whose kind is unknown) */
-  kind: 'author' | 'critic' | 'helper' | 'research' | 'storyteller' | 'editor' | null;
+  kind: AgentKind | null;
   /** the editor that launched and controls it (an author launched under a live editor's session), else null */
   editor: BoardAgentEditor | null;
   /** its registered state */

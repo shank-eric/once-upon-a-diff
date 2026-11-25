@@ -14,6 +14,7 @@ import { noteHanded } from '@once-upon-a-diff/state/queues/requests/conversation
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { isSafeRef, readMeta } from '@once-upon-a-diff/stories/meta';
 import type { QuestionEntry } from '@once-upon-a-diff/state/queues/requests/inbox';
+import type { StoryKind } from '@once-upon-a-diff/contracts/files/story-kinds';
 import { formatLineRef } from '@once-upon-a-diff/terms/line-refs';
 
 /** The message for `agent` about this question. `cli` is how to run once-upon from a shell. */
@@ -67,7 +68,7 @@ export interface RelayedRebuild {
   id: string;
   story?: string | null;
   mode?: string;
-  kind?: 'github' | 'local';
+  kind?: StoryKind;
   local?: { repo_path?: string | null; base?: string | null; head?: string | null } | null;
   from_step?: number | null;
   guidance?: string | null;

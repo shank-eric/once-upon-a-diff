@@ -37,7 +37,7 @@ export type Decision =
 
 /** The bridge's prefs.json, as GET and POST /api/prefs answer. */
 /** The bridge's prefs.json, as far as GitHub's page goes. */
-export type Prefs = { hideWhitespace?: boolean };
+export type WhitespacePrefs = { hideWhitespace?: boolean };
 
 export const REDIRECT_GUARD_MS = 15000;
 

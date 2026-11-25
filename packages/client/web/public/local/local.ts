@@ -11,7 +11,8 @@ import { mount } from '/assets/local/mount.ts';
 import { reloadIfChanged } from '/assets/local/actions.ts';
 import type { LocalStoryData } from '/assets/local/page.ts';
 import type { InitialUi } from '/assets/panel/shell/overlay.ts';
-import { withLayout, type Layout } from '/assets/panel/shell/layout.ts';
+import { withLayout } from '/assets/panel/shell/layout.ts';
+import type { Layout } from '/assets/types.ts';
 
 const app = document.getElementById('ou-local-app') as HTMLElement; // the page's shell has it
 

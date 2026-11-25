@@ -151,4 +151,4 @@ export function createWorking(context: PanelContext) {
   };
 }
 
-export type Working = ReturnType<typeof createWorking>;
+export type WorkingView = ReturnType<typeof createWorking>;

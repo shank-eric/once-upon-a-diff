@@ -5,13 +5,8 @@
  * local page share them. A story's own saved state keeps its step and folds;
  * the layout is laid over its sizes.
  */
+import type { Layout } from '@once-upon-a-diff/contracts/types';
 import type { InitialUi } from '../state/initial-ui.ts';
-
-/** The panel's sizes kept across stories, in pixels. */
-export interface Layout {
-  width?: number;
-  chatHeight?: number;
-}
 
 const size = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);

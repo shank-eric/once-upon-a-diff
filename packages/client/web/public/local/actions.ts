@@ -22,7 +22,7 @@ import {
 import { expandHunks, type Direction } from '/assets/local/diff/expand.ts';
 import { highlightFile } from '/assets/local/diff/syntax.ts';
 import type { LocalStoryData } from '/assets/local/page.ts';
-import type { LocalFile, LocalNote, LocalStory, PrView } from '/assets/types.ts';
+import type { DiffView, LocalFile, LocalNote, LocalStory, PrView } from '/assets/types.ts';
 import type { Side } from '/assets/terms/line-refs.ts';
 
 const patchLocal = (patch: Partial<LocalStory>) =>
@@ -74,7 +74,7 @@ export async function reloadIfChanged(known?: string, signal?: AbortSignal) {
 
 /** Hide whitespace and Unified/Split: saved by the bridge for every story, then the diff is redrawn under the panel. */
 export async function setPref(
-  patch: { diffView?: 'unified' | 'split'; hideWhitespace?: boolean },
+  patch: { diffView?: DiffView; hideWhitespace?: boolean },
   what: string,
 ) {
   try {

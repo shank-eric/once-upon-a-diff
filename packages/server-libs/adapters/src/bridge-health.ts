@@ -5,7 +5,7 @@
  * keeps any other file in cli or core from reaching the bridge by fetch, a socket, a signal or a program.
  */
 
-type Health = { status: number; body: { name?: string; version?: string } | null };
+type HealthAnswer = { status: number; body: { name?: string; version?: string } | null };
 
 /**
  * The bridge's /api/health answer, or null when nothing answered within 2s. This stays an HTTP call on purpose: it is
@@ -13,13 +13,16 @@ type Health = { status: number; body: { name?: string; version?: string } | null
  * the running bridge, which holds the token it started with. Everything else on this machine that isn't a browser reads
  * and writes files and stores instead.
  */
-export async function fetchHealth(port: number, token: string | undefined): Promise<Health | null> {
+export async function fetchHealth(
+  port: number,
+  token: string | undefined,
+): Promise<HealthAnswer | null> {
   try {
     const response = await fetch(`http://127.0.0.1:${port}/api/health`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(2000),
     });
-    const body = (await response.json().catch(() => null)) as Health['body'];
+    const body = (await response.json().catch(() => null)) as HealthAnswer['body'];
     return { status: response.status, body };
   } catch {
     return null;

@@ -10,7 +10,7 @@ import { conversationPr, pageKindOf } from '@once-upon-a-diff/github-page/pages'
 import { extensionAlive } from '../bridge.ts';
 import { createPrTags, titleElement } from '../pr-tags.ts';
 import type { PrRef } from '../tag-model.ts';
-import type { Route } from '../route.ts';
+import type { PageRoute } from '../route.ts';
 
 const ATTR = 'data-ou-convo';
 
@@ -70,7 +70,7 @@ export function createConversationPage() {
   }
 
   /** Every tick and navigation, from the router: follow the PR on screen. */
-  function route({ kind, reason }: Pick<Route, 'kind'> & Partial<Route>) {
+  function route({ kind, reason }: Pick<PageRoute, 'kind'> & Partial<PageRoute>) {
     const now = kind === 'conversation' ? conversationPr(location.pathname) : null;
     const key = now ? prKey(now.repo, now.number) : null;
     if (!now) {

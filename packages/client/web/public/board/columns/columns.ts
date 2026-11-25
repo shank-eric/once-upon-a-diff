@@ -8,7 +8,7 @@ import { html, useLayoutEffect, useRef, useState } from '/assets/preact.mjs';
 import type { BoardCard, BoardColumn, BoardData } from '/assets/types.ts';
 import { useSetting, type Api } from '/assets/board/shared.ts';
 import { Disclosure } from '/assets/ui-kit/components/disclosure.ts';
-import { COLUMNS, GROUPS, type Layout } from '/assets/board/columns/layout.ts';
+import { COLUMNS, GROUPS, type BoardLayout } from '/assets/board/columns/layout.ts';
 import { Blank } from '/assets/board/columns/blank.ts';
 import { Editors } from '/assets/board/columns/editors.ts';
 
@@ -20,7 +20,7 @@ type ColumnSlots = {
 };
 
 export type ColumnsView = {
-  layout: Layout;
+  layout: BoardLayout;
   now: number;
   api: Api;
   /** The folds of repo headings, as "<column>/<heading>", and a way to flip one. */

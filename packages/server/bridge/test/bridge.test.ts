@@ -19,7 +19,6 @@ import { pathSha } from '@once-upon-a-diff/stories/diff';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { beat } from '@once-upon-a-diff/state/records/listeners/listeners';
-import type { Prefs } from '@once-upon-a-diff/foundation/settings';
 import type {
   InboxEntry,
   NoteEntry,
@@ -30,6 +29,7 @@ import type {
   FixNote,
   LocalFile,
   LocalStory,
+  Prefs,
   Pulse,
   Question,
   StoryData,

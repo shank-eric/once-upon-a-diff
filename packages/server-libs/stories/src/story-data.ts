@@ -6,7 +6,8 @@
 import { approvalAtTip, isLapsed, readApproval } from './story-state.ts';
 import path from 'node:path';
 import { pathSha } from './diff.ts';
-import { readPrefs, type Prefs } from '@once-upon-a-diff/foundation/settings';
+import type { Prefs } from '@once-upon-a-diff/contracts/types';
+import { readPrefs } from '@once-upon-a-diff/foundation/settings';
 import { readJson } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { checkedMeta, readMeta, storyVersion, localVersion } from './meta.ts';
 import { chaptersOf, addLeftoverChapter, markUnwritten, refOf } from './chapters.ts';

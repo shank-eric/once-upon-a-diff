@@ -45,7 +45,7 @@ import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/back
 import { trustedLiveSids } from './live-sids.ts';
 import { liveWrites } from './live-writes.ts';
 import { roleKind, selfProblem } from './roles.ts';
-import { runRegistry, type Mirror } from './registry.ts';
+import { runRegistry, type MirrorMode } from './registry.ts';
 import { relatedRuns, type RelatedRun } from './related-runs.ts';
 import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
@@ -85,7 +85,7 @@ export interface RunStartInput {
 
 export interface RunIo {
   warn?: (line: string) => void;
-  mirror?: Mirror;
+  mirror?: MirrorMode;
   /** the PR's head branch; defaults to asking gh. The seam core's tests use */
   prHead?: (repo: string, pr: number) => Promise<string | null>;
   /** the live sessions (first 8 of each id) the sweep ends a gone session's self run by; defaults to the registry's, and none closes nothing */

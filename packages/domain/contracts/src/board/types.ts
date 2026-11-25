@@ -61,6 +61,9 @@ export interface BoardWorktrees {
   prunable: { path: string; repo: string | null; line: string }[];
 }
 
+/** Where the voice session stands (Larmor's voice mode). */
+export type VoiceStatus = 'listening' | 'speaking' | 'working' | 'paused' | 'away' | 'ended';
+
 /** The voice session, pinned above the columns once voice has started in it today, and kept (collapsed) while paused or ended (Larmor's voice mode: src/board/voice.ts). */
 export interface BoardVoice {
   /** the name it answers to, else its title */
@@ -69,7 +72,7 @@ export interface BoardVoice {
   repo: string | null;
   lane: string;
   branch: string | null;
-  status: 'listening' | 'speaking' | 'working' | 'paused' | 'away' | 'ended';
+  status: VoiceStatus;
   since: string | null;
   /** the agents it started that are running, waiting on you, or ready for your review */
   agents: { running: number; waiting: number; review: number };

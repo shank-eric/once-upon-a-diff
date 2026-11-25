@@ -7,7 +7,7 @@ import { defineBackground } from 'wxt/utils/define-background';
 import { getSettings, lockStorage } from '../settings.ts';
 import { createBridgeCaller } from '../bridge-call.ts';
 import { storeCall, type StoreRequest } from '../store-call.ts';
-import { isPageLink, type PageKind } from '../page-links.ts';
+import { isPageLink, type ExtensionPageKind } from '../page-links.ts';
 import type { BridgeAbort, BridgeRequest } from '../content/bridge.ts';
 
 /** The fetches out for a call that has an id (every call from the content script has one), so a page's `bridge-abort` can close one. */
@@ -24,7 +24,7 @@ const callBridge = createBridgeCaller({
  * its key, is the bridge's to make: `public=1` asks for the proxy's address (https://once-upon.test) when it reaches this
  * machine, so the page sets its cookie in this browser, and else the bridge's own. Only a link of the right shape is opened.
  */
-async function openPage(kind: PageKind) {
+async function openPage(kind: ExtensionPageKind) {
   const answer = await callBridge({ type: 'bridge', path: '/api/board/link?public=1' }, null);
   const url = (answer.body as { url?: unknown } | null | undefined)?.url;
   if (answer.ok && isPageLink(kind, url)) {

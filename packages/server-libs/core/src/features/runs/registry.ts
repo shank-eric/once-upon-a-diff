@@ -8,9 +8,9 @@ import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog';
 
 /** Which logs an event also writes its line to: the ledger and the progress file the settings name, the ledger only, or neither. */
-export type Mirror = 'both' | 'ledger' | 'none';
+export type MirrorMode = 'both' | 'ledger' | 'none';
 
-export function runRegistry(home: string, mirror: Mirror = 'both'): AgentRegistry {
+export function runRegistry(home: string, mirror: MirrorMode = 'both'): AgentRegistry {
   const board = readSettings(home).board;
   return new AgentRegistry(
     home,

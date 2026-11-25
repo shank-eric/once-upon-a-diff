@@ -214,7 +214,7 @@ export function ignoreStoriesBeforeResetAt(
 }
 
 /** What a started item is linked against. */
-export interface LinkFacts {
+export interface BoardLinkFacts {
   items: BacklogItem[];
   live: LiveSession[];
   agents: LedgerAgent[];
@@ -239,7 +239,7 @@ export async function readBacklogLinks(
     localCheckouts,
     repoBySession,
     sessionViews,
-  }: LinkFacts,
+  }: BoardLinkFacts,
 ): Promise<Map<string, BoardStartedLinks>> {
   const { nowMs } = ctx;
   const startedItems = backlogItems.filter((item) => item.state === 'started' && item.branch);

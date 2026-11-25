@@ -3,6 +3,7 @@
  * and what a story page is sent (StoryData). Types only: nothing here runs.
  */
 
+import type { StoryKind } from '../files/story-kinds.ts';
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
 import type { StoryParts } from '@once-upon-a-diff/terms/parts';
 
@@ -184,10 +185,13 @@ export interface LocalCommit {
   subject: string;
 }
 
+/** How the local page lays out a diff. */
+export type DiffView = 'unified' | 'split';
+
 /** What a local story adds: the diff and the bridge's state for it. */
 export interface LocalStory {
   hide_whitespace: boolean;
-  diff_view: 'unified' | 'split';
+  diff_view: DiffView;
   repo: string;
   base: string;
   head: string;
@@ -276,7 +280,7 @@ export interface PrPushAnswer {
 /** A story as the panel takes it (GET /api/stories/<id>). */
 export interface StoryData {
   id: string;
-  kind: 'github' | 'local';
+  kind: StoryKind;
   version: string;
   pr: StoryPr;
   title: string;
@@ -300,7 +304,7 @@ export interface StoryData {
 }
 
 /** A story's Approve (POST .../approve): when it was, and for which commit; null when it isn't approved. */
-export interface Approval {
+export interface ApprovalAnswer {
   approved: { at: string; head_oid: string } | null;
 }
 

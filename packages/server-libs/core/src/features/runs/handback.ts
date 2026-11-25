@@ -13,7 +13,7 @@ import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger'
 import { isImplicitCard } from '@once-upon-a-diff/terms/ids';
 import { defaultBranch } from './checkout.ts';
 import { linkStory, teachCard } from './finish-run.ts';
-import { runRegistry, type Mirror } from './registry.ts';
+import { runRegistry, type MirrorMode } from './registry.ts';
 
 export interface HandbackInput {
   /** done (the default), failed or stopped end the run; waiting, plan or review move it */
@@ -53,7 +53,7 @@ export function handbackRun(
   home: string,
   name: string,
   input: HandbackInput = {},
-  options: { mirror?: Mirror; warn?: (line: string) => void } = {},
+  options: { mirror?: MirrorMode; warn?: (line: string) => void } = {},
 ): HandedBack {
   const registry = runRegistry(home, options.mirror);
   const warnings: string[] = [];

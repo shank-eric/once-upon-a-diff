@@ -14,6 +14,7 @@
  *     <owner>-<repo>-<N>/          a story once-upon published (chapters.json, file-map.json, meta.json)
  *     local-<repo>-<branch>/       a local-commits story made by `once-upon local`
  */
+import type { Layout, Prefs } from '@once-upon-a-diff/contracts/types';
 import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import { spawnDetached } from '@once-upon-a-diff/adapters/os';
 import { randomBytes } from 'node:crypto';
@@ -40,20 +41,6 @@ export interface Config {
   token: string;
   port: number;
   [key: string]: unknown;
-}
-
-/** The page settings in prefs.json. */
-export interface Prefs {
-  hideWhitespace: boolean;
-  diffView: 'unified' | 'split';
-  /** the story panel's size, the last one dragged on any page (absent until one is) */
-  layout?: Layout;
-}
-
-/** The story panel's width and its questions dock's height, in pixels. */
-interface Layout {
-  width?: number;
-  chatHeight?: number;
 }
 
 /** A size worth keeping: a finite number of pixels, rounded, within reason; else undefined. */

@@ -30,7 +30,7 @@ export interface HealthCheck {
 }
 
 /** What the status light shows, from opts.status(). */
-export interface Health {
+export interface StatusLightHealth {
   level: 'ok' | 'warn' | 'error';
   checks: HealthCheck[];
   listening?: boolean;
@@ -71,7 +71,7 @@ const coverOf = (consumer: ListenerView) => {
 export function healthChecks(
   health: BridgeStatus | null,
   err?: Partial<StatusError> | null,
-): Health {
+): StatusLightHealth {
   if (err) {
     const [detail, fix] = bridgeProblem(err.code);
     return { level: 'error', checks: [{ ok: false, bad: true, name: 'Bridge', detail, fix }] };
@@ -135,7 +135,7 @@ export const classOf = (check: HealthCheck) => {
 };
 
 /** What the hint over the Ask box says when no session will answer. */
-export function askHintHtml(result: Health, canStart = false) {
+export function askHintHtml(result: StatusLightHealth, canStart = false) {
   if (result.level === 'error') {
     return html`${result.checks[0].detail}. Questions can't be sent until it's back.`;
   }
@@ -161,7 +161,7 @@ export function askHintHtml(result: Health, canStart = false) {
 }
 
 /** The line under the Ask box: who answers this story's questions, and the prompt that gives them to one session. */
-export function askWhoHtml(result: Health, canStart = false) {
+export function askWhoHtml(result: StatusLightHealth, canStart = false) {
   if (result.level === 'error') {
     return html``;
   }

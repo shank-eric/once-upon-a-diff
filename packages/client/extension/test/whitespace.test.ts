@@ -8,7 +8,7 @@ import {
   seen,
   prefsStore,
   REDIRECT_GUARD_MS,
-  type Prefs,
+  type WhitespacePrefs,
 } from '../src/content/pages/hide-whitespace.ts';
 import { createClient, type Transport } from '@once-upon-a-diff/bridge-client/client';
 import type { PrefsCopy } from '../src/content/storage.ts';
@@ -156,7 +156,7 @@ describe('GitHub Hide whitespace: the saved setting', () => {
     const call = over(async ({ method, path, body }) => {
       calls.push(`${method} ${path}`);
       if (method === 'POST') {
-        prefsNow = { ...prefsNow, ...(body as Partial<Prefs>) };
+        prefsNow = { ...prefsNow, ...(body as Partial<WhitespacePrefs>) };
       }
       return { ok: true, status: 200, body: prefsNow };
     });
@@ -181,7 +181,7 @@ describe('GitHub Hide whitespace: the saved setting', () => {
     const call = over(async ({ method, body }) => {
       if (method === 'POST') {
         sent.push(body);
-        saved = (body as Partial<Prefs>).hideWhitespace as boolean;
+        saved = (body as Partial<WhitespacePrefs>).hideWhitespace as boolean;
       }
       return { ok: true, status: 200, body: { hideWhitespace: saved } };
     });

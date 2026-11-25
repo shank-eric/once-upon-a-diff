@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askWhoHtml, healthChecks, type Health } from '../src/components/status-light.ts';
+import {
+  askWhoHtml,
+  healthChecks,
+  type StatusLightHealth,
+} from '../src/components/status-light.ts';
 
 const STORY = 'acme-widgets-7';
 
@@ -16,7 +20,7 @@ test('the line under the Ask box says who answers, by repo or by story, and offe
       {
         ...result,
         answering: { consumer: 'repo-acme-widgets', scope: 'repo' },
-      } as Health,
+      } as StatusLightHealth,
       true,
     ),
   );
@@ -27,21 +31,21 @@ test('the line under the Ask box says who answers, by repo or by story, and offe
       {
         ...result,
         answering: { consumer: 'api-10', scope: 'story' },
-      } as Health,
+      } as StatusLightHealth,
       true,
     ),
   );
   assert.match(byStory, /Answered by <b>api-10<\/b>, the session listening for this story/);
   assert.doesNotMatch(byStory, /Start listening/);
   assert.match(
-    String(askWhoHtml({ ...result, answering: null } as Health, true)),
+    String(askWhoHtml({ ...result, answering: null } as StatusLightHealth, true)),
     /Start listening for this story/,
   );
-  assert.equal(String(askWhoHtml({ level: 'error' } as Health)), '');
+  assert.equal(String(askWhoHtml({ level: 'error' } as StatusLightHealth)), '');
 });
 
 test('the line under the Ask box names the agent, with or without a relay', () => {
-  const health = (extra: Partial<Health>): Health => ({
+  const health = (extra: Partial<StatusLightHealth>): StatusLightHealth => ({
     level: 'ok',
     checks: [],
     listening: true,

@@ -4,7 +4,9 @@
  * schemas.ts (which holds the other shared files' formats and points here) is at the package's file-length limit.
  * An entry of any other kind is left out of the view and stays in the file, which whoever records a kind rewrites whole.
  */
-export type StoryKinds = Record<string, 'github' | 'local'>;
+/** What a story was made as: a pull request's (`github`) or a branch's before any PR (`local`). */
+export type StoryKind = 'github' | 'local';
+export type StoryKinds = Record<string, StoryKind>;
 
 /** The kinds the file holds, or null when it is not an object. */
 export function readStoryKinds(value: unknown): StoryKinds | null {

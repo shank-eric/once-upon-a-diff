@@ -25,8 +25,7 @@ import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
 import { foldBacklogEvents } from './backlog.ts';
 import type { BacklogItem } from './types.ts';
 import { closedAtMs, isClosed, isListed } from './card-state.ts';
-
-type BacklogEvent = NonNullable<ReturnType<typeof readBacklogEvent>>;
+import type { BacklogEvent } from './types.ts';
 
 const parse = (line: string): BacklogEvent | null => {
   try {

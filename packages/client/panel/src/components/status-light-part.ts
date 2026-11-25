@@ -22,7 +22,7 @@ import {
   typedNote,
 } from '@once-upon-a-diff/ui-kit/listen';
 import type { PanelContext } from '../host/context.ts';
-import type { Health } from './status-light.ts';
+import type { StatusLightHealth } from './status-light.ts';
 import type { ListenSession, ListenTarget, StatusError } from '@once-upon-a-diff/contracts/types';
 import type { ListenOffer } from '@once-upon-a-diff/ui-kit/listen';
 import type { MarkupHooks, VNode } from '@once-upon-a-diff/ui-kit/parse-markup';
@@ -55,12 +55,12 @@ const freshListenUi = (): ListenUi => ({
 
 export function createStatusLight(context: PanelContext) {
   const { opts, shell } = context;
-  let health: Health | null = null;
+  let health: StatusLightHealth | null = null;
   let healthOpen = false;
   // what the light shows, from the last answer
   let level: string | undefined;
   let title = 'Checking the connection…';
-  let checks: Health['checks'] | null = null;
+  let checks: StatusLightHealth['checks'] | null = null;
   // the hint and who markup as last drawn (null: never): the same markup is not drawn again, so a note stays put
   let hintMarkup: string | null = null;
   let hintHidden = true;
@@ -90,7 +90,7 @@ export function createStatusLight(context: PanelContext) {
     slot: ListenUi,
     session: ListenSession,
     target: ListenTarget,
-    where: Health,
+    where: StatusLightHealth,
   ) {
     slot.text = `Typing into “${session.title}”…`;
     slot.line = null;
@@ -105,7 +105,7 @@ export function createStatusLight(context: PanelContext) {
     }
     rest(slot);
   }
-  async function queue(slot: ListenUi, target: ListenTarget, where: Health) {
+  async function queue(slot: ListenUi, target: ListenTarget, where: StatusLightHealth) {
     try {
       await opts.listen!.queue!(target);
       say(slot, queuedNote(where.checkout, where.repo));
@@ -114,7 +114,7 @@ export function createStatusLight(context: PanelContext) {
     }
   }
   async function clickStart(slot: ListenUi, target: ListenTarget) {
-    const where = health as Health;
+    const where = health as StatusLightHealth;
     if (slot.busy) {
       return;
     }
@@ -171,12 +171,12 @@ export function createStatusLight(context: PanelContext) {
             html`<span class="ou-startpick">Type into which session? ${own.picking.map(
               (session) => {
                 const idle = idleFor(session.since);
-                return html`<button type="button" title=${`Types the listen line into “${session.title}” and presses Enter`} onClick=${() => void typeInto(own, session, target(), health as Health)}>${idle ? `${session.title} · ${idle}` : session.title}</button>${' '}`;
+                return html`<button type="button" title=${`Types the listen line into “${session.title}” and presses Enter`} onClick=${() => void typeInto(own, session, target(), health as StatusLightHealth)}>${idle ? `${session.title} · ${idle}` : session.title}</button>${' '}`;
               },
             )}</span>`;
           const byHand =
             own.line &&
-            html` <span class="ou-startline"><code>${own.line}</code> <${CopyButton} text=${own.line} title="Copy this line">Copy<//>${own.queueable && html` <button type="button" title="The next message you send in a Claude Code session in that checkout starts it (needs once-upon install-hooks)" onClick=${() => void queue(own, target(), health as Health)}>Queue for my next message</button>`}</span>`;
+            html` <span class="ou-startline"><code>${own.line}</code> <${CopyButton} text=${own.line} title="Copy this line">Copy<//>${own.queueable && html` <button type="button" title="The next message you send in a Claude Code session in that checkout starts it (needs once-upon install-hooks)" onClick=${() => void queue(own, target(), health as StatusLightHealth)}>Queue for my next message</button>`}</span>`;
           return node(
             'div',
             { ...props, hidden: own.folded },
@@ -205,7 +205,7 @@ export function createStatusLight(context: PanelContext) {
   }
   const hintHooks = hooksFor(
     () => repoUi,
-    () => ({ scope: 'repo', repo: (health as Health).repo as string }),
+    () => ({ scope: 'repo', repo: (health as StatusLightHealth).repo as string }),
   );
   const whoHooks = hooksFor(
     () => storyUi,
@@ -214,7 +214,7 @@ export function createStatusLight(context: PanelContext) {
 
   // ---------- what the last answer says
 
-  function render(result: Health) {
+  function render(result: StatusLightHealth) {
     level = result.level;
     title =
       result.checks.map((check) => `${markOf(check)} ${check.name}: ${check.detail}`).join('\n') +
@@ -225,7 +225,7 @@ export function createStatusLight(context: PanelContext) {
     shell.redraw();
   }
 
-  function renderHint(result: Health) {
+  function renderHint(result: StatusLightHealth) {
     const showHint = opts.ask && result.level !== 'ok' && !result.listening;
     hintHidden = !showHint;
     if (!showHint) {
@@ -242,7 +242,7 @@ export function createStatusLight(context: PanelContext) {
     detailsOpen = false;
   }
 
-  function renderWho(result: Health) {
+  function renderWho(result: StatusLightHealth) {
     const markup = opts.ask ? String(askWhoHtml(result, !!opts.listen)) : '';
     whoHidden = !markup;
     // drawn only when it changes, so a Start listening note stays put

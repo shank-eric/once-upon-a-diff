@@ -3,8 +3,7 @@
  * (adapters/larmor.ts asks voice_ctl, and reads the little it does not say); this is what the board makes of them.
  */
 import type { VoiceFiles } from '@once-upon-a-diff/adapters/larmor';
-
-export type VoiceStatus = 'listening' | 'speaking' | 'working' | 'paused' | 'away' | 'ended';
+import type { VoiceStatus } from '@once-upon-a-diff/contracts/types';
 
 /** How soon after it spoke the session counts as still speaking. */
 const SPEAKING_MS = 20 * 1000;

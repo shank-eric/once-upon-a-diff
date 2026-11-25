@@ -10,7 +10,7 @@ import type { StoreReply, StoreRequest } from '../store-call.ts';
 import type { InitialUi } from '@once-upon-a-diff/panel/shell/overlay';
 
 /** The panel's saved state for a PR, and whether it was hidden. */
-export type PanelUi = InitialUi;
+export type StoredPanelUi = InitialUi;
 
 /** The chrome.storage copy of prefs.json's Hide whitespace; dirty: changed while the bridge was down. */
 export interface PrefsCopy {
@@ -47,18 +47,18 @@ export async function writeStore(key: string, value: unknown): Promise<void> {
 const panelUiKey = (prKey: string) => `ui:${prKey}`;
 
 /** The panel's saved state for this PR: {n, all, collapsed, width, hidden, ...}, or {}. */
-export async function loadPanelUi(prKey: string): Promise<PanelUi> {
+export async function loadPanelUi(prKey: string): Promise<StoredPanelUi> {
   if (!extensionAlive()) {
     return {};
   }
   try {
-    return ((await readStore(panelUiKey(prKey))) as PanelUi) || {};
+    return ((await readStore(panelUiKey(prKey))) as StoredPanelUi) || {};
   } catch {
     return {};
   }
 }
 
-export async function savePanelUi(prKey: string, panelUi: PanelUi): Promise<void> {
+export async function savePanelUi(prKey: string, panelUi: StoredPanelUi): Promise<void> {
   if (!extensionAlive()) {
     return;
   }
