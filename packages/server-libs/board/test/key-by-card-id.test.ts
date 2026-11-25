@@ -5,10 +5,7 @@ import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { BacklogStore, backlogCards } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
-import type {
-  WorktreeFacts,
-  WorktreeScanner,
-} from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import type { WorktreeFacts, WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { assignCards } from '../src/stages/works.ts';
 import { cardHomes, homeOf, NO_HOMES } from '../src/stages/homes.ts';

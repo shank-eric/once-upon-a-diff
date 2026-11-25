@@ -204,7 +204,7 @@ export interface BoardOutside {
   path: string;
 }
 
-/** What git and GitHub say about one worktree (state/src/records/worktrees/worktrees.ts). */
+/** What git and GitHub say about one worktree (board/src/worktrees/worktrees.ts). */
 export interface BoardWorktree {
   path: string;
   /** the folder's name */

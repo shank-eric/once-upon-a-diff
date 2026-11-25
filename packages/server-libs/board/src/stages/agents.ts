@@ -37,7 +37,7 @@ import {
 import { cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { laneOf } from './lanes.ts';
 import { KEEP_MS, readFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
-import type { WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import type { WorktreeFacts } from '../worktrees/worktrees.ts';
 import type {
   BoardAgent,
   BoardAgentEditor,

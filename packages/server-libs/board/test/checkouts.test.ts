@@ -10,11 +10,7 @@ import { registerRuns } from '@once-upon-a-diff/state/test/helpers';
 import { repoOfCheckout } from '@once-upon-a-diff/foundation/repos';
 import { Board, noPrWatcher } from '../src/board.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
-import {
-  checkoutsOf,
-  pathsIn,
-  type CheckoutFacts,
-} from '@once-upon-a-diff/state/records/worktrees/checkouts';
+import { checkoutsOf, pathsIn, type CheckoutFacts } from '../src/worktrees/checkouts.ts';
 import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';

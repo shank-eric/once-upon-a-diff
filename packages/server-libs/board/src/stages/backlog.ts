@@ -17,8 +17,8 @@ import {
 } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { agentLinks, startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
-import type { WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
-import { checkoutsOf } from '@once-upon-a-diff/state/records/worktrees/checkouts';
+import type { WorktreeFacts } from '../worktrees/worktrees.ts';
+import { checkoutsOf } from '../worktrees/checkouts.ts';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';

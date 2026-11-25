@@ -19,7 +19,7 @@ import {
   workingIn,
   type JudgeContext,
   type WorktreeFacts,
-} from '@once-upon-a-diff/state/records/worktrees/worktrees';
+} from '../src/worktrees/worktrees.ts';
 import { runCommand, type Runner } from '@once-upon-a-diff/adapters/os';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 

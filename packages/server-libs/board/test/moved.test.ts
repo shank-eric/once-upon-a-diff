@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import type { WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import type { WorktreeFacts } from '../src/worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { readBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
 import { Board, noPrWatcher } from '../src/board.ts';

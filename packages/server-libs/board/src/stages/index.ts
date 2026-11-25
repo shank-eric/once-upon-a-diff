@@ -39,7 +39,7 @@ import { listenCandidates } from '@once-upon-a-diff/core/features/sessions/liste
 import type { ListeningInput } from '@once-upon-a-diff/core/features/sessions/listening';
 import type { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import type { SessionTitles } from '@once-upon-a-diff/adapters/claude-sessions/titles';
-import type { WorktreeScanner } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import type { WorktreeScanner } from '../worktrees/worktrees.ts';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';
 import { runViews, placeAgents } from './agents.ts';
 import { editorsOf } from './editors.ts';

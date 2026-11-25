@@ -19,14 +19,11 @@ function world(opts: { uncovered?: number[]; stale?: boolean } = {}) {
   const backlog = 'export const a = 1;\nexport function b() {\n  return 2;\n}\n';
   const unseen = 'export const never = 1;\n';
   mkdirSync(path.join(root, 'packages/server-libs/state/src/queues/backlog'), { recursive: true });
-  mkdirSync(path.join(root, 'packages/server-libs/state/src/records/worktrees'), {
+  mkdirSync(path.join(root, 'packages/server-libs/board/src/worktrees'), {
     recursive: true,
   });
   writeFileSync(path.join(root, 'packages/server-libs/state/src/queues/backlog/store.ts'), backlog);
-  writeFileSync(
-    path.join(root, 'packages/server-libs/state/src/records/worktrees/scan.ts'),
-    unseen,
-  );
+  writeFileSync(path.join(root, 'packages/server-libs/board/src/worktrees/scan.ts'), unseen);
   const bits = emptyBits(4);
   for (const line of opts.uncovered ?? [1, 2, 3]) {
     bits[0] |= 1 << line;
@@ -91,9 +88,7 @@ test('a report on partial data says how much it has, and what has no evidence of
   assert.equal(backlog.uncoveredLines, 3);
   assert.equal(backlog.codeLines, 4);
   const worktrees = report.areas.find((area) => area.area === 'Worktrees')!;
-  assert.deepEqual(worktrees.neverLoaded, [
-    'packages/server-libs/state/src/records/worktrees/scan.ts',
-  ]);
+  assert.deepEqual(worktrees.neverLoaded, ['packages/server-libs/board/src/worktrees/scan.ts']);
   assert.ok(worktrees.routesZero.includes('boardWorktreeClean'));
   assert.ok(
     !report.areas.some((area) => area.routesZero.includes('health')),

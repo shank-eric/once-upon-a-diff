@@ -19,11 +19,8 @@ import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
-import {
-  cleanWorktree,
-  type CleanInput,
-} from '@once-upon-a-diff/state/records/worktrees/worktree-clean';
-import { WorktreeScanner } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import { cleanWorktree, type CleanInput } from '@once-upon-a-diff/board/worktrees/worktree-clean';
+import { WorktreeScanner } from '@once-upon-a-diff/board/worktrees/worktrees';
 import { boardKey, pageKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
 

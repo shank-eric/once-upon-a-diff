@@ -38,7 +38,7 @@ assert.deepEqual(
 );
 const [ADAPTERS, FOUNDATION, STORIES, STATE, CORE, BOARD] = ENGINE.map((name) => `${name}/src`);
 const USAGE = 'usage/src';
-const [RECORDS_A, RECORDS_B] = ['agents', 'worktrees'].map(
+const [RECORDS_A, RECORDS_B] = ['agents', 'github'].map(
   (name) => `${STATE}/${TIERS.state[0]}/${name}`,
 );
 const [QUEUES_A, QUEUES_B] = ['requests', 'backlog'].map(

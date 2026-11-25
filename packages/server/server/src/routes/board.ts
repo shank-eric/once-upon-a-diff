@@ -33,7 +33,7 @@
  *   POST /api/board/agent/finish {sid, name}: Finish on a finished agent's card in Waiting: the card leaves the board now and
  *                               returns only if the agent does something more. The agent is looked up in the registry; a
  *                               waiting one is finished there (and gets its `[done]` ledger line). 409 for one still working or parked on your story review
- *   POST /api/board/worktree/clean {path, ack?, ignored?}: Clean up a worktree (state/src/records/worktrees/worktree-clean.ts): `git worktree remove` without
+ *   POST /api/board/worktree/clean {path, ack?, ignored?}: Clean up a worktree (board/src/worktrees/worktree-clean.ts): `git worktree remove` without
  *                               --force, and `git branch -d` for a branch merged into the default branch (never an everfi-frontend one).
  *                               The bridge re-checks the worktree itself and refuses (409) anything dirty, in use, locked, new,
  *                               a detached HEAD no branch reaches, ignored files not confirmed, or unpushed commits not in the main line; ack "superseded" and "ignored-files" (with ignored, the names) are the page saying its confirm named those

@@ -12,7 +12,7 @@ import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import { appendAgentEvent } from '@once-upon-a-diff/adapters/stores/agents-file';
 import { finishedColumn } from '@once-upon-a-diff/board/agent-home';
-import { workingIn } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import { workingIn } from '@once-upon-a-diff/board/worktrees/worktrees';
 import { gateOf } from '@once-upon-a-diff/state/records/agents/ledger';
 import { registrySource } from '@once-upon-a-diff/core/features/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';

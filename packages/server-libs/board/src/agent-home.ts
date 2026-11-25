@@ -12,7 +12,7 @@ import {
 } from '@once-upon-a-diff/state/records/agents/ledger';
 import { KEEP_MS as FINISH_KEPT_MS } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
-import { findTree, type WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import { findTree, type WorktreeFacts } from './worktrees/worktrees.ts';
 import type { BranchPr } from '@once-upon-a-diff/state/records/github/github-checks';
 import { readyColumn, readyFactsOf } from '@once-upon-a-diff/state/queues/backlog/ready';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';

@@ -36,10 +36,10 @@ import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
 import type { MergedCheck } from '@once-upon-a-diff/state/records/github/merged-pr';
 import { parseWorktrees } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
-import { WorktreeScanner, workingIn } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import { WorktreeScanner, workingIn } from './worktrees/worktrees.ts';
 import type { Runner } from '@once-upon-a-diff/adapters/os';
-import { cleanWorktree } from '@once-upon-a-diff/state/records/worktrees/worktree-clean';
-import type { CleanResult } from '@once-upon-a-diff/state/records/worktrees/worktree-clean';
+import { cleanWorktree } from './worktrees/worktree-clean.ts';
+import type { CleanResult } from './worktrees/worktree-clean.ts';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import {
   forgetProbes,

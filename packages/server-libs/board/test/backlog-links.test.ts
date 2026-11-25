@@ -8,7 +8,7 @@ import { git } from '@once-upon-a-diff/test-kit/git';
 import { claimAt, registerRuns, type AgentRun } from '@once-upon-a-diff/state/test/helpers';
 import { Board, noPrWatcher, type PrWatcher } from '../src/board.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
-import type { WorktreeScanner } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import type { WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import {
   agentLinks,
   parseWorktrees,

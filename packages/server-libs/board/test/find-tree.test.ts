@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findTree } from '../src/records/worktrees/worktrees.ts';
+import { findTree } from '../src/worktrees/worktrees.ts';
 
 const tree = (path: string, repo: string | null, branch: string | null) => ({ path, repo, branch });
 

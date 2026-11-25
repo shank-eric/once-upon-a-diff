@@ -12,12 +12,8 @@ import {
   removalState,
   shellQuote,
   type CleanInput,
-} from '../src/records/worktrees/worktree-clean.ts';
-import {
-  WorktreeScanner,
-  irreplaceableIgnored,
-  judge,
-} from '../src/records/worktrees/worktrees.ts';
+} from '../src/worktrees/worktree-clean.ts';
+import { WorktreeScanner, irreplaceableIgnored, judge } from '../src/worktrees/worktrees.ts';
 import { runCommand, type Runner } from '@once-upon-a-diff/adapters/os';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';

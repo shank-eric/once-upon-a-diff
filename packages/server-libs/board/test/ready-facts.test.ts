@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readyFactsFor } from '../src/stages/ready-facts.ts';
 import type { PrWatcher } from '../src/stages/pr-watcher.ts';
-import type { WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import type { WorktreeFacts } from '../src/worktrees/worktrees.ts';
 
 const tree = { repo: 'acme/widgets', branch: 'feat/x', unpushed: 0 } as WorktreeFacts;
 const watcher = (answer: unknown, info: unknown = null) => {

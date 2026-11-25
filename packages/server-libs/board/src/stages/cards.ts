@@ -3,7 +3,7 @@ import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { branchKey, canonicalRepo } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { isAutoDone } from '@once-upon-a-diff/core/features/review/story-lists';
-import { findTree, type WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import { requestFor } from '@once-upon-a-diff/state/queues/requests/progress';
 import { columnOf } from '../columns.ts';
 import type {

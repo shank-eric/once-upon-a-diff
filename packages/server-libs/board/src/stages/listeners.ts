@@ -11,7 +11,7 @@ import { buildFor, reviewFor } from '@once-upon-a-diff/core/features/sessions/li
 import type { ListeningInput } from '@once-upon-a-diff/core/features/sessions/listening';
 import type { BoardCard, BoardSession } from '@once-upon-a-diff/contracts/types';
 import type { BuildContext, PinnedVoice } from './types.ts';
-import type { WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import type { WorktreeFacts } from '../worktrees/worktrees.ts';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { treeShipState } from '@once-upon-a-diff/terms/shipped';
 

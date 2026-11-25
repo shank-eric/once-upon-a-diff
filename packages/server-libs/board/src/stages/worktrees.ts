@@ -7,11 +7,8 @@ import { repoKey } from '@once-upon-a-diff/terms/ids';
 import { treeShipState } from '@once-upon-a-diff/terms/shipped';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
-import { judge, workingIn } from '@once-upon-a-diff/state/records/worktrees/worktrees';
-import type {
-  WorktreeFacts,
-  WorktreeScanner,
-} from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import { judge, workingIn } from '../worktrees/worktrees.ts';
+import type { WorktreeFacts, WorktreeScanner } from '../worktrees/worktrees.ts';
 import type {
   BoardAgent,
   BoardCard,

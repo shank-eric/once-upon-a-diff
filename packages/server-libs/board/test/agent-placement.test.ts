@@ -9,10 +9,7 @@ import { NO_PARENT, runViews, placeAgents } from '../src/stages/agents.ts';
 import { columnOf } from '../src/columns.ts';
 import { worktreeSection } from '../src/stages/worktrees.ts';
 import { markFinished, readFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
-import type {
-  WorktreeFacts,
-  WorktreeScanner,
-} from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import type { WorktreeFacts, WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import type { PrWatcher } from '../src/stages/pr-watcher.ts';
 import { backlogCards } from '@once-upon-a-diff/state/queues/backlog/backlog';
 import { agentLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';

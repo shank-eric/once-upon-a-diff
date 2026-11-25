@@ -15,7 +15,7 @@
  */
 import { coveringRun, runsOnBranch } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import { findTree, type WorktreeFacts } from '@once-upon-a-diff/state/records/worktrees/worktrees';
+import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { couldBeReady } from '../columns.ts';
 import type { Lookups } from './types.ts';
