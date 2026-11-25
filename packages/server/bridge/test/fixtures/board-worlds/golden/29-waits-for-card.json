@@ -34,6 +34,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_waitsa0001",
               "start_line": "once-upon backlog start bl_waitsa0001 --branch feat/w-a",
               "started": {
@@ -100,6 +101,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_waitsa0002",
               "start_line": "once-upon backlog start bl_waitsa0002 --branch feat/w-a2",
               "started": {
@@ -162,6 +164,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_waitsb0001",
               "start_line": "once-upon backlog start bl_waitsb0001 --branch feat/w-b",
               "started": {
@@ -251,6 +254,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_waitsc0001",
               "start_line": "once-upon backlog start bl_waitsc0001 --branch feat/w-c",
               "started": {
@@ -301,6 +305,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_waitsd0001",
               "start_line": "once-upon backlog start bl_waitsd0001 --branch <branch>",
               "started": null
@@ -329,6 +334,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_waitsx0001",
               "start_line": "once-upon backlog start bl_waitsx0001 --branch <branch>",
               "started": null,
@@ -404,6 +410,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_waitse0001",
               "start_line": "once-upon backlog start bl_waitse0001 --branch feat/w-e",
               "started": {

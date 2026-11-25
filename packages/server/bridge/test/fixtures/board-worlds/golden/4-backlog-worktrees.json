@@ -27,6 +27,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_aaaaaa4",
               "start_line": "once-upon backlog start bl_aaaaaa4 --branch <branch>",
               "started": null
@@ -121,6 +122,7 @@
             "focus_session": "<PID:16>-aaaa-bbbb-cccc-dddddddddddd",
             "from_backlog": [
               {
+                "hold": "off",
                 "id": "bl_aaaaaa1",
                 "title": "Retire the inbox page?"
               }
@@ -358,6 +360,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_aaaaaa2",
               "start_line": "once-upon backlog start bl_aaaaaa2 --branch old-one",
               "started": {
@@ -435,6 +438,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_aaaaaa3",
               "start_line": "once-upon backlog start bl_aaaaaa3 --branch <branch>",
               "started": null
@@ -463,6 +467,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_aaaaaa5",
               "start_line": "once-upon backlog start bl_aaaaaa5 --branch <branch>",
               "started": null
@@ -491,6 +496,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_aaaaaa7",
               "start_line": "once-upon backlog start bl_aaaaaa7 --branch ghost-branch",
               "started": {
@@ -531,6 +537,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_aaaaaa8",
               "someday": true,
               "start_line": "once-upon backlog start bl_aaaaaa8 --branch <branch>",
@@ -576,6 +583,7 @@
                 },
                 "tried": true
               },
+              "hold": "off",
               "id": "bl_aaaaaa9",
               "someday": true,
               "start_line": "once-upon backlog start bl_aaaaaa9 --branch <branch>",

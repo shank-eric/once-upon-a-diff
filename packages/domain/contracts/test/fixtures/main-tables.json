@@ -241,6 +241,14 @@
    "token+board"
   ],
   [
+   "boardBacklogHold",
+   "POST",
+   "/api/board/backlog/hold",
+   null,
+   null,
+   "token+board"
+  ],
+  [
    "boardWorktreeClean",
    "POST",
    "/api/board/worktree/clean",
@@ -3672,6 +3680,58 @@
       "type": "boolean",
       "expects": "boolean",
       "async": false
+     }
+    }
+   }
+  ],
+  [
+   "boardBacklogHold",
+   {
+    "kind": "schema",
+    "type": "object",
+    "expects": "Object",
+    "async": false,
+    "entries": {
+     "id": {
+      "kind": "schema",
+      "type": "string",
+      "expects": "string",
+      "async": false,
+      "pipe": [
+       {
+        "kind": "schema",
+        "type": "string",
+        "expects": "string",
+        "async": false
+       },
+       {
+        "kind": "validation",
+        "type": "regex",
+        "async": false,
+        "expects": "/^(?:bl|ic)_[a-z0-9]{6,24}$/",
+        "requirement": {
+         "regex": "/^(?:bl|ic)_[a-z0-9]{6,24}$/"
+        }
+       }
+      ]
+     },
+     "on": {
+      "kind": "schema",
+      "type": "boolean",
+      "expects": "boolean",
+      "async": false
+     },
+     "reason": {
+      "kind": "schema",
+      "type": "optional",
+      "expects": "(string | undefined)",
+      "async": false,
+      "wrapped": {
+       "kind": "schema",
+       "type": "string",
+       "expects": "string",
+       "async": false
+      }
      }
     }
    }

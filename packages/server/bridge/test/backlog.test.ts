@@ -178,10 +178,10 @@ test('a started item rides on its branch’s work card and leaves the column', (
   const other = work('acme/widgets', 'something-else');
   const cards = backlogCards(store.items(), [bare, titled, other], NOW);
   assert.deepEqual(cards, [], 'no backlog card: the work card carries it');
-  assert.deepEqual(bare.from_backlog, [{ id: item.id, title: 'Backlog column' }]);
+  assert.deepEqual(bare.from_backlog, [{ id: item.id, title: 'Backlog column', hold: 'off' }]);
   assert.equal(bare.title, 'Backlog column', 'a card with no PR or story title takes the item’s');
   assert.equal(titled.title, 'A PR title', 'a titled card keeps its own');
-  assert.deepEqual(titled.from_backlog, [{ id: second.id, title: 'Second one' }]);
+  assert.deepEqual(titled.from_backlog, [{ id: second.id, title: 'Second one', hold: 'off' }]);
   assert.equal(other.from_backlog, undefined);
 });
 
@@ -211,7 +211,7 @@ test('a session card on the branch counts too, and a work card is preferred when
   store.start(item.id, { branch: 'feat/idea' });
   const session = work('acme/widgets', 'feat/idea', { kind: 'session', title: 'idea-one' });
   assert.equal(backlogCards(store.items(), [session], NOW).length, 0);
-  assert.deepEqual(session.from_backlog, [{ id: item.id, title: 'Idea' }]);
+  assert.deepEqual(session.from_backlog, [{ id: item.id, title: 'Idea', hold: 'off' }]);
   assert.equal(session.title, 'idea-one', 'a session card keeps its own title');
   const both = work('acme/widgets', 'feat/idea');
   const other = work('acme/widgets', 'feat/idea', { kind: 'session' });
@@ -291,7 +291,7 @@ test('a started item with no work card is a Backlog card at any age; a repo-less
   store.start(free.id, { branch: 'scratch' });
   const card = work(null, 'scratch');
   assert.equal(backlogCards(store.items(), [card], startedAt).length, 1, 'only the first item');
-  assert.deepEqual(card.from_backlog, [{ id: free.id, title: 'No repo item' }]);
+  assert.deepEqual(card.from_backlog, [{ id: free.id, title: 'No repo item', hold: 'off' }]);
 });
 
 /** What `startedLinks` says about an item, as far as the cards look. */
@@ -737,6 +737,61 @@ test('the board key adds and drops; a story’s keys reach nothing of the backlo
     after.lanes.flatMap((lane) => lane.cards.map((card) => card.title)),
     ['Second', 'First'],
     'only the dropped one is gone',
+  );
+});
+
+test('the board key holds a card with a reason and releases it, refused where the CLI refuses', async () => {
+  const home = tmp('backlog-bridge-hold');
+  writeJson(path.join(home, 'config.json'), {
+    board_sessions_dir: tmp('backlog-bridge-hold-sessions'),
+  });
+  const bridge = await startBridge({ home });
+  open.push(bridge);
+  const withKey = (key: string) => ({ Authorization: `Bearer ${key}` });
+  const board = boardKey(TOKEN);
+  const added = await bridge.call<{ id: string }>(
+    'POST',
+    '/api/board/backlog',
+    { title: 'To pause' },
+    withKey(board),
+  );
+  const hold = (body: object, key = board) =>
+    bridge.call('POST', '/api/board/backlog/hold', body, withKey(key));
+  const mine = async () =>
+    (await bridge.call<BoardData>('GET', '/api/board', undefined, withKey(board))).body.lanes
+      .flatMap((lane) => lane.cards)
+      .find((one) => one.backlog?.id === added.body.id);
+  assert.equal((await mine())?.backlog?.hold, 'off', 'holdable');
+  assert.equal(
+    (await hold({ id: added.body.id, on: true, reason: 'waiting on a vendor' })).status,
+    200,
+  );
+  assert.equal((await mine())?.on_hold?.reason, 'waiting on a vendor');
+  assert.equal((await mine())?.backlog?.hold, 'on');
+  assert.match(
+    readFileSync(path.join(home, 'backlog.jsonl'), 'utf8'),
+    /"op":"hold".*"reason":"waiting on a vendor".*"by":"board"/,
+  );
+  assert.equal((await hold({ id: added.body.id, on: false })).status, 200);
+  assert.equal((await mine())?.on_hold, undefined, 'released');
+  assert.equal((await mine())?.backlog?.hold, 'off');
+  for (const body of [
+    {},
+    { id: added.body.id },
+    { id: 'bad id', on: true },
+    { id: 'bl_nothere1', on: true },
+    { id: added.body.id, on: true, reason: 'x'.repeat(6000) },
+  ]) {
+    assert.equal((await hold(body)).status, 400, JSON.stringify(body).slice(0, 60));
+  }
+  for (const key of [pageKey(TOKEN, 'x'), viewKey(TOKEN, 'x')]) {
+    assert.equal((await hold({ id: added.body.id, on: true }, key)).status, 403);
+  }
+  await bridge.call('POST', '/api/board/backlog/drop', { id: added.body.id }, withKey(board));
+  assert.equal(
+    (await hold({ id: added.body.id, on: true })).status,
+    400,
+    'a closed card has none to hold, as for the CLI',
   );
 });
 

@@ -9,14 +9,20 @@ const card = (over: object = {}) =>
   >[0];
 const view = (key: string) =>
   ({ key, name: key }) as never as Parameters<typeof mergeIntoWork>[2][0];
-const item = { id: 'bl_1', title: 'the item' };
+const item = {
+  id: 'bl_1',
+  title: 'the item',
+  state: 'started' as const,
+  landed_at: null,
+  hold: false,
+};
 
 test('an item merged into a work card marks it, lists each agent once and titles a card with no PR or story', () => {
   const work = card({ from_backlog: [{ id: 'bl_0', title: 'earlier' }], agents: [view('a')] });
   mergeIntoWork(work, item, [view('a'), view('b'), view('b'), { name: 'keyless' } as never]);
   assert.deepEqual(work.from_backlog, [
     { id: 'bl_0', title: 'earlier' },
-    { id: 'bl_1', title: 'the item' },
+    { id: 'bl_1', title: 'the item', hold: 'off' },
   ]);
   assert.deepEqual(
     work.agents.map((one) => one.key),
@@ -30,7 +36,7 @@ test('a card with a PR or a story keeps its title, and a session card is never r
   const withPr = card({ pr: 7 });
   mergeIntoWork(withPr, item, []);
   assert.equal(withPr.title, 'old title');
-  assert.deepEqual(withPr.from_backlog, [{ id: 'bl_1', title: 'the item' }]);
+  assert.deepEqual(withPr.from_backlog, [{ id: 'bl_1', title: 'the item', hold: 'off' }]);
   const withStory = card({ story: { id: 's' } });
   mergeIntoWork(withStory, item, []);
   assert.equal(withStory.title, 'old title');
@@ -73,4 +79,13 @@ test('a wait mark moves an idle work card a started item rides on to Agent check
   for (const column of ['working', 'waiting', 'error', 'done']) {
     assert.equal(run(column, waits).column, column);
   }
+});
+
+test('a held item marks its card on, and a closed one carries no hold mark', () => {
+  const held = card();
+  mergeIntoWork(held, { ...item, hold: true }, []);
+  assert.equal(held.from_backlog?.[0].hold, 'on');
+  const landed = card();
+  mergeIntoWork(landed, { ...item, landed_at: '2026-01-01T00:00:00Z' }, []);
+  assert.equal(landed.from_backlog?.[0].hold, undefined);
 });

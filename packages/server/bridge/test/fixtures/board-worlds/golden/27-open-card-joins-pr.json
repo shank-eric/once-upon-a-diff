@@ -45,6 +45,7 @@
             "focus_session": "<PID:27>-aaaa-bbbb-cccc-dddddddddddd",
             "from_backlog": [
               {
+                "hold": "off",
                 "id": "bl_openwithpr01",
                 "title": "Open card with a PR"
               }
@@ -140,6 +141,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_somedaypr01",
               "someday": true,
               "start_line": "once-upon backlog start bl_somedaypr01 --branch feat/someday-pr",
@@ -169,6 +171,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_closedpr01",
               "start_line": "once-upon backlog start bl_closedpr01 --branch feat/reused",
               "started": null

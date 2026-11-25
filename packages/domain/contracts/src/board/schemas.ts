@@ -64,6 +64,11 @@ export const BOARD_BODIES = {
   }),
   boardBacklogDrop: object({ id: optional(string(), '') }),
   boardBacklogSomeday: object({ id: pipe(string(), regex(BACKLOG_ID_RE)), on: boolean() }),
+  boardBacklogHold: object({
+    id: pipe(string(), regex(BACKLOG_ID_RE)),
+    on: boolean(),
+    reason: optional(string()),
+  }),
   boardAgentFinish: object({
     sid: pipe(string(), regex(/^[0-9a-f]{8}$/)),
     name: pipe(string(), regex(/^[\w.-]+$/)),
@@ -88,6 +93,10 @@ export const BOARD_MESSAGES: Partial<Record<keyof typeof BOARD_BODIES, Record<st
   boardBacklogMove: { edge: MOVE_NEEDS },
   boardBacklogEdit: { id: 'a backlog item id is needed' },
   boardBacklogSomeday: {
+    id: 'a backlog item id is needed',
+    on: 'on (true or false) is needed',
+  },
+  boardBacklogHold: {
     id: 'a backlog item id is needed',
     on: 'on (true or false) is needed',
   },

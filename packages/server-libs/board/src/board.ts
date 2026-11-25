@@ -323,6 +323,13 @@ export class Board {
     return item;
   }
 
+  /** Puts an open or started backlog item on hold with an optional reason, or releases it (a card's Hold / Release). The store refuses a closed card. */
+  holdBacklog(id: string, held: boolean, reason: string | null, who: string): BacklogItem {
+    const item = this.backlog.hold(id, held, who, reason);
+    this.invalidate();
+    return item;
+  }
+
   /** Drops a backlog item (a card's Drop). A card with an open run is refused: it would be left on no card (`backlog drop --into`). */
   dropBacklog(id: string, who: string): BacklogItem {
     const problem = dropRunsProblem({ id }, readAgents(this.home).agents);

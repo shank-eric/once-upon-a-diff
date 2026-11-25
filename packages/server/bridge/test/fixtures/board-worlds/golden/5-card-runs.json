@@ -55,6 +55,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_ccccc05",
               "start_line": "once-upon backlog start bl_ccccc05 --branch larmor-built",
               "started": {
@@ -153,6 +154,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_ccccc01",
               "start_line": "once-upon backlog start bl_ccccc01 --branch fix-round",
               "started": {
@@ -242,6 +244,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_ccccc02",
               "start_line": "once-upon backlog start bl_ccccc02 --branch wrong-repo",
               "started": {
@@ -334,6 +337,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_ccccc04",
               "start_line": "once-upon backlog start bl_ccccc04 --branch mixed-rows",
               "started": {
@@ -447,6 +451,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_ccccc06",
               "start_line": "once-upon backlog start bl_ccccc06 --branch story-told",
               "started": {
@@ -542,6 +547,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_ccccc03",
               "start_line": "once-upon backlog start bl_ccccc03 --branch built-it",
               "started": {

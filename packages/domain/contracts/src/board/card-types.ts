@@ -172,6 +172,11 @@ export interface BoardCard {
     } | null;
     /** maybe someday: set only when true (an open, unworked card the Someday section lists, out of the main Backlog) */
     someday?: true;
+    /**
+     * the Hold / Release button: `on` while the item is on hold (a live run included, when `on_hold` is not set), `off` while
+     * `backlog hold` would take it; absent for a closed item
+     */
+    hold?: 'on' | 'off';
     /** the CLI line to paste into a session to start it */
     start_line: string;
     /**
@@ -190,7 +195,7 @@ export interface BoardCard {
   /** the card this local story's work card began as landed (`backlog done`), and when: the story is Done, then off the board */
   landed?: { card: string; at: string };
   /** backlog items this work card began as: the work's story and column carry on from here */
-  from_backlog?: { id: string; title: string }[];
+  from_backlog?: { id: string; title: string; hold?: 'on' | 'off' }[];
   /** the git worktrees tied to this card (same repo and branch, a session inside, or listed by a started backlog item) */
   worktrees?: BoardWorktree[];
 }

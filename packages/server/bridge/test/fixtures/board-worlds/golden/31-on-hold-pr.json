@@ -19,6 +19,7 @@
             "focus_session": null,
             "from_backlog": [
               {
+                "hold": "on",
                 "id": "bl_holdpr0001",
                 "title": "On hold, PR open"
               }

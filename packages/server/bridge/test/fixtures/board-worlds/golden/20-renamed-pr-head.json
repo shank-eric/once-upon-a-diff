@@ -19,6 +19,7 @@
             "focus_session": null,
             "from_backlog": [
               {
+                "hold": "off",
                 "id": "bl_renamed0001",
                 "title": "Renamed head"
               }

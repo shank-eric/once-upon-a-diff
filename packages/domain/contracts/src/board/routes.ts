@@ -96,6 +96,11 @@ export const BOARD_ROUTES = {
     '/api/board/backlog/someday',
     'token+board',
   ),
+  boardBacklogHold: api<In<'boardBacklogHold'>, Ok>(
+    'POST',
+    '/api/board/backlog/hold',
+    'token+board',
+  ),
   boardWorktreeClean: api<In<'boardWorktreeClean'>, WorktreeCleaned>(
     'POST',
     '/api/board/worktree/clean',

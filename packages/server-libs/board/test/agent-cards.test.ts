@@ -943,7 +943,9 @@ test('a started backlog item rides on a live session’s card on its new branch,
   // started on that branch: no backlog card (not even "no session yet"), and the session's card says where it came from
   store.start(item.id, { branch: 'feat/new-idea', repo: 'acme/widgets' });
   seen = await find();
-  assert.deepEqual(seen.session.from_backlog, [{ id: item.id, title: 'The new idea' }]);
+  assert.deepEqual(seen.session.from_backlog, [
+    { id: item.id, title: 'The new idea', hold: 'off' },
+  ]);
   assert.ok(!seen.cards.some((found) => found.column === 'backlog'));
   assert.equal(seen.session.column, 'working', 'its column is the session’s own');
 });

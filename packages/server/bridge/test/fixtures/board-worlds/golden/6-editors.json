@@ -529,6 +529,7 @@
                 },
                 "tried": false
               },
+              "hold": "off",
               "id": "bl_ddddd01",
               "start_line": "once-upon backlog start bl_ddddd01 --branch <branch>",
               "started": null

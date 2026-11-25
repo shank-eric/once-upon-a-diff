@@ -130,6 +130,7 @@ export const ROUTE_AREAS: Record<RouteName, Area> = {
   boardBacklogEdit: 'Backlog',
   boardBacklogDrop: 'Backlog',
   boardBacklogSomeday: 'Backlog',
+  boardBacklogHold: 'Backlog',
   boardWorktreeClean: 'Worktrees',
   authSession: 'Server shell',
   authHandshake: 'Server shell',

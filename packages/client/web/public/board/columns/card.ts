@@ -14,6 +14,7 @@ import {
   useFocus,
   type Api,
 } from '/assets/board/shared.ts';
+import { HoldControl } from '/assets/board/hold.ts';
 import { act, openStory, reviewCard, typeInto } from '/assets/board/columns/actions.ts';
 import { AgentList, AgentNotes } from '/assets/board/columns/agent.ts';
 import {
@@ -309,10 +310,13 @@ function CardActions(props: {
     ? "Bring this session's iTerm tab to the front"
     : 'No iTerm tab is known for this session';
   const storyless = !card.story || card.story.storyless;
+  // a card that began as exactly one backlog item can hold or release it; with several, which one would be a guess
+  const source = card.from_backlog;
   return html`<div class="ou-board-actions">
       ${card.build && html`<${Build} card=${card} api=${api} />`}
       ${card.review && storyless && html`<${Review} card=${card} api=${api} />`}
       ${card.outside && html`<${RecordFix} card=${card} api=${api} />`}
+      ${source?.length === 1 && html`<${HoldControl} id=${source[0].id} hold=${source[0].hold} api=${api} />`}
       ${finishable(card) && html`<${ActionButton} class="ou-board-finish" attrs=${{ 'data-finish-agent': card.id }} onClick=${() => finishAgent(api, card)} title="Clears this card now. It comes back only if the agent does something more">Finish</${ActionButton}>`}
       ${card.focus_session && html`<button type="button" class="ou-board-focus" data-focus=${card.focus_session} disabled=${!card.can_focus || switching} onClick=${() => focus(card.focus_session as string)} title=${focusTitle}>${switching ? 'Switching…' : 'Open in iTerm'}</button>`}
       ${bits.openable && story?.url && html`<a class="ou-board-open" href=${`${story.url}${bits.hash}`} target="_blank" rel="noopener">Open story</a>`}

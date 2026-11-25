@@ -59,6 +59,7 @@
             "focus_session": null,
             "from_backlog": [
               {
+                "hold": "off",
                 "id": "bl_landedc",
                 "title": "Not landed"
               }

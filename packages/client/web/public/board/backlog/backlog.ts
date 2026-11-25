@@ -13,6 +13,7 @@ import { Chips } from '/assets/ui-kit/components/chip.ts';
 import { Banner } from '/assets/ui-kit/components/banner.ts';
 import { ActionButton, useBusy } from '/assets/ui-kit/components/action-button.ts';
 import { ago } from '/assets/terms/time.ts';
+import { HoldControl } from '/assets/board/hold.ts';
 import { agentOnlyChips, startedChips, waitsChip } from '/assets/board/backlog/started-chips.ts';
 import { BACKLOG_NOTE_MAX, repoName } from '/assets/terms/text.ts';
 
@@ -164,6 +165,7 @@ export function BacklogCard(props: { card: BoardCard; now: number; api: Api; dnd
       ${card.outside && html`<${RecordFix} card=${card} api=${api} />`}
       ${item && !item.started && !editing && html`<button type="button" data-backlog-edit=${item.id} onClick=${() => setEditing(true)} title="Change its title, note or repo">Edit</button>`}
       ${item && card.column === 'backlog' && !item.started && html`<${ActionButton} attrs=${{ 'data-backlog-someday': item.id }} onClick=${() => someday(item.id, !item.someday)} title=${item.someday ? 'Back in the main Backlog, in its old place' : 'Maybe someday: out of the main Backlog, into the Someday section'}>${item.someday ? 'Back to backlog' : 'Someday'}</${ActionButton}>`}
+      ${item && html`<${HoldControl} id=${item.id} hold=${item.hold} api=${api} />`}
       ${item && html`<${ActionButton} attrs=${{ 'data-backlog-drop': item.id }} onClick=${() => drop(item.id)} title="Drop it from the backlog (the line stays in the file)">Drop</${ActionButton}>`}
     </div>
   </li>`;

@@ -58,6 +58,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "ic_ddddd01",
               "start_line": "once-upon backlog start ic_ddddd01 --branch dup-a",
               "started": {
@@ -104,6 +105,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_ddddd02",
               "start_line": "once-upon backlog start bl_ddddd02 --branch dup-other",
               "started": null
@@ -132,6 +134,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_ddddd03",
               "start_line": "once-upon backlog start bl_ddddd03 --branch dup-a",
               "started": null
@@ -198,6 +201,7 @@
                 },
                 "tried": false
               },
+              "hold": "off",
               "id": "bl_ddddd04",
               "start_line": "once-upon backlog start bl_ddddd04 --branch dup-named",
               "started": null

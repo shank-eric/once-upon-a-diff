@@ -12,6 +12,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "on",
               "id": "bl_closedhold01",
               "start_line": "once-upon backlog start bl_closedhold01 --branch feat/closed-b",
               "started": null

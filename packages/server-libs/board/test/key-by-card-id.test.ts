@@ -124,7 +124,7 @@ test('a started item rides on its home when its stored branch names no work card
     (one) => homeOf(homes, one.id, one, [onNew]),
   );
   assert.deepEqual(shown, [], 'no card of its own');
-  assert.deepEqual(onNew.from_backlog, [{ id: item.id, title: 'renamed' }]);
+  assert.deepEqual(onNew.from_backlog, [{ id: item.id, title: 'renamed', hold: 'off' }]);
   // and a session card its runs put on the card's branch is its home when no work has it
   const session = workCard('sess', { kind: 'session', branch: 'feat/old-name' } as never);
   const second = cardHomes(new Map(), [session], new Map([[item.id, session]]));

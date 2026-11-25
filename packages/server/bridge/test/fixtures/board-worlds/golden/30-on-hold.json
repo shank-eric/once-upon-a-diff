@@ -34,6 +34,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "on",
               "id": "bl_holda0001",
               "start_line": "once-upon backlog start bl_holda0001 --branch feat/h-a",
               "started": {
@@ -100,6 +101,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "on",
               "id": "bl_holdb0001",
               "start_line": "once-upon backlog start bl_holdb0001 --branch feat/h-b",
               "started": {
@@ -146,6 +148,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "on",
               "id": "bl_holdc0001",
               "start_line": "once-upon backlog start bl_holdc0001 --branch <branch>",
               "started": null
@@ -178,6 +181,7 @@
             "backlog": {
               "added_by": "cli",
               "agent": null,
+              "hold": "off",
               "id": "bl_holdd0001",
               "start_line": "once-upon backlog start bl_holdd0001 --branch <branch>",
               "started": null

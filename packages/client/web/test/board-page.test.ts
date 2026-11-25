@@ -1159,6 +1159,87 @@ test('the Someday button is only on a card in the Backlog column', async () => {
   await pollNow();
 });
 
+const withHold = (id: string, hold?: 'on' | 'off', over: Partial<BoardCard> = {}): BoardCard => {
+  const one = backlog(id);
+  (one.backlog as { hold?: 'on' | 'off' }).hold = hold;
+  return Object.assign(one, over);
+};
+
+test('Hold asks for a reason and posts it, a blank reason posts none, and Release posts off', async () => {
+  requests.length = 0;
+  answer = () => withCards(withHold('bl_a', 'off'), withHold('bl_b', 'off'));
+  await pollNow();
+  await click($('[data-backlog-hold="bl_a"]'));
+  const form = $('[data-backlog-hold-form]') as HTMLElement;
+  const reason = form.querySelector('input') as HTMLInputElement;
+  reason.value = '  waiting on the vendor ';
+  fire(form, 'submit');
+  await tick();
+  await tick();
+  assert.deepEqual(sentTo('/api/board/backlog/hold')[0].body, {
+    id: 'bl_a',
+    on: true,
+    reason: 'waiting on the vendor',
+  });
+  assert.equal($('[data-backlog-hold-form]'), null, 'closed after it');
+  await click($('[data-backlog-hold="bl_b"]'));
+  fire($('[data-backlog-hold-form]') as HTMLElement, 'submit');
+  await tick();
+  await tick();
+  assert.deepEqual(sentTo('/api/board/backlog/hold')[1].body, { id: 'bl_b', on: true });
+  await click($('[data-backlog-hold="bl_b"]'));
+  await click($('[data-backlog-hold-cancel]'));
+  assert.equal($('[data-backlog-hold-form]'), null, 'Cancel closes it, sending nothing');
+  assert.equal(sentTo('/api/board/backlog/hold').length, 2);
+  // a held card, a live run included, offers Release and no Hold
+  answer = () => withCards(withHold('bl_a', 'on', { column: 'working' }));
+  await pollNow();
+  assert.equal($('[data-backlog-hold="bl_a"]'), null);
+  await click($('[data-backlog-release="bl_a"]'));
+  assert.deepEqual(sentTo('/api/board/backlog/hold')[2].body, { id: 'bl_a', on: false });
+  // a closed card (no mark) has neither
+  answer = () => withCards(withHold('bl_c', undefined, { column: 'done' }));
+  await pollNow();
+  assert.equal($('[data-backlog-hold="bl_c"]'), null);
+  assert.equal($('[data-backlog-release="bl_c"]'), null);
+  answer = () => board();
+  await pollNow();
+});
+
+test('a poll redraw leaves the focus and the typed text of an open Hold form alone', async () => {
+  answer = () => withCards(withHold('bl_a', 'off'), withHold('bl_b', 'off'));
+  await pollNow();
+  await click($('[data-backlog-hold="bl_a"]'));
+  const reason = $('[data-backlog-hold-form] input') as HTMLInputElement;
+  assert.ok(document.activeElement === reason, 'the form focuses its input as it opens');
+  reason.value = 'half typed';
+  const other = $('[data-backlog-hold="bl_b"]') as HTMLElement;
+  other.focus();
+  await pollNow();
+  assert.ok(document.activeElement === other, 'a redraw does not pull the focus back');
+  assert.equal(($('[data-backlog-hold-form] input') as HTMLInputElement).value, 'half typed');
+  await click($('[data-backlog-hold-cancel]'));
+});
+
+test('a work card that began as one backlog item holds and releases it, and one from several has no button', async () => {
+  requests.length = 0;
+  const one = card({ id: 'w-one', from_backlog: [{ id: 'bl_w', title: 'W', hold: 'off' }] });
+  const two = card({
+    id: 'w-two',
+    from_backlog: [
+      { id: 'bl_x', title: 'X', hold: 'off' },
+      { id: 'bl_y', title: 'Y', hold: 'off' },
+    ],
+  });
+  answer = () => withCards(one, two);
+  await pollNow();
+  assert.equal(all('[data-backlog-hold]').length >= 1, true);
+  assert.ok($('[data-card="w-one"] [data-backlog-hold="bl_w"]'));
+  assert.equal($('[data-card="w-two"] [data-backlog-hold]'), null);
+  answer = () => board();
+  await pollNow();
+});
+
 test('a someday card is out of the Backlog lanes and its count, in a Someday section closed until opened', async () => {
   requests.length = 0;
   const later = backlog('bl_later');

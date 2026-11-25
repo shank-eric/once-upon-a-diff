@@ -926,10 +926,13 @@ export function cardOnBranch(
 /** A started item that rides on a card: the card carries its "from backlog" mark and its runs' views, and a work card with no PR or story is titled by the item. */
 export function mergeIntoWork(
   work: BoardCard,
-  item: Pick<BacklogItem, 'id' | 'title'>,
+  item: Pick<BacklogItem, 'id' | 'title' | 'state' | 'landed_at' | 'hold'>,
   views: BoardAgent[],
 ): void {
-  work.from_backlog = [...(work.from_backlog ?? []), { id: item.id, title: item.title }];
+  work.from_backlog = [
+    ...(work.from_backlog ?? []),
+    { id: item.id, title: item.title, ...holdState(item) },
+  ];
   for (const view of views) {
     if (!work.agents.some((one) => sameAgentView(one, view))) {
       work.agents.push(view);
@@ -1013,6 +1016,16 @@ function onHoldMark(
   return { on_hold: { reason: item.hold_reason ?? null, at: item.hold_at ?? null } };
 }
 
+/** What the Hold / Release button needs of an item: on hold, or one `backlog hold` takes (a closed card has none). */
+function holdState(item: Pick<BacklogItem, 'state' | 'landed_at' | 'hold'>): {
+  hold?: 'on' | 'off';
+} {
+  if (isClosed(item)) {
+    return {};
+  }
+  return { hold: isOnHold(item) ? 'on' : 'off' };
+}
+
 /** The board card of a shown backlog item. */
 function backlogCardOf(
   item: BacklogItem,
@@ -1070,6 +1083,7 @@ function backlogCardOf(
       ...(isSomeday(item) && item.state === 'open' && column === 'backlog'
         ? { someday: true as const }
         : {}),
+      ...holdState(item),
       start_line: startLine(item),
       // an open item whose run is in the registry: what is working it, or who tried it
       agent: original.state === 'open' && !derived && link?.agent ? { links: link, tried } : null,
