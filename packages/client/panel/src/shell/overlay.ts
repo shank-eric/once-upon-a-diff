@@ -101,7 +101,7 @@ import { createFreshness } from '../rebuild/freshness-part.ts';
 import { createRebuild } from '../rebuild/rebuild-part.ts';
 import { createReading } from '../reading/reading.ts';
 import { createMarks } from '../rebuild/marks.ts';
-import { createDrafts } from '../drafts/drafts-part.ts';
+import { createDrafts } from '../drafts/draft-comments.ts';
 import { createQuestions } from '../ask/questions.ts';
 import { createChatDock } from '../ask/chat-dock.ts';
 import { createFixes } from '../fixes/fixes-part.ts';

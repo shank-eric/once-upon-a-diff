@@ -1,5 +1,5 @@
 /*
- * How a drafted comment shows (drafts-part.ts draws the comments): draftView says what a draft row from the bridge
+ * How a drafted comment shows (draft-comments.ts draws the comments): draftView says what a draft row from the bridge
  * means for the panel, and shownIn whether a comment's text is on the page already.
  *
  * No DOM and no Preact here, so node tests can use them.
