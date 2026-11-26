@@ -166,7 +166,7 @@ function world(
     }
     return github.requested;
   };
-  const review = new AutoReview(stories, check, 1000, checkBranch, checkRequested);
+  const review = new AutoReview(stories, check, { cacheMs: 1000, checkBranch, checkRequested });
   let now = START;
   const board = new Board(home, stories, review, new Builds(home), { now: () => new Date(now) });
   return {
@@ -304,8 +304,7 @@ test('a branch answer asked without a story’s head is asked again for a caller
     async () => {
       throw new Error('not asked');
     },
-    1000,
-    check,
+    { cacheMs: 1000, checkBranch: check },
   );
   review.kickBranch(REPO, BRANCH, '/nowhere', START);
   await review.idle();
@@ -325,13 +324,15 @@ test('a branch answer asked without a story’s head is asked again for a caller
     async () => {
       throw new Error('not asked');
     },
-    1000,
-    async (_repo, _branch, _checkout, heads = []) => {
-      if (asks.length > 2) {
-        throw new Error('gh: HTTP 502');
-      }
-      asks.push(heads);
-      return merged;
+    {
+      cacheMs: 1000,
+      checkBranch: async (_repo, _branch, _checkout, heads = []) => {
+        if (asks.length > 2) {
+          throw new Error('gh: HTTP 502');
+        }
+        asks.push(heads);
+        return merged;
+      },
     },
   );
   failing.kickBranch(REPO, BRANCH, '/nowhere', START, [HEAD]);
@@ -371,8 +372,7 @@ test('overlapping branch asks: a late "none" does not replace a newer merged ans
     async () => {
       throw new Error('not asked');
     },
-    1000,
-    check,
+    { cacheMs: 1000, checkBranch: check },
   );
   review.kickBranch(REPO, BRANCH, '/nowhere', START, [OLDER]);
   review.kickBranch(REPO, BRANCH, '/nowhere', START + 10, [HEAD]);
@@ -425,11 +425,13 @@ test('an older branch ask that finishes while a newer one is in flight does not 
     async () => {
       throw new Error('not asked');
     },
-    1000,
-    async (_repo, _branch, _checkout, heads = []) => {
-      seen.push(heads);
-      await new Promise<void>((resolve) => releases.push(resolve));
-      return null;
+    {
+      cacheMs: 1000,
+      checkBranch: async (_repo, _branch, _checkout, heads = []) => {
+        seen.push(heads);
+        await new Promise<void>((resolve) => releases.push(resolve));
+        return null;
+      },
     },
   );
   review.kickBranch(REPO, BRANCH, '/nowhere', START, [OLDER]);

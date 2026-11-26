@@ -38,7 +38,9 @@ async function approvedWorld(told?: string) {
   git(repo, 'checkout', '-q', 'feature');
   const check = async () => {
     const now = Date.now();
-    const review = new AutoReview(store, async () => ({ merged: false, why: null }), 0);
+    const review = new AutoReview(store, async () => ({ merged: false, why: null }), {
+      cacheMs: 0,
+    });
     review.kickLocal(localEntries(store, { now }), now);
     await review.idle();
   };

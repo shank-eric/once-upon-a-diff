@@ -292,14 +292,9 @@ test('a browser-lane run goes while the main lock is held, and a main-lane run s
   writeFileSync(`${lock}.who`, 'full suite\n');
   const lines: string[] = [];
   assert.equal(
-    await runHeavy(
-      'spec',
-      ['true'],
-      (line) => lines.push(line),
-      lockEnv(lock),
-      undefined,
-      'browser',
-    ),
+    await runHeavy('spec', ['true'], (line) => lines.push(line), lockEnv(lock), {
+      lane: 'browser',
+    }),
     0,
   );
   assert.deepEqual(lines, []);
@@ -337,8 +332,7 @@ test('two browser-lane runs take turns, and the second names the lane while it w
     ),
     () => {},
     lockEnv(lock),
-    undefined,
-    'browser',
+    { lane: 'browser' },
   );
   try {
     for (let waited = 0; !existsSync(order) && waited < 200; waited++) {
@@ -351,8 +345,7 @@ test('two browser-lane runs take turns, and the second names the lane while it w
       shell(`echo second >> ${order}`),
       (line) => lines.push(line),
       lockEnv(lock),
-      undefined,
-      'browser',
+      { lane: 'browser' },
     );
     await pause(400);
     assert.deepEqual(readFileSync(order, 'utf8').trim().split('\n'), ['first-start']);
@@ -448,8 +441,6 @@ test('a deploy that queues behind an author runs first once the holder lets go, 
     note(order, 'deploy'),
     (line) => deployLines.push(line),
     lockEnv(lock),
-    undefined,
-    undefined,
     {
       priority: 'deploy',
     },
@@ -471,22 +462,14 @@ test('a run that does not wait says nothing of waiting and onWaited hears zeros;
   const lock = path.join(dir, 'lock');
   const lines: string[] = [];
   const heard: unknown[] = [];
-  await runHeavy(
-    'clean',
-    ['true'],
-    (line) => lines.push(line),
-    lockEnv(lock),
-    undefined,
-    undefined,
-    {
-      onWaited: (waited) => heard.push(waited),
-    },
-  );
+  await runHeavy('clean', ['true'], (line) => lines.push(line), lockEnv(lock), {
+    onWaited: (waited) => heard.push(waited),
+  });
   assert.deepEqual(lines, []);
   assert.deepEqual(heard, [{ waitedMs: 0, position: 0, holder: '' }]);
   mkdirSync(lock);
   writeFileSync(`${lock}.who`, 'holder\n');
-  const run = runHeavy('late', ['true'], () => {}, lockEnv(lock), undefined, undefined, {
+  const run = runHeavy('late', ['true'], () => {}, lockEnv(lock), {
     onWaited: (waited) => heard.push(waited),
   });
   await pause(300);

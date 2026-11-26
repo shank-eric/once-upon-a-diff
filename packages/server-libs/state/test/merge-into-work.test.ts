@@ -60,16 +60,13 @@ test('a wait mark moves an idle work card a started item rides on to Agent check
   >[0];
   const run = (column: string, wait?: typeof waits) => {
     const work = card({ column, detail: null });
-    backlogCards(
-      items,
-      [],
-      0,
-      new Map(),
-      new Map(),
-      new Map(),
-      () => work,
-      new Map(wait ? [['bl_1', wait]] : []),
-    );
+    backlogCards(items, [], 0, {
+      links: new Map(),
+      views: new Map(),
+      phases: new Map(),
+      homeOf: () => work,
+      waits: new Map(wait ? [['bl_1', wait]] : []),
+    });
     return work as never as { column: string; detail: string | null };
   };
   const idle = run('ready', waits);

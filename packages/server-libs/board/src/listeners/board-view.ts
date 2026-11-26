@@ -112,6 +112,16 @@ export function adoptHandlers(
   }
 }
 
+/** What `listeningOnly` reads: the live sessions, what is known of them, their waits and the ledger. */
+export interface ListeningOnlyOptions {
+  live: LiveSession[];
+  known: Map<string, SourceStatus>;
+  waits: Listener[];
+  parents: Map<number, number>;
+  sessionByPid: Map<number, string>;
+  agents: LedgerAgent[];
+}
+
 /**
  * The sessions whose listener is theirs to show: the board shows them in the Listeners lane and nowhere else, and the
  * answer says which of them are busy (a turn running or a request being handled), which the lane marks. A listener that
@@ -119,14 +129,14 @@ export function adoptHandlers(
  * it was handed) and nothing that is plainly other work: no running, waiting, plan or fixing ledger agent, and the
  * session is not waiting on you or in error. Those make it an ordinary card.
  */
-export function listeningOnly(
-  live: LiveSession[],
-  known: Map<string, SourceStatus>,
-  waits: Listener[],
-  parents: Map<number, number>,
-  sessionByPid: Map<number, string>,
-  agents: LedgerAgent[],
-): Map<string, boolean> {
+export function listeningOnly({
+  live,
+  known,
+  waits,
+  parents,
+  sessionByPid,
+  agents,
+}: ListeningOnlyOptions): Map<string, boolean> {
   const quiet = new Map<string, boolean>();
   for (const session of live) {
     const mine = waits.filter(

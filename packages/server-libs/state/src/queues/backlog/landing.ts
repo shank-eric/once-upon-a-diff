@@ -159,20 +159,31 @@ function holdsWork(item: BacklogItem, repoName: string | null, agents: LedgerAge
   return mine && !isOnHold(item) && (namedByRuns(item, agents) || item.state === 'started');
 }
 
+/** What `landItems` reads: the checkout and its name, the cards and their recorded tips, and the range the deploy landed. */
+export interface LandItemsOptions {
+  repo: string;
+  repoName: string | null;
+  items: BacklogItem[];
+  tips: Map<string, string>;
+  range: LandRange;
+  agents?: LedgerAgent[];
+  nowMs?: number;
+}
+
 /**
  * The cards this deploy landed, in the checkout `repo`. Pure of writes: the caller marks each landed card done. Only a
  * card of this repo is reported as open (a card with no repo counts); a card's tip that is not a commit of this repo is
  * skipped for landing.
  */
-export function landItems(
-  repo: string,
-  repoName: string | null,
-  items: BacklogItem[],
-  tips: Map<string, string>,
-  range: LandRange,
-  agents: LedgerAgent[] = [],
+export function landItems({
+  repo,
+  repoName,
+  items,
+  tips,
+  range,
+  agents = [],
   nowMs = Date.now(),
-): LandResult {
+}: LandItemsOptions): LandResult {
   const landedSha = shaLandedBy(repo, range);
   const result: LandResult = { landed: [], open: [] };
   for (const item of items) {

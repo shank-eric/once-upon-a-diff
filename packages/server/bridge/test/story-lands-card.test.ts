@@ -32,14 +32,10 @@ async function kickWith(facts: PrFacts, setup: (store: BacklogStore) => string) 
   const home = tmp('story-lands-home');
   const store = new BacklogStore(home);
   const id = setup(store);
-  const review = new AutoReview(
-    new StoryStore({ home }),
-    async () => facts,
-    1000,
-    undefined,
-    undefined,
+  const review = new AutoReview(new StoryStore({ home }), async () => facts, {
+    cacheMs: 1000,
     home,
-  );
+  });
   review.kick([story], 1000);
   await review.idle();
   review.kick([story], 5000);

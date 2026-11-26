@@ -99,14 +99,21 @@ function working(home: string, cfg: Config, opts: CliOpts) {
  * Every fix request ends as a run on the branch's card: the fix `--sha` is recorded as a done fixer run, unless a run already
  * accounts for it (core/features/runs/record-fix.ts). Returns what to say about it, and the run's id for the request.
  */
-async function recordedRun(
-  home: string,
-  request: FixRequest,
-  sha: string,
-  noteCount: number,
-  consumer: string,
-  sid: string | null,
-): Promise<{ run: string | null; said: string }> {
+async function recordedRun({
+  home,
+  request,
+  sha,
+  noteCount,
+  consumer,
+  sid,
+}: {
+  home: string;
+  request: FixRequest;
+  sha: string;
+  noteCount: number;
+  consumer: string;
+  sid: string | null;
+}): Promise<{ run: string | null; said: string }> {
   const dir = new StoryStore({ home }).dirOf(request.story);
   const repo = request.repo ?? (dir ? storyRepo(readMeta(dir)) : null);
   if (!repo || !request.branch) {
@@ -165,14 +172,14 @@ async function fixed(home: string, cfg: Config, opts: CliOpts) {
   checkFixReport(request, { sha, fixed: noteIds, failed: !!opts.failed });
   const recorded =
     sha && !opts.failed
-      ? await recordedRun(
+      ? await recordedRun({
           home,
           request,
           sha,
-          noteIds?.length ?? request.notes.length,
+          noteCount: noteIds?.length ?? request.notes.length,
           consumer,
-          given(opts.sid),
-        )
+          sid: given(opts.sid),
+        })
       : null;
   const done = reportFix(home, store, id, {
     sha: given(opts.sha),

@@ -169,14 +169,10 @@ async function statusOf(home: string, id: string) {
     runs,
     archivedRuns,
     archivedCard: false,
-    phase: cardPhase(
-      item,
-      runs,
-      Date.now(),
-      undefined,
+    phase: cardPhase(item, runs, Date.now(), {
       skipsReview,
-      !!waitsOn(item, store.items()),
-    ),
+      waits: !!waitsOn(item, store.items()),
+    }),
   };
 }
 

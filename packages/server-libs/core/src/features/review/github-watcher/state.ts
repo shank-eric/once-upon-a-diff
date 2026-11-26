@@ -30,6 +30,14 @@ export interface Check {
   applied: Set<string>;
 }
 
+/** What a watcher takes beyond the story store and the PR check: its cache time and the GitHub lookups it may replace. */
+export interface WatcherOptions {
+  cacheMs?: number;
+  checkBranch?: BranchCheck;
+  checkRequested?: RequestedCheck;
+  home?: string;
+}
+
 export class WatcherState {
   /** One check per PR: when it was asked, what it found (null when GitHub couldn't say), and the stories it has been applied to. */
   protected checked = new Map<string, Check>();
@@ -115,10 +123,12 @@ export class WatcherState {
   constructor(
     stories: StoryStore,
     check: PrCheck,
-    cacheMs = CACHE_MS,
-    checkBranch: BranchCheck = ghBranchCheck,
-    checkRequested: RequestedCheck = ghRequestedCheck,
-    home?: string,
+    {
+      cacheMs = CACHE_MS,
+      checkBranch = ghBranchCheck,
+      checkRequested = ghRequestedCheck,
+      home,
+    }: WatcherOptions = {},
   ) {
     this.stories = stories;
     this.check = check;

@@ -75,20 +75,58 @@ test('movedCards: a local story card whose worktree tip is not its told commit, 
     };
   const card = workCard();
   assert.deepEqual(
-    [...movedCards([card], new Map([['s1', TOLD]]), [tree], says(true)).keys()],
+    [
+      ...movedCards({
+        cards: [card],
+        toldHeads: new Map([['s1', TOLD]]),
+        trees: [tree],
+        movedPast: says(true),
+      }).keys(),
+    ],
     [card],
   );
   assert.deepEqual(asked, [['/wt/x', TOLD, TIP, 'main']]);
   // unknown yet, or no: unchanged
-  assert.equal(movedCards([card], new Map([['s1', TOLD]]), [tree], says(null)).size, 0);
-  assert.equal(movedCards([card], new Map([['s1', TOLD]]), [tree], says(false)).size, 0);
+  assert.equal(
+    movedCards({
+      cards: [card],
+      toldHeads: new Map([['s1', TOLD]]),
+      trees: [tree],
+      movedPast: says(null),
+    }).size,
+    0,
+  );
+  assert.equal(
+    movedCards({
+      cards: [card],
+      toldHeads: new Map([['s1', TOLD]]),
+      trees: [tree],
+      movedPast: says(false),
+    }).size,
+    0,
+  );
   // the tip is the told commit, no told commit, no scanner fact, another branch: nothing is asked
   asked.length = 0;
   const fresh = [
-    movedCards([card], new Map([['s1', TIP]]), [tree], says(true)),
-    movedCards([card], new Map(), [tree], says(true)),
-    movedCards([card], new Map([['s1', TOLD]]), [], says(true)),
-    movedCards([card], new Map([['s1', TOLD]]), [{ ...tree, branch: 'other' }], says(true)),
+    movedCards({
+      cards: [card],
+      toldHeads: new Map([['s1', TIP]]),
+      trees: [tree],
+      movedPast: says(true),
+    }),
+    movedCards({ cards: [card], toldHeads: new Map(), trees: [tree], movedPast: says(true) }),
+    movedCards({
+      cards: [card],
+      toldHeads: new Map([['s1', TOLD]]),
+      trees: [],
+      movedPast: says(true),
+    }),
+    movedCards({
+      cards: [card],
+      toldHeads: new Map([['s1', TOLD]]),
+      trees: [{ ...tree, branch: 'other' }],
+      movedPast: says(true),
+    }),
   ];
   assert.deepEqual(
     fresh.map((one) => one.size),
@@ -102,7 +140,15 @@ test('movedCards: a local story card whose worktree tip is not its told commit, 
     workCard({ landed: { at: '2026-01-01' } as BoardCard['landed'] }),
     workCard({ story: { ...card.story, kind: 'pr' } as BoardCard['story'] }),
   ];
-  assert.equal(movedCards(out, new Map([['s1', TOLD]]), [tree], says(true)).size, 0);
+  assert.equal(
+    movedCards({
+      cards: out,
+      toldHeads: new Map([['s1', TOLD]]),
+      trees: [tree],
+      movedPast: says(true),
+    }).size,
+    0,
+  );
   assert.deepEqual(asked, []);
 });
 
@@ -130,7 +176,14 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
   const says = () => true;
   // no run of the branch: outside
   const bare = placed();
-  const outside = movedCards([bare], told, [tree], says, [], NOW);
+  const outside = movedCards({
+    cards: [bare],
+    toldHeads: told,
+    trees: [tree],
+    movedPast: says,
+    agents: [],
+    nowMs: NOW,
+  });
   assert.equal(outside.get(bare)?.covering, null);
   placeCards([bare], new Map(), outside);
   assert.equal(bare.column, 'checks');
@@ -143,7 +196,14 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
   });
   // a finished fixer run whose commit is the tip (what `fixed --sha` records): the fix is recorded, the story needs retelling
   const done = placed();
-  const recorded = movedCards([done], told, [tree], says, [fixer()], NOW);
+  const recorded = movedCards({
+    cards: [done],
+    toldHeads: told,
+    trees: [tree],
+    movedPast: says,
+    agents: [fixer()],
+    nowMs: NOW,
+  });
   placeCards([done], new Map(), recorded);
   assert.equal(done.column, 'checks');
   assert.equal(done.detail, 'retell owed: fixed in bbbbbbb, story not retold');
@@ -151,7 +211,18 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
   // a run still going accounts for it too, with the plain text
   const going = placed();
   const live = fixer({ state: 'fixing', ended: null, branch: 'feat/x', result: undefined });
-  placeCards([going], new Map(), movedCards([going], told, [tree], says, [live], NOW));
+  placeCards(
+    [going],
+    new Map(),
+    movedCards({
+      cards: [going],
+      toldHeads: told,
+      trees: [tree],
+      movedPast: says,
+      agents: [live],
+      nowMs: NOW,
+    }),
+  );
   // (placed with no agent nested on it, so it reads as owed here; with the run on the card it is Working)
   assert.equal(going.detail, 'retell owed: branch moved past its story');
   assert.equal(going.outside, undefined);
@@ -162,7 +233,17 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
     fixer({ result: { commit: 'c'.repeat(40), branch: 'feat/x' } }),
     fixer({ state: 'waiting', ended: null }),
   ];
-  assert.equal(movedCards([other], told, [tree], says, unrelated, NOW).get(other)?.covering, null);
+  assert.equal(
+    movedCards({
+      cards: [other],
+      toldHeads: told,
+      trees: [tree],
+      movedPast: says,
+      agents: unrelated,
+      nowMs: NOW,
+    }).get(other)?.covering,
+    null,
+  );
 });
 
 test('a built backlog card whose branch moved past its run’s commit is Working, outside a run, with its tip', () => {
@@ -193,17 +274,14 @@ test('a built backlog card whose branch moved past its run’s commit is Working
       NOW,
       { commit: run.result?.commit, movedPast: () => true },
     );
-  const phase = cardPhase(item, [run], NOW, ready(TIP), false);
+  const phase = cardPhase(item, [run], NOW, { ready: ready(TIP), skipsReview: false });
   assert.equal(phase?.column, 'working');
   assert.deepEqual(phase?.outside, { tip: TIP, path: '/wt/x' });
-  const [shown] = backlogCards(
-    [item],
-    [],
-    NOW,
-    new Map(),
-    new Map(),
-    new Map([[item.id, phase ?? null]]),
-  );
+  const [shown] = backlogCards([item], [], NOW, {
+    links: new Map(),
+    views: new Map(),
+    phases: new Map([[item.id, phase ?? null]]),
+  });
   assert.deepEqual(shown.outside, {
     sha: TIP,
     branch: 'feat/x',
@@ -216,11 +294,8 @@ test('a built backlog card whose branch moved past its run’s commit is Working
     started: new Date(NOW - 1000),
     result: { commit: TIP, branch: 'feat/x' },
   });
-  const after = cardPhase(
-    item,
-    [run, recorded],
-    NOW,
-    readyFactsFor(
+  const after = cardPhase(item, [run, recorded], NOW, {
+    ready: readyFactsFor(
       review,
       { repo: 'acme/widgets', branch: 'feat/x' },
       [{ ...unpushed, head: TIP }],
@@ -230,8 +305,8 @@ test('a built backlog card whose branch moved past its run’s commit is Working
         movedPast: () => true,
       },
     ),
-    false,
-  );
+    skipsReview: false,
+  });
   assert.equal(after?.column, 'ready');
   assert.equal(after?.outside, undefined);
 });
@@ -361,12 +436,12 @@ test('a restart over the same home answers a moved pair from the file on the fir
   const two = (second as unknown as { looks: { lookups: Lookups } }).looks.lookups;
   assert.equal(two.movedPast('/wt', 'a1', 'b1', 'main'), true, 'from the file, not a miss');
   assert.equal(two.tipOf('/repo', 'ref'), 'c1', 'the kept tip stands until a fresh look answers');
-  const moved = movedCards(
-    [workCard()],
-    new Map([['s1', 'a1']]),
-    [{ ...tree, head: 'b1' }],
-    two.movedPast,
-  );
+  const moved = movedCards({
+    cards: [workCard()],
+    toldHeads: new Map([['s1', 'a1']]),
+    trees: [{ ...tree, head: 'b1' }],
+    movedPast: two.movedPast,
+  });
   assert.equal(moved.size, 1, 'the card is Working, never Ready');
 
   // a new tip with no answer yet: the branch keeps its last column

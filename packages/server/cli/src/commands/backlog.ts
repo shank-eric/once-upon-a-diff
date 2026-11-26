@@ -419,14 +419,14 @@ function land({ home, opts, words, store, who }: Call) {
   }
   const repo = process.cwd();
   const registry = new AgentRegistry(home);
-  const found = landItems(
+  const found = landItems({
     repo,
-    repoOfCheckout(repo),
-    store.listed(),
-    recordedTips(registry.events()),
-    { from, to: upto, picked: words },
-    registry.agents(),
-  );
+    repoName: repoOfCheckout(repo),
+    items: store.listed(),
+    tips: recordedTips(registry.events()),
+    range: { from, to: upto, picked: words },
+    agents: registry.agents(),
+  });
   for (const { item, sha } of found.landed) {
     if (opts['dry-run']) {
       out(`${item.id} would be done at ${sha}: ${item.title}`);

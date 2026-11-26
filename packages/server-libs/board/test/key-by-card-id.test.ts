@@ -114,15 +114,12 @@ test('a started item rides on its home when its stored branch names no work card
   const onNew = workCard('pr:12', { branch: 'feat/new-name' });
   const placed = work({ key: 'pr:12', card: item.id });
   const homes = cardHomes(new Map([[placed.key, placed]]), [onNew], new Map());
-  const shown = backlogCards(
-    backlog.items(),
-    [onNew],
-    NOW,
-    new Map(),
-    new Map(),
-    new Map(),
-    (one) => homeOf(homes, one.id, one, [onNew]),
-  );
+  const shown = backlogCards(backlog.items(), [onNew], NOW, {
+    links: new Map(),
+    views: new Map(),
+    phases: new Map(),
+    homeOf: (one) => homeOf(homes, one.id, one, [onNew]),
+  });
   assert.deepEqual(shown, [], 'no card of its own');
   assert.deepEqual(onNew.from_backlog, [{ id: item.id, title: 'renamed', hold: 'off' }]);
   // and a session card its runs put on the card's branch is its home when no work has it
@@ -150,7 +147,14 @@ test('markLandedWorks: a landed card whose branch was reused takes no work of th
   const built = new Map([
     ['local-x', { id: 'local-x', built_at: new Date(NOW - 60_000).toISOString() }],
   ]);
-  markLandedWorks(backlog.items(), [onFresh], NOW, built as never, [], homes);
+  markLandedWorks({
+    items: backlog.items(),
+    cards: [onFresh],
+    nowMs: NOW,
+    stories: built as never,
+    agents: [],
+    homes,
+  });
   assert.equal(onFresh.landed, undefined);
   assert.deepEqual(onFresh.story, story);
   keepWorkWorking(backlog.items(), [onFresh], homes);

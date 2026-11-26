@@ -115,14 +115,10 @@ const LIFE: Life[] = [
 
 for (const life of LIFE) {
   test(`card life: ${life.facts}`, () => {
-    const phase = cardPhase(
-      life.item ?? card,
-      life.runs,
-      NOW,
-      undefined,
-      false,
-      life.waits ?? false,
-    );
+    const phase = cardPhase(life.item ?? card, life.runs, NOW, {
+      skipsReview: false,
+      waits: life.waits ?? false,
+    });
     assert.equal(phase?.row, life.row);
     assert.equal(phase?.column, life.column);
   });

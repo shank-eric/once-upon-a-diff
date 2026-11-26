@@ -229,7 +229,9 @@ test('an approval counts only for its head and for APPROVED_DAYS, and the backgr
       'a week on',
     );
 
-    const review = new AutoReview(store, async () => ({ merged: false, why: null }), 0);
+    const review = new AutoReview(store, async () => ({ merged: false, why: null }), {
+      cacheMs: 0,
+    });
     review.kickLocal(localEntries(store, { now }), now);
     await review.idle();
     assert.equal(localStories(store, { now })[0].approved_head, head(), 'same head: kept');
@@ -484,7 +486,10 @@ test('a squash-merged PR ships an approved story, which the default branch never
     await post(pageKey(TOKEN, id), `/api/stories/${id}/approve`, { head_sha: head() });
     const now = Date.now();
     const run = async (check: BranchCheck) => {
-      const review = new AutoReview(store, async () => ({ merged: false, why: null }), 0, check);
+      const review = new AutoReview(store, async () => ({ merged: false, why: null }), {
+        cacheMs: 0,
+        checkBranch: check,
+      });
       review.kickLocal(localEntries(store, { now }), now); // asks GitHub
       await review.idle();
       review.kickLocal(localEntries(store, { now }), now + 1);
@@ -515,18 +520,16 @@ test('a PR squash-merged after GitHub added a commit ships the approved story: i
   try {
     await post(pageKey(TOKEN, id), `/api/stories/${id}/approve`, { head_sha: head() });
     const now = Date.now();
-    const review = new AutoReview(
-      store,
-      async () => ({ merged: false, why: null }),
-      0,
-      async () => ({
+    const review = new AutoReview(store, async () => ({ merged: false, why: null }), {
+      cacheMs: 0,
+      checkBranch: async () => ({
         number: 7001,
         state: 'merged',
         merged_at: new Date(now).toISOString(),
         head_oid: '0'.repeat(40),
         shipped: [head()],
       }),
-    );
+    });
     review.kickLocal(localEntries(store, { now }), now);
     await review.idle();
     review.kickLocal(localEntries(store, { now }), now + 1);
@@ -544,12 +547,10 @@ test('approve --undo on a squash-merged story does not strand it in Ready: the P
     await post(pageKey(TOKEN, id), `/api/stories/${id}/approve`, { approved: false });
     const now = Date.now();
     assert.equal(localStories(store, { now })[0].reviewed_at, null, 'back in Ready');
-    const review = new AutoReview(
-      store,
-      async () => ({ merged: false, why: null }),
-      0,
-      squashed(head),
-    );
+    const review = new AutoReview(store, async () => ({ merged: false, why: null }), {
+      cacheMs: 0,
+      checkBranch: squashed(head),
+    });
     review.kickLocal(localEntries(store, { now }), now);
     await review.idle();
     review.kickLocal(localEntries(store, { now }), now + 1);
@@ -596,11 +597,9 @@ test('a merged PR is taken for an approved story by its head alone, so a deleted
     await post(pageKey(TOKEN, id), `/api/stories/${id}/approve`, { head_sha: head() });
     const now = Date.now();
     // what ghBranchCheck does once the caller names the story's heads: the branch need not exist
-    const review = new AutoReview(
-      store,
-      async () => ({ merged: false, why: null }),
-      0,
-      async (_repo, _branch, _checkout, heads = []) =>
+    const review = new AutoReview(store, async () => ({ merged: false, why: null }), {
+      cacheMs: 0,
+      checkBranch: async (_repo, _branch, _checkout, heads = []) =>
         heads.includes(head())
           ? {
               number: 7001,
@@ -609,7 +608,7 @@ test('a merged PR is taken for an approved story by its head alone, so a deleted
               head_oid: head(),
             }
           : null,
-    );
+    });
     review.kickLocal(localEntries(store, { now }), now);
     await review.idle();
     review.kickLocal(localEntries(store, { now }), now + 1);

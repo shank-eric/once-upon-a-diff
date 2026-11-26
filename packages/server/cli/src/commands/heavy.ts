@@ -84,9 +84,7 @@ async function heavy(home: string, _cfg: unknown, opts: CliOpts) {
     command,
     (line) => process.stderr.write(line + '\n'),
     process.env,
-    undefined,
-    lane,
-    { onWaited: noteHeavy(home, name, command, lane) },
+    { lane, onWaited: noteHeavy(home, name, command, lane) },
   );
 }
 
@@ -103,7 +101,8 @@ async function deploy(home: string, _cfg: unknown, opts: CliOpts) {
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const log = path.join(home, 'logs', `deploy-${name}-${stamp}.log`);
-  const code = await runHeavy(name, command, () => {}, process.env, log, undefined, {
+  const code = await runHeavy(name, command, () => {}, process.env, {
+    logFile: log,
     priority: 'deploy',
     onWaited: noteHeavy(home, name, command),
   });

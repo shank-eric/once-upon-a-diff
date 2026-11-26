@@ -205,13 +205,10 @@ test('an agent on a card whose branch has a work card rides on that card, with t
     title: 'x',
   } as unknown as BoardCard;
   assert.ok(agent);
-  const shown = backlogCards(
-    store.items(),
-    [workCard],
-    NOW.getTime(),
-    new Map(),
-    new Map([[item.id, [view]]]),
-  );
+  const shown = backlogCards(store.items(), [workCard], NOW.getTime(), {
+    links: new Map(),
+    views: new Map([[item.id, [view]]]),
+  });
   assert.deepEqual(shown, []);
   assert.deepEqual(workCard.agents, [view]);
   assert.equal(workCard.from_backlog?.[0].id, item.id);

@@ -24,6 +24,9 @@ export interface HeavyOptions {
   priority?: 'deploy';
   /** told once, when the run has the lock, how long it waited (0 and position 0 when it did not) */
   onWaited?: (waited: Waited) => void;
+  /** where the run's own lines go instead of `say` */
+  logFile?: string;
+  lane?: HeavyLane;
 }
 
 /**
@@ -35,10 +38,9 @@ export async function runHeavy(
   command: string[],
   say: (line: string) => void,
   env: NodeJS.ProcessEnv = process.env,
-  logFile?: string,
-  lane?: HeavyLane,
   options: HeavyOptions = {},
 ): Promise<number> {
+  const { logFile, lane } = options;
   const lock = heavyLockPath(env, lane);
   const poll = Number(env.ONCE_UPON_HEAVY_POLL);
   const pollMs = (poll > 0 ? poll : 5) * 1000;
@@ -54,15 +56,16 @@ export async function runHeavy(
   const laneNote = lane ? ` (${lane} lane)` : '';
   let release: () => Promise<void>;
   try {
-    const taken = await take(
+    const taken = await take({
       lock,
-      `${name} (${clock(new Date())}): ${command.join(' ')}`,
+      who: `${name} (${clock(new Date())}): ${command.join(' ')}`,
       pollMs,
       staleMs,
-      (holder) => tell(`once-upon heavy${laneNote}: waiting for ${holder}`),
-      () => tell('once-upon heavy: the lock was taken over while this run held it (it stalled)'),
-      options.priority === 'deploy',
-    );
+      waiting: (holder) => tell(`once-upon heavy${laneNote}: waiting for ${holder}`),
+      lost: () =>
+        tell('once-upon heavy: the lock was taken over while this run held it (it stalled)'),
+      deploy: options.priority === 'deploy',
+    });
     release = taken.release;
     const { waitedMs, position, holder } = taken.waited;
     if (position > 0) {

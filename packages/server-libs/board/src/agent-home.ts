@@ -54,6 +54,17 @@ export interface MovedLookup {
   carried: (repo: string, branch: string, tip: string) => boolean;
 }
 
+/** What `pendingReview` reads: the agent, the scanner's worktrees and the lookups it may ask. */
+export interface PendingReviewOptions {
+  agent: Pick<LedgerAgent, 'state' | 'ended' | 'started'> &
+    Partial<Pick<LedgerAgent, 'kind' | 'result' | 'repo' | 'branch' | 'lastEvent'>>;
+  trees: WorktreeFacts[];
+  branchPr: (repo: string, branch: string) => BranchPr | null | undefined;
+  nowMs: number;
+  prInfo?: (repo: string, number: number) => PrInfo | null;
+  moved?: MovedLookup;
+}
+
 /**
  * Whether a finished author's commit waits on you: it is done (not stopped or failed), an author's, with a
  * commit, on a registered repo and a branch that is not a default branch, whose worktree's tip is that commit and which
@@ -69,15 +80,14 @@ export interface MovedLookup {
  * the card, as `working`: someone is still changing it. Without it, or while the lookup has no answer, a moved branch is not
  * this agent's to wait on, as before.
  */
-export function pendingReview(
-  agent: Pick<LedgerAgent, 'state' | 'ended' | 'started'> &
-    Partial<Pick<LedgerAgent, 'kind' | 'result' | 'repo' | 'branch' | 'lastEvent'>>,
-  trees: WorktreeFacts[],
-  branchPr: (repo: string, branch: string) => BranchPr | null | undefined,
-  nowMs: number,
-  prInfo: (repo: string, number: number) => PrInfo | null = () => null,
-  moved?: MovedLookup,
-): PendingReview | null {
+export function pendingReview({
+  agent,
+  trees,
+  branchPr,
+  nowMs,
+  prInfo = () => null,
+  moved,
+}: PendingReviewOptions): PendingReview | null {
   const repo = agent.repo ?? null;
   const branch = agent.result?.branch ?? agent.branch ?? null;
   const commit = agent.result?.commit?.toLowerCase() ?? '';

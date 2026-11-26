@@ -19,16 +19,27 @@ export interface Waited {
   holder: string;
 }
 
+/** What `take` needs: the lock's path, who asks, and how it polls and tells. */
+export interface TakeOptions {
+  lock: string;
+  who: string;
+  pollMs: number;
+  staleMs: number;
+  waiting: (holder: string) => void;
+  lost: () => void;
+  deploy?: boolean;
+}
+
 /** Takes the lock, waiting for a holder to finish (`waiting` hears who, once), and returns the release and what the wait was. */
-export async function take(
-  lock: string,
-  who: string,
-  pollMs: number,
-  staleMs: number,
-  waiting: (holder: string) => void,
-  lost: () => void,
+export async function take({
+  lock,
+  who,
+  pollMs,
+  staleMs,
+  waiting,
+  lost,
   deploy = false,
-): Promise<{ release: () => Promise<void>; waited: Waited }> {
+}: TakeOptions): Promise<{ release: () => Promise<void>; waited: Waited }> {
   mkdirSync(path.dirname(lock), { recursive: true });
   const waited: Waited = { waitedMs: 0, position: 0, holder: '' };
   const name = /^(\S+)/.exec(who)?.[1];

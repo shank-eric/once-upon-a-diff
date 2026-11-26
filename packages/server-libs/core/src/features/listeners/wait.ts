@@ -276,15 +276,25 @@ function entriesToHand(input: HandInput): Printable[] {
   return entries;
 }
 
+/** What `beatHanding` needs: the wait's identity and what it hands over. */
+interface BeatHandingOptions {
+  home: string;
+  consumer: string;
+  scope: WaitScope;
+  catchUp: boolean;
+  entries: Printable[];
+  questions: QuestionEntry[];
+}
+
 /** The beat a wait leaves when it hands entries over: handling, or a stopped wait's when this was the catch-up the session won't start again. */
-function beatHanding(
-  home: string,
-  consumer: string,
-  scope: WaitScope,
-  catchUp: boolean,
-  entries: Printable[],
-  questions: QuestionEntry[],
-): void {
+function beatHanding({
+  home,
+  consumer,
+  scope,
+  catchUp,
+  entries,
+  questions,
+}: BeatHandingOptions): void {
   if (catchUp) {
     // the session won't start this wait again, so the beat stays one of a stopped wait, never a handling one
     beat(home, consumer, 'waiting', { ...scope, stopped: true });
@@ -413,7 +423,7 @@ export async function wait(home: string, opts: WaitOptions): Promise<WaitOutcome
           consumer,
         );
         noteRelayed(home, relays, questions, consumer);
-        beatHanding(home, consumer, scope, catchUp, entries, questions);
+        beatHanding({ home, consumer, scope, catchUp, entries, questions });
         return { kind: 'handed', items: itemsFor(entries, relays, consumer) };
       }
       if (Date.now() > deadline) {

@@ -27,14 +27,24 @@ export interface Moved {
   covering: LedgerAgent | null;
 }
 
-export function movedCards(
-  cards: BoardCard[],
-  toldHeads: Map<string, string>,
-  trees: WorktreeFacts[],
-  movedPast: Lookups['movedPast'],
-  agents: LedgerAgent[] = [],
-  nowMs: number = Date.now(),
-): Map<BoardCard, Moved> {
+/** What `movedCards` reads: the cards, the heads their stories were told at, and the scanner's worktrees and lookup. */
+export interface MovedCardsOptions {
+  cards: BoardCard[];
+  toldHeads: Map<string, string>;
+  trees: WorktreeFacts[];
+  movedPast: Lookups['movedPast'];
+  agents?: LedgerAgent[];
+  nowMs?: number;
+}
+
+export function movedCards({
+  cards,
+  toldHeads,
+  trees,
+  movedPast,
+  agents = [],
+  nowMs = Date.now(),
+}: MovedCardsOptions): Map<BoardCard, Moved> {
   const moved = new Map<BoardCard, Moved>();
   for (const card of cards) {
     // only a card that could be Ready (columns.ts)

@@ -61,7 +61,7 @@ test('every branch of cardPhase names its row', () => {
       ),
     ],
     ['5', cardPhase(plain, [done], NOW)],
-    ['5a', cardPhase(plain, [done], NOW, undefined, false, true)],
+    ['5a', cardPhase(plain, [done], NOW, { skipsReview: false, waits: true })],
     ['6', cardPhase(plain, [done, passed], NOW)],
     ['7', cardPhase({ ...plain, branch: null }, [run({ state: 'done', ended: minutes(30) })], NOW)],
   ];
@@ -145,8 +145,8 @@ test('row 6: skipsReview makes the finished card Ready to ship, whatever the rep
   for (const repo of ['larmor', 'acme/widgets']) {
     const item = { ...plain, repo };
     assert.equal(cardPhase(item, [done, passed], NOW)?.column, 'ready');
-    assert.equal(cardPhase(item, [done, passed], NOW, undefined, false)?.column, 'ready');
-    assert.equal(cardPhase(item, [done, passed], NOW, undefined, true)?.column, 'ship');
+    assert.equal(cardPhase(item, [done, passed], NOW, { skipsReview: false })?.column, 'ready');
+    assert.equal(cardPhase(item, [done, passed], NOW, { skipsReview: true })?.column, 'ship');
   }
 });
 
@@ -290,7 +290,7 @@ test('row 5 cases 3a-3d: a started card nobody is running, or with no critic pas
 
 test('row 5a: a card waiting for another card is Agent checks, after rows 1 to 4 and before row 5', () => {
   const waits = (runs: ReturnType<typeof run>[]) =>
-    cardPhase(plain, runs, NOW, undefined, false, true)?.row;
+    cardPhase(plain, runs, NOW, { skipsReview: false, waits: true })?.row;
   assert.equal(waits([done]), '5a');
   assert.equal(waits([]), '5a');
   assert.equal(waits([run({ state: 'waiting' })]), '1');

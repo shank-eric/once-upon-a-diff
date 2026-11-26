@@ -286,13 +286,9 @@ test('G. cardPhase: every row of the table', () => {
     const started = store.start(item.id, { branch: 'x' });
     build(item.id);
     const agents = registry.agents();
-    return cardPhase(
-      started,
-      runsOf(started, agents),
-      stamp(nowMin).getTime(),
-      undefined,
-      repo === LARMOR,
-    );
+    return cardPhase(started, runsOf(started, agents), stamp(nowMin).getTime(), {
+      skipsReview: repo === LARMOR,
+    });
   };
   const ONCE = 'acme/once-upon-a-diff';
   // the repo whose settings say skips_review (the board passes `repos.<name>.skips_review`; no name decides it)

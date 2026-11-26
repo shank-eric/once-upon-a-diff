@@ -343,7 +343,7 @@ test('the newest ask wins: an older answer finishing later does not overwrite a 
       await new Promise<void>((resolve) => releases.push(resolve));
       return { merged: false, why: null, info: mine };
     },
-    1000,
+    { cacheMs: 1000 },
   );
   review.kick([story(3092)], 1000);
   // you act on GitHub while the first ask is out: a refresh asks again, and this answer comes back first
@@ -365,12 +365,14 @@ test('the lists too: only the newest ask writes them, and a refresh asks again a
   const review = new AutoReview(
     new StoryStore({ home: tmp('guard-home') }),
     async () => ({ merged: false, why: null }),
-    60000,
-    async () => null,
-    async () => {
-      const mine = answers[asks++] ?? [];
-      await new Promise<void>((resolve) => releases.push(resolve));
-      return mine;
+    {
+      cacheMs: 60000,
+      checkBranch: async () => null,
+      checkRequested: async () => {
+        const mine = answers[asks++] ?? [];
+        await new Promise<void>((resolve) => releases.push(resolve));
+        return mine;
+      },
     },
   );
   review.kickRequested(START + 1000);
@@ -404,12 +406,14 @@ test('a refresh keeps the old answers until the new ones land, and a failed ask 
       }
       return { merged: false, why: null, info: prInfo({ approvals: 1 }) };
     },
-    1000,
-    async () => {
-      if (fail) {
-        throw new Error('gh: HTTP 502');
-      }
-      return OPEN;
+    {
+      cacheMs: 1000,
+      checkBranch: async () => {
+        if (fail) {
+          throw new Error('gh: HTTP 502');
+        }
+        return OPEN;
+      },
     },
   );
   review.kick([story(3092)], 1000);
@@ -430,9 +434,11 @@ test('refresh is false, and marks nothing, for a repo nothing was asked about', 
   const review = new AutoReview(
     new StoryStore({ home: tmp('guard-home') }),
     async () => ({ merged: false, why: null }),
-    60000,
-    async () => null,
-    async () => [{ repo: 'Acme/Other', number: 5 }],
+    {
+      cacheMs: 60000,
+      checkBranch: async () => null,
+      checkRequested: async () => [{ repo: 'Acme/Other', number: 5 }],
+    },
   );
   review.kickRequested(1_700_000_000_000);
   await review.idle();
@@ -447,11 +453,13 @@ test('a branch answer that was asked before a refresh does not clear the refresh
   const review = new AutoReview(
     new StoryStore({ home: tmp('guard-home') }),
     async () => ({ merged: false, why: null }),
-    60000,
-    async () => {
-      asks += 1;
-      await new Promise<void>((resolve) => releases.push(resolve));
-      return OPEN;
+    {
+      cacheMs: 60000,
+      checkBranch: async () => {
+        asks += 1;
+        await new Promise<void>((resolve) => releases.push(resolve));
+        return OPEN;
+      },
     },
   );
   review.kickBranch(REPO, BRANCH, '/nowhere', START);
@@ -475,12 +483,14 @@ test('the lists too: an answer asked before a refresh does not clear its stale m
   const review = new AutoReview(
     new StoryStore({ home: tmp('guard-home') }),
     async () => ({ merged: false, why: null }),
-    60000,
-    async () => null,
-    async () => {
-      asks += 1;
-      await new Promise<void>((resolve) => releases.push(resolve));
-      return [{ repo: REPO, number: asks }];
+    {
+      cacheMs: 60000,
+      checkBranch: async () => null,
+      checkRequested: async () => {
+        asks += 1;
+        await new Promise<void>((resolve) => releases.push(resolve));
+        return [{ repo: REPO, number: asks }];
+      },
     },
   );
   review.kickRequested(START);

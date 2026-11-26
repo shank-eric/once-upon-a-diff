@@ -92,21 +92,32 @@ export const patchIdOr = (repo: string, sha: string): string | null => {
   }
 };
 
+/** What `rebasedOnto` reads: the repo, the new tip, the approved commits and the story's base. */
+export interface RebasedOntoOptions {
+  repo: string;
+  tip: string;
+  approved: LocalCommit[];
+  told: string | undefined;
+  since: number;
+  patchesOnly?: boolean;
+  tipFallback?: boolean;
+}
+
 /**
  * Where the branch's own commits now start when `tip` is a rebase of the commits approved (`approved` newest first, from
  * the approval's base to its head), made since `since`; null when it is not. A fixer's own rebase that conflicted may keep
  * the subjects with other patches; `patchesOnly` refuses that, for a caller that needs the same code. `tipFallback` false drops the `tip~N` base, so a hand rebase cannot carry a commit added below the
  * approved ones: the base must come from the story's base ref or main/master.
  */
-export function rebasedOnto(
-  repo: string,
-  tip: string,
-  approved: LocalCommit[],
-  told: string | undefined,
-  since: number,
+export function rebasedOnto({
+  repo,
+  tip,
+  approved,
+  told,
+  since,
   patchesOnly = false,
   tipFallback = true,
-): string | null {
+}: RebasedOntoOptions): string | null {
   // the story's base ref and main/master first; then wherever the branch's own commits sit, so a branch stacked on
   // another unlanded branch (its merge-base with main is that branch's commits further down) carries too
   const bases: string[] = [];
@@ -160,20 +171,37 @@ export function approvableTip(meta: LocalMeta): { tip: string; base: string } | 
     return null;
   }
   const approved = commitLog(meta.repo_path, [`${meta.base_oid}..${meta.head_oid}`]);
-  const base = rebasedOnto(meta.repo_path, tip, approved, meta.base, 0, true);
+  const base = rebasedOnto({
+    repo: meta.repo_path,
+    tip,
+    approved,
+    told: meta.base,
+    since: 0,
+    patchesOnly: true,
+  });
   return base ? { tip, base } : 'stale';
 }
 
+interface MoveApprovalOptions {
+  stories: StoryStore;
+  entry: LocalEntry;
+  approval: Approval;
+  tip: string;
+  rebasedBase: string | null;
+  run: string;
+  now: number;
+}
+
 /** Moves the story's approval to `tip` (`rebasedBase` is the tip's new base for a rebase), recording where it came from. */
-function moveApproval(
-  stories: StoryStore,
-  entry: LocalEntry,
-  approval: Approval,
-  tip: string,
-  rebasedBase: string | null,
-  run: string,
-  now: number,
-): void {
+function moveApproval({
+  stories,
+  entry,
+  approval,
+  tip,
+  rebasedBase,
+  run,
+  now,
+}: MoveApprovalOptions): void {
   const id = entry.story.id;
   const dir = stories.dirOf(id);
   // the story follows its checkout, so its head moves to the commit now rather than on the next page poll
@@ -216,11 +244,19 @@ export function carryRebasedApproval(
     }
     const toldDir = stories.dirOf(entry.story.id);
     const told = toldDir ? (readMeta(toldDir) as LocalMeta | null)?.base : undefined;
-    const base = rebasedOnto(entry.repo_path, tip, approved, told, 0, true, false);
+    const base = rebasedOnto({
+      repo: entry.repo_path,
+      tip,
+      approved,
+      told,
+      since: 0,
+      patchesOnly: true,
+      tipFallback: false,
+    });
     if (!base) {
       return false;
     }
-    moveApproval(stories, entry, approval, tip, base, '', now);
+    moveApproval({ stories, entry, approval, tip, rebasedBase: base, run: '', now });
     return true;
   } catch {
     return false;
@@ -276,12 +312,12 @@ export function carryApproval(
     const approved = approval.base_oid
       ? commitLog(entry.repo_path, [`${approval.base_oid}..${approval.head_oid}`])
       : [];
-    rebasedBase = rebasedOnto(entry.repo_path, tip, approved, told, since);
+    rebasedBase = rebasedOnto({ repo: entry.repo_path, tip, approved, told, since });
     if (!rebasedBase) {
       return null;
     }
   }
-  moveApproval(stories, entry, approval, tip, rebasedBase, run.run ?? '', now);
+  moveApproval({ stories, entry, approval, tip, rebasedBase, run: run.run ?? '', now });
   return { from: approval.head_oid, to: tip, ...(rebasedBase && { via: 'rebase' as const }) };
 }
 

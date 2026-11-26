@@ -122,7 +122,12 @@ function world(home: string, hub: Fake, { approved = true, check = noPr as PrChe
   }
   const stories = new StoryStore({ home });
   const requested: RequestedCheck = async () => [];
-  const review = new AutoReview(stories, check, 1000, hub.check, requested, home);
+  const review = new AutoReview(stories, check, {
+    cacheMs: 1000,
+    checkBranch: hub.check,
+    checkRequested: requested,
+    home,
+  });
   let now = START;
   const board = new Board(home, stories, review, new Builds(home), { now: () => new Date(now) });
   return {
@@ -227,14 +232,11 @@ test('a missing, broken, other-version or expired file reads as empty; one good 
   assert.deepEqual(Object.keys(read.prs), ['a/b#2']);
   assert.equal(read.requested, null, 'a week old');
   // a bridge that starts on it shows only the good entries
-  const review = new AutoReview(
-    new StoryStore({ home }),
-    noPr,
-    1000,
-    fake().check,
-    undefined,
+  const review = new AutoReview(new StoryStore({ home }), noPr, {
+    cacheMs: 1000,
+    checkBranch: fake().check,
     home,
-  );
+  });
   assert.equal(review.branchPr(REPO, BRANCH)?.number, 3092);
   assert.equal(review.branchPr('a', 'old'), undefined);
 });
@@ -268,12 +270,22 @@ test('a failed ask keeps the loaded answer and the file; the answer, the PR info
     info: { ...prInfo(number) },
   });
   const requested: RequestedCheck = async () => [{ repo: REPO, number: 3092 }];
-  const first = new AutoReview(new StoryStore({ home }), check, 1000, hub.check, requested, home);
+  const first = new AutoReview(new StoryStore({ home }), check, {
+    cacheMs: 1000,
+    checkBranch: hub.check,
+    checkRequested: requested,
+    home,
+  });
   first.kickBranch(REPO, BRANCH, '/nowhere', START);
   first.kickInfo(REPO, 3092, START);
   first.kickRequested(START);
   await first.idle();
-  const second = new AutoReview(new StoryStore({ home }), check, 1000, hub.check, requested, home);
+  const second = new AutoReview(new StoryStore({ home }), check, {
+    cacheMs: 1000,
+    checkBranch: hub.check,
+    checkRequested: requested,
+    home,
+  });
   assert.equal(second.branchPr(REPO, BRANCH)?.number, 3092);
   assert.equal(second.info(REPO, 3092)?.approvals, 1);
   assert.deepEqual(second.requested(), [{ repo: REPO, number: 3092 }]);
@@ -287,11 +299,9 @@ test('a failed ask keeps the loaded answer and the file; the answer, the PR info
 test('the newest ask fails: an older ask’s good answer is kept, and no third ask goes out', async () => {
   const releases: ((value: BranchPr | null | 'fail') => void)[] = [];
   const seen: string[][] = [];
-  const review = new AutoReview(
-    new StoryStore({ home: tmp('github-answers-home') }),
-    noPr,
-    1000,
-    async (_repo, _branch, _checkout, heads = []) => {
+  const review = new AutoReview(new StoryStore({ home: tmp('github-answers-home') }), noPr, {
+    cacheMs: 1000,
+    checkBranch: async (_repo, _branch, _checkout, heads = []) => {
       seen.push(heads);
       const answer = await new Promise<BranchPr | null | 'fail'>((resolve) =>
         releases.push(resolve),
@@ -301,7 +311,7 @@ test('the newest ask fails: an older ask’s good answer is kept, and no third a
       }
       return answer;
     },
-  );
+  });
   review.kickBranch(REPO, BRANCH, '/nowhere', START, [HEAD]);
   review.kickBranch(REPO, BRANCH, '/nowhere', START + 10, [OTHER]);
   assert.deepEqual(seen, [[HEAD], [HEAD, OTHER]]);
@@ -318,17 +328,15 @@ test('the newest ask fails: an older ask’s good answer is kept, and no third a
   await review.idle();
   assert.deepEqual(review.branchPr(REPO, BRANCH), MERGED, 'the failed newest keeps it');
   // an older "none" is not kept: it asked fewer heads than the newest
-  const none = new AutoReview(
-    new StoryStore({ home: tmp('github-answers-home') }),
-    noPr,
-    1000,
-    async (_repo, _branch, _checkout, heads = []) => {
+  const none = new AutoReview(new StoryStore({ home: tmp('github-answers-home') }), noPr, {
+    cacheMs: 1000,
+    checkBranch: async (_repo, _branch, _checkout, heads = []) => {
       seen.push(heads);
       return new Promise<BranchPr | null>((resolve) =>
         releases.push((value) => resolve(value as null)),
       );
     },
-  );
+  });
   const before = releases.length;
   none.kickBranch(REPO, BRANCH, '/nowhere', START, [HEAD]);
   none.kickBranch(REPO, BRANCH, '/nowhere', START + 10, [OTHER]);
@@ -372,11 +380,9 @@ test('an entry stamped in the future (a clock that was ahead) is clamped to now,
 test('the newest ask fails: an older ask’s merged answer covers only its own heads', async () => {
   const releases: ((value: BranchPr | null | 'fail') => void)[] = [];
   const seen: string[][] = [];
-  const review = new AutoReview(
-    new StoryStore({ home: tmp('github-answers-home') }),
-    noPr,
-    1000,
-    async (_repo, _branch, _checkout, heads = []) => {
+  const review = new AutoReview(new StoryStore({ home: tmp('github-answers-home') }), noPr, {
+    cacheMs: 1000,
+    checkBranch: async (_repo, _branch, _checkout, heads = []) => {
       seen.push(heads);
       const answer = await new Promise<BranchPr | null | 'fail'>((resolve) =>
         releases.push(resolve),
@@ -386,7 +392,7 @@ test('the newest ask fails: an older ask’s merged answer covers only its own h
       }
       return answer;
     },
-  );
+  });
   review.kickBranch(REPO, BRANCH, '/nowhere', START, [HEAD]);
   review.kickBranch(REPO, BRANCH, '/nowhere', START + 10, [OTHER]);
   releases[0](MERGED);
@@ -402,11 +408,9 @@ test('the newest ask fails: an older ask’s merged answer covers only its own h
 test('the newest ask fails first: an older ask’s merged answer landing later covers only its own heads', async () => {
   const releases: ((value: BranchPr | null | 'fail') => void)[] = [];
   const seen: string[][] = [];
-  const review = new AutoReview(
-    new StoryStore({ home: tmp('github-answers-home') }),
-    noPr,
-    1000,
-    async (_repo, _branch, _checkout, heads = []) => {
+  const review = new AutoReview(new StoryStore({ home: tmp('github-answers-home') }), noPr, {
+    cacheMs: 1000,
+    checkBranch: async (_repo, _branch, _checkout, heads = []) => {
       seen.push(heads);
       const answer = await new Promise<BranchPr | null | 'fail'>((resolve) =>
         releases.push(resolve),
@@ -416,7 +420,7 @@ test('the newest ask fails first: an older ask’s merged answer landing later c
       }
       return answer;
     },
-  );
+  });
   review.kickBranch(REPO, BRANCH, '/nowhere', START, [HEAD]);
   review.kickBranch(REPO, BRANCH, '/nowhere', START + 10, [OTHER]);
   releases[1]('fail');
@@ -466,14 +470,12 @@ test('an answer keeps its age across a restart, a failed ask, a ping and a later
   const home = tmp('github-answers-home');
   const hub = fake();
   const prs = prCheck();
-  const first = new AutoReview(
-    new StoryStore({ home }),
-    prs.check,
-    1000,
-    hub.check,
-    async () => [],
+  const first = new AutoReview(new StoryStore({ home }), prs.check, {
+    cacheMs: 1000,
+    checkBranch: hub.check,
+    checkRequested: async () => [],
     home,
-  );
+  });
   assert.equal(first.infoAt(REPO, 3092), null, 'never answered');
   assert.equal(first.branchAt(REPO, BRANCH), null);
   first.kickInfo(REPO, 3092, START);
@@ -484,14 +486,12 @@ test('an answer keeps its age across a restart, a failed ask, a ping and a later
   // a restart: the answer's own age, not "never" and not "now"
   const slow = fake();
   slow.hold = never() as Promise<void>;
-  const second = new AutoReview(
-    new StoryStore({ home }),
-    prs.check,
-    1000,
-    slow.check,
-    async () => [],
+  const second = new AutoReview(new StoryStore({ home }), prs.check, {
+    cacheMs: 1000,
+    checkBranch: slow.check,
+    checkRequested: async () => [],
     home,
-  );
+  });
   assert.equal(second.infoAt(REPO, 3092), START);
   assert.equal(second.branchAt(REPO, BRANCH), START);
   // an ask in flight and a ping do not move it
@@ -500,14 +500,12 @@ test('an answer keeps its age across a restart, a failed ask, a ping and a later
   second.refresh({ repo: REPO, branch: BRANCH }, START + 10000);
   assert.equal(second.branchAt(REPO, BRANCH), START);
   // a failed ask keeps it
-  const third = new AutoReview(
-    new StoryStore({ home }),
-    prs.check,
-    1000,
-    hub.check,
-    async () => [],
+  const third = new AutoReview(new StoryStore({ home }), prs.check, {
+    cacheMs: 1000,
+    checkBranch: hub.check,
+    checkRequested: async () => [],
     home,
-  );
+  });
   hub.fail = true;
   prs.error = 'gh: HTTP 502';
   third.kickBranch(REPO, BRANCH, '/nowhere', START + 20000);
@@ -528,11 +526,9 @@ test('an answer keeps its age across a restart, a failed ask, a ping and a later
 test('a PR that keeps failing is asked again after 6, then 12, then 24 minutes, not every 3', async () => {
   const prs = prCheck();
   prs.error = 'gh: HTTP 502';
-  const review = new AutoReview(
-    new StoryStore({ home: tmp('github-answers-home') }),
-    prs.check,
-    3 * MIN,
-  );
+  const review = new AutoReview(new StoryStore({ home: tmp('github-answers-home') }), prs.check, {
+    cacheMs: 3 * MIN,
+  });
   const minutes = await askMinutes(70, (one, now) => one.kickInfo(REPO, 3092, now), prs, review);
   assert.deepEqual(
     minutes,
@@ -545,11 +541,9 @@ test('a PR GitHub says does not exist is asked once, until a ping names it', asy
   const prs = prCheck();
   prs.error =
     'gh: Could not resolve to a PullRequest with the number of 3092. (repository.pullRequest)';
-  const review = new AutoReview(
-    new StoryStore({ home: tmp('github-answers-home') }),
-    prs.check,
-    3 * MIN,
-  );
+  const review = new AutoReview(new StoryStore({ home: tmp('github-answers-home') }), prs.check, {
+    cacheMs: 3 * MIN,
+  });
   const minutes = await askMinutes(60, (one, now) => one.kickInfo(REPO, 3092, now), prs, review);
   assert.deepEqual(minutes, [0]);
   review.refresh({ repo: REPO, number: 3092 }, START + 61 * MIN);
@@ -561,11 +555,9 @@ test('a PR GitHub says does not exist is asked once, until a ping names it', asy
 test('a success after failures puts the gap back to the cache time', async () => {
   const prs = prCheck();
   prs.error = 'gh: HTTP 502';
-  const review = new AutoReview(
-    new StoryStore({ home: tmp('github-answers-home') }),
-    prs.check,
-    3 * MIN,
-  );
+  const review = new AutoReview(new StoryStore({ home: tmp('github-answers-home') }), prs.check, {
+    cacheMs: 3 * MIN,
+  });
   const kick = (minute: number) => review.kickInfo(REPO, 3092, START + minute * MIN);
   kick(0);
   await review.idle();
@@ -587,12 +579,10 @@ test('a success after failures puts the gap back to the cache time', async () =>
 test('a branch that keeps failing backs off the same way, and a missing repo is asked once', async () => {
   const hub = fake();
   hub.fail = true;
-  const review = new AutoReview(
-    new StoryStore({ home: tmp('github-answers-home') }),
-    noPr,
-    3 * MIN,
-    hub.check,
-  );
+  const review = new AutoReview(new StoryStore({ home: tmp('github-answers-home') }), noPr, {
+    cacheMs: 3 * MIN,
+    checkBranch: hub.check,
+  });
   const kick = (one: AutoReview, now: number) => one.kickBranch(REPO, BRANCH, '/nowhere', now);
   assert.deepEqual(await askMinutes(30, kick, hub, review), [0, 6, 18]);
   const gone = fake();
@@ -600,12 +590,10 @@ test('a branch that keeps failing backs off the same way, and a missing repo is 
     gone.asked += 1;
     throw new Error('gh: Could not resolve to a Repository with the name Acme/Widgets.');
   };
-  const other = new AutoReview(
-    new StoryStore({ home: tmp('github-answers-home') }),
-    noPr,
-    3 * MIN,
-    gone.check,
-  );
+  const other = new AutoReview(new StoryStore({ home: tmp('github-answers-home') }), noPr, {
+    cacheMs: 3 * MIN,
+    checkBranch: gone.check,
+  });
   assert.deepEqual(await askMinutes(60, kick, gone, other), [0]);
   other.refresh({ repo: REPO, branch: BRANCH }, START + 61 * MIN);
   kick(other, START + 61 * MIN);

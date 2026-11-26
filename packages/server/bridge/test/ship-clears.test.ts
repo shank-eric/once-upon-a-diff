@@ -496,7 +496,7 @@ test('a lapsed approval (the watcher saw the new tip first) is carried; an undon
   const second = commit('two.txt');
   // the background check clears the approval as soon as the branch tip differs from it
   const now = Date.now();
-  const review = new AutoReview(store, async () => ({ merged: false, why: null }), 0);
+  const review = new AutoReview(store, async () => ({ merged: false, why: null }), { cacheMs: 0 });
   review.kickLocal(localEntries(store, { now }), now);
   await review.idle();
   const lapsed = readApproval(store, id);
@@ -625,7 +625,13 @@ function landing(
   const stories = new Map([['s1', { built_at: iso(over.built ?? START - 3 * HOUR) }]]);
   const cards = [card];
   const run = (now: number, agents: unknown[] = []) =>
-    markLandedWorks([item] as never, cards as never, now, stories as never, agents as never);
+    markLandedWorks({
+      items: [item] as never,
+      cards: cards as never,
+      nowMs: now,
+      stories: stories as never,
+      agents: agents as never,
+    });
   return { card, cards, run };
 }
 

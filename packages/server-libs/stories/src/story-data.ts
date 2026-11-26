@@ -128,15 +128,23 @@ function markSkeletons(chapters: Chapter[], dir: string): void {
 }
 
 /** The local story's own data: its diff and the bridge's state for it (viewed files, notes, approval). */
-function localData(
-  store: StoryStateReader,
-  id: string,
-  dir: string,
-  meta: ReturnType<typeof readMeta>,
-  rels: string[],
-  diff: Map<string, DiffFile> | null,
-  prefs: Prefs,
-): NonNullable<StoryData['local']> {
+function localData({
+  store,
+  id,
+  dir,
+  meta,
+  rels,
+  diff,
+  prefs,
+}: {
+  store: StoryStateReader;
+  id: string;
+  dir: string;
+  meta: ReturnType<typeof readMeta>;
+  rels: string[];
+  diff: Map<string, DiffFile> | null;
+  prefs: Prefs;
+}): NonNullable<StoryData['local']> {
   const local = meta as LocalMeta & { title: string };
   const viewed = store.readState<Record<string, { hash?: string }>>(id, 'viewed.json', {});
   const shown = prefs.hideWhitespace ? diffIgnoringWhitespace(dir, local) : null;
@@ -212,7 +220,7 @@ export function storyData(store: StoryStateReader, id: string, dir: string): Sto
     data.parts = parts;
   }
   if (prefs) {
-    data.local = localData(store, id, dir, meta, rels, diff, prefs);
+    data.local = localData({ store, id, dir, meta, rels, diff, prefs });
   }
   return data;
 }

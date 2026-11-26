@@ -266,7 +266,7 @@ export function startCard(
   const { name, sid, earlier, kind } = who;
   const { cardId: carried, standing, mints: wouldMint } = cardFor(registry, input, earlier, kind);
   const mints = !!registry.cards && wouldMint;
-  const cardId = cardIdFor(registry, input, kind, given.branch, carried, mints);
+  const cardId = cardIdFor({ registry, input, kind, branch: given.branch, carried, mints });
   // a card the caller stored for this start has no runs, unless a start that joined it got in first: two authors on one card
   // are the same refusal there
   if (mints && cardId && kind === 'author') {
@@ -279,15 +279,25 @@ export function startCard(
   return { cardId, standing, repo, branch, pr };
 }
 
+/** What `cardIdFor` reads: the registry, the start input, and what the start already settled about the branch and card. */
+export interface CardIdForOptions {
+  registry: RegistryCore;
+  input: StartInput;
+  kind: AgentKind;
+  branch: string | null;
+  carried: string | null;
+  mints: boolean;
+}
+
 /** The id the run's card has, refusing a shape that needs a card or a branch and has neither. */
-export function cardIdFor(
-  registry: RegistryCore,
-  input: StartInput,
-  kind: AgentKind,
-  branch: string | null,
-  carried: string | null,
-  mints: boolean,
-): string | null {
+export function cardIdFor({
+  registry,
+  input,
+  kind,
+  branch,
+  carried,
+  mints,
+}: CardIdForOptions): string | null {
   if (mints && kind === 'author' && !branch) {
     throw new Error(
       'an author with no card needs --branch (the branch its work is on, which names its card) or --card ID',

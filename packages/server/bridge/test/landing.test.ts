@@ -55,18 +55,18 @@ function world() {
     });
   };
   const land = (items: BacklogStore, from: string, head: string, picked: string[] = []) =>
-    landItems(
+    landItems({
       repo,
-      'acme/widgets',
-      items.items(),
-      recordedTips(registry.events()),
-      {
+      repoName: 'acme/widgets',
+      items: items.items(),
+      tips: recordedTips(registry.events()),
+      range: {
         from,
         to: head,
         picked,
       },
-      registry.agents(),
-    );
+      agents: registry.agents(),
+    });
   return { repo, base, home, edit, branch, store, registry, run, land };
 }
 

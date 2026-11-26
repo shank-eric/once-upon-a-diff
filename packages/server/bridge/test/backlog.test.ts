@@ -342,7 +342,7 @@ const phaseFor = (
   return new Map([
     [
       item.id,
-      cardPhase(item, passedCritic ? [run, critic] : [run], nowMs, undefined, skipsReview) ?? null,
+      cardPhase(item, passedCritic ? [run, critic] : [run], nowMs, { skipsReview }) ?? null,
     ],
   ]);
 };
@@ -360,7 +360,7 @@ test('a started item with a run is one Working card with its agent on it; with a
   const views = new Map([[item.id, [view]]]);
   // no card for the agent: the backlog card is the one card, in Working, with the agent in it
   const phases = phaseFor(store.items()[0], 'running', null, NOW);
-  const shown = backlogCards(store.items(), [], NOW, links, views, phases);
+  const shown = backlogCards(store.items(), [], NOW, { links, views, phases });
   assert.equal(shown.length, 1);
   assert.equal(shown[0].title, 'Hold a spoken line');
   assert.equal(shown[0].column, 'working');
@@ -372,7 +372,7 @@ test('a started item with a run is one Working card with its agent on it; with a
     title: 'A PR title',
     pr: { number: 3 } as never,
   });
-  assert.deepEqual(backlogCards(store.items(), [inside], NOW, links, views, phases), []);
+  assert.deepEqual(backlogCards(store.items(), [inside], NOW, { links, views, phases }), []);
   assert.equal(inside.title, 'A PR title');
   assert.deepEqual(inside.agents, [view]);
   assert.equal(inside.from_backlog?.length, 1);
@@ -389,7 +389,7 @@ test('a started item with a run is one Working card with its agent on it; with a
       } as BoardCard['agents'][number],
     ],
   });
-  assert.equal(backlogCards(store.items(), [stray], NOW, links).length, 1);
+  assert.equal(backlogCards(store.items(), [stray], NOW, { links }).length, 1);
 });
 
 test('a landed item is Done for an hour from the done event, then off the board; list --all shows it', async () => {
@@ -451,14 +451,11 @@ test('a started item with no card is Working until its work ends, then Ready, or
     now: number,
     run?: [BoardAgentState, string],
   ) => {
-    const cards = backlogCards(
-      store.items(),
-      [],
-      now,
-      links ? new Map([[item.id, links]]) : new Map(),
-      new Map(),
-      run ? phaseFor(store.items()[0], run[0], run[1], now) : new Map(),
-    );
+    const cards = backlogCards(store.items(), [], now, {
+      links: links ? new Map([[item.id, links]]) : new Map(),
+      views: new Map(),
+      phases: run ? phaseFor(store.items()[0], run[0], run[1], now) : new Map(),
+    });
     return cards.map((card) => card.column);
   };
   assert.deepEqual(
@@ -507,14 +504,11 @@ test('a started item with no card is Working until its work ends, then Ready, or
     'done',
   ]);
   // a Done card still carries the item, with what linked
-  const [card] = backlogCards(
-    store.items(),
-    [],
-    startedAt + 3 * hour,
-    new Map([[item.id, linked({ agent: agentLink('done', ended) })]]),
-    new Map(),
-    phaseFor(store.items()[0], 'done', ended, startedAt + 3 * hour),
-  );
+  const [card] = backlogCards(store.items(), [], startedAt + 3 * hour, {
+    links: new Map([[item.id, linked({ agent: agentLink('done', ended) })]]),
+    views: new Map(),
+    phases: phaseFor(store.items()[0], 'done', ended, startedAt + 3 * hour),
+  });
   assert.equal(card.backlog?.started?.links?.agent?.state, 'done');
   assert.equal(card.since, ended);
 });
@@ -1047,14 +1041,11 @@ test('an open item with a run: one card in the agent’s column while it works, 
   const hour = 3600 * 1000;
   const ended = new Date(NOW - 10 * 60 * 1000).toISOString();
   const cardsFor = (state: BoardAgentState, endedAt: string | null, now = NOW) =>
-    backlogCards(
-      store.items(),
-      [],
-      now,
-      new Map([[item.id, linked({ agent: agentLink(state, endedAt) })]]),
-      new Map(),
-      phaseFor(store.items()[0], state, endedAt, now),
-    );
+    backlogCards(store.items(), [], now, {
+      links: new Map([[item.id, linked({ agent: agentLink(state, endedAt) })]]),
+      views: new Map(),
+      phases: phaseFor(store.items()[0], state, endedAt, now),
+    });
   // running: one card in Working, with who holds it
   const running = cardsFor('running', null);
   assert.deepEqual(
@@ -1112,19 +1103,16 @@ test('an open item that landed with no start is Done for an hour', () => {
     store.items(),
     [],
     Date.parse(landed.landed_at as string) + 1800 * 1000,
-    new Map(),
+    { links: new Map() },
   );
   assert.deepEqual(
     done.map((card) => card.column),
     ['done'],
   );
   assert.deepEqual(
-    backlogCards(
-      store.items(),
-      [],
-      Date.parse(landed.landed_at as string) + 2 * 3600 * 1000,
-      new Map(),
-    ),
+    backlogCards(store.items(), [], Date.parse(landed.landed_at as string) + 2 * 3600 * 1000, {
+      links: new Map(),
+    }),
     [],
   );
 });
@@ -1144,16 +1132,18 @@ test('finished, unmerged branch work whose critic passed is Ready, or Ready to s
       store.items().filter((one) => one.id === item.id),
       [],
       NOW,
-      new Map([[item.id, linked({ agent: agentLink('done', ended) })]]),
-      new Map(),
-      phaseFor(
-        store.items().find((one) => one.id === item.id) as BacklogItem,
-        'done',
-        ended,
-        NOW,
-        true,
-        skipsReview,
-      ),
+      {
+        links: new Map([[item.id, linked({ agent: agentLink('done', ended) })]]),
+        views: new Map(),
+        phases: phaseFor(
+          store.items().find((one) => one.id === item.id) as BacklogItem,
+          'done',
+          ended,
+          NOW,
+          true,
+          skipsReview,
+        ),
+      },
     );
     assert.deepEqual(
       cards.map((card) => card.column),
@@ -1169,15 +1159,17 @@ test('finished, unmerged branch work whose critic passed is Ready, or Ready to s
       store.items().filter((one) => one.id === bare.id),
       [],
       NOW,
-      new Map([[bare.id, linked({ agent: agentLink('done', ended) })]]),
-      new Map(),
-      phaseFor(
-        store.items().find((one) => one.id === bare.id) as BacklogItem,
-        'done',
-        ended,
-        NOW,
-        passedCritic,
-      ),
+      {
+        links: new Map([[bare.id, linked({ agent: agentLink('done', ended) })]]),
+        views: new Map(),
+        phases: phaseFor(
+          store.items().find((one) => one.id === bare.id) as BacklogItem,
+          'done',
+          ended,
+          NOW,
+          passedCritic,
+        ),
+      },
     ).map((card) => card.column);
   assert.deepEqual(columnFor(false), ['checks']);
   assert.deepEqual(columnFor(true), ['ready']);
@@ -1449,14 +1441,11 @@ test('a someday card whose agent finished: someday while its column is Backlog, 
   const later = Date.now() + 5 * 3600 * 1000;
   const ended = new Date(later - 10 * 60 * 1000).toISOString();
   const cardFor = (state: BoardAgentState) =>
-    backlogCards(
-      store.items(),
-      [],
-      later,
-      new Map([[item.id, linked({ agent: agentLink(state, ended) })]]),
-      new Map(),
-      phaseFor(store.items()[0], state, ended, later),
-    )[0];
+    backlogCards(store.items(), [], later, {
+      links: new Map([[item.id, linked({ agent: agentLink(state, ended) })]]),
+      views: new Map(),
+      phases: phaseFor(store.items()[0], state, ended, later),
+    })[0];
   // failed: back in Backlog, tried, and in the Someday section
   assert.equal(cardFor('failed').column, 'backlog');
   assert.equal(cardFor('failed').backlog?.someday, true);
@@ -1584,7 +1573,9 @@ test('a started card merged with no merged_at is Done on the first build and off
   const first = Date.parse(store.items()[0].started_at as string) + 5 * hour;
   const links = new Map([[item.id, linked({ merged: true, active: false })]]);
   const columnsAt = (now: number) =>
-    backlogCards(store.items(), [], now, links, new Map(), new Map()).map((card) => card.column);
+    backlogCards(store.items(), [], now, { links, views: new Map(), phases: new Map() }).map(
+      (card) => card.column,
+    );
   assert.deepEqual(columnsAt(first), ['done'], 'first build: noticed now, so Done');
   // the keeper stores the first-noticed time; later builds count from it, not from their own now
   store.link(item.id, { mergeNoticedAt: new Date(first).toISOString(), by: 'keeper' });

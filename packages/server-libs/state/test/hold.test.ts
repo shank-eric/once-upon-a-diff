@@ -86,11 +86,17 @@ test('an on hold started card shows an on_hold mark on its work card; a live run
   assert.equal(quiet.on_hold?.reason, 'paused');
   const busy = work();
   const live = { key: 'a:author', name: 'author', state: 'running' } as never;
-  backlogCards(backlog.items(), [busy], NOW, new Map(), new Map([[item.id, [live]]]));
+  backlogCards(backlog.items(), [busy], NOW, {
+    links: new Map(),
+    views: new Map([[item.id, [live]]]),
+  });
   assert.equal(busy.on_hold, undefined, 'a live run keeps the card in its column');
   const over = work();
   const done = { key: 'a:author', name: 'author', state: 'done' } as never;
-  backlogCards(backlog.items(), [over], NOW, new Map(), new Map([[item.id, [done]]]));
+  backlogCards(backlog.items(), [over], NOW, {
+    links: new Map(),
+    views: new Map([[item.id, [done]]]),
+  });
   assert.equal(over.on_hold?.reason, 'paused', 'the run ended: it moves to On hold');
   // an open card is a card of its own, with the same mark
   const open = store();

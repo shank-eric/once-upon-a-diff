@@ -96,8 +96,10 @@ const critic: LedgerAgent = {
 
 test('cardPhase row 6 takes the facts: unknown is today’s column', () => {
   const item = { state: 'started' as const, repo: 'acme/widgets', branch: 'feat/x' };
-  const column = (facts?: Parameters<typeof cardPhase>[3], skipsReview = false) =>
-    cardPhase(item, [finished, critic], NOW, facts, skipsReview);
+  const column = (
+    facts?: NonNullable<Parameters<typeof cardPhase>[3]>['ready'],
+    skipsReview = false,
+  ) => cardPhase(item, [finished, critic], NOW, { ready: facts, skipsReview });
   assert.equal(column()?.column, 'ready');
   assert.equal(column(UNKNOWN_READY)?.column, 'ready');
   assert.equal(column({ pr: 'none', pushed: false })?.column, 'ready');

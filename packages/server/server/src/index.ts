@@ -204,7 +204,7 @@ export function createBridge({
   // the first board build after a start must not spend a sync `git remote get-url` per story checkout on the loop
   void warmRepos(stories.list().map((story) => story.repo_path)).catch(() => undefined);
   const inbox = new Inbox(home);
-  const autoReview = new AutoReview(stories, checkPr, undefined, checkBranch, checkRequested, home);
+  const autoReview = new AutoReview(stories, checkPr, { checkBranch, checkRequested, home });
   const builds = new Builds(home);
   const board = new Board(home, stories, autoReview, builds, {
     checkMerged,

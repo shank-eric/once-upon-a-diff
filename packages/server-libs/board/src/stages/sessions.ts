@@ -137,7 +137,7 @@ export async function readSessionFacts(
   const parents = waits.length ? await parentMap() : new Map<number, number>();
   const sessionByPid = new Map(live.map((one) => [one.pid, one.session]));
   adoptHandlers(waits, live, parents, sessionByPid, trackers.listenerSessions);
-  const quiet = listeningOnly(live, known, waits, parents, sessionByPid, agents);
+  const quiet = listeningOnly({ live, known, waits, parents, sessionByPid, agents });
 
   // the voice session is pinned above the columns, so it is on no card (its agents keep theirs)
   // voice, pause, phone mode and the bridge all come from one `voice_ctl status`; null when Larmor cannot say, shown as off
@@ -600,6 +600,16 @@ function placeOne(sort: Sorting, session: LiveSession, index: number): void {
   placeAlone(sort, one, placed, placeRepo, placeBranch);
 }
 
+/** What `placeSessions` reads: the build, what is live and known of the sessions, the works and the backlog. */
+export interface PlaceSessionsOptions {
+  ctx: BuildContext;
+  live: LiveFacts;
+  facts: SessionFacts;
+  works: Map<string, Work>;
+  seen: Map<string, SeenSession>;
+  items: BacklogItem[];
+}
+
 /**
  * Sorts the live sessions: one on a branch of its own joins that branch's work, the rest are cards of their own. A session
  * whose runs name a card (open ones, else the latest within the finished-run wait) goes where that card's branch is instead
@@ -608,14 +618,14 @@ function placeOne(sort: Sorting, session: LiveSession, index: number): void {
  * local story takes the PR number (or merge) GitHub reports for its branch, and the session is added to its work's
  * `sessions`. `seen` is what the last build knew of each session's status, and the answer carries what the next needs.
  */
-export function placeSessions(
-  ctx: BuildContext,
-  live: LiveFacts,
-  facts: SessionFacts,
-  works: Map<string, Work>,
-  seen: Map<string, SeenSession>,
-  items: BacklogItem[],
-): PlacedSessions {
+export function placeSessions({
+  ctx,
+  live,
+  facts,
+  works,
+  seen,
+  items,
+}: PlaceSessionsOptions): PlacedSessions {
   const { nowMs } = ctx;
   const researchMs = ctx.settings.finishedWaitMinutes * 60 * 1000;
   const { agents, trusted } = live;

@@ -273,6 +273,16 @@ function placeWaitingWork(work: BoardCard, waits: { id: string; title: string })
   }
 }
 
+/** What `backlogCards` may be told beyond the items, cards and time: what is known of each card's links, agents and phase. */
+export interface BacklogCardsOptions {
+  links?: Map<string, BoardStartedLinks>;
+  views?: Map<string, BoardAgent[]>;
+  phases?: Map<string, CardPhase | null>;
+  homeOf?: (item: BacklogItem) => BoardCard | undefined;
+  waits?: Map<string, { id: string; title: string }>;
+  doneHours?: number;
+}
+
 /**
  * The cards the Backlog item column shows, and the work cards' "from backlog" marks. Open items are cards in Backlog,
  * except one a work run names (`agent start --card`), which goes where its runs put it (`cardPhase`, phase.ts). A started item is one piece of work, shown once:
@@ -292,12 +302,14 @@ export function backlogCards(
   items: BacklogItem[],
   cards: BoardCard[],
   nowMs: number,
-  links: Map<string, BoardStartedLinks> = new Map(),
-  views: Map<string, BoardAgent[]> = new Map(),
-  phases: Map<string, CardPhase | null> = new Map(),
-  homeOf: (item: BacklogItem) => BoardCard | undefined = (item) => cardRiddenOn(item, cards),
-  waits: Map<string, { id: string; title: string }> = new Map(),
-  doneHours = shippedHours(),
+  {
+    links = new Map(),
+    views = new Map(),
+    phases = new Map(),
+    homeOf = (item) => cardRiddenOn(item, cards),
+    waits = new Map(),
+    doneHours = shippedHours(),
+  }: BacklogCardsOptions = {},
 ): BoardCard[] {
   const shown: BoardCard[] = [];
   for (const original of items) {

@@ -106,6 +106,17 @@ export function keepWorkWorking(
   }
 }
 
+/** What `markLandedWorks` reads: the backlog, the cards it marks, and what says a card landed. */
+export interface MarkLandedOptions {
+  items: BacklogItem[];
+  cards: BoardCard[];
+  nowMs: number;
+  stories: Map<string, StoryFacts>;
+  agents?: LedgerAgent[];
+  homes?: Homes;
+  doneHours?: number;
+}
+
 /**
  * A card that landed (`backlog done`, with or without a sha; its state may still be `open` if no `start` was written) has
  * finished the local story on its branch's work card, whether or not git can see it (a cherry-pick leaves the story's
@@ -117,15 +128,15 @@ export function keepWorkWorking(
  * start too, so a story told after the card's first run began is its own even where `started_at` was stamped later (an adopted
  * card). A card with a PR follows its PR, and a session card has no story.
  */
-export function markLandedWorks(
-  items: BacklogItem[],
-  cards: BoardCard[],
-  nowMs: number,
-  stories: Map<string, StoryFacts>,
-  agents: LedgerAgent[] = [],
-  homes: Homes = NO_HOMES,
+export function markLandedWorks({
+  items,
+  cards,
+  nowMs,
+  stories,
+  agents = [],
+  homes = NO_HOMES,
   doneHours = shippedHours(),
-): void {
+}: MarkLandedOptions): void {
   const silent = new Set(agents.filter((agent) => forgotten(agent, nowMs)).map(agentKey));
   for (const item of items) {
     if (isDropped(item) || !item.branch || !isLanded(item)) {
@@ -361,21 +372,33 @@ export interface AssignFacts {
   trees?: WorktreeFacts[];
 }
 
+/** What `addBacklogCards` reads: the build, the cards so far, the backlog and what is known of it. */
+export interface AddBacklogCardsOptions {
+  ctx: BuildContext;
+  cards: BoardCard[];
+  backlogItems: BacklogItem[];
+  links: Map<string, BoardStartedLinks>;
+  facts: AssignFacts;
+  views?: Map<string, BoardAgent[]>;
+  agents?: LedgerAgent[];
+  homes?: Homes;
+}
+
 /**
  * The backlog's cards: an open item is a card in Backlog, a started one is marked
  * onto the card of its branch (`from_backlog`, which changes the card given) or is a card of its own while it is worked
  * or done. Returns the new cards, to go after the others.
  */
-export function addBacklogCards(
-  ctx: BuildContext,
-  cards: BoardCard[],
-  backlogItems: BacklogItem[],
-  links: Map<string, BoardStartedLinks>,
-  { trees = [] }: AssignFacts,
-  views: Map<string, BoardAgent[]> = new Map(),
-  agents: LedgerAgent[] = [],
-  homes: Homes = NO_HOMES,
-): BoardCard[] {
+export function addBacklogCards({
+  ctx,
+  cards,
+  backlogItems,
+  links,
+  facts: { trees = [] },
+  views = new Map(),
+  agents = [],
+  homes = NO_HOMES,
+}: AddBacklogCardsOptions): BoardCard[] {
   const { nowMs } = ctx;
   // a card that a work run names is read by its runs (cardPhase); one no run names is a started or pending card
   const phases = new Map<string, CardPhase | null>();
@@ -404,30 +427,24 @@ export function addBacklogCards(
               { commit: latestWork?.result?.commit, movedPast: ctx.lookups.movedPast },
             )
           : undefined;
-      const phase = cardPhase(
-        item,
-        runs,
-        nowMs,
+      const phase = cardPhase(item, runs, nowMs, {
         ready,
-        !!repoSettings(ctx, item.repo).skips_review,
-        waits.has(item.id),
-        ctx.settings.doneHours,
-      );
+        skipsReview: !!repoSettings(ctx, item.repo).skips_review,
+        waits: waits.has(item.id),
+        doneHours: ctx.settings.doneHours,
+      });
       if (phase !== undefined) {
         phases.set(item.id, phase);
       }
     }
   }
-  const added = backlogCards(
-    backlogItems,
-    cards,
-    nowMs,
+  const added = backlogCards(backlogItems, cards, nowMs, {
     links,
     views,
     phases,
-    (item) => ridingHomeOf(homes, item, cards),
+    homeOf: (item) => ridingHomeOf(homes, item, cards),
     waits,
-    ctx.settings.doneHours,
-  );
+    doneHours: ctx.settings.doneHours,
+  });
   return added;
 }

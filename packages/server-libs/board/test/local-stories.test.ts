@@ -433,15 +433,13 @@ test('local stories: a branch with a PR (open or merged) is done by pr, a defaul
     'acme/widgets@feat/open2': { number: 3, state: 'open', merged_at: null },
   };
   const stories = new StoryStore({ home });
-  const review = new AutoReview(
-    stories,
-    async () => ({ merged: false, why: null }),
-    60000,
-    async (repo, branch) => {
+  const review = new AutoReview(stories, async () => ({ merged: false, why: null }), {
+    cacheMs: 60000,
+    checkBranch: async (repo, branch) => {
       asked.push(`${repo}@${branch}`);
       return answers[`${repo}@${branch}`] ?? null;
     },
-  );
+  });
   const list = () => localEntries(stories, { now });
   review.kickLocal(list(), now); // asks GitHub; it answers a moment later
   await review.idle();
@@ -496,12 +494,10 @@ test('local stories: a head already in origin’s default branch is done by deli
   builtLocal(home, 'local-empty', repo, 'main', built, { base_oid: merged, head_oid: merged });
   builtLocal(home, 'local-nohead', repo, 'main', built, {});
   const stories = new StoryStore({ home });
-  const review = new AutoReview(
-    stories,
-    async () => ({ merged: false, why: null }),
-    60000,
-    async () => null,
-  );
+  const review = new AutoReview(stories, async () => ({ merged: false, why: null }), {
+    cacheMs: 60000,
+    checkBranch: async () => null,
+  });
   review.kickLocal(localEntries(stories, { now }), now);
   await review.idle();
   assert.equal(reviewedBy(home, 'local-in'), 'delivered');
@@ -551,12 +547,10 @@ test('local stories: commits rewritten and pushed straight to the default branch
     head_oid: feature.head,
   });
   const stories = new StoryStore({ home });
-  const review = new AutoReview(
-    stories,
-    async () => ({ merged: false, why: null }),
-    60000,
-    async () => null,
-  );
+  const review = new AutoReview(stories, async () => ({ merged: false, why: null }), {
+    cacheMs: 60000,
+    checkBranch: async () => null,
+  });
   review.kickLocal(localEntries(stories, { now }), now);
   await review.idle();
   assert.equal(reviewedBy(home, 'local-rewritten'), 'delivered');

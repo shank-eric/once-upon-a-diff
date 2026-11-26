@@ -27,13 +27,13 @@ export function finishStoryRuns(
   headOid: string,
   warn: (line: string) => void = () => {},
 ): number {
-  return finishParkedStorytellers(
+  return finishParkedStorytellers({
     home,
     story,
-    `story approved at ${shortSha(headOid)}`,
-    'approve',
+    outcome: `story approved at ${shortSha(headOid)}`,
+    finishedBy: 'approve',
     warn,
-  );
+  });
 }
 
 /**
@@ -54,24 +54,33 @@ export function finishStoryRunsOnPr(
   const parkedBefore = (run: LedgerAgent) =>
     run.name === bound &&
     opened >= Math.max(run.started?.getTime() ?? 0, run.lastEvent?.getTime() ?? 0);
-  return finishParkedStorytellers(
+  return finishParkedStorytellers({
     home,
     story,
-    `PR #${pull.number} opened`,
-    'pull-request',
+    outcome: `PR #${pull.number} opened`,
+    finishedBy: 'pull-request',
     warn,
-    parkedBefore,
-  );
+    accept: parkedBefore,
+  });
 }
 
-function finishParkedStorytellers(
-  home: string,
-  story: ApproveStoryRef,
-  outcome: string,
-  finishedBy: string,
-  warn: (line: string) => void,
-  accept: (run: LedgerAgent) => boolean = () => true,
-): number {
+interface FinishParkedOptions {
+  home: string;
+  story: ApproveStoryRef;
+  outcome: string;
+  finishedBy: string;
+  warn: (line: string) => void;
+  accept?: (run: LedgerAgent) => boolean;
+}
+
+function finishParkedStorytellers({
+  home,
+  story,
+  outcome,
+  finishedBy,
+  warn,
+  accept = () => true,
+}: FinishParkedOptions): number {
   if (!story.branch && !story.id) {
     return 0;
   }

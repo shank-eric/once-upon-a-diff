@@ -153,7 +153,14 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   } = facts;
 
   // the Backlog's items: a card shows the agents whose runs name it, so those agents have no card of their own
-  const placed = placeSessions(ctx, liveFacts, facts, works, state.seen, storedCards);
+  const placed = placeSessions({
+    ctx,
+    live: liveFacts,
+    facts,
+    works,
+    seen: state.seen,
+    items: storedCards,
+  });
   const { sessionCards, quietViews, blankViews, repoBySession } = placed;
   const pin = placed.pin;
   clock.mark('placeSessions');
@@ -209,21 +216,29 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   const byStory = new Map<string, StoryFacts>(
     [...stories, ...localStoryList].map((story) => [story.id, story]),
   );
-  markLandedWorks(backlogItems, cards, nowMs, byStory, agents, homes, ctx.settings.doneHours);
+  markLandedWorks({
+    items: backlogItems,
+    cards,
+    nowMs,
+    stories: byStory,
+    agents,
+    homes,
+    doneHours: ctx.settings.doneHours,
+  });
   ignoreStoriesBeforeResetAt(backlogItems, cards, byStory, agents, homes);
 
   // the columns, now that every card has its sessions and agents; a Ready card whose branch moved past its story is Working
   placeCards(
     cards,
     byStory,
-    movedCards(
+    movedCards({
       cards,
-      collected.toldHeads,
-      settings.worktrees ? state.scanner.read().items : [],
-      ctx.lookups.movedPast,
+      toldHeads: collected.toldHeads,
+      trees: settings.worktrees ? state.scanner.read().items : [],
+      movedPast: ctx.lookups.movedPast,
       agents,
       nowMs,
-    ),
+    }),
     placed.launched,
   );
 
@@ -254,16 +269,16 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   });
   clock.mark('readBacklogLinks');
   cards.push(
-    ...addBacklogCards(
+    ...addBacklogCards({
       ctx,
       cards,
       backlogItems,
       links,
-      { trees: settings.worktrees ? state.scanner.read().items : [] },
+      facts: { trees: settings.worktrees ? state.scanner.read().items : [] },
       views,
       agents,
       homes,
-    ),
+    }),
   );
 
   clock.mark('addBacklogCards');

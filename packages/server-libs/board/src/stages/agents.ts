@@ -289,18 +289,18 @@ function pendingReviews(
   return new Map(
     agents.map((agent) => [
       agent,
-      pendingReview(
+      pendingReview({
         agent,
         trees,
-        (repo, branch) => ctx.review.branchPr(repo, branch),
+        branchPr: (repo, branch) => ctx.review.branchPr(repo, branch),
         nowMs,
         // the PR number an author typed at finish counts once GitHub has answered for it (asked only for a finished
         // author's commit that passed pendingReview's other checks)
-        (repo, number) => {
+        prInfo: (repo, number) => {
           ctx.review.kickInfo(repo, number, nowMs);
           return ctx.review.info(repo, number);
         },
-        {
+        moved: {
           past: (tree, commit, tip) =>
             ctx.lookups.movedPast(tree.path, commit, tip, tree.defaultBranch),
           carried: (repo, branch, tip) =>
@@ -314,7 +314,7 @@ function pendingReviews(
                 tip.startsWith(other.result?.commit?.toLowerCase() ?? ''),
             ),
         },
-      ),
+      }),
     ]),
   );
 }
@@ -498,16 +498,27 @@ function parentOf(
   return { card, voice, editor, session };
 }
 
+/** What `agentCard` reads: the agent and everything decided about it before its card is made. */
+interface AgentCardOptions {
+  agent: LedgerAgent;
+  view: BoardAgent;
+  column: BoardColumn;
+  parent: Parent;
+  active: Date | null;
+  finishedIn: BoardColumn | null;
+  pending: PendingReview | null;
+}
+
 /** An agent's own card, for one that did not join another. */
-function agentCard(
-  agent: LedgerAgent,
-  view: BoardAgent,
-  column: BoardColumn,
-  parent: Parent,
-  active: Date | null,
-  finishedIn: BoardColumn | null,
-  pending: PendingReview | null,
-): BoardCard {
+function agentCard({
+  agent,
+  view,
+  column,
+  parent,
+  active,
+  finishedIn,
+  pending,
+}: AgentCardOptions): BoardCard {
   const lane = parent.card?.lane ?? parent.voice?.lane ?? parent.editor?.lane ?? null;
   const showsOutcome =
     agent.state === 'waiting' ||
@@ -614,7 +625,7 @@ export function placeAgents(
       continue;
     }
     const parent = parentOf(agent, cardsBySid, pin, editorViews);
-    const placed = agentCard(agent, view, column, parent, active, finishedIn, pending);
+    const placed = agentCard({ agent, view, column, parent, active, finishedIn, pending });
     if (implicitId) {
       heads.set(implicitId, { card: placed, agent, stale: view.stale });
     }

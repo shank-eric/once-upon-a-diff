@@ -194,6 +194,14 @@ export type PhaseRow = keyof typeof PHASE_ROWS;
 
 const msOf = (date: Date | null | undefined): number | null => (date ? date.getTime() : null);
 
+/** What `cardPhase` may be told beyond the item and its runs: what is known of the branch, the repo's review setting, and the Done hours. */
+export interface PhaseOptions {
+  ready?: ReadyFacts;
+  skipsReview?: boolean;
+  waits?: boolean;
+  doneHours?: number;
+}
+
 /**
  * The column of a card from its runs, first row that fits (ADR-25). `runs` is `runsOf(item, agents)`, oldest first.
  *
@@ -228,12 +236,14 @@ export function cardPhase(
     Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'reset_at' | 'source'>>,
   runs: LedgerAgent[],
   nowMs: number,
-  ready: ReadyFacts = UNKNOWN_READY,
-  skipsReview = false,
-  waits = false,
-  doneHours = shippedHours(),
+  {
+    ready = UNKNOWN_READY,
+    skipsReview = false,
+    waits = false,
+    doneHours = shippedHours(),
+  }: PhaseOptions = {},
 ): CardPhase | null | undefined {
-  const facts = phaseFacts(item, runs, nowMs, ready, skipsReview, waits, doneHours);
+  const facts = phaseFacts(item, runs, nowMs, { ready, skipsReview, waits, doneHours });
   for (const rule of PHASE_RULES) {
     const verdict = rule(facts);
     if (verdict !== NEXT_ROW) {
@@ -296,10 +306,7 @@ function phaseFacts(
   item: PhaseFacts['item'],
   runs: LedgerAgent[],
   nowMs: number,
-  ready: ReadyFacts,
-  skipsReview: boolean,
-  waits: boolean,
-  doneHours: number,
+  { ready, skipsReview, waits, doneHours }: Required<PhaseOptions>,
 ): PhaseFacts {
   const critics = runs.filter(isCritic);
   const latestWork = runs.filter(isWorkRun).pop();

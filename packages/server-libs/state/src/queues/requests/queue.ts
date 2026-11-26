@@ -51,14 +51,21 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const reported = new Set<string>();
 
 /** What a change did to one record of the file: the value to write (none when it was removed), and whether it was made or changed. */
-function settle(
-  key: string,
-  raw: Record<string, unknown>,
-  taken: Record<string, unknown>,
-  first: string[],
-  before: Record<string, string>,
-  held: Record<string, unknown>,
-): { value?: unknown; made: boolean; changed: boolean } {
+function settle({
+  key,
+  raw,
+  taken,
+  first,
+  before,
+  held,
+}: {
+  key: string;
+  raw: Record<string, unknown>;
+  taken: Record<string, unknown>;
+  first: string[];
+  before: Record<string, string>;
+  held: Record<string, unknown>;
+}): { value?: unknown; made: boolean; changed: boolean } {
   if (!(key in taken)) {
     // removed, or a record the check refused, which stays as it was
     return first.includes(key)
@@ -94,7 +101,7 @@ function mergeWrite(
   const made: string[] = [];
   let changed = false;
   for (const key of Object.keys(raw)) {
-    const one = settle(key, raw, taken, first, before, held);
+    const one = settle({ key, raw, taken, first, before, held });
     if ('value' in one) {
       written[key] = one.value;
     }
