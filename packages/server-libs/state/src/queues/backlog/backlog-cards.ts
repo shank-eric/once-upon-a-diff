@@ -158,7 +158,6 @@ function holdState(item: Pick<BacklogItem, 'state' | 'landed_at' | 'hold'>): {
   return { hold: isOnHold(item) ? 'on' : 'off' };
 }
 
-/** The board card of a shown backlog item. */
 function backlogCardOf(
   item: BacklogItem,
   facts: {

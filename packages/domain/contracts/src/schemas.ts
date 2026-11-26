@@ -24,7 +24,6 @@ export const BODIES = {
   ...GITHUB_BODIES,
 };
 
-/** The name of a body schema in BODIES. */
 export type BodyName = keyof typeof BODIES;
 
 /**

@@ -45,7 +45,6 @@ export const ACTIONS = {
   'panel.draft.copy': { area: 'Review' },
   'panel.draft.script': { area: 'Review' },
   'panel.light.open': { area: 'Listeners and sessions' },
-  // the local story page
   'local.fold.toggle': { area: 'Local story page' },
   'local.tree.goto': { area: 'Local story page' },
   'local.notes.toggle': { area: 'Local story page' },

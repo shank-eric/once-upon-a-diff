@@ -226,7 +226,6 @@ function localToReview(
   );
 }
 
-/** The card's view of its story. */
 function storyView(
   story: InboxStory | InboxLocalStory | null,
   facts: CardFacts,

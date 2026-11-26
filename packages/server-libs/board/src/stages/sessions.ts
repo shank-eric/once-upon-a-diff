@@ -251,7 +251,6 @@ export interface SessionLearned {
 
 /** Where each live session went: the cards of sessions standing alone, and the sessions set aside. */
 export interface PlacedSessions {
-  /** a session standing alone is a card of its own */
   sessionCards: BoardCard[];
   /** the sessions that listen */
   quietViews: BoardSession[];
@@ -261,7 +260,6 @@ export interface PlacedSessions {
   editorViews: { lane: string; view: BoardSession }[];
   /** the voice session, pinned above the columns and on no card */
   pin: PinnedVoice | null;
-  /** each live session's repo */
   repoBySession: Map<string, string | null>;
   /** when each session entered its status, kept for the next build */
   seen: Map<string, SeenSession>;

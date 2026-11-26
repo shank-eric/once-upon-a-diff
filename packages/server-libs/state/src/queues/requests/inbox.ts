@@ -45,7 +45,6 @@ type AnswerEntry = Entry<'answer'>;
 export type NoteEntry = Entry<'note'>;
 export type ReadEntry = Entry<'read'>;
 
-/** A question with its answers, as the panel and the CLI take it. */
 export interface QuestionWithAnswers {
   id: string;
   at: string;

@@ -16,7 +16,6 @@ export {
   type RegistryHealth,
 } from './registry-health.ts';
 
-/** A live session as the board knows it. */
 export interface LiveSession {
   pid: number;
   session: string;

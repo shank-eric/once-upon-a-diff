@@ -9,7 +9,6 @@ import type { BoardCard, BoardListening, BoardWorktree } from './card-types.ts';
 /** GET /api/board: lanes (one per repo), each with its cards. */
 export interface BoardData {
   at: string;
-  /** which source gave the sessions' status */
   status_source: 'registry';
   /** something the page should say, such as the terminal's CLI not answering */
   warning: string | null;

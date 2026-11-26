@@ -59,7 +59,6 @@ export interface QuestionMarkExtra {
   auto?: boolean;
 }
 
-/** A question as the Ask box sends it. */
 export interface QuestionAsk {
   text: string;
   step: number;
@@ -89,7 +88,6 @@ export interface DraftFix {
   done?: boolean;
 }
 
-/** Add to my review's mark on a draft. */
 interface DraftAdded {
   at: string;
   url?: string | null;

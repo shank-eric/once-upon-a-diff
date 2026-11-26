@@ -18,7 +18,6 @@ import type { Plan } from './chapters.ts';
 
 const fail = (status: number, message: string) => Object.assign(new Error(message), { status });
 
-/** Adds a drafted comment to a chapter: {chapter, comment, added, files}. */
 export function addComment(
   dir: string,
   meta: StoryMeta | null,

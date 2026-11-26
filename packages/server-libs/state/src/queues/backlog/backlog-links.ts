@@ -32,7 +32,6 @@ export function parseWorktrees(text: string): Worktree[] {
   return parseWorktreeEntries(text).map((entry) => ({ path: entry.path, branch: entry.branch }));
 }
 
-/** A live session as the links look at it. */
 interface LinkSession {
   id: string;
   title: string;

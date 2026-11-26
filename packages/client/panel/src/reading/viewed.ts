@@ -69,7 +69,6 @@ export function createViewedTracker(context: PanelContext) {
 
   const toggle = (rel: string) => toggleViewed(context, rel, recheck);
 
-  /** The Mark viewed button for a file, as a node. */
   const markButton = (rel: string, short: boolean): VNode =>
     markViewedNode(rel, short, snapshot ? snapshot.states.get(rel) === true : null, () => {
       context.count('panel.viewed.mark');

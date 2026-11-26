@@ -177,7 +177,6 @@ export interface BoardCard {
      * `backlog hold` would take it; absent for a closed item
      */
     hold?: 'on' | 'off';
-    /** the CLI line to paste into a session to start it */
     start_line: string;
     /**
      * an open item whose run is in the registry (no `start` needed): what is working it, and whether the agent

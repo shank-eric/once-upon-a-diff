@@ -112,7 +112,6 @@ export function createHostPage({
   }
   const blockOf = (rel: string): FileBlock | undefined =>
     fileBlocks().find((block) => block.rel === rel);
-  /** The page's file blocks by path. */
   const blocksByPath = (): Map<string, FileBlock> =>
     new Map(fileBlocks().map((block) => [block.rel, block]));
 

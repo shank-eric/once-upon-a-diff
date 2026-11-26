@@ -155,6 +155,5 @@ export function backfillCards(
   return counts;
 }
 
-/** The line `card backfill` prints. */
 export const backfillLine = (counts: BackfillCounts, dryRun: boolean): string =>
   `${dryRun ? 'would add' : 'added'} ${counts.added} cards, ${dryRun ? 'move' : 'moved'} ${counts.moved} runs (${counts.unmovable} unmovable), skipped ${counts.skipped} stored`;

@@ -29,7 +29,6 @@ export type Rebuilt = {
   counts: { carried: number; unmapped: number };
 };
 
-/** The story's pending rebuild request, or null. */
 export function pendingRebuild(builds: Builds, id: string, meta: StoryMeta): Build | null {
   const build = builds.rebuildOf(id, meta);
   return build && build.status === 'pending' ? build : null;

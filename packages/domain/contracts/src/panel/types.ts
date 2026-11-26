@@ -60,7 +60,6 @@ export interface RebuildView {
   claimed_by?: string | null;
 }
 
-/** A rebuild as the panel asks for it. */
 export interface RebuildAsk {
   mode: 'rebuild' | 'rebuild_from';
   from_step?: number;

@@ -76,7 +76,6 @@ export function noSessionNote(
 export const queuedNote = (checkout: string | null | undefined, repo: string | null | undefined) =>
   `Queued for 15 minutes. Send any message in a Claude Code session ${checkout ? `in ${checkout}` : `in your ${repo || 'repo'} checkout`} and it will start listening (needs the hook: once-upon install-hooks).`;
 
-/** The note after the line was typed. */
 export const typedNote = (title: string, target: ListenTarget, repo: string | null | undefined) =>
   `Typed into “${title}” to listen for ${forWhat(target, repo)}. It should show as listening in a few seconds.`;
 

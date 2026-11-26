@@ -12,7 +12,6 @@ import type { LedgerAgent } from './ledger.ts';
 /** A title is the first line of the first run's task, cut at this many characters. */
 const IMPLICIT_TITLE_MAX = 80;
 
-/** One implicit card as its runs tell it. */
 export interface ImplicitCard {
   id: string;
   /** the first line of the first run's task */

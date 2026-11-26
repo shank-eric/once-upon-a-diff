@@ -94,7 +94,6 @@ export function isBackToYou(input: Pick<ColumnInput, 'pr' | 'story'>): boolean {
   return baseline !== null && !Number.isNaN(others) && others > baseline;
 }
 
-/** A card's story that is a local one (no PR story). */
 type BoardLocalStory = NonNullable<BoardCard['story']> & { kind: 'local' };
 
 /**

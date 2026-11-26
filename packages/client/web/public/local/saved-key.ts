@@ -26,7 +26,6 @@ export function saveKey(scope: string, key: string): boolean {
   }
 }
 
-/** Forgets the key saved for a page. */
 export function forgetKey(scope: string): void {
   try {
     localStorage.removeItem(NAME(scope));

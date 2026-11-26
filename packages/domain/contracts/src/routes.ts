@@ -28,7 +28,6 @@ export const ROUTES = {
   ...STORY_ROUTES,
 } as const;
 
-/** The name of a route in ROUTES. */
 export type RouteName = keyof typeof ROUTES;
 
 /** Any route: a Route is read-only in its types, so each one fits. */

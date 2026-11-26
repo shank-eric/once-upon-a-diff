@@ -51,7 +51,6 @@ export interface LocalState {
   generation: number;
   /** the scroll position to come back to once the story was drawn again */
   scrollKeep: number | null;
-  /** the panel is open */
   panelOpen: boolean;
   /** the reviewer closed the panel: the page offers Show story, and its poll looks for new versions itself */
   hidden: boolean;

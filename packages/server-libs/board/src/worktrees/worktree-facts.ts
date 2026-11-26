@@ -18,7 +18,6 @@ export interface WorktreeFacts {
   unmoved: boolean;
   modified: number | null;
   untracked: number | null;
-  /** the HEAD the status was taken at, and when */
   statusHead: string | null;
   statusAt: number | null;
   unpushed: number | null;

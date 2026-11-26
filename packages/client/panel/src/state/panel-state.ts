@@ -65,7 +65,6 @@ export function stateHelpers(
   const chapter = () => (state.n ? steps()[state.n - 1] : null);
   const inChapter = () =>
     new Set(state.n ? (chapter() as Chapter).files.map((file) => file.rel) : story.allRels);
-  /** A file's status in chapter `step`. */
   const fileStatus = (rel: string, step: number) => story.statusIn(rel, step);
   function saveState() {
     if (!opts.onState) {
