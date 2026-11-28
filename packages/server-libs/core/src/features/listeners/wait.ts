@@ -30,6 +30,7 @@ import {
   type InboxEntry,
   type QuestionEntry,
 } from '@once-upon-a-diff/state/queues/requests/inbox';
+import { isLockRace } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { noteHanded, routeQuestions } from '@once-upon-a-diff/state/queues/requests/conversation';
 import { fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes';
@@ -194,6 +195,30 @@ function noteCheckout(home: string, repo: string, cwd: string): void {
   }
 }
 
+/** Resolves after `millis`. */
+const pause = (millis: number) => new Promise<void>((resolve) => setTimeout(resolve, millis));
+
+/** The pause after the Nth lock race in a row: longer each time, never past the poll. */
+const raceBackoff = (races: number, pollMs: number) =>
+  Math.min(pollMs, 100 * 2 ** Math.min(races, 6));
+
+/**
+ * Runs a step that takes a lock, trying again after a growing pause while it only loses a race for the lock (many waits at
+ * once). Used for the hand-off steps, which must not be dropped once the cursor has moved past their entries.
+ */
+async function untilFree<T>(step: () => T, pollMs: number): Promise<T> {
+  for (let races = 1; ; races += 1) {
+    try {
+      return step();
+    } catch (error) {
+      if (!isLockRace(error)) {
+        throw error;
+      }
+      await pause(raceBackoff(races, pollMs));
+    }
+  }
+}
+
 /** Resolves when the inbox file changes, or after `pollMs`. */
 const inboxChange = (file: string, pollMs: number) =>
   new Promise<void>((resolve) => {
@@ -241,10 +266,11 @@ interface HandInput {
   builds: Builds | null;
   repo: string | null;
   story: string | null;
+  pollMs: number;
 }
 
 /** What this round hands over, in order: the questions, the approvals, the other inbox entries, then fix requests and build requests. */
-function entriesToHand(input: HandInput): Printable[] {
+async function entriesToHand(input: HandInput): Promise<Printable[]> {
   const { home, consumer, scope, unread, questions } = input;
   const entries: Printable[] = [
     ...questions,
@@ -265,13 +291,20 @@ function entriesToHand(input: HandInput): Printable[] {
   if (input.fixes) {
     const stories = new StoryStore({ home });
     entries.push(
-      ...fixesToHand(home, consumer, scope, {
-        inReview: (story) => stopReason({ stories, story }) === null,
-      }),
+      ...(await untilFree(
+        () =>
+          fixesToHand(home, consumer, scope, {
+            inReview: (story) => stopReason({ stories, story }) === null,
+          }),
+        input.pollMs,
+      )),
     );
   }
-  if (input.builds) {
-    entries.push(...input.builds.toHand(consumer, { repo: input.repo, story: input.story }));
+  const { builds, repo, story } = input;
+  if (builds) {
+    entries.push(
+      ...(await untilFree(() => builds.toHand(consumer, { repo, story }), input.pollMs)),
+    );
   }
   return entries;
 }
@@ -387,21 +420,40 @@ export async function wait(home: string, opts: WaitOptions): Promise<WaitOutcome
   // build requests come from builds.json (queued ones, claimed as they're handed over), so none are missed or given twice
   const builds = takesBuilds ? new Builds(home) : null;
   let lastLook: string | null = null;
+  let lockRaces = 0;
   try {
     for (;;) {
-      const unread = filterEntries([...backlog, ...messages.unread(consumer, { advance: true })], {
+      // a lock race on the inbox (many waits at once) reads nothing this round: the deadline and stop checks still run,
+      // and the pause before the next look grows with each race
+      let fresh: InboxEntry[] = [];
+      try {
+        fresh = messages.unread(consumer, { advance: true });
+        lockRaces = 0;
+      } catch (error) {
+        if (!isLockRace(error)) {
+          throw error;
+        }
+        lockRaces += 1;
+      }
+      const unread = filterEntries([...backlog, ...fresh], {
         type,
         ...flags,
       });
       backlog = [];
-      const questions = questionsToTake(
-        home,
-        messages,
-        consumer,
-        scope,
-        unread.filter((entry): entry is QuestionEntry => entry.type === 'question'),
+      // from here the cursor is past these entries, so a lock race on a hand-off file tries again instead of ending the wait
+      const questions = await untilFree(
+        () =>
+          questionsToTake(
+            home,
+            messages,
+            consumer,
+            scope,
+            unread.filter((entry): entry is QuestionEntry => entry.type === 'question'),
+          ),
+        pollMs,
       );
-      const entries = entriesToHand({
+      const entries = await entriesToHand({
+        pollMs,
         home,
         consumer,
         scope,
@@ -417,12 +469,16 @@ export async function wait(home: string, opts: WaitOptions): Promise<WaitOutcome
         // a question of a story built by an agent this session owns goes on to the agent, from any wait here
         const relays = noRelay ? new Map<string, Binding>() : relaysOf(home, entries, owner);
         const own = questions.filter((question) => !relays.has(question.id));
-        noteHanded(
-          home,
-          own.map((question) => question.id),
-          consumer,
+        await untilFree(
+          () =>
+            noteHanded(
+              home,
+              own.map((question) => question.id),
+              consumer,
+            ),
+          pollMs,
         );
-        noteRelayed(home, relays, questions, consumer);
+        await untilFree(() => noteRelayed(home, relays, questions, consumer), pollMs);
         beatHanding({ home, consumer, scope, catchUp, entries, questions });
         return { kind: 'handed', items: itemsFor(entries, relays, consumer) };
       }
@@ -450,7 +506,9 @@ export async function wait(home: string, opts: WaitOptions): Promise<WaitOutcome
         logStop(home, `${consumer} stopped listening for ${repoStop!.repo}: ${repoReason}`);
         return { kind: 'stopped', scope: { repo: repoStop!.repo }, reason: repoReason };
       }
-      await inboxChange(messages.file, pollMs);
+      await (lockRaces
+        ? pause(raceBackoff(lockRaces, pollMs))
+        : inboxChange(messages.file, pollMs));
     }
   } finally {
     clearInterval(heartbeat); // an error mustn't leave the heartbeat running

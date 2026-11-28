@@ -1,12 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
+import { isLockRace, waitSeam } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { githubStory } from '@once-upon-a-diff/test-kit/stories';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
-import { markQuestions, noteHanded } from '@once-upon-a-diff/state/queues/requests/conversation';
+import {
+  markQuestions,
+  noteHanded,
+  readHanded,
+} from '@once-upon-a-diff/state/queues/requests/conversation';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { approveStory } from '../src/features/review/approve.ts';
 import { Listening } from '../src/features/listeners/service.ts';
@@ -241,5 +246,86 @@ test('a poll of a finite number from 10 ms to an hour is kept, anything else is 
     1e12,
   ]) {
     assert.equal(pollMsOf(bad), 2000, String(bad));
+  }
+});
+
+test('a wait keeps waiting through an inbox lock held past the limit, and hands the row once it frees', async () => {
+  const home = tmp('home');
+  const inbox = new Inbox(home);
+  inbox.setCursor('repo-acme-widgets', 0);
+  const lock = `${inbox.file}.lock`;
+  mkdirSync(lock);
+  const was = waitSeam.limitMs;
+  waitSeam.limitMs = 50;
+  try {
+    const waiting = new Listening(home).wait({ repo: 'acme/widgets', cwd: home });
+    await new Promise((resolve) => setTimeout(resolve, 300)); // several limits: each look threw
+    rmSync(lock, { recursive: true });
+    ask(inbox, 'q_late');
+    const outcome = await waiting;
+    assert.equal(outcome.kind, 'handed');
+    assert.equal(outcome.kind === 'handed' && outcome.items[0].entry.id, 'q_late');
+  } finally {
+    waitSeam.limitMs = was;
+  }
+});
+
+test('a lock released between the check and the stat is a lock race, as is a wait that ran out', () => {
+  const gone = Object.assign(new Error("ENOENT: stat 'inbox.jsonl.lock'"), {
+    code: 'ENOENT',
+    path: '/h/inbox.jsonl.lock',
+  });
+  assert.equal(isLockRace(gone), true);
+  assert.equal(
+    isLockRace(Object.assign(new Error('x'), { code: 'ENOENT', path: '/h/other' })),
+    false,
+  );
+  assert.equal(isLockRace(new Error('boom')), false);
+});
+
+test('a lock race while a wait hands a question over keeps it waiting, and the question is handed once the lock frees', async () => {
+  const home = tmp('home');
+  const inbox = new Inbox(home);
+  inbox.setCursor('repo-acme-widgets', 0);
+  const lock = path.join(home, 'handed.json.lock');
+  mkdirSync(lock);
+  const was = waitSeam.limitMs;
+  waitSeam.limitMs = 50;
+  try {
+    let ended = false;
+    const waiting = new Listening(home)
+      .wait({ repo: 'acme/widgets', cwd: home })
+      .finally(() => (ended = true));
+    ask(inbox, 'q_race');
+    await new Promise((resolve) => setTimeout(resolve, 400)); // the hand-off lost the lock several times
+    assert.equal(ended, false);
+    rmSync(lock, { recursive: true });
+    const outcome = await waiting;
+    assert.equal(outcome.kind, 'handed');
+    assert.equal(outcome.kind === 'handed' && outcome.items[0].entry.id, 'q_race');
+    assert.equal(readHanded(home).q_race?.consumer, 'repo-acme-widgets');
+  } finally {
+    waitSeam.limitMs = was;
+  }
+});
+
+test('a wait whose deadline passes during inbox lock races still ends on time', async () => {
+  const home = tmp('home');
+  const inbox = new Inbox(home);
+  inbox.setCursor('repo-acme-widgets', 0);
+  mkdirSync(`${inbox.file}.lock`);
+  const was = waitSeam.limitMs;
+  waitSeam.limitMs = 50;
+  try {
+    const started = Date.now();
+    const outcome = await new Listening(home).wait({
+      repo: 'acme/widgets',
+      timeout: '1',
+      cwd: home,
+    });
+    assert.equal(outcome.kind, 'timeout');
+    assert.ok(Date.now() - started < 3000);
+  } finally {
+    waitSeam.limitMs = was;
   }
 });

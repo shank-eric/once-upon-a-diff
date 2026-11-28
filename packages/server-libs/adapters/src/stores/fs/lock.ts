@@ -35,8 +35,23 @@ const held = new Map<string, number>();
 
 /** The error for a wait that ran out: names the lock folder. */
 function busy(lock: string): Error {
-  return new Error(
-    `${lock} has been held for over ${Math.round(waitSeam.limitMs / 1000)} s. If that process is not once-upon, remove the folder.`,
+  return Object.assign(
+    new Error(
+      `${lock} has been held for over ${Math.round(waitSeam.limitMs / 1000)} s. If that process is not once-upon, remove the folder.`,
+    ),
+    { code: 'ELOCKBUSY' },
+  );
+}
+
+/**
+ * Whether an error is only a lock race a caller may retry: the wait ran out, or the lock folder was released between the
+ * package's check and its stat (ENOENT on a `.lock` path).
+ */
+export function isLockRace(error: unknown): boolean {
+  const { code, path: lockPath } = error as NodeJS.ErrnoException;
+  return (
+    code === 'ELOCKBUSY' ||
+    (code === 'ENOENT' && typeof lockPath === 'string' && lockPath.endsWith('.lock'))
   );
 }
 
