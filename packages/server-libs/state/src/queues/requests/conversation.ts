@@ -25,7 +25,7 @@ import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settin
 import type { QuestionStatus } from '@once-upon-a-diff/contracts/review/types';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 import {
-  QUESTION_BACKLOG_MS,
+  isQuestionExpired,
   QUESTION_RELAY_STALL_MS,
   QUESTION_STALL_MS,
 } from '@once-upon-a-diff/terms/liveness';
@@ -295,8 +295,7 @@ export function statusOf(
   askedAt: string | null = null,
 ): QuestionStatus {
   if (!handed && !asking) {
-    const expired = askedAt && now - (Date.parse(askedAt) || now) >= QUESTION_BACKLOG_MS;
-    if (expired) {
+    if (isQuestionExpired(askedAt, now)) {
       return { state: 'expired', by: null, via: null, since: null, note: null, note_at: null };
     }
     return { state: 'queued', by: null, via: null, since: null, note: null, note_at: null };

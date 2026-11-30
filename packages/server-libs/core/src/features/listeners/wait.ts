@@ -13,7 +13,7 @@
  * a due timeout over a story's stop, and that over the repo's.
  */
 import { repoListenerName } from '@once-upon-a-diff/terms/ids';
-import { QUESTION_BACKLOG_MS } from '@once-upon-a-diff/terms/liveness';
+import { isQuestionExpired } from '@once-upon-a-diff/terms/liveness';
 import { existsSync, watch } from 'node:fs';
 import {
   REPO_RE,
@@ -166,7 +166,7 @@ function approvalsToTake(
 }
 
 /**
- * The questions among the inbox's entries with no answer yet and asked under QUESTION_BACKLOG_MS ago, oldest first. Whether one is
+ * The questions among the inbox's entries with no answer yet and not expired (isQuestionExpired), oldest first. Whether one is
  * dismissed or already handed over is left to routeQuestions.
  */
 function waitingQuestions(entries: InboxEntry[], now = Date.now()): InboxEntry[] {
@@ -176,9 +176,7 @@ function waitingQuestions(entries: InboxEntry[], now = Date.now()): InboxEntry[]
   return entries
     .filter(
       (entry) =>
-        entry.type === 'question' &&
-        !answered.has(entry.id) &&
-        now - (Date.parse(entry.at) || 0) < QUESTION_BACKLOG_MS,
+        entry.type === 'question' && !answered.has(entry.id) && !isQuestionExpired(entry.at, now),
     )
     .sort((one, other) => (Date.parse(one.at) || 0) - (Date.parse(other.at) || 0));
 }

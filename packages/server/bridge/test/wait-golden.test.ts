@@ -4,6 +4,7 @@ import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
+  appendFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -323,6 +324,50 @@ describe('wait', { concurrency: 2 }, () => {
           section('new consumer', fresh, home),
         ].join('\n'),
       );
+    });
+
+    test('questions: a first wait hands over a fresh question and not one asked over 24 h ago', async () => {
+      const { home, inbox } = homeWith();
+      ask(inbox, 'q_stale', { at: new Date(Date.now() - 25 * 3600_000).toISOString() });
+      ask(inbox, 'q_fresh', { at: new Date().toISOString() });
+      const first = await cli(home, [
+        ...REPO_WAIT,
+        '--consumer',
+        'first-timer',
+        '--timeout',
+        '1',
+        '--json',
+      ]);
+      assert.match(first.stdout, /q_fresh/);
+      assert.doesNotMatch(first.stdout, /q_stale/);
+    });
+
+    test('questions: a first wait hands over a question whose asked-at date does not parse', async () => {
+      const { home, inbox } = homeWith();
+      // the inbox refuses to write a bad date, so it is a hand-edited line
+      appendFileSync(
+        inbox.file,
+        `${JSON.stringify({
+          type: 'question',
+          id: 'q_baddate',
+          at: 'not a date',
+          story: STORY,
+          repo: 'acme/widgets',
+          step: 2,
+          chapter: 'Chapter 2: The cache',
+          file: 'src/cache.ts',
+          text: 'Why q_baddate?',
+        })}\n`,
+      );
+      const first = await cli(home, [
+        ...REPO_WAIT,
+        '--consumer',
+        'first-timer',
+        '--timeout',
+        '1',
+        '--json',
+      ]);
+      assert.match(first.stdout, /q_baddate/);
     });
 
     test('questions: dismissed, handed to another session, and a question of another story', async () => {

@@ -371,6 +371,10 @@ describe('unread answers', () => {
         const asked = new Date(Date.now() - 25 * 60 * 60_000).toISOString();
         assert.equal(statusOf(undefined, undefined, false, Date.now(), asked).state, 'expired');
         assert.equal(
+          statusOf(undefined, undefined, false, Date.now(), 'not a date').state,
+          'queued',
+        );
+        assert.equal(
           statusOf(undefined, undefined, false, Date.now(), new Date().toISOString()).state,
           'queued',
         );

@@ -41,6 +41,12 @@ export const BINDING_FRESH_MS = 24 * 3600_000;
 
 /**
  * A question a first wait still hands over: asked within this long ago (the panel tells the reader it will wait).
- * An older one still shows queued in the panel, but no wait hands it over.
+ * An older one is expired: the panel shows it so and no wait hands it over (`isQuestionExpired`).
  */
 export const QUESTION_BACKLOG_MS = 24 * 3600_000;
+
+/** Asked QUESTION_BACKLOG_MS ago or more. A missing or unparseable date counts as fresh. */
+export function isQuestionExpired(askedAt: string | null | undefined, now = Date.now()): boolean {
+  const asked = Date.parse(askedAt ?? '');
+  return Number.isFinite(asked) && now - asked >= QUESTION_BACKLOG_MS;
+}

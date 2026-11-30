@@ -6,6 +6,7 @@ import {
   LISTENER_WAITING_MS,
   LISTENING_STRETCH_MS,
   QUESTION_BACKLOG_MS,
+  isQuestionExpired,
   QUESTION_RELAY_STALL_MS,
   QUESTION_STALL_MS,
   SESSION_QUIET_MS,
@@ -28,4 +29,14 @@ test('each liveness window keeps the value the docs quote', () => {
 
 test('a listening stretch is a whole handover plus one waiting beat', () => {
   assert.equal(LISTENING_STRETCH_MS, 10 * MINUTE + 15 * SECOND);
+});
+
+test('a question is expired from 24 h on; a missing or unparseable date counts as fresh', () => {
+  const now = Date.parse('2026-11-30T12:00:00.000Z');
+  const ago = (span: number) => new Date(now - span).toISOString();
+  assert.equal(isQuestionExpired(ago(25 * HOUR), now), true);
+  assert.equal(isQuestionExpired(ago(MINUTE), now), false);
+  assert.equal(isQuestionExpired(ago(24 * HOUR), now), true);
+  assert.equal(isQuestionExpired('not a date', now), false);
+  assert.equal(isQuestionExpired(null, now), false);
 });
