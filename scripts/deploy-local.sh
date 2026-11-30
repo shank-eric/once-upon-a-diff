@@ -18,6 +18,7 @@ set -euo pipefail
 
 MAIN="${OU_MAIN:-$HOME/Development/SideProjects/once-upon-a-diff}"
 PORT=4823
+MAIN_NOTE=""
 KNOWN_EDIT="skills/once-upon/SKILL.md"
 # The bridge also writes its own timestamped lines here; the hand deploys appended stdout to the same file.
 BRIDGE_LOG="$HOME/.once-upon/bridge.log"
@@ -26,6 +27,8 @@ BRIDGE_LOG="$HOME/.once-upon/bridge.log"
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/worktree-cleanup.sh"
 # shellcheck source=lib/read-token.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/read-token.sh"
+# shellcheck source=lib/move-local-main.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/move-local-main.sh"
 # shellcheck source=lib/respawn-bridge.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/respawn-bridge.sh"
 
@@ -214,6 +217,7 @@ fi
 
 PREV="$(git -C "$MAIN" rev-parse HEAD)"
 PREVS="$(git -C "$MAIN" rev-parse --short "$PREV")"
+STARTED_ON="$(git -C "$MAIN" branch --show-current)"
 ROLLBACK_CMD="scripts/deploy-local.sh --rollback $PREV"
 
 # Switch main to $TIP, rebuild, respawn and verify. Once main is switched, any failure puts the previous sha back.
@@ -226,6 +230,7 @@ recover() {
     (
       if [ "$BATCH" = 1 ]; then
         switch_main "$PREV" || switch_main "$PREV" force
+        back_on_main "$PREV" "$STARTED_ON"
       else
         restore_main "$PREV" || switch_main "$PREV" force
       fi
@@ -286,15 +291,8 @@ go_live() {
   # Batch mode: move the local main branch up when the tip descends from it. Fast-forward mode already did.
   if [ "$BATCH" != 1 ]; then
     say "local main is at $(git -C "$MAIN" rev-parse --short main)"
-  elif git -C "$MAIN" merge-base --is-ancestor main "$TIP"; then
-    OLDMAIN="$(git -C "$MAIN" rev-parse --short main)"
-    if git -C "$MAIN" branch -f main "$TIP" 2>/dev/null; then
-      say "local main $OLDMAIN -> $(git -C "$MAIN" rev-parse --short main)"
-    else
-      say "could not move local main (checked out in a worktree?), left it at $OLDMAIN"
-    fi
   else
-    say "local main is not an ancestor of the tip, left it alone"
+    move_local_main
   fi
   mark_landed || say "could not mark backlog items as done"
   compact_logs || true
@@ -427,7 +425,7 @@ echo "Plan"
 echo "  worktree   $WT (detached)"
 echo "  tip        $(git -C "$WT" rev-parse --short "$TIP")  ($(git -C "$WT" log -1 --format=%s "$TIP"))"
 echo "  live now   $PREVS ($PREV)"
-echo "  go live    detach $MAIN at the tip, yarn install, build, respawn bridge from $MAIN/packages/server/bridge, verify, fast-forward local main"
+echo "  go live    detach $MAIN at the tip, yarn install, build, respawn bridge from $MAIN/packages/server/bridge, verify, fast-forward local main and put the checkout back on branch main"
 echo "  rollback   $ROLLBACK_CMD"
 echo
 if [ "$YES" != 1 ]; then
@@ -441,4 +439,4 @@ NOTE=""
 [ ${#DELETED_BRANCHES[@]} -eq 0 ] || NOTE="$NOTE, deleted landed branches (restore with git branch <name> <sha>): ${DELETED_BRANCHES[*]}"
 echo
 echo "Rollback: $ROLLBACK_CMD"
-echo "Ledger:   deploy batch: $PREVS -> $SHORT, ${#SHAS[@]} picked, gates green$NOTE, bridge pid $BRIDGE_PID at $NOW, local main ff, nothing pushed"
+echo "Ledger:   deploy batch: $PREVS -> $SHORT, ${#SHAS[@]} picked, gates green$NOTE, bridge pid $BRIDGE_PID at $NOW, ${MAIN_NOTE:-local main ff}, nothing pushed"
