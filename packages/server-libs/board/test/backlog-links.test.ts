@@ -14,6 +14,7 @@ import {
   parseWorktrees,
   startedLinks,
 } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
 import { registrySource } from '../src/sessions/sources.ts';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -526,4 +527,107 @@ test('a stored PR card whose PR merged long ago, or was closed, is not asked abo
     watcher({ number: 9, state: 'closed', merged_at: null, branch: 'x' }),
   ).snapshot();
   assert.deepEqual(asked, [], 'merged past the Done window, or closed: not asked again');
+});
+
+test('a failed author run followed by a done fixer is not Error, and an Error card still carries its story', async () => {
+  const home = tmp('links-superseded');
+  writeJson(path.join(home, 'config.json'), {
+    board_sessions_dir: tmp('links-superseded-sessions'),
+  });
+  const store = new BacklogStore(home);
+  const item = store.add({ title: 'Merge the types', repo: 'acme/widgets' });
+  store.start(item.id, { branch: 'types-merge', repo: 'acme/widgets', by: 'build-types-merge' });
+  const author = {
+    sid: '54736864',
+    kind: 'author' as const,
+    card: item.id,
+    branch: 'types-merge',
+    repo: 'acme/widgets',
+  };
+  registerRuns(
+    home,
+    {
+      ...author,
+      name: 'build-types-merge',
+      task: 'merge',
+      started: STARTED,
+      now: { state: 'failed', at: '2026-10-26T18:40:00Z', outcome: 'gave up' },
+    },
+    {
+      ...author,
+      name: 'fix-types-merge',
+      task: 'fix',
+      started: '2026-10-26T18:45:00Z',
+      now: { state: 'done', at: '2026-10-26T18:50:00Z', outcome: 'fixed' },
+    },
+  );
+  localStory(home, 'local-types-merge', checkoutOf('widgets', 'types-merge'), 'types-merge', {
+    built_at: '2026-10-26T18:55:00Z',
+  });
+  const byStory = async () =>
+    (await boardOf(home, NOW).snapshot()).lanes
+      .flatMap((lane) => lane.cards)
+      .find((one) => one.story?.id === 'local-types-merge');
+  assert.equal((await byStory())?.column, 'ready');
+  // with no fix round after it, the failed run holds the card in Error, which still carries its story
+  registerRuns(home, {
+    ...author,
+    name: 'build-other',
+    task: 'other',
+    started: '2026-10-26T18:57:00Z',
+    now: { state: 'failed', at: '2026-10-26T18:58:00Z', outcome: 'gave up' },
+  });
+  const failed = await byStory();
+  assert.equal(failed?.column, 'error');
+  assert.equal(failed?.story?.id, 'local-types-merge');
+});
+
+async function columnAfter(
+  label: string,
+  ...runs: Array<{ name: string; kind: 'author' | 'critic'; at: string; state: 'failed' | 'done' }>
+) {
+  const home = tmp(`links-${label}`);
+  writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp(`links-${label}-sessions`) });
+  const store = new BacklogStore(home);
+  const item = store.add({ title: 'Merge the types', repo: 'acme/widgets' });
+  store.start(item.id, { branch: 'types-merge', repo: 'acme/widgets', by: 'build-types-merge' });
+  for (const run of runs) {
+    registerRuns(home, {
+      sid: '54736864',
+      kind: run.kind,
+      card: item.id,
+      branch: 'types-merge',
+      repo: 'acme/widgets',
+      name: run.name,
+      task: 'work',
+      started: run.at,
+      now: { state: run.state, at: run.at, outcome: 'x' },
+    });
+  }
+  localStory(home, `local-${label}`, checkoutOf('widgets', 'types-merge'), 'types-merge', {
+    built_at: '2026-10-26T19:30:00Z',
+  });
+  const card = (await boardOf(home, NOW).snapshot()).lanes
+    .flatMap((lane) => lane.cards)
+    .find((one) => one.story?.id === `local-${label}`);
+  return card?.column;
+}
+
+test('a restarted failed author after a done fixer stays in Error', async () => {
+  const column = await columnAfter(
+    'restart',
+    { name: 'build-x', kind: 'author', at: '2026-10-26T18:00:00Z', state: 'failed' },
+    { name: 'fix-x', kind: 'author', at: '2026-10-26T18:10:00Z', state: 'done' },
+    { name: 'build-x', kind: 'author', at: '2026-10-26T18:20:00Z', state: 'failed' },
+  );
+  assert.equal(column, 'error');
+});
+
+test('a failed critic followed by a done fixer stays in Error', async () => {
+  const column = await columnAfter(
+    'critic',
+    { name: 'critic-x', kind: 'critic', at: '2026-10-26T18:00:00Z', state: 'failed' },
+    { name: 'fix-x', kind: 'author', at: '2026-10-26T18:10:00Z', state: 'done' },
+  );
+  assert.equal(column, 'error');
 });

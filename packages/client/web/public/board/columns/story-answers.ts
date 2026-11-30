@@ -30,7 +30,7 @@ export function answerBits(card: Pick<BoardCard, 'column' | 'story'>): AnswerBit
       answers > 0
         ? `Claude answered ${plural ? 'a question' : `${answers} questions`} you asked in the story. Open the story to read ${plural ? 'it' : 'them'}.`
         : null,
-    openable: card.column === 'ready' || approved || answers > 0,
+    openable: card.column === 'ready' || card.column === 'error' || approved || answers > 0,
     hash: answers > 0 ? '#ou-ask' : '',
   };
 }

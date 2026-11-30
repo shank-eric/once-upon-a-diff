@@ -31,6 +31,7 @@
  * rules fire.
  */
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
+import { isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isLaterRound } from '@once-upon-a-diff/state/queues/backlog/round';
 import type {
@@ -45,6 +46,7 @@ export interface ColumnInput {
   sessions: Pick<BoardSession, 'status' | 'thinking' | 'researched'>[];
   agents: (Pick<BoardAgent, 'status' | 'state'> & {
     kind?: BoardAgent['kind'];
+    started_at?: BoardAgent['started_at'];
     stale?: boolean;
     gate?: BoardAgent['gate'];
     review?: boolean;
@@ -242,6 +244,24 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
   return null;
 }
 
+/**
+ * A failed run holds the card in Error unless it is a work run that a later work run replaced (cardPhase's latestWork: the
+ * newest author or fixer run by start time): a failed critic or storyteller always does.
+ */
+function holdsError(agents: ColumnInput['agents'], agent: ColumnInput['agents'][number]): boolean {
+  if (agent.state !== 'failed') {
+    return false;
+  }
+  if (!isWorkRun(agent)) {
+    return true;
+  }
+  const startedAt = (one: ColumnInput['agents'][number]) => one.started_at ?? '';
+  const latest = agents
+    .filter(isWorkRun)
+    .reduce((best, one) => (startedAt(one) >= startedAt(best) ? one : best), agent);
+  return latest === agent;
+}
+
 export function columnOf(input: ColumnInput): BoardColumn {
   const { sessions, agents, pr } = input;
   // a merged PR is Done whatever still runs on it: the running agent shows on the card
@@ -257,7 +277,7 @@ export function columnOf(input: ColumnInput): BoardColumn {
   }
   // a failed agent on the card (nested by its branch, PR or card, or the author on the card) is Error, as its own card is
   // (finishedColumn); an acknowledged one is no line on the card (runViews), so it never gets here
-  if (agents.some((agent) => agent.state === 'failed')) {
+  if (agents.some((agent) => holdsError(agents, agent))) {
     return 'error';
   }
   // an ask of you on your own PR beats Ready to ship: the reviewer's word is hidden by nothing

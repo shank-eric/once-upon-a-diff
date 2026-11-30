@@ -41,3 +41,7 @@ test('the answer is still on the card in PR open: a chip and Open story', () => 
   assert.equal(bits.chip, '1 unread answer');
   assert.ok(bits.openable);
 });
+
+test('a card in Error still offers its story', () => {
+  assert.ok(answerBits(card('error', {})).openable);
+});
