@@ -63,6 +63,12 @@ export function selfProblem(input: SelfFlags): string | null {
   return null;
 }
 
+/** The runs newest-started first (a copy; one with no start sorts last). */
+export const newestFirst = (runs: LedgerAgent[]): LedgerAgent[] =>
+  [...runs].sort(
+    (first, second) => (second.started?.getTime() ?? 0) - (first.started?.getTime() ?? 0),
+  );
+
 /** The newest open run of a session's own (`--self`): the one `state`, `beat` and `finish --self` are for. `run` picks one by its id. */
 export function openSelfRun(
   agents: LedgerAgent[],
@@ -72,9 +78,5 @@ export function openSelfRun(
   const open = agents.filter(
     (one) => one.sid === sid && isSelfName(one.name) && runIsOpen(one) && (!run || one.run === run),
   );
-  return (
-    open.sort(
-      (first, second) => (second.started?.getTime() ?? 0) - (first.started?.getTime() ?? 0),
-    )[0] ?? null
-  );
+  return newestFirst(open)[0] ?? null;
 }

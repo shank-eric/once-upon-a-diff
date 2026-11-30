@@ -29,6 +29,10 @@ export function formatLineRef(
   return `${path}:${side}${line.start}${range}`;
 }
 
+/** A note's place: path:line, with L before an old-side line. */
+export const notePlace = (note: { path: string; line?: number | null; side?: unknown }): string =>
+  note.line ? formatLineRef(note.path, { side: note.side, start: note.line }) : note.path;
+
 /** A backticked name's line suffix, or a diff link's anchor, as lines on one side. */
 export interface LineRef {
   side: Side;

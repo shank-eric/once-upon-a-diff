@@ -6,7 +6,7 @@ import path from 'node:path';
  * started when the file says it did.
  */
 import { collapse } from '@once-upon-a-diff/terms/text';
-import { run } from '../os.ts';
+import { pidAlive, run } from '../os.ts';
 import type { RegistryHealth } from './registry-health.ts';
 
 export {
@@ -171,15 +171,6 @@ export const registryHealth = async (dir: string): Promise<RegistryHealth> =>
 export const liveSessions = async (dir: string): Promise<LiveSession[]> =>
   (await liveRegistry(dir)).sessions;
 
-const pidRuns = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'EPERM';
-  }
-};
-
 /**
  * The live sessions with what the reader could and could not use of the registry. `unknown` counts the files it could not use
  * (unreadable, half-written even on the second read, or of a shape it does not know) whose pid runs: a session may be live
@@ -189,7 +180,7 @@ export async function liveRegistry(
   dir: string,
 ): Promise<{ sessions: LiveSession[]; health: RegistryHealth; unknown: number }> {
   const { found, health, undecided } = await scan(dir);
-  const unknown = undecided.filter(pidRuns).length;
+  const unknown = undecided.filter(pidAlive).length;
   if (!found.length) {
     return { sessions: [], health, unknown };
   }
@@ -224,7 +215,7 @@ export async function liveRegistry(
       if (listing !== null) {
         return false;
       }
-      return pidRuns(live.pid);
+      return pidAlive(live.pid);
     })
     .map(({ procStart: _procStart, ...live }) => ({
       ...live,

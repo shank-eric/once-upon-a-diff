@@ -9,7 +9,7 @@
  */
 import { open } from 'node:fs/promises';
 import path from 'node:path';
-import { RESCAN_MS, findIn, projectFolder, sizeOf } from './transcripts.ts';
+import { RESCAN_MS, findIn, forgetExcept, projectFolder, sizeOf } from './transcripts.ts';
 
 /** How much of the transcript's end is read: the first span almost always has the title, the second covers long turns. */
 const TAILS = [64 * 1024, 2 * 1024 * 1024];
@@ -145,10 +145,6 @@ export class SessionTitles {
 
   /** Forgets the sessions that are no longer live. */
   keep(ids: Set<string>): void {
-    for (const id of this.known.keys()) {
-      if (!ids.has(id)) {
-        this.known.delete(id);
-      }
-    }
+    forgetExcept(this.known, ids);
   }
 }

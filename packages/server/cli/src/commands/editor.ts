@@ -8,6 +8,7 @@ import path from 'node:path';
 import { repoOfCheckout } from '@once-upon-a-diff/foundation/repos';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
+import { newestFirst } from '@once-upon-a-diff/core/features/runs/service';
 import { slotsInUse } from '@once-upon-a-diff/state/queues/backlog/slots';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
@@ -58,18 +59,17 @@ function editor(home: string, _cfg: Config, opts: CliOpts) {
   }
   if (verb === 'slots') {
     // the named editor, else the one this session registered (its open run, the newest)
-    const found = registry
-      .agents()
-      .filter(
-        (agent) =>
-          agent.kind === 'editor' &&
-          runIsOpen(agent) &&
-          (given ? agent.name === given : true) &&
-          (text(opts.sid) || !given ? agent.sid === sid : true),
-      )
-      .sort(
-        (first, second) => (second.started?.getTime() ?? 0) - (first.started?.getTime() ?? 0),
-      )[0];
+    const found = newestFirst(
+      registry
+        .agents()
+        .filter(
+          (agent) =>
+            agent.kind === 'editor' &&
+            runIsOpen(agent) &&
+            (given ? agent.name === given : true) &&
+            (text(opts.sid) || !given ? agent.sid === sid : true),
+        ),
+    )[0];
     if (!found) {
       let who = '';
       if (given) {

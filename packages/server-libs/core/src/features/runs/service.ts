@@ -33,7 +33,7 @@ export { runRegistry } from './registry.ts';
 export { trustedLiveSids } from './live-sids.ts';
 export { liveWrites } from './live-writes.ts';
 export type { MirrorMode } from './registry.ts';
-export { ROLE_KIND, openSelfRun } from './roles.ts';
+export { ROLE_KIND, newestFirst, openSelfRun } from './roles.ts';
 export { dispatchRun, callLine, DISPATCH_ROLES } from './dispatch.ts';
 export type { DispatchInput, DispatchRole, Dispatched } from './dispatch.ts';
 export { backfillCards, backfillLine, BACKFILL_DAYS } from './backfill.ts';

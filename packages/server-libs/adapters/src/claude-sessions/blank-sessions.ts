@@ -14,7 +14,7 @@
  */
 import { open } from 'node:fs/promises';
 import path from 'node:path';
-import { RESCAN_MS, findIn, projectFolder, sizeOf } from './transcripts.ts';
+import { RESCAN_MS, findIn, forgetExcept, projectFolder, sizeOf } from './transcripts.ts';
 
 const CHUNK = 64 * 1024;
 /** A transcript this long with no prompt in it is not blank. */
@@ -170,10 +170,6 @@ export class BlankSessions {
 
   /** Forgets the sessions that are no longer live. */
   keep(ids: Set<string>): void {
-    for (const id of this.known.keys()) {
-      if (!ids.has(id)) {
-        this.known.delete(id);
-      }
-    }
+    forgetExcept(this.known, ids);
   }
 }

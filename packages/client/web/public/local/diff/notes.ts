@@ -12,11 +12,8 @@ import { closeEditor, deleteNote, gotoNote, setDone, upsertNote } from '/assets/
 import { columnCount, type EditorRow, type NoteRow } from './rows.ts';
 import type { LocalNote } from '/assets/types.ts';
 import { fixStage, type FixStage } from '/assets/terms/fix-notes.ts';
-import { formatLineRef } from '/assets/terms/line-refs.ts';
+import { formatLineRef, notePlace as placeOf } from '/assets/terms/line-refs.ts';
 import { shortSha } from '/assets/terms/text.ts';
-
-const placeOf = (note: LocalNote) =>
-  note.line ? formatLineRef(note.path, { side: note.side, start: note.line }) : note.path;
 
 const STAGE_LABELS: Record<FixStage, string> = {
   draft: 'To send',

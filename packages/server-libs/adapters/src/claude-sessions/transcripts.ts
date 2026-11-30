@@ -35,3 +35,12 @@ export async function findIn(projectsDir: string, sessionId: string): Promise<st
   }
   return null;
 }
+
+/** Drops the entries of a per-session cache whose session is not in `ids`. */
+export function forgetExcept(known: Map<string, unknown>, ids: Set<string>): void {
+  for (const id of known.keys()) {
+    if (!ids.has(id)) {
+      known.delete(id);
+    }
+  }
+}

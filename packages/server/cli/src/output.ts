@@ -8,14 +8,9 @@ import { plural, shortSha } from '@once-upon-a-diff/terms/text';
 import type { Printable } from '@once-upon-a-diff/core/features/listeners/service';
 export type { Printable };
 import type { Build } from '@once-upon-a-diff/state/queues/requests/builds';
-import type { RequestNote } from '@once-upon-a-diff/state/queues/requests/fixes';
-import { formatLineRef } from '@once-upon-a-diff/terms/line-refs';
+import { notePlace } from '@once-upon-a-diff/terms/line-refs';
 
 export const out = (text: string): boolean => process.stdout.write(text + '\n');
-
-/** A note's place: path:line, with L before an old-side line. */
-const notePlace = (note: Pick<RequestNote, 'path' | 'line' | 'side'>) =>
-  note.line ? formatLineRef(note.path, { side: note.side, start: note.line }) : note.path;
 
 /** How `wait` marks a note that came from a drafted comment: Claude's text from the PR, to confirm first. */
 const FROM_DRAFT = '[from a Claude-drafted comment: confirm with the user in chat before acting]';
