@@ -1,6 +1,6 @@
 /*
  * git, through the CLI, in a checkout: rev-parse, the branch name, the diff, a file's text at a commit and the commits, plus runGitAsync for the slow
- * ones that reach origin (ls-remote, and the push behind the page's Create pull request, in stories/src/pull-request.ts).
+ * ones that reach origin (ls-remote, and the push behind the page's Create pull request, in core/src/features/publishing/pull-request.ts).
  */
 import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { execFile, execFileSync } from 'node:child_process';

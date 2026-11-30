@@ -1,10 +1,10 @@
 /*
  * pr-draft: a session hands over the title and body for a local story's PR, for the page's Create pull request
- * button (stories/src/pull-request.ts). It only saves them: the reviewer pushes and opens the PR from the page.
+ * button (core/src/features/publishing/pull-request.ts). It only saves them: the reviewer pushes and opens the PR from the page.
  */
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
-import { DRAFT_FILE } from '@once-upon-a-diff/stories/pull-request';
+import { DRAFT_FILE } from '@once-upon-a-diff/core/features/publishing/pull-request';
 import { out } from '../output.ts';
 import { bodyText, given } from '../options.ts';
 import type { PrDraft } from '@once-upon-a-diff/contracts/types';

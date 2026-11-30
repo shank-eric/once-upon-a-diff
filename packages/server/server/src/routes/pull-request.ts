@@ -1,5 +1,5 @@
 /*
- * Create pull request on a local story's page (stories/src/pull-request.ts): GET .../pr says where the branch
+ * Create pull request on a local story's page (core/src/features/publishing/pull-request.ts): GET .../pr says where the branch
  * stands, and POST .../pr {action: 'push', head_sha} pushes it, only from the reviewer's click in the confirm box.
  * The page opens the PR itself on GitHub's compare page. On a storyless review the click is the approval, so it pushes only the head
  * the page showed, by its sha (`<sha>:refs/heads/<branch>`), and then tracks origin's branch. A branch that has moved past
@@ -19,7 +19,7 @@ import {
   prView,
   pushBlocker,
   pushBranch,
-} from '@once-upon-a-diff/stories/pull-request';
+} from '@once-upon-a-diff/core/features/publishing/pull-request';
 import type { PrDraft, PrPushAnswer, PrView } from '@once-upon-a-diff/contracts/types';
 import { isStoryless } from '@once-upon-a-diff/stories/local-story';
 import type { LocalMeta, ServedStory } from '@once-upon-a-diff/stories/types';

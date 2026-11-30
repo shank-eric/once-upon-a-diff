@@ -25,7 +25,7 @@ import {
   branchPushArgs,
   namedBase,
   pushBlocker,
-} from '@once-upon-a-diff/stories/pull-request';
+} from '@once-upon-a-diff/core/features/publishing/pull-request';
 import type { PrPushAnswer, PrView, StoryData } from '@once-upon-a-diff/contracts/types';
 
 const GITHUB_URL = 'https://github.com/acme/widgets.git';

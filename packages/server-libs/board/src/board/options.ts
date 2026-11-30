@@ -1,6 +1,6 @@
 /** What a Board takes besides its home, stories, review watcher and builds: the tests' own sources and the bridge's hooks. */
 import { branchMovedPastAsync, runGitAsync } from '@once-upon-a-diff/adapters/git';
-import { aheadOf } from '@once-upon-a-diff/stories/pull-request';
+import { aheadOf } from '@once-upon-a-diff/core/features/publishing/pull-request';
 import type { MergedCheck } from '@once-upon-a-diff/core/features/review/merged-pr';
 import type { Runner } from '@once-upon-a-diff/adapters/os';
 import { typeLine } from '@once-upon-a-diff/adapters/iterm';

@@ -17,7 +17,7 @@ import {
   isAncestorAsync,
   runGitAsync,
 } from '@once-upon-a-diff/adapters/git';
-import { aheadOf } from '@once-upon-a-diff/stories/pull-request';
+import { aheadOf } from '@once-upon-a-diff/core/features/publishing/pull-request';
 import { parseWorktrees } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import { readBoardLooks, writeBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
