@@ -95,23 +95,30 @@ $other"
 
 # Switch the main checkout (detached) to $1, stashing and restoring the known edit.
 # With force ($2 = force), a conflicted or stuck $KNOWN_EDIT is discarded from the working tree. A stash keeps it.
+# Without force a failure returns 1 (never exits), so callers can fall back: `switch_main X || switch_main X force`.
 switch_main() {
-  local sha="$1" force="${2:-}" before after stashed=0
-  check_main_clean
+  local sha="$1" force="${2:-}" before after stashed=0 other
+  other="$(main_dirt)"
+  if [ -n "$other" ]; then
+    echo "deploy-local: main checkout has uncommitted changes besides $KNOWN_EDIT:
+$other" >&2
+    return 1
+  fi
   if [ "$force" = force ]; then
     git -C "$MAIN" switch -q --detach --discard-changes "$sha" || die "could not force-switch main checkout to $sha"
     say "main checkout force-switched to $(git -C "$MAIN" rev-parse --short HEAD)"
     say "if $KNOWN_EDIT was conflicted, your edit is in this stash: $(git -C "$MAIN" stash list | grep 'deploy-local' | head -n 1 || true)"
     return 0
   fi
-  before="$(git -C "$MAIN" diff -- "$KNOWN_EDIT" | shasum -a 256)"
+  before="$(git -C "$MAIN" diff -- "$KNOWN_EDIT" | shasum -a 256 || true)"
   if [ -n "$(git -C "$MAIN" status --porcelain -- "$KNOWN_EDIT")" ]; then
-    git -C "$MAIN" stash push -q -m "deploy-local: $KNOWN_EDIT" -- "$KNOWN_EDIT"
+    git -C "$MAIN" stash push -q -m "deploy-local: $KNOWN_EDIT" -- "$KNOWN_EDIT" || { echo "deploy-local: could not stash $KNOWN_EDIT" >&2; return 1; }
     stashed=1
   fi
   if ! git -C "$MAIN" switch -q --detach "$sha"; then
-    [ "$stashed" = 1 ] && git -C "$MAIN" stash pop -q
-    die "could not switch main checkout to $sha"
+    if [ "$stashed" = 1 ]; then git -C "$MAIN" stash pop -q || true; fi
+    echo "deploy-local: could not switch main checkout to $sha" >&2
+    return 1
   fi
   if [ "$stashed" = 1 ]; then
     if ! git -C "$MAIN" stash pop -q; then
@@ -229,10 +236,10 @@ recover() {
     echo "deploy-local: FAILED after switching main (exit $rc). Putting $PREVS back." >&2
     (
       if [ "$BATCH" = 1 ]; then
-        switch_main "$PREV" || switch_main "$PREV" force
+        switch_main "$PREV" || switch_main "$PREV" force || exit 1
         back_on_main "$PREV" "$STARTED_ON"
       else
-        restore_main "$PREV" || switch_main "$PREV" force
+        restore_main "$PREV" || switch_main "$PREV" force || exit 1
       fi
       rebuild_main
       respawn_bridge
@@ -282,7 +289,7 @@ compact_logs() {
 go_live() {
   trap recover EXIT
   SWITCHED=1
-  if [ "$BATCH" = 1 ]; then switch_main "$TIP"; else ff_main "$TIP"; fi
+  if [ "$BATCH" = 1 ]; then switch_main "$TIP" || die "could not switch main checkout to $TIP"; else ff_main "$TIP"; fi
   rebuild_main
   respawn_bridge
   verify_live
