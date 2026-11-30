@@ -3,6 +3,7 @@ import { closeSync, openSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ensureDir } from '../stores/fs/files.ts';
+import { LOCK_RULES } from '../stores/fs/lock-rule.ts';
 import { heavyLockPath, type HeavyLane } from './paths.ts';
 import { take, type Waited } from './take.ts';
 
@@ -15,8 +16,8 @@ function clock(now: Date): string {
   return `${hours % 12 || 12}:${minutes} ${hours < 12 ? 'AM' : 'PM'}`;
 }
 
-/** A lock nobody has touched for this long was left by a crash. The holder touches it every half of this while it runs. */
-const DEFAULT_STALE_MS = 60_000;
+/** A lock nobody has touched for this long was left by a crash (LOCK_RULES.heavy). The holder touches it every half of this while it runs. */
+const DEFAULT_STALE_MS = LOCK_RULES.heavy.staleMs;
 
 /** Options of `runHeavy` beyond the lock itself. */
 export interface HeavyOptions {

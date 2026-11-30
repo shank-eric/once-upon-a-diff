@@ -17,15 +17,12 @@
  */
 import path from 'node:path';
 import { lockFolder } from './folder-lock.ts';
+import { LOCK_RULES } from './lock-rule.ts';
 import { readJson, writeJsonAtomic } from './json-file.ts';
 import { ensureDir } from './files.ts';
 
-/** A lock folder this old was left by a crashed process (or held by one stalled for this long). */
-const LOCK_STALE_MS = 30_000;
-/** A wait for a holder this long throws: above LOCK_STALE_MS, so a crashed holder's lock is taken before the wait gives up. */
-const LOCK_WAIT_MS = 35_000;
-/** A lock FILE from an earlier version this old is removed; the old holders held it for milliseconds. */
-const OLD_FILE_MS = 2_000;
+/** The windows (see lock-rule.ts): stale at 30 s, a wait of 35 s (above stale, so a crashed holder's lock is taken first), old files at 2 s. */
+const { waitMs: LOCK_WAIT_MS } = LOCK_RULES.store;
 
 /** Test-only: the wait limit, so a test of the error does not wait 35 s. */
 export const waitSeam = { limitMs: LOCK_WAIT_MS };
@@ -62,11 +59,7 @@ export function withLock<T>(file: string, work: () => T): T {
   let release: (() => void) | null = null;
   if (!depth) {
     ensureDir(path.dirname(file)); // the first write of a fresh home makes it (0700)
-    release = lockFolder(file, {
-      staleMs: LOCK_STALE_MS,
-      waitMs: waitSeam.limitMs,
-      leftoverMs: OLD_FILE_MS,
-    });
+    release = lockFolder(file, { ...LOCK_RULES.store, waitMs: waitSeam.limitMs });
     if (!release) {
       throw busy(lock);
     }

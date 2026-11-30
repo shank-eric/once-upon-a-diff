@@ -6,6 +6,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { lockFolder } from '@once-upon-a-diff/adapters/stores/fs/folder-lock';
+import { LOCK_RULES } from '@once-upon-a-diff/adapters/stores/fs/lock-rule';
 import {
   appendText,
   ensureDir,
@@ -79,8 +80,7 @@ export function clearUsage(home: string): void {
   writeUsageJson(home, SETTINGS, { ...settings, epoch });
 }
 
-const LOCK_WAIT_MS = 1500;
-const LOCK_STALE_MS = 5000;
+// The named exception in LOCK_RULES: the wait (1.5 s) is below stale (5 s), because usage must never block a tool.
 
 /**
  * Runs `work` while this process holds `<name>.lock` (a folder, which only one process can make). Read-merge-write on a file
@@ -93,11 +93,7 @@ export function withUsageLock<T>(home: string, name: string, work: () => T): T {
   ensureDir(usageDir(home), 0o700);
   let release: (() => void) | null = null;
   try {
-    release = lockFolder(fileOf(home, name), {
-      staleMs: LOCK_STALE_MS,
-      waitMs: LOCK_WAIT_MS,
-      leftoverMs: LOCK_STALE_MS,
-    });
+    release = lockFolder(fileOf(home, name), LOCK_RULES.usage);
   } catch {
     /* the folder cannot be written or the lock cannot be cleared: no lock to wait for, the work runs without it */
   }

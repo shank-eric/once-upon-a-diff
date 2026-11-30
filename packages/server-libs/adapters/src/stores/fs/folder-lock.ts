@@ -1,5 +1,5 @@
 /*
- * The sync lock on a file's `<file>.lock` folder, shared by the store lock (lock.ts) and the usage lock (usage-file.ts): the
+ * The sync lock on a file's `<file>.lock` folder, shared by the store lock (lock.ts) and the usage lock (usage-file.ts), with the rule of lock-rule.ts: the
  * proper-lockfile package makes the folder (mkdir, so only one process can), judges it stale by its age alone (nothing in it
  * names a holder) and removes it on release. This file adds what the package's sync API lacks, a wait (it refuses `retries`),
  * and clears what an earlier version of once-upon left at the lock path: a lock FILE, or a folder with files in it, which the
@@ -11,6 +11,7 @@
 import { lstatSync, readdirSync, rmdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
 import lockfile from 'proper-lockfile';
+import type { LockRule } from './lock-rule.ts';
 
 const STEP_MS = 5;
 
@@ -65,15 +66,38 @@ export function clearLeftover(lock: string, olderThanMs: number): boolean {
   return removeLeftover(lock);
 }
 
+/** Whether the entry at `lock` may be cleared as a leftover: a folder only when the rule says so (the heavy lock's holder files live in one). */
+function isClearable(lock: string, rule: LockRule): boolean {
+  if (rule.clearsFolders) {
+    return true;
+  }
+  try {
+    return !lstatSync(lock).isDirectory();
+  } catch {
+    return false; // gone since
+  }
+}
+
+/** What a lock attempt that failed means: `retry` (a leftover was cleared), `wait` (a holder has it) or `throw`. */
+export type TakenDecision = 'retry' | 'wait' | 'throw';
+
+/** Decides what to do after the package refused the lock at `lock`: clear a leftover, wait for a holder, or give up on the error. */
+export function decideTaken(error: unknown, lock: string, rule: LockRule): TakenDecision {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code === 'ELOCKED' || code === 'ENOTDIR' || code === 'ENOTEMPTY') {
+    if (isClearable(lock, rule) && clearLeftover(lock, rule.leftoverMs)) {
+      return 'retry';
+    }
+  }
+  return code === 'ELOCKED' ? 'wait' : 'throw';
+}
+
 /**
  * Takes `<file>.lock`, waiting up to `waitMs` for a holder, and returns the release (which never throws), or null when the
  * wait ran out. Any other trouble throws at once (a folder that cannot be written is not waited for). The file need not
  * exist. `leftoverMs` is how old a lock file or filled folder from an earlier version must be before it is cleared away.
  */
-export function lockFolder(
-  file: string,
-  options: { staleMs: number; waitMs: number; leftoverMs: number },
-): (() => void) | null {
+export function lockFolder(file: string, options: LockRule): (() => void) | null {
   const until = Date.now() + options.waitMs;
   for (;;) {
     try {
@@ -90,13 +114,11 @@ export function lockFolder(
         }
       };
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code === 'ELOCKED' || code === 'ENOTDIR' || code === 'ENOTEMPTY') {
-        if (clearLeftover(`${file}.lock`, options.leftoverMs)) {
-          continue;
-        }
+      const decision = decideTaken(error, `${file}.lock`, options);
+      if (decision === 'retry') {
+        continue;
       }
-      if (code !== 'ELOCKED') {
+      if (decision === 'throw') {
         throw error;
       }
     }

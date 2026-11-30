@@ -1,12 +1,10 @@
 import { mkdirSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import lockfile from 'proper-lockfile';
-import { clearLeftover } from '../stores/fs/folder-lock.ts';
-import { holderOf, lstatSafe } from './paths.ts';
+import { decideTaken } from '../stores/fs/folder-lock.ts';
+import { LOCK_RULES } from '../stores/fs/lock-rule.ts';
+import { holderOf } from './paths.ts';
 import { deployAhead, queuePosition, stalledHolderLives } from './queue.ts';
-
-/** A file or link at the lock path (not a folder: never made by a heavy lock) this old is cleared away. */
-const LEFTOVER_MS = 2_000;
 
 export const wait = (millis: number) => new Promise((resolve) => setTimeout(resolve, millis));
 
@@ -91,12 +89,11 @@ export async function take({
           }
         };
       } catch (err) {
-        const code = (err as NodeJS.ErrnoException).code;
-        const entry = lstatSafe(lock);
-        if (entry && !entry.isDirectory() && clearLeftover(lock, LEFTOVER_MS)) {
+        const decision = decideTaken(err, lock, LOCK_RULES.heavy);
+        if (decision === 'retry') {
           continue; // a file or a link where the folder belongs
         }
-        if (code !== 'ELOCKED') {
+        if (decision === 'throw') {
           throw err;
         }
       }
