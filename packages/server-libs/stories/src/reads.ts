@@ -23,7 +23,7 @@
  * to the commit the story was told from.
  */
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
-import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
+import { readJsonCached, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
 import { SHA_RE } from '@once-upon-a-diff/terms/text';
 import type { Chapter, DiffFile } from '@once-upon-a-diff/contracts/types';
@@ -60,7 +60,7 @@ const READ_REASONS = ['time', 'viewed', 'inferred'];
 const READS = 'read.json';
 const file = (home: string, key: string) => stateFile(home, key, READS);
 export function readReads(home: string, key: string): Reads {
-  const reads = readJson<Reads>(file(home, key), {});
+  const reads = readJsonCached<Reads>(file(home, key), {});
   return reads && typeof reads === 'object' && !Array.isArray(reads) ? reads : {};
 }
 

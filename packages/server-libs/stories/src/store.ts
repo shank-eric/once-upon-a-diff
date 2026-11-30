@@ -12,7 +12,7 @@
  */
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
+import { readJsonCached, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { readIndex } from './placement.ts';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
 import { isStoryDir, readMeta, refusalOf, storyVersion } from './meta.ts';
@@ -110,7 +110,7 @@ export class StoryStore {
   }
 
   readState<T>(id: string, name: string, fallback: T): T | null {
-    return readJson<T>(stateFile(this.home, id, name), fallback);
+    return readJsonCached<T>(stateFile(this.home, id, name), fallback);
   }
   writeState(id: string, name: string, value: unknown): void {
     writeJsonAtomic(stateFileToWrite(this.home, id, name), value);

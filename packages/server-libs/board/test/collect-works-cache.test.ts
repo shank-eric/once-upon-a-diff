@@ -2,6 +2,8 @@ import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
+import fs, { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
 import { syncBuiltinESMExports } from 'node:module';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
@@ -62,4 +64,32 @@ test('a second build over unchanged story files reads none of the cached JSON ag
   assert.ok(before > 0, 'the first build read the story files');
   await board.rebuild();
   assert.equal(cachedJsonReads.count, before);
+});
+
+test('a second build reads none of the review, read, position or merged files again when unchanged', async () => {
+  const { home, board } = boardWithStories(3);
+  for (let i = 0; i < 3; i++) {
+    const dir = path.join(home, 'state', `local-${i}`);
+    mkdirSync(dir, { recursive: true });
+    for (const name of ['review.json', 'read.json', 'position.json', 'merged.json']) {
+      writeFileSync(path.join(dir, name), '{}');
+    }
+  }
+  await board.rebuild();
+  const stateReads: string[] = [];
+  const real = fs.readFileSync;
+  (fs as { readFileSync: unknown }).readFileSync = (file: unknown, ...rest: unknown[]) => {
+    if (/(review|read|position|merged)\.json$/.test(String(file))) {
+      stateReads.push(String(file));
+    }
+    return (real as (...args: unknown[]) => unknown)(file, ...rest);
+  };
+  syncBuiltinESMExports();
+  try {
+    await board.rebuild();
+  } finally {
+    (fs as { readFileSync: unknown }).readFileSync = real;
+    syncBuiltinESMExports();
+  }
+  assert.deepEqual(stateReads, []);
 });
