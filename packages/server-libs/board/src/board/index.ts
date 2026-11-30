@@ -73,6 +73,7 @@ export class Board {
       beforeBuild: () => this.landMerged(),
       now: () => this.now(),
       staleMs: () => this.options.staleMs ?? 0,
+      limitMs: this.options.buildLimitMs,
       log: this.options.log,
     });
     const invalidate = () => this.cache.invalidate();

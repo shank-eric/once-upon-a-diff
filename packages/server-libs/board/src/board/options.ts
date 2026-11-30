@@ -31,4 +31,6 @@ export interface BoardOptions {
   log?: (line: string) => void;
   /** how old a board may be and still be answered at once while a new build runs (STALE_BOARD_MS); default 0: always wait */
   staleMs?: number;
+  /** how long a build may run before its waiters get the "given up" error (BUILD_LIMIT_MS); tests shorten it */
+  buildLimitMs?: number;
 }

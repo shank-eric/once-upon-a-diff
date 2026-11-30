@@ -8,15 +8,22 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { defaultBranchOf, defaultBranchOfAsync } from '@once-upon-a-diff/adapters/git';
 import { announceChange } from '@once-upon-a-diff/adapters/change-signal';
 import { Board, noPrWatcher, STALE_BOARD_MS } from '../src/board/index.ts';
+import { BUILD_LIMIT_MS } from '../src/board/constants.ts';
 import type { StatusSource } from '@once-upon-a-diff/adapters/status-source';
 
 const START = new Date('2026-11-24T12:00:00Z').getTime();
 
 /** A board on a clock the test moves, whose status source can be held shut. */
-function heldBoard(lines: string[] = []) {
+function heldBoard(lines: string[] = [], buildLimitMs?: number) {
   const home = tmp('board-swr');
   const clock = { at: START };
-  const gate = { open: true, fail: false, release: () => {}, reads: 0 };
+  const gate = {
+    open: true,
+    fail: false,
+    release: () => {},
+    rejectHeld: (() => {}) as (reason: Error) => void,
+    reads: 0,
+  };
   const source: StatusSource = {
     name: 'registry',
     statuses: async () => {
@@ -25,7 +32,10 @@ function heldBoard(lines: string[] = []) {
         throw new Error('boom');
       }
       if (!gate.open) {
-        await new Promise<void>((resolve) => (gate.release = resolve));
+        await new Promise<void>((resolve, reject) => {
+          gate.release = resolve;
+          gate.rejectHeld = reject;
+        });
       }
       return new Map();
     },
@@ -35,6 +45,7 @@ function heldBoard(lines: string[] = []) {
     now: () => new Date(clock.at),
     staleMs: STALE_BOARD_MS,
     log: (line) => lines.push(line),
+    buildLimitMs,
   });
   return { board, clock, gate };
 }
@@ -137,6 +148,34 @@ test('a failing background build is logged once and flagged in the answers, whic
   await board.rebuild();
 });
 
+test('a build that never resolves is forgotten after the limit: the next poll starts a new build and says the refresh failed', async () => {
+  const lines: string[] = [];
+  const { board, clock, gate } = heldBoard(lines);
+  const first = await board.poll();
+  clock.at += 10_000;
+  gate.open = false;
+  await board.poll(); // starts a build that hangs
+  const hung = gate.release;
+  assert.equal(gate.reads, 2);
+  clock.at += BUILD_LIMIT_MS - 20_000;
+  assert.equal(
+    (await board.poll()).refreshError,
+    null,
+    'inside the limit it is still the one build',
+  );
+  assert.equal(gate.reads, 2);
+  clock.at += 20_000;
+  const after = await board.poll();
+  assert.ok(after.data === first.data, 'the kept board is still answered');
+  assert.ok(after.refreshError?.includes('given up'), 'flagged as a failed refresh');
+  assert.equal(gate.reads, 3, 'a new build started');
+  assert.equal(lines.filter((line) => line.includes('given up')).length, 1);
+  gate.open = true;
+  gate.release(); // the new build lands
+  hung(); // the late result is dropped
+  await board.rebuild();
+});
+
 test('an awaited failing build logs nothing; a later background failure with the same message is logged once', async () => {
   const lines: string[] = [];
   const { board, clock, gate } = heldBoard(lines);
@@ -176,4 +215,93 @@ test('defaultBranchOfAsync answers what defaultBranchOf does: origin/HEAD, else 
   git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
   assert.equal(await defaultBranchOfAsync(repo), 'trunk');
   assert.equal(defaultBranchOf(repo), 'trunk');
+});
+
+test('rebuild past the limit answers an error instead of waiting for the hung build', async () => {
+  const { board, clock, gate } = heldBoard();
+  await board.poll();
+  clock.at += 10_000;
+  gate.open = false;
+  await board.poll(); // starts a build that hangs
+  const hung = gate.release;
+  clock.at += BUILD_LIMIT_MS;
+  await assert.rejects(board.rebuild(), /given up/);
+  gate.open = true;
+  hung();
+  await board.rebuild();
+});
+
+test('a forgotten build that fails late is ignored: no refresh error, no log line', async () => {
+  const lines: string[] = [];
+  const { board, clock, gate } = heldBoard(lines);
+  await board.poll();
+  clock.at += 10_000;
+  gate.open = false;
+  await board.poll(); // starts a build that hangs
+  const rejectHung = gate.rejectHeld;
+  clock.at += BUILD_LIMIT_MS;
+  await board.poll(); // forgets it, starts a new one
+  gate.open = true;
+  gate.release(); // the new build lands
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  clock.at += 10_000;
+  const ok = await board.poll();
+  assert.equal(ok.refreshError, null);
+  rejectHung(new Error('late boom'));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(lines.filter((line) => line.includes('late boom')).length, 0);
+  assert.equal((await board.poll()).refreshError, null);
+});
+
+test('a waiter joined before the build hangs gets the given-up error at the limit, and so does a rebuild', async () => {
+  const { board, gate } = heldBoard([], 80);
+  gate.open = false;
+  const waiter = board.snapshot(); // nothing kept: waits on the build, which hangs
+  const caught = assert.rejects(waiter, /given up/);
+  await caught;
+  const joined = board.rebuild(); // starts a fresh build behind a hung one: its waiter is limited too
+  await assert.rejects(joined, /given up/);
+  gate.open = true;
+  gate.release();
+});
+
+test('after two forgotten builds are still hung, a later poll starts a build again', async () => {
+  const lines: string[] = [];
+  const { board, clock, gate } = heldBoard(lines);
+  const first = await board.poll();
+  clock.at += 10_000;
+  gate.open = false;
+  await board.poll(); // hangs
+  clock.at += BUILD_LIMIT_MS;
+  await board.poll(); // forgets the first, a second hangs
+  const reads = gate.reads;
+  clock.at += BUILD_LIMIT_MS;
+  const held = await board.poll(); // forgets the second, starts a third
+  assert.ok(held.data === first.data);
+  assert.equal(gate.reads, reads + 1, 'a new build starts');
+  assert.ok(lines.some((line) => line.includes('2 forgotten builds pending')));
+  gate.open = true;
+  gate.release();
+});
+
+test('a late waiter is released at build start + limit, not a full limit after it joined', async () => {
+  const { board, gate } = heldBoard([], 400);
+  gate.open = false;
+  const started = Date.now();
+  const first = assert.rejects(board.snapshot(), /given up/); // starts the build that hangs
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const joinedAt = Date.now();
+  await assert.rejects(board.snapshot(), /given up/); // joins the same build at limit - 0.1 s
+  const releasedAt = Date.now();
+  await first;
+  assert.ok(
+    releasedAt - joinedAt < 250,
+    `late waiter waited ${releasedAt - joinedAt} ms after joining`,
+  );
+  assert.ok(
+    releasedAt - started < 700,
+    `released ${releasedAt - started} ms after the build started`,
+  );
+  gate.open = true;
+  gate.release();
 });
