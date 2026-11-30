@@ -91,7 +91,7 @@ const { Board, noPrWatcher } = await src('board', 'board/index.ts');
 const { backfillCards } = await src('core', 'features/runs/backfill.ts');
 const { StoryStore } = await src('stories', 'store.ts');
 const { Builds } = await src('state', 'queues/requests/builds.ts');
-const { seenCheckout, repoOfCheckoutAsync } = await src('foundation', 'repos.ts');
+const { seenCheckout, repoOfCheckout, repoOfCheckoutAsync } = await src('foundation', 'repos.ts');
 const { branchMovedPastAsync } = await src('adapters', 'git.ts');
 // the repo of a folder, already answered: the board waits only 500 ms for a lookup and falls back to what it knew
 // (the real async lookup, with git run in-process so its answer, and the board's last-known repo, are there at once)
@@ -283,6 +283,8 @@ function checkoutOf(name: string, branch: string, commit = false): string {
     git(dir, 'add', '.');
     git(dir, 'commit', '-q', '-m', 'base');
   }
+  // GIT_CONFIG_GLOBAL is set above, so the board's config read declines; ask git once, as a board run long ago has
+  repoOfCheckout(dir);
   return dir;
 }
 

@@ -16,7 +16,11 @@ import { existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { sameRepo, checkoutFor, tilde } from '@once-upon-a-diff/foundation/repos';
-import { readJson, writeFileAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
+import {
+  readJson,
+  readJsonCached,
+  writeFileAtomic,
+} from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { activeBinding, type Binding } from './binding.ts';
 import { noteListener } from './history.ts';
 import type { Answering } from '@once-upon-a-diff/contracts/types';
@@ -135,7 +139,7 @@ export function listeners(home: string, now = Date.now()): Listener[] {
   }
   const out: Listener[] = [];
   for (const name of readdirSync(dir).filter((name) => name.endsWith('.json'))) {
-    const beat = readJson<Beat>(path.join(dir, name));
+    const beat = readJsonCached<Beat>(path.join(dir, name));
     if (beat == null) {
       continue; // a half-written beat; skip it
     }

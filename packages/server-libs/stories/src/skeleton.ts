@@ -8,7 +8,11 @@
  *   unwrittenCount  how many chapters have no text now, for the board and Approve.
  */
 import path from 'node:path';
-import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
+import {
+  readJson,
+  readJsonCached,
+  writeJsonAtomic,
+} from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { chaptersOf, markUnwritten, type Plan } from './chapters.ts';
 
 const file = (dir: string) => path.join(dir, 'skeleton.json');
@@ -43,5 +47,5 @@ export function skeletonKeys(dir: string): Set<string> {
 
 /** How many chapters of the story served from `dir` have no text yet. */
 export function unwrittenCount(dir: string): number {
-  return unwrittenOf(readJson<Plan>(path.join(dir, 'chapters.json'), {}) || {}).length;
+  return unwrittenOf(readJsonCached<Plan>(path.join(dir, 'chapters.json'), {}) || {}).length;
 }

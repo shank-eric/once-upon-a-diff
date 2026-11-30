@@ -8,7 +8,7 @@ import path from 'node:path';
 import { pathSha } from './diff.ts';
 import type { Prefs } from '@once-upon-a-diff/contracts/types';
 import { readPrefs } from '@once-upon-a-diff/foundation/settings';
-import { readJson } from '@once-upon-a-diff/adapters/stores/fs/json-file';
+import { readJson, readJsonCached } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { checkedMeta, readMeta, storyVersion, localVersion } from './meta.ts';
 import { chaptersOf, addLeftoverChapter, markUnwritten, refOf } from './chapters.ts';
 import { movedRefs, readAnchors } from './anchors.ts';
@@ -58,7 +58,7 @@ function trustedMeta(
 ): ReturnType<typeof readMeta> {
   const refused = checkedMeta(
     dir,
-    readJson<LocalMeta>(path.join(dir, 'meta.json'), null),
+    readJsonCached<LocalMeta>(path.join(dir, 'meta.json'), null),
     store.home,
   ).problem;
   if (refused) {
@@ -68,7 +68,10 @@ function trustedMeta(
   if (meta.kind !== 'local') {
     return meta;
   }
-  refreshLocal(dir, readJson<LocalMeta>(path.join(dir, 'meta.json'), {} as LocalMeta) as LocalMeta);
+  refreshLocal(
+    dir,
+    readJsonCached<LocalMeta>(path.join(dir, 'meta.json'), {} as LocalMeta) as LocalMeta,
+  );
   return readMeta(dir);
 }
 
@@ -183,7 +186,7 @@ const prOf = (meta: ReturnType<typeof readMeta>): StoryData['pr'] => ({
 
 export function storyData(store: StoryStateReader, id: string, dir: string): StoryData {
   const meta = trustedMeta(store, id, dir);
-  const plan = readJson<Plan>(path.join(dir, 'chapters.json'), {}) || {};
+  const plan = readJsonCached<Plan>(path.join(dir, 'chapters.json'), {}) || {};
   const diff = loadDiff(dir, meta);
   const map = readJson<FileMap>(path.join(dir, 'file-map.json'), null);
   const rels = relsOf(map, diff);

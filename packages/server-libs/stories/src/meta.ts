@@ -6,10 +6,10 @@
 import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { readJson } from '@once-upon-a-diff/adapters/stores/fs/json-file';
+import { readJsonCached } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import type { LocalMoved, Prefs } from '@once-upon-a-diff/contracts/types';
 import { readStoredPr } from '@once-upon-a-diff/foundation/gh';
-import { repoOfCheckout } from '@once-upon-a-diff/foundation/repos';
+import { repoOfCheckout, repoOfCheckoutKnown } from '@once-upon-a-diff/foundation/repos';
 import type { StoryMeta } from './types.ts';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import { shortSha } from '@once-upon-a-diff/terms/text';
@@ -162,7 +162,7 @@ export function refusalOf(home: string, id: string, dir: string): string | null 
   }
   const { meta, problem } = checkedMeta(
     dir,
-    readJson<Partial<StoryMeta>>(path.join(dir, 'meta.json'), {}),
+    readJsonCached<Partial<StoryMeta>>(path.join(dir, 'meta.json'), {}),
     home,
   );
   if (problem) {
@@ -180,7 +180,7 @@ export function refusalOf(home: string, id: string, dir: string): string | null 
 
 /** The key of the chapter at 1-based `step` in the story's chapters.json, or null when the story or the chapter can't be read. */
 export function chapterKeyAt(dir: string, step: number): string | null {
-  const plan = readJson<{ chapters?: unknown[] }>(path.join(dir, 'chapters.json'), {}) || {};
+  const plan = readJsonCached<{ chapters?: unknown[] }>(path.join(dir, 'chapters.json'), {}) || {};
   const chapter = Array.isArray(plan.chapters) ? plan.chapters[step - 1] : null;
   return chapter && typeof chapter === 'object'
     ? chapterKeyOf(chapter as { key?: unknown; title?: unknown }) || null
@@ -189,8 +189,8 @@ export function chapterKeyAt(dir: string, step: number): string | null {
 
 /** What a story folder is about, from its meta.json (checked: see checkedMeta): {kind, repo, number, title, url, head_oid, ...}. */
 export function readMeta(dir: string): StoryMeta & { title: string } {
-  const raw = readJson<Partial<StoryMeta>>(path.join(dir, 'meta.json'), {}) || {};
-  const plan = readJson<{ title?: string }>(path.join(dir, 'chapters.json'), {}) || {};
+  const raw = readJsonCached<Partial<StoryMeta>>(path.join(dir, 'meta.json'), {}) || {};
+  const plan = readJsonCached<{ title?: string }>(path.join(dir, 'chapters.json'), {}) || {};
   const out: StoryMeta = checkedMeta(dir, raw).meta;
   if (out.kind === 'github' && out.repo && out.number && !out.url) {
     out.url = prUrl(out.repo, out.number);
@@ -241,15 +241,24 @@ export function prAuthorOf(dir: string, meta: StoryMeta): string | null {
 
 /** The story's meta.json as it is on disk (nothing filled in), or {} when it is missing or not JSON. */
 export const readStoredMeta = (dir: string): StoryMeta =>
-  readJson<StoryMeta>(path.join(dir, 'meta.json'), {} as StoryMeta) as StoryMeta;
+  readJsonCached<StoryMeta>(path.join(dir, 'meta.json'), {} as StoryMeta) as StoryMeta;
 
-/** A story's repo: a PR story's own, or a local story's checkout's origin. */
-export function storyRepo(meta: StoryMeta | null | undefined): string | null {
+/**
+ * A story's repo: a PR story's own, or a local story's checkout's origin (asked of git when the config can't say).
+ * `known` is for a board build: it never runs git on the loop, and a checkout git hasn't answered for yet is null until
+ * the look off the loop lands.
+ */
+export function storyRepo(
+  meta: StoryMeta | null | undefined,
+  { known = false }: { known?: boolean } = {},
+): string | null {
   if (!meta) {
     return null;
   }
   if (meta.kind === 'local') {
-    return meta.repo || repoOfCheckout(meta.repo_path);
+    return (
+      meta.repo || (known ? repoOfCheckoutKnown(meta.repo_path) : repoOfCheckout(meta.repo_path))
+    );
   }
   return meta.repo || null;
 }

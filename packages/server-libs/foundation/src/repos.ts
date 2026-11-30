@@ -12,7 +12,13 @@ import path from 'node:path';
 import { REPO_RE } from '@once-upon-a-diff/terms/patterns';
 import { canonicalRepo, repoKey, repoProblem, sameRepo } from '@once-upon-a-diff/terms/ids';
 import { readSettings } from './settings.ts';
-import { runGitAsync, remoteUrl, topLevel, branchName } from '@once-upon-a-diff/adapters/git';
+import {
+  runGitAsync,
+  originUrlFromConfig,
+  remoteUrl,
+  topLevel,
+  branchName,
+} from '@once-upon-a-diff/adapters/git';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { baseName } from '@once-upon-a-diff/terms/text';
@@ -130,6 +136,48 @@ export function repoOfCheckout(dir: string | null | undefined): string | null {
   }
   byDir.set(dir, repo);
   return repo;
+}
+
+/** Folders found missing, and when: asked again after `MISSING_RECHECK_MS`, since a checkout may be cloned later. */
+const missingAt = new Map<string, number>();
+const MISSING_RECHECK_MS = 5 * 60 * 1000;
+
+/**
+ * What `repoOfCheckout` finds for a checkout without a git process: its answer if it has one, else its origin read from
+ * the git config file when that is a sure answer (see `originUrlFromConfig`), else null with a look off the loop
+ * (`repoOfCheckoutAsync`) that fills the answer for later calls. Only a found repo, or the config's sure answer, is kept
+ * for good: a failed or timed-out look is never kept here (the async look keeps it for its TTL), and a folder that is
+ * missing is remembered as such for a few minutes. For a board build, which must not spawn git on the loop.
+ */
+export function repoOfCheckoutKnown(dir: string | null | undefined): string | null {
+  if (!dir) {
+    return null;
+  }
+  if (byDir.has(dir)) {
+    return byDir.get(dir) as string | null;
+  }
+  const missed = missingAt.get(dir);
+  if (missed !== undefined && Date.now() - missed < MISSING_RECHECK_MS) {
+    return null;
+  }
+  if (!existsSync(dir)) {
+    missingAt.set(dir, Date.now());
+    return null;
+  }
+  missingAt.delete(dir);
+  const url = originUrlFromConfig(dir);
+  if (url) {
+    const repo = repoOfRemote(url);
+    byDir.set(dir, repo);
+    return repo;
+  }
+  // best effort: a failure here only means the next build asks again once the async look's TTL is over
+  void repoOfCheckoutAsync(dir).then((repo) => {
+    if (repo && !byDir.has(dir)) {
+      byDir.set(dir, repo);
+    }
+  });
+  return lastKnownRepo(dir) ?? null;
 }
 
 /** How many checkouts `warmRepos` looks at at once. */

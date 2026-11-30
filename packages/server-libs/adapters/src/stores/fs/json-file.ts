@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
+  existsSync,
   copyFileSync,
   fsyncSync,
   linkSync,
@@ -24,6 +25,69 @@ export function readJson<T = unknown>(file: string, fallback: T | null = null): 
     // the file's shape is the caller's to check: the bridge wrote it, or a person may have edited it
     return JSON.parse(readFileSync(file, 'utf8')) as T;
   } catch {
+    return fallback;
+  }
+}
+
+const reads = { count: 0 };
+/** How many files `readJsonCached` has read from disk (not answered from what it kept). */
+export const cachedJsonReads = reads;
+const parsed = new Map<string, { stamp: string; value: unknown }>();
+
+/** Most files kept at once: past it, the oldest kept are dropped. */
+const MAX_KEPT = 5000;
+/** How often a read from disk also drops the entries whose file is gone. */
+const PRUNE_EVERY_MS = 60_000;
+let prunedAt = 0;
+
+/** Drops every kept parse whose file is gone (a deleted or compacted story), then the oldest past `MAX_KEPT`. */
+export function forgetGoneJson(): void {
+  prunedAt = Date.now();
+  for (const key of parsed.keys()) {
+    if (!existsSync(key)) {
+      parsed.delete(key);
+    }
+  }
+  for (const key of parsed.keys()) {
+    if (parsed.size <= MAX_KEPT) {
+      break;
+    }
+    parsed.delete(key);
+  }
+}
+
+/**
+ * `readJson` for a file read again and again (a story's meta.json on every board build): the parse is kept per path and
+ * reused while the file's mtime, size and inode are the same (a write here is a rename, so it changes the inode). Each
+ * caller gets its own copy, so changing what it got never changes what is kept. A missing or unparsable file answers
+ * the fallback and keeps nothing. `cachedJsonReads` counts the files actually read, for tests.
+ */
+export function readJsonCached<T = unknown>(file: string, fallback: T | null = null): T | null {
+  let stamp: string;
+  try {
+    const stat = statSync(file);
+    stamp = `${stat.mtimeMs}:${stat.size}:${stat.ino}`;
+  } catch (error) {
+    // a file that is gone is forgotten; any other miss keeps what it had
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      parsed.delete(file);
+    }
+    return fallback;
+  }
+  const kept = parsed.get(file);
+  if (kept?.stamp === stamp) {
+    return structuredClone(kept.value) as T;
+  }
+  reads.count += 1;
+  try {
+    const value = JSON.parse(readFileSync(file, 'utf8')) as T;
+    if (Date.now() - prunedAt > PRUNE_EVERY_MS) {
+      forgetGoneJson();
+    }
+    parsed.set(file, { stamp, value });
+    return structuredClone(value);
+  } catch {
+    parsed.delete(file);
     return fallback;
   }
 }

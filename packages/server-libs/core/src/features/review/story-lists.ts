@@ -167,7 +167,7 @@ export function localEntries(
     if (!built || built < cutoff) {
       continue;
     }
-    const owner = storyRepo(meta);
+    const owner = storyRepo(meta, { known: !!tips });
     const repoName =
       typeof meta.repo_name === 'string' && meta.repo_name
         ? meta.repo_name

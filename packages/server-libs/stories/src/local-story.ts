@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import {
   copyFileAtomic,
   readJson,
+  readJsonCached,
   writeFileAtomic,
   writeJsonAtomic,
 } from '@once-upon-a-diff/adapters/stores/fs/json-file';
@@ -87,7 +88,7 @@ const REFUSAL_RESTORES = [
 
 export function isStoryless(dir: string): boolean {
   const mark = readJson<{ head_oid?: unknown }>(path.join(dir, STORYLESS_FILE), null);
-  const meta = readJson<Partial<LocalMeta>>(path.join(dir, 'meta.json'), null);
+  const meta = readJsonCached<Partial<LocalMeta>>(path.join(dir, 'meta.json'), null);
   return (
     !!mark &&
     !!meta &&
@@ -95,7 +96,7 @@ export function isStoryless(dir: string): boolean {
     mark.head_oid === meta.head_oid &&
     typeof meta.head === 'string' &&
     !followsHead({ head: meta.head }) &&
-    untold(readJson<Plan>(path.join(dir, 'chapters.json'), null))
+    untold(readJsonCached<Plan>(path.join(dir, 'chapters.json'), null))
   );
 }
 
