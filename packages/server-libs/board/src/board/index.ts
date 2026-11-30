@@ -73,6 +73,7 @@ export class Board {
       beforeBuild: () => this.landMerged(),
       now: () => this.now(),
       staleMs: () => this.options.staleMs ?? 0,
+      log: this.options.log,
     });
     const invalidate = () => this.cache.invalidate();
     const invalidateSoft = () => this.cache.invalidateSoft();
@@ -276,7 +277,7 @@ export class Board {
    * The board page's poll: like snapshot(), but a board under `staleMs` old is answered at once while a new build runs behind it.
    * `staleForMs` is how old that answer is, 0 when it is not a stale one.
    */
-  async poll(): Promise<{ data: BoardData; staleForMs: number }> {
+  async poll(): Promise<{ data: BoardData; staleForMs: number; refreshError: string | null }> {
     return this.cache.poll();
   }
 

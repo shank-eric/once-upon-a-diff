@@ -741,10 +741,10 @@ test('snapshot is single-flight: callers during a build share it, and the cache 
   assert.equal(two, one);
   assert.equal(three, one);
   assert.equal(started, 1);
-  // the cache was set when the build finished, stamped with the time the build began
-  clock = NOW.getTime() + 1000;
-  assert.equal(await board.snapshot(), one, 'within the cache time of the build that began');
-  clock = NOW.getTime() + 2500;
+  // the cache is stamped when the build finishes (the clock at release(), 6 s in)
+  clock = NOW.getTime() + 6000 + 1000;
+  assert.equal(await board.snapshot(), one, 'within the cache time of the build that finished');
+  clock = NOW.getTime() + 6000 + 2500;
   assert.notEqual(await board.snapshot(), one, 'past it, a new build');
   assert.equal(started, 2);
 });

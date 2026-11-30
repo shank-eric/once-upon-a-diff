@@ -8,6 +8,8 @@ export interface CacheDeps {
   beforeBuild(): void;
   now(): Date;
   staleMs(): number;
+  /** where a background build's failure is written (one line) */
+  log?(line: string): void;
 }
 
 /** The kept board: the last answer, the build in flight that callers share, and the counters that keep an outdated build from refilling it. */
@@ -28,6 +30,9 @@ export class BoardCache {
   /** the last finished build that no click or write has outdated: what a poll gets at once while the next build runs (STALE_MS) */
   private last: { at: number; data: BoardData } | null = null;
 
+  /** The last build's failure message, until a build succeeds: the stale answer carries it so the page can say the refresh failed. */
+  private lastError: string | null = null;
+
   constructor(deps: CacheDeps) {
     this.deps = deps;
   }
@@ -39,48 +44,72 @@ export class BoardCache {
 
   /**
    * The board page's poll: like snapshot(), but a board under `staleMs` old is answered at once while a new build runs behind it.
-   * `staleForMs` is how old that answer is, 0 when it is not a stale one.
+   * `staleForMs` is how old that answer is (counted from when its build finished), 0 when it is not a stale one; `refreshError` is why the
+   * build behind it last failed, null when it did not.
    */
-  async poll(): Promise<{ data: BoardData; staleForMs: number }> {
+  async poll(): Promise<{ data: BoardData; staleForMs: number; refreshError: string | null }> {
     return this.answer(true);
   }
 
-  private async answer(allowStale: boolean): Promise<{ data: BoardData; staleForMs: number }> {
+  private async answer(
+    allowStale: boolean,
+  ): Promise<{ data: BoardData; staleForMs: number; refreshError: string | null }> {
     const now = this.deps.now();
     const kept = this.cache ?? this.last;
     const age = kept ? now.getTime() - kept.at : -1;
     if (this.cache && age >= 0 && age < CACHE_MS) {
-      return { data: this.cache.data, staleForMs: 0 };
+      return { data: this.cache.data, staleForMs: 0, refreshError: null };
     }
     const stale = allowStale && kept && age >= 0 && age < this.deps.staleMs() ? kept : null;
-    if (!this.building) {
-      this.deps.beforeBuild();
-      const generation = this.generation;
-      const hardGeneration = this.hardGeneration;
-      const running = this.deps
-        .build(now)
-        .then((data) => {
+    const building = this.building ?? this.startBuild(now);
+    if (stale) {
+      // the build runs behind the answer: nobody awaits it, so its failure is logged here (an awaited one reaches its caller)
+      building.catch((error: unknown) => this.noteFailure(error));
+      return { data: stale.data, staleForMs: age, refreshError: this.lastError };
+    }
+    return { data: await building, staleForMs: 0, refreshError: null };
+  }
+
+  /** Starts the one build behind the answers; it fills the kept boards when it lands (unless a change outdated what it read) and notes its failure. */
+  private startBuild(now: Date): Promise<BoardData> {
+    this.deps.beforeBuild();
+    const generation = this.generation;
+    const hardGeneration = this.hardGeneration;
+    const running = this.deps
+      .build(now)
+      .then(
+        (data) => {
+          // aged from when the build finished: a 2-minute build is fresh when it lands
+          const builtAt = this.deps.now().getTime();
+          this.lastError = null;
           if (generation === this.generation) {
-            this.cache = { at: now.getTime(), data };
+            this.cache = { at: builtAt, data };
           }
           if (hardGeneration === this.hardGeneration) {
-            this.last = { at: now.getTime(), data };
+            this.last = { at: builtAt, data };
           }
           return data;
-        })
-        .finally(() => {
-          if (this.building === running) {
-            this.building = null;
-          }
-        });
-      this.building = running;
+        },
+        (error: unknown) => {
+          throw error;
+        },
+      )
+      .finally(() => {
+        if (this.building === running) {
+          this.building = null;
+        }
+      });
+    this.building = running;
+    return running;
+  }
+
+  /** A failed build is logged once per distinct message (a poll that retries a broken build does not repeat the line). */
+  private noteFailure(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message !== this.lastError) {
+      this.deps.log?.(`board build failed, still answering the last board: ${message}`);
     }
-    if (stale) {
-      // the build runs behind the answer; its own failure is not the poll's
-      this.building?.catch(() => undefined);
-      return { data: stale.data, staleForMs: age };
-    }
-    return { data: await this.building, staleForMs: 0 };
+    this.lastError = message;
   }
 
   /** Resolves once the build in flight (if any) is over, whatever it found. */

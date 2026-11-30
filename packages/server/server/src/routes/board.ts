@@ -56,15 +56,18 @@ import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-appr
 import type { MoveTo } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { ApiRoute, Call } from '../types.ts';
 
-/** The snapshot, with how long its build took, the machine's load and (only when it answered from the last build while a new one runs) how old it is, in a Server-Timing header (the board page's timing line reads it). */
+/**
+ * The snapshot, with how long its build took, the machine's load and (only when it answered from the last build while a new one runs)
+ * how old it is, in a Server-Timing header (the board page's timing line reads it), and `refresh;desc="failed"` when that build failed.
+ */
 async function data({ app, send }: Call) {
-  const { data: snapshot, staleForMs: age } = await app.board.poll();
+  const { data: snapshot, staleForMs: age, refreshError } = await app.board.poll();
   const timing = app.board.buildTiming();
   const extra = timing
     ? {
         'Server-Timing': `build;dur=${timing.ms}, load;desc="${timing.load.toFixed(2)}"${
           age ? `, age;dur=${Math.round(age)}` : ''
-        }`,
+        }${refreshError ? ', refresh;desc="failed"' : ''}`,
       }
     : undefined;
   return send(200, snapshot, undefined, extra);

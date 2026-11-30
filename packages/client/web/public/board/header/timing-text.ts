@@ -4,6 +4,10 @@
 export interface ServerTiming {
   buildMs: number;
   load: number | null;
+  /** How old the answer is while a new build runs behind it; null when it is a fresh build. */
+  ageMs: number | null;
+  /** The build behind a kept board last failed. */
+  refreshFailed: boolean;
 }
 
 /** What this page measured of its own polls: ms from the end of the previous request to the start of this one, and this request's round trip. */
@@ -49,7 +53,13 @@ export function parseServerTiming(header: string | null): ServerTiming | null {
     return null;
   }
   const load = header?.match(/load;desc="?(\d+(?:\.\d+)?)/);
-  return { buildMs: Number(build[1]), load: load ? Number(load[1]) : null };
+  const age = header?.match(/age;dur=(\d+(?:\.\d+)?)/);
+  return {
+    buildMs: Number(build[1]),
+    load: load ? Number(load[1]) : null,
+    ageMs: age ? Number(age[1]) : null,
+    refreshFailed: /refresh;desc="?failed/.test(header ?? ''),
+  };
 }
 
 const seconds = (millis: number) => `${(millis / 1000).toFixed(1)} s`;
@@ -78,3 +88,25 @@ export const STALE_AFTER_MS = 5000;
 /** The last answer is old enough that showing it as current would mislead (no answer yet is not stale: the page says Loading). */
 export const isOldBoard = (log: PollLog, now: number): boolean =>
   log.lastEnd !== null && now - log.lastEnd > STALE_AFTER_MS;
+
+/** An answer older than this is marked on the page. */
+export const OLD_ANSWER_MS = 60_000;
+
+/**
+ * The note the summary line carries about the answer's freshness, empty when there is nothing to say: how old the kept board is (over
+ * a minute), that its refresh failed, and "updating" once (also while the tab that came back is waiting for its first answer).
+ */
+export function refreshNote(server: ServerTiming | null, tabBack: boolean): string {
+  const old = server !== null && server.ageMs !== null && server.ageMs > OLD_ANSWER_MS;
+  const parts = [
+    ...(old ? [`updated ${agoText(server.ageMs ?? 0)} ago`] : []),
+    ...(server?.refreshFailed ? ['last refresh failed'] : []),
+    ...(old || tabBack ? ['updating…'] : []),
+  ];
+  return parts.join(' · ');
+}
+
+function agoText(millis: number): string {
+  const minutes = Math.round(millis / 60_000);
+  return minutes < 60 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+}

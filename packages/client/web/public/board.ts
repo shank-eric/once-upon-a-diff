@@ -32,6 +32,7 @@ import { Header } from '/assets/board/header/header.ts';
 import {
   parseServerTiming,
   timingText,
+  refreshNote,
   isOldBoard,
   newPollLog,
   pollEnded,
@@ -297,6 +298,7 @@ function BoardApp() {
         : html`<${Card} key=${card.id} card=${card} now=${now} api=${api} />`,
     slots: { backlog: { head: add.head, form: add.form, listProps: dnd.listProps } },
   };
+  const note = refreshNote(parseServerTiming(boardServerTiming), Boolean(stale));
   const summary = [
     ...(count('backlog') ? [`${count('backlog')} in backlog`] : []),
     ...(count('thinking') ? [`${count('thinking')} thinking`] : []),
@@ -308,7 +310,7 @@ function BoardApp() {
     ...(count('ship') ? [`${count('ship')} ready to ship`] : []),
     `${count('back')} back to you`,
     `status from ${data.status_source}`,
-    ...(stale ? ['updating…'] : []),
+    ...(note ? [note] : []),
   ].join(' · ');
 
   // the first poll is still on its way: the line the server put in the page

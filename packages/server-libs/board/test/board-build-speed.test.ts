@@ -13,14 +13,17 @@ import type { StatusSource } from '@once-upon-a-diff/adapters/status-source';
 const START = new Date('2026-11-24T12:00:00Z').getTime();
 
 /** A board on a clock the test moves, whose status source can be held shut. */
-function heldBoard() {
+function heldBoard(lines: string[] = []) {
   const home = tmp('board-swr');
   const clock = { at: START };
-  const gate = { open: true, release: () => {}, reads: 0 };
+  const gate = { open: true, fail: false, release: () => {}, reads: 0 };
   const source: StatusSource = {
     name: 'registry',
     statuses: async () => {
       gate.reads += 1;
+      if (gate.fail) {
+        throw new Error('boom');
+      }
       if (!gate.open) {
         await new Promise<void>((resolve) => (gate.release = resolve));
       }
@@ -31,6 +34,7 @@ function heldBoard() {
     source,
     now: () => new Date(clock.at),
     staleMs: STALE_BOARD_MS,
+    log: (line) => lines.push(line),
   });
   return { board, clock, gate };
 }
@@ -70,15 +74,95 @@ test('an action reads a fresh board after a soft invalidation, while the poll st
   await board.rebuild();
 });
 
-test('a board a minute old or an invalidated one is waited for, not served stale', async () => {
-  const { board, clock } = heldBoard();
+test('a kept board older than a minute is answered at once and starts exactly one background build', async () => {
+  const { board, clock, gate } = heldBoard();
   const first = await board.poll();
   clock.at += 61_000;
-  const second = await board.poll();
-  assert.ok(second.data !== first.data, 'too old: a fresh build');
-  assert.equal(second.staleForMs, 0);
+  gate.open = false;
+  const before = gate.reads;
+  const old = await board.poll(); // would never return if it waited on the held build
+  assert.ok(old.data === first.data, 'the kept board, at once');
+  assert.equal(old.staleForMs, 61_000);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(gate.reads, before + 1, 'one background build');
+  assert.ok((await board.poll()).data === first.data, 'a second poll starts no second build');
+  assert.equal(gate.reads, before + 1);
+  gate.open = true;
+  gate.release();
+  await board.rebuild();
+});
+
+test('a long build lands fresh: the next poll after it is not marked stale', async () => {
+  const { board, clock, gate } = heldBoard();
+  await board.poll();
+  clock.at += 61_000;
+  gate.open = false;
+  await board.poll(); // starts the background build
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  clock.at += 120_000; // the build takes two minutes
+  gate.open = true;
+  gate.release();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  clock.at += 1000;
+  assert.ok(
+    (await board.poll()).staleForMs <= 1000,
+    'aged from when the build finished, not started',
+  );
+  await board.rebuild();
+});
+
+test('a failing background build is logged once and flagged in the answers, which keep the kept board', async () => {
+  const lines: string[] = [];
+  const { board, clock, gate } = heldBoard(lines);
+  const first = await board.poll();
+  clock.at += 10_000;
+  gate.fail = true;
+  const one = await board.poll(); // starts a build that fails
+  assert.ok(one.data === first.data);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  clock.at += 10_000;
+  const two = await board.poll();
+  assert.ok(two.data === first.data, 'still the kept board');
+  assert.ok(two.refreshError?.includes('boom'), 'the answer carries the failure');
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  clock.at += 10_000;
+  await board.poll();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(
+    lines.filter((line) => line.includes('boom')).length,
+    1,
+    'logged once, not per poll',
+  );
+  gate.fail = false;
+  await board.rebuild();
+});
+
+test('an awaited failing build logs nothing; a later background failure with the same message is logged once', async () => {
+  const lines: string[] = [];
+  const { board, clock, gate } = heldBoard(lines);
+  gate.fail = true;
+  await assert.rejects(board.poll(), /boom/); // first build: its error reaches the caller
+  assert.equal(lines.length, 0, 'an awaited failure is not logged');
+  gate.fail = false;
+  const first = await board.poll();
+  clock.at += 10_000;
+  gate.fail = true;
+  assert.ok((await board.poll()).data === first.data); // background build fails
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(
+    lines.filter((line) => line.includes('boom')).length,
+    1,
+    'the background failure is logged once',
+  );
+  gate.fail = false;
+  await board.rebuild();
+});
+
+test('an invalidated board is waited for, not served stale', async () => {
+  const { board } = heldBoard();
+  const first = await board.poll();
   board.refresh();
-  assert.ok((await board.poll()).data !== second.data, 'after a change: a fresh build');
+  assert.ok((await board.poll()).data !== first.data, 'after a change: a fresh build');
 });
 
 test('defaultBranchOfAsync answers what defaultBranchOf does: origin/HEAD, else main or master, else null', async () => {
