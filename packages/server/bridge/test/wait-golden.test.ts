@@ -948,11 +948,14 @@ describe('wait', { concurrency: 2 }, () => {
 
 // a suite of its own, after the one above has finished: the 4.5 s ceiling has no room for six golden spawns beside it
 describe('wait: --timeout alone on the machine', () => {
-  test('--timeout 1 on an empty inbox ends in one poll: exit 2, no output, between 1 and 4 s', async () => {
+  test('--timeout 1 on an empty inbox ends in one poll: exit 2, no output, between 1 and 9.5 s (two 5 s polls would not fit)', async () => {
     const { home } = homeWith();
-    const run = await cli(home, [...REPO_WAIT, '--timeout', '1'], { env: PRODUCTION_POLL });
+    // one poll is 5 s here, so a second poll cannot fit under the ceiling however loaded the machine is
+    const run = await cli(home, [...REPO_WAIT, '--timeout', '1'], {
+      env: { ONCE_UPON_WAIT_POLL: '5' },
+    });
     assert.equal(run.code, 2);
     assert.equal(run.stdout, '');
-    assert.ok(run.exitMs >= 1000 && run.exitMs < 4500, `${run.exitMs} ms`);
+    assert.ok(run.exitMs >= 1000 && run.exitMs < 9500, `${run.exitMs} ms`);
   });
 });

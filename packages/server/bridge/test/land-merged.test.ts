@@ -306,10 +306,13 @@ test('a Board built with no check asks nothing of gh and lands nothing, so no te
 });
 
 test('a merge-landed card lands at the PR merged_at, not at the write time; a future or bad one lands at the write time', async () => {
-  const past = world(async () => merged(-5));
+  // the merge time is fixed before the kick: a loaded machine can start the kick late, which would move a time taken inside the check past `before`
+  let pastMergedAt = '';
+  const past = world(async () => ({ ...merged(), merged_at: pastMergedAt }));
   const id = past.started('fix-past');
   await new Promise((resolve) => setTimeout(resolve, 20));
   const before = Date.now();
+  pastMergedAt = new Date(before - 5).toISOString();
   assert.equal(await past.lander.kick(), 1);
   assert.ok(Date.parse(past.item(id).landed_at as string) < before);
 

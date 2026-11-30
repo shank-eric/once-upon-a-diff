@@ -65,6 +65,9 @@ export class KeptLooks {
 
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /** every background look in flight (ahead, moved-past, tip, kept-answer, repo, landing), so idle() can wait for them */
+  private background = new Set<Promise<unknown>>();
+
   /** a tip changed since the snapshot was last dropped */
   private tipsMoved = false;
 
@@ -89,6 +92,36 @@ export class KeptLooks {
     this.loadLooks();
   }
 
+  /** Counts a background look (the board's landing included) among those idle() waits for. */
+  track(look: Promise<unknown>): void {
+    const done = look.finally(() => this.background.delete(done));
+    this.background.add(done);
+  }
+
+  /** Whether a background look is in flight. */
+  get pending(): boolean {
+    return this.background.size > 0;
+  }
+
+  /**
+   * Resolves once the background looks in flight are in (a look can start another, so it loops) and drops the pending write
+   * of the looks (discarded, not saved): a test that is done with its board waits here so no git child or timer outlives it.
+   */
+  async idle(): Promise<void> {
+    while (this.background.size) {
+      await Promise.allSettled([...this.background]);
+    }
+    this.discardSave();
+  }
+
+  /** Drops the pending write of the looks, unsaved. */
+  discardSave(): void {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+  }
+
   /**
    * The GitHub repo of a session's folder, without holding the snapshot up: it waits for the lookup (timed out and
    * kept per folder in config/repos.ts) only a moment, then goes on with what was last known. A lookup that finishes
@@ -109,7 +142,7 @@ export class KeptLooks {
     if (first !== late) {
       return first;
     }
-    void lookup.then(() => this.host.invalidateSoft());
+    this.track(lookup.then(() => this.host.invalidateSoft()).catch(() => undefined));
     return lastKnownRepo(cwd) ?? null;
   }
 
@@ -180,18 +213,20 @@ export class KeptLooks {
     if (!kept || now - kept.at >= AHEAD_MS) {
       // the old answer stays until the new one arrives, and a failed look keeps it
       this.aheads.set(key, { at: now, count: kept?.count ?? null });
-      (this.host.options.aheadOf || aheadOf)(found.checkout, branch)
-        .then((answer) => {
-          // a diverged branch is an answer too: origin's tip is not behind the head, so nothing here is new to push
-          const count = answer === 'diverged' ? 0 : answer;
-          const last = this.aheads.get(key);
-          if (count !== null && last?.count !== count) {
-            this.host.invalidateSoft();
-          }
-          this.aheads.set(key, { at: Date.now(), count: count ?? last?.count ?? null });
-          this.saveLooks();
-        })
-        .catch(() => undefined);
+      this.track(
+        (this.host.options.aheadOf || aheadOf)(found.checkout, branch)
+          .then((answer) => {
+            // a diverged branch is an answer too: origin's tip is not behind the head, so nothing here is new to push
+            const count = answer === 'diverged' ? 0 : answer;
+            const last = this.aheads.get(key);
+            if (count !== null && last?.count !== count) {
+              this.host.invalidateSoft();
+            }
+            this.aheads.set(key, { at: Date.now(), count: count ?? last?.count ?? null });
+            this.saveLooks();
+          })
+          .catch(() => undefined),
+      );
     }
     // the look at origin is exact once it has answered (0 included); until then the scanner's count, if the caller has one
     const count = kept?.count ?? found.count;
@@ -232,18 +267,20 @@ export class KeptLooks {
     // the local default branch first: origin's may lag it (never pushed, not fetched), and a patch measured from there would
     // span unrelated commits of the default branch and read a pure rebase as moved
     const bases = defaultBranch ? [defaultBranch, `origin/${defaultBranch}`] : [];
-    (this.host.options.movedPast || branchMovedPastAsync)(checkout, told, tip, bases)
-      .then((moved) => {
-        this.moves.set(key, { at: Date.now(), moved, asking: false });
-        if (moved !== null) {
-          this.lastMoved.set(told, moved);
-          this.saveLooks();
-        }
-        if (moved) {
-          this.host.invalidate(); // an approval's branch moved past it: the card leaves Ready to ship on the next poll
-        }
-      })
-      .catch(() => this.moves.set(key, { at: Date.now(), moved: null, asking: false }));
+    this.track(
+      (this.host.options.movedPast || branchMovedPastAsync)(checkout, told, tip, bases)
+        .then((moved) => {
+          this.moves.set(key, { at: Date.now(), moved, asking: false });
+          if (moved !== null) {
+            this.lastMoved.set(told, moved);
+            this.saveLooks();
+          }
+          if (moved) {
+            this.host.invalidate(); // an approval's branch moved past it: the card leaves Ready to ship on the next poll
+          }
+        })
+        .catch(() => this.moves.set(key, { at: Date.now(), moved: null, asking: false })),
+    );
     return unknown;
   }
 
@@ -266,20 +303,22 @@ export class KeptLooks {
 
   private askTip(key: string, repo: string, ref: string): void {
     const ask = this.host.options.tipOf || commitOfAsync;
-    void ask(repo, ref).then((answer) => {
-      const last = this.tips.get(key);
-      // a look git was killed in (under load) keeps the last answer; a ref git can't resolve is null, as on the page (the approval stands)
-      const tip = answer.killed ? (last?.tip ?? null) : answer.tip;
-      this.tips.set(key, { at: Date.now(), tip, asking: false });
-      this.saveLooks();
-      if (tip !== (last?.tip ?? null)) {
-        this.tipsMoved = true;
-      }
-      if (this.tipsMoved && ![...this.tips.values()].some((one) => one.asking)) {
-        this.tipsMoved = false;
-        this.host.invalidate(); // a head that moved changes a card's column (an approval drops): shown at once, not a poll late
-      }
-    });
+    this.track(
+      ask(repo, ref).then((answer) => {
+        const last = this.tips.get(key);
+        // a look git was killed in (under load) keeps the last answer; a ref git can't resolve is null, as on the page (the approval stands)
+        const tip = answer.killed ? (last?.tip ?? null) : answer.tip;
+        this.tips.set(key, { at: Date.now(), tip, asking: false });
+        this.saveLooks();
+        if (tip !== (last?.tip ?? null)) {
+          this.tipsMoved = true;
+        }
+        if (this.tipsMoved && ![...this.tips.values()].some((one) => one.asking)) {
+          this.tipsMoved = false;
+          this.host.invalidate(); // a head that moved changes a card's column (an approval drops): shown at once, not a poll late
+        }
+      }),
+    );
   }
 
   /** A checkout's current branch (null when detached or not a repo), kept a few seconds. */
@@ -311,19 +350,21 @@ export class KeptLooks {
       return;
     }
     this.refreshing.add(key);
-    look()
-      .then((changed) => {
-        if (changed) {
-          // `hard`: what the look found changes a card's place (a PR arrived), so the next poll waits for a build that shows it
-          if (hard) {
-            this.host.invalidate();
-          } else {
-            this.host.invalidateSoft();
+    this.track(
+      look()
+        .then((changed) => {
+          if (changed) {
+            // `hard`: what the look found changes a card's place (a PR arrived), so the next poll waits for a build that shows it
+            if (hard) {
+              this.host.invalidate();
+            } else {
+              this.host.invalidateSoft();
+            }
           }
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => this.refreshing.delete(key));
+        })
+        .catch(() => undefined)
+        .finally(() => this.refreshing.delete(key)),
+    );
   }
 
   private async lookBranch(

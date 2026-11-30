@@ -87,7 +87,7 @@ globalThis.Date = FrozenDate as unknown as DateConstructor;
 
 const src = (pkg: string, file: string) =>
   import(path.join(ROOT, 'packages', dirOf(pkg), 'src', file));
-const { Board, noPrWatcher } = await src('board', 'board.ts');
+const { Board, noPrWatcher } = await src('board', 'board/index.ts');
 const { backfillCards } = await src('core', 'features/runs/backfill.ts');
 const { StoryStore } = await src('stories', 'store.ts');
 const { Builds } = await src('state', 'queues/requests/builds.ts');

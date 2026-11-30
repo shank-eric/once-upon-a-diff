@@ -83,6 +83,16 @@ export class BoardCache {
     return { data: await this.building, staleForMs: 0 };
   }
 
+  /** Resolves once the build in flight (if any) is over, whatever it found. */
+  async settled(): Promise<void> {
+    await this.building?.catch(() => undefined);
+  }
+
+  /** Whether a build is in flight. */
+  get isBuilding(): boolean {
+    return this.building !== null;
+  }
+
   /**
    * Drops the kept answer and answers with a snapshot built after this call. A build already running started before whatever
    * changed (so its asks to GitHub predate it): it is waited out, and not used.

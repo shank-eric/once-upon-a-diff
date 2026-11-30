@@ -35,6 +35,9 @@ export type { PrWatcher };
 export { STALE_BOARD_MS } from './constants.ts';
 export type { BuildTiming };
 
+/** The longest idle() waits for the background looks before it abandons them. */
+const IDLE_CAP_MS = 20_000;
+
 /** The data behind /board/. The instance remembers when each session entered its status, since the registry's time is for its own. */
 export class Board {
   private backlog: BacklogStore;
@@ -137,6 +140,31 @@ export class Board {
     this.cache.invalidate();
   }
 
+  /**
+   * Resolves once the build and the background looks in flight are in (a build adds looks as its stages reach them, and a look
+   * can start another, so it loops), the worktree scan included: a test that is done with its board waits here so no git
+   * child or timer outlives it. Past `capMs` it gives the looks up and returns, so a teardown never hangs.
+   */
+  async idle(capMs = IDLE_CAP_MS): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const capped = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, capMs);
+    });
+    // a look that never answers (a scan of a big checkout folder under load) must not hang the teardown: past the cap the looks are abandoned
+    await Promise.race([this.drain(), capped]);
+    clearTimeout(timer);
+    this.looks.discardSave();
+  }
+
+  private async drain(): Promise<void> {
+    while (this.cache.isBuilding || this.looks.pending) {
+      await this.cache.settled();
+      await this.looks.idle();
+    }
+    await this.looks.idle(); // once more when nothing was pending: it also drops an armed save of the looks
+    await this.scanner.idle();
+  }
+
   /** Stops listening for background changes (the bridge closing): a closed board's cache is no longer dropped. */
   close(): void {
     this.stopBackground();
@@ -147,14 +175,16 @@ export class Board {
    * in it (or a slow gh) never reaches the board. A landing drops the kept snapshot so the next poll shows the card in Done.
    */
   private landMerged(): void {
-    this.lander
-      .kick()
-      .then((landed) => {
-        if (landed) {
-          this.cache.invalidate();
-        }
-      })
-      .catch(() => undefined);
+    this.looks.track(
+      this.lander
+        .kick()
+        .then((landed) => {
+          if (landed) {
+            this.cache.invalidate();
+          }
+        })
+        .catch(() => undefined),
+    );
   }
 
   addBacklog(input: AddInput): BacklogItem {

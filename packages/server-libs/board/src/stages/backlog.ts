@@ -427,7 +427,7 @@ function toldAfterAdded(
   if (!home || standingOf(item) !== 'open') {
     return undefined;
   }
-  if (item.reset_at || !isLocalStoryCard(home)) {
+  if (!Number.isNaN(resetAtMs(item)) || !isLocalStoryCard(home)) {
     return undefined;
   }
   const builtMs = Date.parse(stories.get(home.story.id)?.built_at ?? '');

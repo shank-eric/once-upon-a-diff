@@ -338,3 +338,63 @@ test('a closed board no longer invalidates on a background change', async () => 
   announceChange();
   assert.ok(board['cache']['cache'], 'a closed board keeps its snapshot');
 });
+
+test('idle() waits for a build in flight and the looks it starts after idle() was called', async () => {
+  const home = tmp('board-idle-build');
+  const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+    source: registrySource,
+    now: () => NOW,
+  });
+  const cache = board['cache'] as unknown as { building: Promise<unknown> | null };
+  const looks = board['looks'] as unknown as { track(look: Promise<unknown>): void };
+  let lookDone = false;
+  // a build that reaches its look (a git child) only after idle() has begun, as a stage does
+  cache.building = new Promise<void>((resolve) => {
+    setTimeout(() => {
+      looks.track(
+        new Promise((resolve) =>
+          setTimeout(() => {
+            lookDone = true;
+            resolve(undefined);
+          }, 50),
+        ),
+      );
+      cache.building = null; // as a build's own finally does
+      resolve();
+    }, 50);
+  });
+  await board.idle();
+  assert.equal(lookDone, true, 'idle() returned before the look the build started');
+});
+
+test('idle() drops an armed save of the looks even when no look was in flight', async () => {
+  const home = tmp('board-idle-save');
+  const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+    source: registrySource,
+    now: () => NOW,
+  });
+  const looks = board['looks'] as unknown as { saveLooks(): void; saveTimer: unknown };
+  looks.saveLooks();
+  assert.ok(looks.saveTimer, 'a save is armed');
+  await board.idle();
+  assert.equal(looks.saveTimer, null, 'idle() left the save armed');
+});
+
+test('idle() gives up on a look that never answers after its cap, and drops the armed save', async () => {
+  const home = tmp('board-idle-cap');
+  const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+    source: registrySource,
+    now: () => NOW,
+  });
+  const looks = board['looks'] as unknown as {
+    track(look: Promise<unknown>): void;
+    saveLooks(): void;
+    saveTimer: unknown;
+  };
+  looks.track(new Promise(() => undefined)); // a scan that never ends
+  looks.saveLooks();
+  const began = Date.now();
+  await board.idle(100);
+  assert.ok(Date.now() - began < 5000, 'idle() waited past its cap');
+  assert.equal(looks.saveTimer, null, 'the armed save was left');
+});
