@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, renameSync } from 'node:fs';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { BacklogStore, backlogEventsIn, foldBacklog } from '../src/queues/backlog/backlog.ts';
+import { BacklogStore, backlogEventsIn, foldBacklog } from '../src/queues/backlog/backlog/index.ts';
 import { Inbox, inboxEntriesIn } from '../src/queues/requests/inbox.ts';
 
 test('backlog: an append from another store is seen, equals a whole fold, and parses only what is new', () => {

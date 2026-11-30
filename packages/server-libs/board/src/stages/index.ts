@@ -32,7 +32,7 @@
  */
 import { unreadAnswers } from '@once-upon-a-diff/state/queues/requests/conversation';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
-import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { BlankSessions } from '@once-upon-a-diff/adapters/claude-sessions/blank-sessions';
 import { listenersLane } from '../listeners/board-view.ts';
 import { listenCandidates } from '../sessions/listening.ts';

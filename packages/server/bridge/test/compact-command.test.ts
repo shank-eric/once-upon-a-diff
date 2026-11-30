@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { runCli, tmp } from './helpers.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 
 const DAY = 24 * 3600 * 1000;
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();

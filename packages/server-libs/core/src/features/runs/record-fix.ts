@@ -10,7 +10,7 @@
  */
 import { commitOf, commitTime, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { BACKLOG_NOTE_MAX } from '@once-upon-a-diff/terms/text';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { ensureCard, findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import {
   coveringRun,

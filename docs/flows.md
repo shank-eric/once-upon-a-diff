@@ -139,9 +139,9 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 1 | `library` | the Ask form's submit calls the host's `ask` | `packages/client/panel/src/ask/questions-ask.ts` (`opts.ask(`) |
+| 1 | `library` | the Ask form's submit calls the host's `ask` | `packages/client/panel/src/ask/questions/ask.ts` (`opts.ask(`) |
 | 2 | `library` | on the local page, `ask` is the panel's shared bridge option | `packages/client/panel/src/host/bridge-options.ts` (`ask`) |
-| 2' | `app` | on GitHub, the extension supplies its own `ask` over the service worker | `packages/client/extension/src/content/pages/files-changed-panel.ts` (`ROUTES.questionAsk`) |
+| 2' | `app` | on GitHub, the extension supplies its own `ask` over the service worker | `packages/client/extension/src/content/pages/files-changed/panel.ts` (`ROUTES.questionAsk`) |
 | 3 | `contracts` | the route: `POST /api/stories/<id>/questions`, any key of the story's | `packages/domain/contracts/src/story/routes.ts` (`questionAsk`) |
 | 4 | `app` | the story route checks the body and appends the question | `packages/server/server/src/routes/questions.ts` (`app.inbox.append(`) |
 | 5 | `service` | `Inbox.append` gives it an id and a time | `packages/server-libs/state/src/queues/requests/inbox.ts` (`append`) |
@@ -156,10 +156,10 @@ flowchart LR
 | 14 | `app` | prints the question (with the relay message when it has one) and exits | `packages/server/cli/src/commands/inbox.ts` (`outcome`) |
 | 15 | `outside` | the session answers in chat and runs `once-upon answer --question <id> --file …` |  |
 | 16 | `app` | `answer` **appends an `answer` line** to `inbox.jsonl` | `packages/server/cli/src/commands/inbox.ts` (`messages.append(`) |
-| 17 | `library` | back: the panel's one clock, every 5 s while the tab shows | `packages/client/panel/src/shell/overlay-pulse.ts` (`pulsePoll`) |
+| 17 | `library` | back: the panel's one clock, every 5 s while the tab shows | `packages/client/panel/src/shell/overlay/pulse.ts` (`pulsePoll`) |
 | 18 | `library` | one pulse call a tick | `packages/client/panel/src/host/bridge-options.ts` (`ROUTES.storyPulse`) |
 | 19 | `app` | the pulse rereads the inbox and answers a rev per part | `packages/server/server/src/routes/story.ts` (`questions_rev`) |
-| 20 | `library` | the rev moved, so only the questions are fetched again | `packages/client/panel/src/shell/overlay-pulse.ts` (`moved`) |
+| 20 | `library` | the rev moved, so only the questions are fetched again | `packages/client/panel/src/shell/overlay/pulse.ts` (`moved`) |
 
 ## 3. Board refresh
 
@@ -186,7 +186,7 @@ flowchart LR
 | 5 | `app` | the page's transport sends its key (the `#key=` fragment, or the cookie on a proxy name) | `packages/client/web/public/board.ts` (`transport`) |
 | 6 | `app` | the bridge recognizes the board's key (`packages/server/server/src/api-call.ts` (`sameToken`)), and lets it reach only the routes whose table entry allows it; any other route is a 403 | `packages/server/server/src/api-call.ts` (`boardKeyMay`) |
 | 7 | `app` | the route | `packages/server/server/src/routes/board.ts` (`app.board.snapshot(`) |
-| 8 | `service` | a 2 s cache, one build in flight for every caller, and a generation so a stale build can't refill it | `packages/server-libs/board/src/board.ts` (`async snapshot(`) |
+| 8 | `service` | a 2 s cache, one build in flight for every caller, and a generation so a stale build can't refill it | `packages/server-libs/board/src/board/index.ts` (`async snapshot(`) |
 | 9 | `service` | the build gathers its context and runs the stages | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
 | 10 | `service` | the stages, in order | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
 | 11 | `service` | live sessions, their status, branches and repos | `packages/server-libs/board/src/stages/sessions.ts` (`liveRegistry`) |
@@ -225,7 +225,7 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 1 | `library` | the panel's button asks the host for sessions | `packages/client/panel/src/components/status-light-listen.ts` (`clickStart`) |
+| 1 | `library` | the panel's button asks the host for sessions | `packages/client/panel/src/components/status-light/listen.ts` (`clickStart`) |
 | 2 | `library` | none, one, or a chooser | `packages/client-libs/ui-kit/src/listen.ts` (`listenPlan`) |
 | 3 | `app` | on GitHub: `GET /api/board/listen-sessions`, with the token through the service worker | `packages/client/extension/src/content/listen.ts` (`ROUTES.boardListenSessions`) |
 | 3' | `app` | on the local page: the story's own route, with the story's key (the board's routes need the board's key) | `packages/client/web/public/local/mount.ts` (`ROUTES.storyListenSessions`) |
@@ -233,7 +233,7 @@ flowchart LR
 | 4' | `app` | the story route, still through `Board`'s one-line delegate (ADR-16) | `packages/server/server/src/routes/story.ts` (`app.board.storyListenSessions(`) |
 | 5 | `service` | the story's repo, then the idle sessions in its checkout | `packages/server-libs/board/src/sessions/sessions.ts` (`storyListenSessions`) |
 | 6 | `service` | candidates from the last board snapshot: never the voice session or one already listening | `packages/server-libs/board/src/sessions/listening.ts` (`listenCandidates`) |
-| 7 | `library` | the reviewer picks (or there's one): the host's `start` | `packages/client/panel/src/components/status-light-listen.ts` (`opts.listen!.start(`) |
+| 7 | `library` | the reviewer picks (or there's one): the host's `start` | `packages/client/panel/src/components/status-light/listen.ts` (`opts.listen!.start(`) |
 | 8 | `app` | on GitHub: `POST /api/board/type {kind: 'listen'}` | `packages/client/extension/src/content/listen.ts` (`ROUTES.boardType`) |
 | 8' | `app` | on the local page: `POST /api/stories/<id>/listen`, then the delegate | `packages/server/server/src/routes/story.ts` (`app.board.type('listen'`) |
 | 9 | `app` | the board route | `packages/server/server/src/routes/board.ts` (`app.sessions.type(`) |
@@ -244,7 +244,7 @@ flowchart LR
 | 14 | `outside` | the session runs the once-upon-listen skill, which starts `once-upon wait` in the background |  |
 | 15 | `service` | the wait **writes its `waiting` beat** every 5 s | `packages/server-libs/core/src/features/listeners/wait.ts` (`beat`) |
 | 16 | `app` | back: the pulse says whether a listener is live for the story or its repo | `packages/server/server/src/routes/story.ts` (`Listening`) |
-| 17 | `library` | the light turns green | `packages/client/panel/src/shell/overlay-pulse.ts` (`moved`) |
+| 17 | `library` | the light turns green | `packages/client/panel/src/shell/overlay/pulse.ts` (`moved`) |
 
 ## 5. An agent's run, through to its card landing
 
@@ -270,9 +270,9 @@ flowchart LR
 | # | Layer | Hop | At |
 |---|---|---|---|
 | 1 | `app` | `once-upon agent start <name> --role author --card <id> …` (a parent session's own work: `once-upon agent start --self --role author --card <id> …`, which mints the name `self-XXXXXX`; with no `--card`, an author, helper or research start first stores a card, `source: agent`, or joins the open card on its branch) | `packages/server/cli/src/commands/agent.ts` (`startRun(`), which runs `packages/server-libs/core/src/features/runs/start-run.ts` (`registry.start(`) |
-| 2 | `service` | `AgentRegistry.start` checks the fields (the card exists and is open, one author at a time, a critic or fixer names its card, the card's repo and branch are the run's and a typed `--kind`, `--repo`, `--branch`, `--pr` or `--lane` beside `--card` is refused: ADR-25) and gives the run an id | `packages/server-libs/state/src/records/agents/registry.ts` (`AgentRegistry`) |
+| 2 | `service` | `AgentRegistry.start` checks the fields (the card exists and is open, one author at a time, a critic or fixer names its card, the card's repo and branch are the run's and a typed `--kind`, `--repo`, `--branch`, `--pr` or `--lane` beside `--card` is refused: ADR-25) and gives the run an id | `packages/server-libs/state/src/records/agents/registry/index.ts` (`AgentRegistry`) |
 | 3 | `adapter` | **appends a `start` event to `agents.jsonl`** | `packages/server-libs/adapters/src/stores/agents-file.ts` (`appendAgentEvent`) |
-| 4 | `service` | and a log line to the ledger file through the adapter's `appendLine`, when `board_ledger_file` is set (a mirror for the status line, the iTerm hook and people; the board never reads it) | `packages/server-libs/state/src/records/agents/registry.ts` (`appendLine`) |
+| 4 | `service` | and a log line to the ledger file through the adapter's `appendLine`, when `board_ledger_file` is set (a mirror for the status line, the iTerm hook and people; the board never reads it) | `packages/server-libs/state/src/records/agents/registry/index.ts` (`appendLine`) |
 | 5 | `app` | the editor launches an agent with `once-upon dispatch <card> --role author …`, which makes hops 1 to 4 for it and prints the Agent call and its brief | `packages/server/cli/src/commands/dispatch.ts` (`dispatchRun(`) |
 | 6 | `service` | `dispatchRun` writes nothing else for an author (a second open author is the registry's refusal at hop 2); a fixer's start links the worktree it verified to the card | `packages/server-libs/core/src/features/runs/dispatch.ts` (`store.link(`) |
 | 7 | `adapter` | **appends a `link` event to `backlog.jsonl`** (a fixer only) | `packages/server-libs/adapters/src/stores/backlog-file.ts` (`appendBacklogEvent`) |
@@ -284,7 +284,7 @@ flowchart LR
 |---|---|---|---|
 | 9 | `outside` | the agent runs `once-upon beat <name> N/M <step> "<note>"` (`fnm exec --using=24 once-upon beat …` from a shell not on Node 24) |  |
 | 10 | `app` | `beat`, which also writes the progress line for an agent that has no open run (`agent beat` is the same without that) | `packages/server/cli/src/commands/beat.ts` (`registry.beatOrLog(`) |
-| 11 | `service` | **appends a `beat` event** | `packages/server-libs/state/src/records/agents/registry.ts` (`beat`) |
+| 11 | `service` | **appends a `beat` event** | `packages/server-libs/state/src/records/agents/registry/index.ts` (`beat`) |
 | 12 | `service` | the board reads both files on each build (flow 3, hops 13–14 and 20): the card its runs name sits in the column its runs say, with its agents on it (`runViews`) | `packages/server-libs/board/src/stages/agents.ts` (`runViews`) |
 | 13 | `service` | once the author finishes, the card waits for its critic before Ready to ship, and an open fix round keeps it Working (the table: `packages/server-libs/state/src/queues/backlog/phase.ts` (`cardPhase`)) | `packages/server-libs/board/src/stages/backlog.ts` (`cardPhase`) |
 
@@ -293,7 +293,7 @@ flowchart LR
 | # | Layer | Hop | At |
 |---|---|---|---|
 | 14 | `app` | `once-upon agent finish <name> --state done --commit <sha> --branch <b> --card <id>` | `packages/server/cli/src/commands/agent.ts` (`finishRun(`), through `packages/server-libs/core/src/features/runs/finish-run.ts` (`.finish(`) |
-| 15 | `service` | **appends a `finish` event** with the commit as its result (an author finishing `done` in a checkout on its branch gets git's HEAD, not a typed sha it did not make) | `packages/server-libs/state/src/records/agents/registry.ts` (`finish`) |
+| 15 | `service` | **appends a `finish` event** with the commit as its result (an author finishing `done` in a checkout on its branch gets git's HEAD, not a typed sha it did not make) | `packages/server-libs/state/src/records/agents/registry/index.ts` (`finish`) |
 | 16 | `outside` | the main session deploys: `scripts/deploy-local.sh --yes <branch>` fast-forwards main and restarts the bridge |  |
 | 17 | `app` | after the deploy, the script runs `backlog land` over the range that went live | `scripts/deploy-local.sh` (`backlog land`) |
 | 18 | `app` | `land` reads the commit each agent's finish recorded | `packages/server/cli/src/commands/backlog.ts` (`recordedTips`) |
@@ -301,7 +301,7 @@ flowchart LR
 | 20 | `service` | which cards' commits went live: the recorded tip itself is in the range; or a commit with its patch id is (a rebase or a clean pick); or, for a batch deploy's picked sha whose patch changed, the commit with the tip's author stamp (`packages/server-libs/state/src/queues/backlog/landing.ts` (`pickOf`)) | `packages/server-libs/state/src/queues/backlog/landing.ts` (`landItems`) |
 | 21 | `adapter` | `git rev-list` over the range | `packages/server-libs/adapters/src/git.ts` (`commitsInRange`) |
 | 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog.ts` (`store.done(`) |
-| 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/backlog-store.ts` (`done(id: string`) |
+| 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/backlog/store.ts` (`done(id: string`) |
 
 A card the script couldn't match is printed, to close by hand with `once-upon backlog done <id> --sha <sha>`. A card on hold (`backlog hold`) is paused, not exempt: a deploy that lands its commit closes it like any other (a done or a drop clears the hold).
 
@@ -309,7 +309,7 @@ A card the script couldn't match is printed, to close by hand with `once-upon ba
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 24 | `service` | each board build (every 2 s at most) kicks the landing in the background and never waits for it | `packages/server-libs/board/src/board.ts` (`landMerged`) |
+| 24 | `service` | each board build (every 2 s at most) kicks the landing in the background and never waits for it | `packages/server-libs/board/src/board/index.ts` (`landMerged`) |
 | 25 | `service` | one run at a time; an unheld card with a repo and branch and its work begun (started or named by a run) is asked about once per 10 minutes, 20 at most a kick, each ask timed out | `packages/server-libs/state/src/queues/backlog/land-merged.ts` (`private async run(`) |
 | 26 | `adapter` | `gh api graphql` asks for the merged PRs of the card's branch: head in the card's repo, into the default branch | `packages/server-libs/core/src/features/review/merged-pr.ts` (`ghMergedCheck`) |
 | 27 | `service` | merged at or after the card's work began: **appends a `done` event** at the merge commit with `merged_at`, `by: merged-pr` (the card's `landed_at` is the merge time), and the board drops its kept answer | `packages/server-libs/state/src/queues/backlog/land-merged.ts` (`this.store.done(`) |

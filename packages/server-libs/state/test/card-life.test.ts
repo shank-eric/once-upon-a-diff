@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PHASE_ROWS, cardPhase, type PhaseRow } from '../src/queues/backlog/phase.ts';
-import { AgentRegistry } from '../src/records/agents/registry.ts';
+import { AgentRegistry } from '../src/records/agents/registry/index.ts';
 import type { LedgerAgent } from '../src/records/agents/ledger.ts';
 
 // A card's life as one table: facts (its runs and the closing events that came) -> the row that decides, and its column.

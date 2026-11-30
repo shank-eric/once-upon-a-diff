@@ -13,7 +13,7 @@ import {
   repoListenerName,
   stateKeyForPr,
 } from '@once-upon-a-diff/terms/ids';
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
+import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
 import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { listenersLane } from '@once-upon-a-diff/board/listeners/board-view';
 import type { Listener } from '@once-upon-a-diff/state/records/listeners/listeners';

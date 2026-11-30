@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { tmp, writeJson } from './helpers.ts';
 import { resolveStory } from '@once-upon-a-diff/core/features/listeners/story-ref';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { stateKeyOf } from '@once-upon-a-diff/stories/meta';
 
 // ADR-29: a card id is accepted wherever a story id is. `--story bl_...` is the story the card holds, so a question asked against

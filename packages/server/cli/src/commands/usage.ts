@@ -11,8 +11,8 @@ import {
   writeMode,
   type UsageMode,
 } from '@once-upon-a-diff/usage/control';
-import { buildReport, sinceDay } from '@once-upon-a-diff/usage/report';
-import { renderReport } from '@once-upon-a-diff/usage/report-render';
+import { buildReport, sinceDay } from '@once-upon-a-diff/usage/report/index';
+import { renderReport } from '@once-upon-a-diff/usage/report/render';
 import { coverageFileOf } from '@once-upon-a-diff/usage/capture';
 import { etClock } from '@once-upon-a-diff/usage/days';
 import type { CoverageFile } from '@once-upon-a-diff/usage/merge';

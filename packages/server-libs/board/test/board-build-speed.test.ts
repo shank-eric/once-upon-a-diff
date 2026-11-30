@@ -7,7 +7,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { defaultBranchOf, defaultBranchOfAsync } from '@once-upon-a-diff/adapters/git';
 import { announceChange } from '@once-upon-a-diff/adapters/change-signal';
-import { Board, noPrWatcher, STALE_BOARD_MS } from '../src/board.ts';
+import { Board, noPrWatcher, STALE_BOARD_MS } from '../src/board/index.ts';
 import type { StatusSource } from '@once-upon-a-diff/adapters/status-source';
 
 const START = new Date('2026-11-24T12:00:00Z').getTime();

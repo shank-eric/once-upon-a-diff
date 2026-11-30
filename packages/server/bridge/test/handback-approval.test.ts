@@ -6,7 +6,7 @@ import { claimAt, git, localRepo, runCli, tmp, writeJson } from './helpers.ts';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 
 // `handback` ends a run the way `agent finish` does: a fixer's commit on an approved story's card keeps the approval.
 const SID = 'abcd1234';

@@ -1,5 +1,5 @@
 import { backfillCards } from '../../../features/runs/service.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import {
   cardBranchProblems,
   cardRunProblems,

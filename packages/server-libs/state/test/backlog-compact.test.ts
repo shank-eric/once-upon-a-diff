@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { foldBacklog } from '../src/queues/backlog/backlog.ts';
+import { foldBacklog } from '../src/queues/backlog/backlog/index.ts';
 import { compactBacklogLines, planBacklogLines } from '../src/queues/backlog/backlog-compact.ts';
 
 const DAY = 24 * 3600 * 1000;

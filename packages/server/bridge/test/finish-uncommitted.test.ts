@@ -4,7 +4,7 @@ import path from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { git, runCli, tmp } from './helpers.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { placeAgents } from '@once-upon-a-diff/board/stages/agents';
 import type { BuildContext } from '@once-upon-a-diff/board/stages/types';
 

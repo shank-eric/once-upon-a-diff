@@ -7,7 +7,7 @@ import { repoOfCheckout, checkoutRoot } from '@once-upon-a-diff/foundation/repos
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { parsePrRef, storyIdForPr } from '@once-upon-a-diff/terms/ids';
 import { BACKLOG_ID_RE } from '@once-upon-a-diff/terms/patterns';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 
 /** The repo (owner/name) of the checkout that holds `cwd`, or null. */
 export function repoAt(cwd: string): string | null {

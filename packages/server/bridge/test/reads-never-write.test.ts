@@ -20,7 +20,7 @@ import { listenersLane } from '@once-upon-a-diff/board/listeners/board-view';
 import { markFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import { noteAsking } from '@once-upon-a-diff/state/queues/requests/conversation';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
+import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import type { Listener } from '@once-upon-a-diff/state/records/listeners/listeners';

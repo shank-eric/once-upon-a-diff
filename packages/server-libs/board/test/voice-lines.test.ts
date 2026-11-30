@@ -5,7 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { Board, noPrWatcher } from '../src/board.ts';
+import { Board, noPrWatcher } from '../src/board/index.ts';
 import {
   forgetProbes,
   rememberVoiceState,

@@ -10,14 +10,14 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import path from 'node:path';
 import { startBridge, tmp, writeJson, type TestBridge } from './helpers.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { Board, type PrWatcher } from '@once-upon-a-diff/board/board';
+import { Board, type PrWatcher } from '@once-upon-a-diff/board/board/index';
 import { CardKeeper, MAX_WRITES } from '@once-upon-a-diff/core/features/cards/card-keeper';
 import type { LearnedCard, LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
 import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { waitSeam } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';

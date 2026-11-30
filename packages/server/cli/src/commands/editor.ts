@@ -10,7 +10,7 @@ import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { slotsInUse } from '@once-upon-a-diff/state/queues/backlog/slots';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import { out } from '../output.ts';
 import { warnTypedRepo } from '../typed-repo.ts';

@@ -6,7 +6,7 @@ import { tmp } from './helpers.ts';
 import { ensureCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
 import type { PrFacts } from '@once-upon-a-diff/core/features/review/github-checks';
 

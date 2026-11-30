@@ -9,7 +9,7 @@
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { lastActivity, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import { type BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { type BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** How long an earlier no-card run of the session counts as recent, from its last sign of life (fixed: no setting). */

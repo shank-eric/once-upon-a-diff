@@ -21,7 +21,7 @@ import {
   type Waited,
 } from '@once-upon-a-diff/core/features/heavy/heavy';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { CliOpts, Command } from '../types.ts';
 
 /** The name and command words of `heavy NAME COMMAND...` or `deploy NAME COMMAND...` (`NAME -- COMMAND...` also works). */

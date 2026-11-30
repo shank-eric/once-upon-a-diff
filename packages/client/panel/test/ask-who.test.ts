@@ -4,7 +4,7 @@ import {
   askWhoHtml,
   healthChecks,
   type StatusLightHealth,
-} from '../src/components/status-light.ts';
+} from '../src/components/status-light/index.ts';
 
 const STORY = 'acme-widgets-7';
 

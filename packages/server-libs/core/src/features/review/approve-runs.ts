@@ -11,8 +11,8 @@
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { readBinding } from '@once-upon-a-diff/state/records/listeners/binding';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
-import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';

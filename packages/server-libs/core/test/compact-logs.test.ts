@@ -10,7 +10,7 @@ import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { appendArchive, readArchive } from '@once-upon-a-diff/adapters/stores/fs/archive';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { archivedAgents } from '@once-upon-a-diff/state/records/agents/archive';

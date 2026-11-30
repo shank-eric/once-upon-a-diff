@@ -5,7 +5,11 @@ import { moduleFileFor } from '../src/assets.ts';
 
 test('moduleFileFor: each module route names a file under its own package folder, and any other path names none', () => {
   const where = (route: string) => moduleFileFor(route);
-  assert.ok(where('/assets/panel/shell/overlay.ts')?.endsWith(path.join('shell', 'overlay.ts')));
+  assert.ok(
+    where('/assets/panel/shell/overlay/index.ts')?.endsWith(
+      path.join('shell', 'overlay', 'index.ts'),
+    ),
+  );
   assert.ok(
     where('/assets/board/agents/card.css')?.endsWith(path.join('board', 'agents', 'card.css')),
   );

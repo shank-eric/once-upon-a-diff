@@ -10,7 +10,7 @@ import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { archivedCards, restoreArchivedCard } from '@once-upon-a-diff/state/queues/backlog/archive';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { compactLogs } from '../src/orchestration/bridge/compact-logs.ts';

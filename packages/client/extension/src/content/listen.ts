@@ -8,7 +8,7 @@ import { bridgeProblem } from '@once-upon-a-diff/bridge-client/client';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { BRIDGE_TOO_OLD, NOT_THE_BRIDGE } from '../bridge-words.ts';
 import type { Bridge, BridgeAnswer } from './bridge.ts';
-import type { PanelOptions } from '@once-upon-a-diff/panel/shell/overlay';
+import type { PanelOptions } from '@once-upon-a-diff/panel/shell/overlay/index';
 import type { ListenTarget } from '@once-upon-a-diff/contracts/types';
 
 type Call = Bridge['call'];

@@ -22,7 +22,7 @@ import {
 import { appendLine } from '@once-upon-a-diff/adapters/stores/fs/lines';
 import { jsonLines, readLogText } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { parseAgentEvents } from '../src/records/agents/events.ts';
-import { foldBacklog } from '../src/queues/backlog/backlog.ts';
+import { foldBacklog } from '../src/queues/backlog/backlog/index.ts';
 
 const text = (file: string) => readFileSync(file, 'utf8');
 const mode = (file: string) => statSync(file).mode & 0o777;

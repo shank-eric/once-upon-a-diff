@@ -1,5 +1,5 @@
 import { prKey } from '@once-upon-a-diff/terms/ids';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { whyReviewed } from '../github-checks.ts';
 import { markStoryDone, markStoryReviewed, storyHasState } from '../story-lists.ts';

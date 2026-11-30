@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { BacklogStore, cardLookup, foldBacklog } from '../src/queues/backlog/backlog.ts';
+import { BacklogStore, cardLookup, foldBacklog } from '../src/queues/backlog/backlog/index.ts';
 import { ensureCard } from '../src/queues/backlog/ensure.ts';
 
 const REPO = 'acme/widgets';
@@ -276,7 +276,7 @@ test('two processes asking for the card of one PR at once make one card', async 
   writeFileSync(
     script,
     `import { existsSync } from 'node:fs';
-import { BacklogStore } from ${src('queues/backlog/backlog.ts')};
+import { BacklogStore } from ${src('queues/backlog/backlog/index.ts')};
 import { ensureCard } from ${src('queues/backlog/ensure.ts')};
 const [go, home] = process.argv.slice(2);
 process.stderr.write('ready\\n');

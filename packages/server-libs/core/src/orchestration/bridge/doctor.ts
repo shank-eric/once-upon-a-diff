@@ -12,7 +12,7 @@ import { openListeners } from '@once-upon-a-diff/adapters/os';
 import { fetchHealth } from '@once-upon-a-diff/adapters/bridge-health';
 import { gitVersionText } from '@once-upon-a-diff/adapters/git';
 import { readLaunchAgentFacts, type LaunchAgentFacts } from '../../features/launch-agent/status.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { DEFAULT_ARCHIVE_DAYS } from './compact-logs.ts';
 import { type Check, type Env, type Finding, lazy } from './doctor/finding.ts';

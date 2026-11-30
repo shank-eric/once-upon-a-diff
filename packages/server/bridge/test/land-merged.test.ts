@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { startBridge, tmp } from './helpers.ts';
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
+import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
 import type { MergedCheck, MergedPr } from '@once-upon-a-diff/core/features/review/merged-pr';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 
 const MERGE = 'c'.repeat(40);

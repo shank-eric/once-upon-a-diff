@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { supersedeStoryteller } from '../src/features/runs/supersede.ts';
 
 /*

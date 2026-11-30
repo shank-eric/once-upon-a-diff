@@ -9,7 +9,7 @@ import { OPEN_STATES, END_STATES } from '@once-upon-a-diff/contracts/files/agent
 import { ledgerLine } from '@once-upon-a-diff/state/records/agents/events';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { CLI_BIN, ROOT, runScript, writeExecutable } from './script-helpers.ts';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 
 const has = (cmd: string) => {
   try {

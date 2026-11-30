@@ -8,7 +8,7 @@
  */
 import { runIsLive, runIsOpen, runIsWorking } from '../../records/agents/events.ts';
 import { type LedgerAgent } from '../../records/agents/ledger.ts';
-import { DEFAULT_SLOTS } from '../../records/agents/registry.ts';
+import { DEFAULT_SLOTS } from '../../records/agents/registry/index.ts';
 
 export { DEFAULT_SLOTS };
 

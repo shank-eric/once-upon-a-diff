@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { AgentRegistry } from '../src/records/agents/registry.ts';
+import { AgentRegistry } from '../src/records/agents/registry/index.ts';
 import { implicitCards } from '../src/records/agents/implicit.ts';
 import { liveCardIds } from '../src/queues/backlog/implicit.ts';
 

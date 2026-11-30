@@ -14,7 +14,7 @@ import {
   registerRuns,
   type TestBridge,
 } from './helpers.ts';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { stopRequested } from '@once-upon-a-diff/core/features/listeners/auto-stop';

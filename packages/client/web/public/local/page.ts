@@ -7,7 +7,7 @@ import { createUsage } from '/assets/bridge-client/usage.ts';
 import { ROUTES } from '/assets/contracts/routes.ts';
 import { dropKeyFromAddress, forgetKey, saveKey, savedKey } from '/assets/local/saved-key.ts';
 import type { LocalStory, StoryData } from '/assets/types.ts';
-import type { InitialUi, StoryOverlay } from '/assets/panel/shell/overlay.ts';
+import type { InitialUi, StoryOverlay } from '/assets/panel/shell/overlay/index.ts';
 import type { Highlighter } from '/assets/local/diff/syntax.ts';
 import type { Layout } from '/assets/types.ts';
 

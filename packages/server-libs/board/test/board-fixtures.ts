@@ -1,6 +1,6 @@
 import '@once-upon-a-diff/test-kit/env';
 import { spawn } from 'node:child_process';
-import { type PrWatcher } from '../src/board.ts';
+import { type PrWatcher } from '../src/board/index.ts';
 import { type CtlResult } from '@once-upon-a-diff/adapters/larmor';
 import { type StatusSource } from '@once-upon-a-diff/adapters/status-source';
 import { type BranchPr } from '@once-upon-a-diff/core/features/review/github-checks';

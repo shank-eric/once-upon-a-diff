@@ -15,12 +15,12 @@ import {
   writeJson,
   CLAUDE_DIR,
 } from './helpers.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { inHand } from '@once-upon-a-diff/core/features/listeners/auto-stop';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import {
   markQuestions,
   readHanded,

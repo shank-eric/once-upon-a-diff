@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { BacklogStore, backlogCards } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore, backlogCards } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import type { WorktreeFacts, WorktreeScanner } from '../src/worktrees/worktrees.ts';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { requestLine } from '@once-upon-a-diff/panel/rebuild/freshness';
+import { requestLine } from '@once-upon-a-diff/panel/rebuild/freshness/index';
 import type { StoryRequest } from '@once-upon-a-diff/contracts/types';
 
 const request = (extra: Partial<StoryRequest> = {}): StoryRequest => ({

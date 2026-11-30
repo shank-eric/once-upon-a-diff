@@ -37,7 +37,7 @@ import type {
   StoryData,
 } from '@once-upon-a-diff/contracts/types';
 
-const { storyOverlay } = await import('../src/shell/overlay.ts');
+const { storyOverlay } = await import('../src/shell/overlay/index.ts');
 const { editDrafts } = await import('../src/fixes/fixes-part.ts');
 const { parseMarkup } = await import('@once-upon-a-diff/ui-kit/parse-markup');
 const { render, h } = await import('/assets/preact.mjs');

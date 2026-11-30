@@ -1,6 +1,6 @@
 /*
  * The panel's calls to the bridge that every host makes the same way, built once from the host's client (host.ts): the
- * extension used to spell these out in content/pages/files-changed.ts and the local page in local/mount.ts. A host
+ * extension used to spell these out in content/pages/files-changed/index.ts and the local page in local/mount.ts. A host
  * spreads this into its PanelOptions and adds what is its own (where the panel's state is saved, what closing it does,
  * the status route, how Start listening reaches the bridge) or overrides one call (the local page's Add to fix before push).
  */

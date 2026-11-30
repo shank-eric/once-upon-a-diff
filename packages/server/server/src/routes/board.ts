@@ -1,5 +1,5 @@
 /*
- * The agent board (board/src/board.ts): the live Claude Code sessions and the registered background agents.
+ * The agent board (board/src/board/index.ts): the live Claude Code sessions and the registered background agents.
  *
  *   GET /api/board              the lanes and their cards; the Server-Timing header gives the last build's ms and the load
  *   GET /api/board/link         the board page's link, with the board's key. Only the bridge's token (the extension, the CLI) gets it
@@ -53,7 +53,7 @@ import { isListedLocalStory } from '@once-upon-a-diff/core/features/review/story
 import { reviewBranch } from '@once-upon-a-diff/stories/local-story';
 import { recordFix } from '@once-upon-a-diff/core/features/runs/service';
 import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
-import type { MoveTo } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import type { MoveTo } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { ApiRoute, Call } from '../types.ts';
 
 /** The snapshot, with how long its build took, the machine's load and (only when it answered from the last build while a new one runs) how old it is, in a Server-Timing header (the board page's timing line reads it). */

@@ -7,7 +7,7 @@
  */
 import { extensionAlive } from './bridge.ts';
 import type { StoreReply, StoreRequest } from '../store-call.ts';
-import type { InitialUi } from '@once-upon-a-diff/panel/shell/overlay';
+import type { InitialUi } from '@once-upon-a-diff/panel/shell/overlay/index';
 
 /** The panel's saved state for a PR, and whether it was hidden. */
 export type StoredPanelUi = InitialUi;

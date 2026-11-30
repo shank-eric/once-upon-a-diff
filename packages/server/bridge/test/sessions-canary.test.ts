@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { chmodSync, cpSync, writeFileSync } from 'node:fs';
 import { tmp, writeJson } from './helpers.ts';
 import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
+import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { registrySource } from '@once-upon-a-diff/board/sessions/sources';

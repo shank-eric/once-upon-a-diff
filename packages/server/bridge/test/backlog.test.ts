@@ -19,12 +19,12 @@ import {
   cardOnBranch,
   foldBacklog,
   startLine,
-} from '@once-upon-a-diff/state/queues/backlog/backlog';
+} from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { cardPhase } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { shippedHours, waitsOn } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
 import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';

@@ -15,7 +15,7 @@
  */
 import { pageKindOf } from '@once-upon-a-diff/github-page/pages';
 import { extensionAlive } from './bridge.ts';
-import { createFilesChangedPage } from './pages/files-changed.ts';
+import { createFilesChangedPage } from './pages/files-changed/index.ts';
 import { createConversationPage } from './pages/conversation.ts';
 import { createPullListPage } from './pages/pull-list.ts';
 import { createRefreshPage } from './refresh.ts';

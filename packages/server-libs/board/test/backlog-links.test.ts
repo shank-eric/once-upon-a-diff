@@ -6,8 +6,8 @@ import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
 import { claimAt, registerRuns, type AgentRun } from '@once-upon-a-diff/state/test/helpers';
-import { Board, noPrWatcher, type PrWatcher } from '../src/board.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { Board, noPrWatcher, type PrWatcher } from '../src/board/index.ts';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import {
   agentLinks,

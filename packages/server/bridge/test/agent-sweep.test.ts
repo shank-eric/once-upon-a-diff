@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runCli, tmp, writeJson } from './helpers.ts';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3600 * 1000);
 const SID = 'abcdef01';

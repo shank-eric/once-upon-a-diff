@@ -5,7 +5,7 @@
 import { branchKey, repoKey } from '@once-upon-a-diff/terms/ids';
 import { checkoutFor, sameRepo, seenCheckouts } from '@once-upon-a-diff/foundation/repos';
 import { repoSettings } from '@once-upon-a-diff/foundation/settings';
-import { backlogCards, cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { backlogCards, cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { agentKey, sameAgentView } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {

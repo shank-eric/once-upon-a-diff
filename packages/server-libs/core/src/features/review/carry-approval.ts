@@ -50,7 +50,7 @@ import {
 } from '@once-upon-a-diff/stories/story-state';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { localEntries, type LocalEntry } from './story-lists.ts';
 import { updateReviewRecord } from './review-record.ts';

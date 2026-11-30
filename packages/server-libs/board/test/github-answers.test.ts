@@ -10,7 +10,7 @@ import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
-import { Board } from '../src/board.ts';
+import { Board } from '../src/board/index.ts';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';

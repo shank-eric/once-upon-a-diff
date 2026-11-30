@@ -22,7 +22,7 @@
  * Pure: the caller reads the runs, the clock, and writes (adapters' `replaceLog`).
  */
 import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
-import { foldBacklogEvents } from './backlog.ts';
+import { foldBacklogEvents } from './backlog/index.ts';
 import type { BacklogItem } from './types.ts';
 import { closedAtMs, isClosed, isListed } from './card-state.ts';
 import type { BacklogEvent } from './types.ts';

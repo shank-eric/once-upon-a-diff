@@ -7,7 +7,7 @@
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { type BacklogStore, type AddInput } from './backlog.ts';
+import { type BacklogStore, type AddInput } from './backlog/index.ts';
 import type { BacklogItem, CardSource } from './types.ts';
 import { isClosed, isDropped, isLanded, isListed } from './card-state.ts';
 

@@ -8,12 +8,12 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runCli, tmp } from './helpers.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import * as claims from '@once-upon-a-diff/state/queues/backlog/claims';
 import * as slots from '@once-upon-a-diff/state/queues/backlog/slots';
 import * as phase from '@once-upon-a-diff/state/queues/backlog/phase';
-import * as backlogQueue from '@once-upon-a-diff/state/queues/backlog/backlog';
+import * as backlogQueue from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import * as laneKey from '@once-upon-a-diff/terms/lane-key';
 
 const SID = 'abcdef01';

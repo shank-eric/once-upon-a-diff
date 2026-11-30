@@ -5,7 +5,7 @@
 import { readArchive } from '@once-upon-a-diff/adapters/stores/fs/archive';
 import { appendLogLine, jsonLines } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
-import { BacklogStore, foldBacklogEvents } from './backlog.ts';
+import { BacklogStore, foldBacklogEvents } from './backlog/index.ts';
 import { isListed } from './card-state.ts';
 import type { BacklogItem } from './types.ts';
 

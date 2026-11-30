@@ -4,7 +4,7 @@
  * its context, answers with `once-upon answer` itself, so the panel shows its answer under the question.
  */
 import { cliCommand } from '@once-upon-a-diff/state/records/listeners/listeners';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import {
   relayBinding,
   touchBinding,

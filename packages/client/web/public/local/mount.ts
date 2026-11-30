@@ -4,7 +4,7 @@
  * questions and its drafts, Add to fix before push makes a note, and the
  * panel's Fix before push sends the notes to a Claude session.
  */
-import { storyOverlay, type InitialUi } from '/assets/panel/shell/overlay.ts';
+import { storyOverlay, type InitialUi } from '/assets/panel/shell/overlay/index.ts';
 import { bridgeOptions } from '/assets/panel/host/bridge-options.ts';
 import { REGION_SHEETS } from '/assets/panel/shell/sheets.ts';
 import { createHostPage } from '/assets/github-page/diff-dom.ts';

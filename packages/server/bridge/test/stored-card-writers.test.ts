@@ -4,8 +4,8 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, runCli, tmp } from './helpers.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 
 // ADR-29, branch A: an author's finish takes its commit and branch from git in its worktree, the start stores the worktree
 // the run works in on the card, a finish teaches a card its branch, and `card link` / `card status` speak for the record.

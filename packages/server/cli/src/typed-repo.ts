@@ -4,7 +4,7 @@
  * command took from the checkout's origin is not typed and is never asked about.
  */
 import { canonicalCasing, repoOfCheckout, typedRepoNote } from '@once-upon-a-diff/foundation/repos';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 
 /** Says on stderr why `typed` looks wrong, when it does. `cwd` is the checkout the command runs for. */
 export function warnTypedRepo(home: string, typed: string | null, cwd: string): void {

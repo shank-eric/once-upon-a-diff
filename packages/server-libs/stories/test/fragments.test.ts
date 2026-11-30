@@ -29,9 +29,14 @@ function modified(rel: string, hunks: [number, number][]): string[] {
 
 // every file is small, so listing it covers it. New-side lines 10-13 are the added ones in each.
 const DIFF = [
-  ...['src/a.js', 'src/b.js', 'test/b.test.js', 'src/board.ts', 'web/board.ts', 'src/d.js'].flatMap(
-    (rel) => modified(rel, [[10, 2]]),
-  ),
+  ...[
+    'src/a.js',
+    'src/b.js',
+    'test/b.test.js',
+    'src/board/index.ts',
+    'web/board.ts',
+    'src/d.js',
+  ].flatMap((rel) => modified(rel, [[10, 2]])),
   '',
 ].join('\n');
 const diff = parseUnifiedDiff(DIFF);
@@ -51,7 +56,7 @@ const plan = (): Plan => ({
       key: 'c',
       title: 'Chapter 3: C',
       headline: 'C.',
-      files: ['src/board.ts', 'web/board.ts'],
+      files: ['src/board/index.ts', 'web/board.ts'],
       refs: [],
     },
     {
@@ -213,8 +218,8 @@ test('text that names files is just text, and an old-side comment is checked on 
       {
         key: 'c',
         narrative:
-          'The `src/board.ts` file and `web/board.ts:11`, not `a.js`.\n\n```\nsrc/a.js:11\n```',
-        comments: [{ path: 'src/board.ts', line: 11, body: 'Old side.', side: 'L' }],
+          'The `src/board/index.ts` file and `web/board.ts:11`, not `a.js`.\n\n```\nsrc/a.js:11\n```',
+        comments: [{ path: 'src/board/index.ts', line: 11, body: 'Old side.', side: 'L' }],
       },
       { key: 'b', narrative: 'The tests in `a.js` and `src/a.js` by name only.' },
     ],

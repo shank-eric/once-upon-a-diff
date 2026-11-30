@@ -10,7 +10,7 @@ import { canonicalRepo, repoKey } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import type { ClosedPr, MergedCheck, MergedPr } from '@once-upon-a-diff/adapters/host-types';
-import type { BacklogStore } from './backlog.ts';
+import type { BacklogStore } from './backlog/index.ts';
 import { runsOf } from './phase.ts';
 import type { BacklogItem } from './types.ts';
 import { isClosed, isSomeday, resetAtMs } from './card-state.ts';

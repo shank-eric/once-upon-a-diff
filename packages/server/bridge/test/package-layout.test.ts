@@ -26,8 +26,8 @@ const FOLDERS: Record<string, string[]> = {
   stories: [],
   state: TIERS.state,
   core: TIERS.core,
-  board: ['stages', 'worktrees', 'sessions', 'listeners'],
-  usage: ['adapters'],
+  board: ['board', 'stages', 'worktrees', 'sessions', 'listeners'],
+  usage: ['adapters', 'report'],
 };
 // the folders in each tier of a package with tiers: one folder per unit, and no loose file in a tier
 const UNITS: Record<string, Record<string, string[]>> = {

@@ -17,7 +17,7 @@ import {
 } from 'node:fs';
 import { tmp, runCli, writeJson } from './helpers.ts';
 import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';

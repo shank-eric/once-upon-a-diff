@@ -3,7 +3,7 @@ import type { readMeta } from '@once-upon-a-diff/stories/meta';
 import { formatTime } from '@once-upon-a-diff/foundation/settings';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import { type LaunchAgentFacts } from '../../../features/launch-agent/status.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 
 /** INFO says what doctor saw and asks nothing: it is not counted, and never fails. */

@@ -11,7 +11,7 @@ import { EXTENSION_ROUTES } from '../src/bridge-routes.ts';
 const SOURCES = [
   path.join(import.meta.dirname, '../src'),
   path.dirname(
-    path.dirname(fileURLToPath(import.meta.resolve('@once-upon-a-diff/panel/shell/overlay'))),
+    path.dirname(fileURLToPath(import.meta.resolve('@once-upon-a-diff/panel/shell/layout'))),
   ),
 ];
 

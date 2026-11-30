@@ -1,7 +1,7 @@
 /*
  * <home>/backlog.jsonl: the board's Backlog column. One JSON event a line, appended and never rewritten, so the CLI
  * (in-process) and the bridge (page clicks) can both write without a lock. What the events mean, and how they fold into
- * items, is the backlog service's (state/src/queues/backlog/backlog.ts).
+ * items, is the backlog service's (state/src/queues/backlog/backlog/index.ts).
  */
 import { appendLogLine, readLogText } from './fs/jsonl.ts';
 

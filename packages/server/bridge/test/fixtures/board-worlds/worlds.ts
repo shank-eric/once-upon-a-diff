@@ -5,7 +5,7 @@
  * GitHub watcher. Importing this file builds them. `snapshots` maps a world name to its normalized JSON text and
  * `finish()` stops the child processes and removes the temp dir.
  */
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { noteListener } from '@once-upon-a-diff/state/records/listeners/history';
 import { spawn, execFileSync } from 'node:child_process';
 import {

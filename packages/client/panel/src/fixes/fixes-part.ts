@@ -3,15 +3,15 @@
  * for what the notes are and the summary). Each control has its own handler; the one that is out is off meanwhile (`busyKey`). A
  * note being edited is a keyed component, so what is typed stays through a redraw and is lost on a step change, as it always was.
  */
-import { editDrafts } from './fixes-note.ts';
-import { createFixControls } from './fixes-controls.ts';
-import { boxView } from './fixes-box.ts';
-import { takesNotes } from './fixes.ts';
-import type { FixState } from './fixes-state.ts';
+import { editDrafts } from './fixes/note.ts';
+import { createFixControls } from './fixes/controls.ts';
+import { boxView } from './fixes/box.ts';
+import { takesNotes } from './fixes/index.ts';
+import type { FixState } from './fixes/state.ts';
 import type { PanelContext } from '../host/context.ts';
 import type { FixesView } from '@once-upon-a-diff/contracts/types';
 
-export { editDrafts } from './fixes-note.ts';
+export { editDrafts } from './fixes/note.ts';
 
 export function createFixes(context: PanelContext) {
   const { opts, shell } = context;

@@ -8,7 +8,7 @@
  */
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { CliOpts, Command } from '../types.ts';
 
 const USAGE = 'usage: once-upon beat NAME N/M STEP [NOTE...] [--sid SID8] [--run ID]';

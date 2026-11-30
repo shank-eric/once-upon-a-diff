@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fixSummary, takesNotes } from '../src/fixes/fixes.ts';
+import { fixSummary, takesNotes } from '../src/fixes/fixes/index.ts';
 import type { FixNote, FixesView } from '@once-upon-a-diff/contracts/types';
 
 test('the panel says what a send does and how far the notes have got', () => {

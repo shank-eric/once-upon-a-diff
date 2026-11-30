@@ -6,7 +6,7 @@ import path from 'node:path';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { registrySource } from '../src/sessions/sources.ts';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import {
@@ -14,7 +14,7 @@ import {
   localEntries,
 } from '@once-upon-a-diff/core/features/review/story-lists';
 import { NOW, checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
-import { Board, noPrWatcher } from '../src/board.ts';
+import { Board, noPrWatcher } from '../src/board/index.ts';
 import { announceChange } from '@once-upon-a-diff/adapters/change-signal';
 import { until } from './board-fixtures.ts';
 

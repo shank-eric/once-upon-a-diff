@@ -25,12 +25,12 @@ import {
   flagsBesideCard,
   flagsBesideCardError,
   type AgentRegistry,
-} from '@once-upon-a-diff/state/records/agents/registry';
+} from '@once-upon-a-diff/state/records/agents/registry/index';
 import {
   BacklogStore,
   cardLookup,
   type LinkInput,
-} from '@once-upon-a-diff/state/queues/backlog/backlog';
+} from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { newId, newRunId } from '@once-upon-a-diff/foundation/ids';
 import { cardsOnBranch, ensureCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { implicitTitle } from '@once-upon-a-diff/state/records/agents/implicit';

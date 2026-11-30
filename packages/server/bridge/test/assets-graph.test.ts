@@ -40,7 +40,7 @@ test('every import in the page scripts and the panel resolves to a served asset,
       }
     }
   }
-  assert.ok(seen.has('/assets/panel/shell/overlay.ts'), 'the panel is in the graph');
+  assert.ok(seen.has('/assets/panel/shell/overlay/index.ts'), 'the panel is in the graph');
   assert.ok(seen.has('/assets/panel/host/bridge-options.ts'), 'its bridge calls are in the graph');
   assert.ok(seen.has('/assets/github-page/diff-dom.ts'), 'the host adapter is in the graph');
   assert.ok(seen.has('/assets/contracts/routes.ts'), 'the route table is in the graph');
@@ -138,7 +138,7 @@ test('every stylesheet under the web package is linked by a page (a region sheet
 
 test("the bridge serves every stylesheet of the panel's src/, base and each region's own", () => {
   const panelSrc = path.dirname(
-    path.dirname(fileURLToPath(import.meta.resolve('@once-upon-a-diff/panel/shell/overlay'))),
+    path.dirname(fileURLToPath(import.meta.resolve('@once-upon-a-diff/panel/shell/layout'))),
   );
   const sheets = readdirSync(panelSrc, { recursive: true, encoding: 'utf8' }).filter((name) =>
     name.endsWith('.css'),

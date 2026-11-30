@@ -13,7 +13,7 @@ Object.assign(globalThis, {
     return [this.target];
   };
 const { createPrTags } = await import('../src/content/pr-tags.ts');
-const { createFilesChangedPage } = await import('../src/content/pages/files-changed.ts');
+const { createFilesChangedPage } = await import('../src/content/pages/files-changed/index.ts');
 
 const PULL = { repo: 'acme/widgets', number: 7 };
 const stale = { ...PULL, state: 'ready', story: 's1', stale: true, story_head: 'aaaaaaa' };
@@ -75,7 +75,7 @@ test('the Files changed page builds its tags without reading page before it is d
 
 test('the Files changed page hands the whitespace check a keepPanelPlace that takes the key', () => {
   const source = readFileSync(
-    new URL('../src/content/pages/files-changed.ts', import.meta.url),
+    new URL('../src/content/pages/files-changed/index.ts', import.meta.url),
     'utf8',
   );
   assert.match(

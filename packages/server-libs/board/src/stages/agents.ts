@@ -36,7 +36,7 @@ import {
   lastActivity,
   type LedgerAgent,
 } from '@once-upon-a-diff/state/records/agents/ledger';
-import { cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { laneOf } from './lanes.ts';
 import { KEEP_MS, readFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import type { WorktreeFacts } from '../worktrees/worktrees.ts';

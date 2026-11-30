@@ -2,7 +2,7 @@
  * One drafted comment's model, from the bridge's row and the page: how it shows, its state line and its buttons. draft-model.ts
  * sums them up.
  */
-import { draftView, shownIn, type DraftShow } from './drafts.ts';
+import { draftView, shownIn, type DraftShow } from './drafts/index.ts';
 import {
   keyOf,
   reviewErrors,

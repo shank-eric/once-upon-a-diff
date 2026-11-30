@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync } from 'node:fs';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { BacklogStore, backlogCards, foldBacklog } from '../src/queues/backlog/backlog.ts';
+import { BacklogStore, backlogCards, foldBacklog } from '../src/queues/backlog/backlog/index.ts';
 import { standingOf } from '../src/queues/backlog/card-state.ts';
 
 const NOW = Date.parse('2026-11-24T12:00:00Z');

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
-import { AgentRegistry } from '../src/records/agents/registry.ts';
+import { AgentRegistry } from '../src/records/agents/registry/index.ts';
 import { DEFAULT_SLOTS, slotsInUse } from '../src/queues/backlog/slots.ts';
 
 const NOW = new Date('2026-11-06T12:00:00Z');

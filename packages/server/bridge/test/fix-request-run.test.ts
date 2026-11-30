@@ -6,8 +6,8 @@ import { git, localRepo, registerRuns, runCli, tmp, writeJson } from './helpers.
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
 
 // `fixed --sha` ends every fix request as a fixer run on the branch's card, whoever fixed it (core/features/runs/record-fix.ts).

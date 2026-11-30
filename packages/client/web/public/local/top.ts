@@ -1,7 +1,7 @@
 /*
  * The top bar: the range, its size, the diff view, Hide whitespace, the notes toggle and its Send, then Approve, Push and Create
  * pull request (ship/). The list of notes opens under it. Send hands every draft note to a Claude session as one fix request:
- * it is the panel's own Send (panel/src/fixes/fixes.ts), so it sends the same request and shows the same message, and the
+ * it is the panel's own Send (panel/src/fixes/fixes/index.ts), so it sends the same request and shows the same message, and the
  * header only asks the panel to run it. It is off with no note to send, and while the panel is closed.
  */
 import { html, useState } from '/assets/preact.mjs';

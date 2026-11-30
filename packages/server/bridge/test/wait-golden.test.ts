@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { tmp, githubStory, writeJson, TOKEN, CLAUDE_DIR, FAST_CLI_ENV } from './helpers.ts';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { writeBinding } from '@once-upon-a-diff/state/records/listeners/binding';
 import { beat } from '@once-upon-a-diff/state/records/listeners/listeners';
 

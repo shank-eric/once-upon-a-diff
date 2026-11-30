@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
-import { cardRiddenOn } from '../src/queues/backlog/backlog.ts';
+import { cardRiddenOn } from '../src/queues/backlog/backlog/index.ts';
 import { ridesOnWork } from '../src/queues/backlog/card-state.ts';
 
 type Item = Parameters<typeof cardRiddenOn>[0] & Parameters<typeof ridesOnWork>[0];

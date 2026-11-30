@@ -8,7 +8,7 @@ import {
   REPO_WAIT_MS,
   TIPS_AT_ONCE,
   TIP_MS,
-} from './board-constants.ts';
+} from './board/constants.ts';
 import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { lastKnownRepo, repoOfCheckoutAsync } from '@once-upon-a-diff/foundation/repos';
 import {
@@ -23,7 +23,7 @@ import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-li
 import { readBoardLooks, writeBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import type { Lookups } from './stages/types.ts';
-import type { BoardOptions } from './board-options.ts';
+import type { BoardOptions } from './board/options.ts';
 
 /** What the looks need of the Board: its home, its options, and the two ways to drop the kept snapshot. */
 export interface LooksHost {

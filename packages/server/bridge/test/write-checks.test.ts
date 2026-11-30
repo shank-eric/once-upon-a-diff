@@ -17,8 +17,8 @@ import {
 import { boardKey, pageKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { clearCache } from '@once-upon-a-diff/core/features/review/drafts';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
 import {

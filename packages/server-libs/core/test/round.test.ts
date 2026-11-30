@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
-import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { dispatchRun, finishRun, startRun, roundNote } from '../src/features/runs/service.ts';
 import { roundBaseOf } from '@once-upon-a-diff/state/queues/backlog/round';
 

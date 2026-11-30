@@ -6,10 +6,10 @@
  * render() works out what the line says (the request line's minutes come from the clock then, not when the panel is drawn by
  * something else) and the view draws it. The Update buttons' "asked for" is reset where the old panel rebuilt the line: by render().
  */
-import { requestLine } from './freshness.ts';
-import { askForUpdate } from './freshness-ask.ts';
-import { freshnessView, sinceModel, sinceView } from './freshness-view.ts';
-import type { FreshState } from './freshness-view.ts';
+import { requestLine } from './freshness/index.ts';
+import { askForUpdate } from './freshness/ask.ts';
+import { freshnessView, sinceModel, sinceView } from './freshness/view.ts';
+import type { FreshState } from './freshness/view.ts';
 import type { PanelContext } from '../host/context.ts';
 import type { Chapter, StoryRequest } from '@once-upon-a-diff/contracts/types';
 

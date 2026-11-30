@@ -5,10 +5,10 @@
  * never sees a finished card with no branch (phase row 7). A storyteller's finish (and its hand-back to review) links the story it
  * names in its outcome to its card, so the card never reaches Ready for review with no story.
  */
-import type { FinishInput } from '@once-upon-a-diff/state/records/agents/registry';
+import type { FinishInput } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { runRegistry, type MirrorMode } from './registry.ts';
 import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';

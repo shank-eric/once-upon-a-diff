@@ -378,8 +378,8 @@ const PROBES: Probe[] = [
   ['panel/src/reading/side.ts', 'panel/src/rebuild/leaf.ts', 'panel-regions-apart'],
   ['panel/src/ask/ok-self.ts', 'panel/src/ask/leaf.ts', null],
   ['panel/src/ask/ok-shared.ts', 'panel/src/state/leaf.ts', null],
-  ['panel/src/ask/root.ts', 'panel/src/shell/overlay.ts', 'panel-region-not-the-root'],
-  ['panel/src/shell/overlay.ts', 'panel/src/ask/leaf.ts', null],
+  ['panel/src/ask/root.ts', 'panel/src/shell/overlay/index.ts', 'panel-region-not-the-root'],
+  ['panel/src/shell/overlay/index.ts', 'panel/src/ask/leaf.ts', null],
   ['web/public/board/header/side.ts', 'web/public/board/columns/leaf.ts', 'board-regions-apart'],
   ['web/public/board/voice/side.ts', 'web/public/board/backlog/leaf.ts', 'board-regions-apart'],
   ['web/public/board/header/ok-self.ts', 'web/public/board/header/leaf.ts', null],
@@ -461,7 +461,7 @@ const PROBES: Probe[] = [
   ],
   [
     'github-page/src/to-overlay.ts',
-    'panel/src/shell/overlay.ts',
+    'panel/src/shell/overlay/index.ts',
     'github-page-implements-the-panel-port',
   ],
   [

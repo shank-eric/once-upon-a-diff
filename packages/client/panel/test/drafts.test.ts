@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { draftView, shownIn } from '../src/drafts/drafts.ts';
+import { draftView, shownIn } from '../src/drafts/drafts/index.ts';
 import type { DraftFix } from '@once-upon-a-diff/contracts/types';
 
 test('a draft in fix before push shows as such, and a dismissed one stays dismissed', () => {

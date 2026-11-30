@@ -4,7 +4,7 @@
  * (board/src/agent-home.ts), an agent parked on `[review]` (stages/agents.ts) and a built backlog card (`cardPhase` row 6).
  * The facts come from GitHub's answer for the branch and the worktree scanner, both already in memory: not asked yet reads as
  * unknown, which keeps each door's column from before. A card that would be Ready for your review while its branch has moved
- * past the commit that was reviewed (a new commit or an amend, board/src/board.ts movedPast) is Working instead: someone is
+ * past the commit that was reviewed (a new commit or an amend, board/src/board/index.ts movedPast) is Working instead: someone is
  * still changing what you were to review.
  */
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';

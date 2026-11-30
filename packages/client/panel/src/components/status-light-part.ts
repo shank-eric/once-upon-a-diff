@@ -8,13 +8,13 @@
  * two has its own state, which starts over when its markup changes (the redraw that follows a new health), as the old
  * element did when it was written again. A reply that was on its way then lands on the old state and nothing shows.
  */
-import { askHintHtml, askWhoHtml, healthChecks, markOf } from './status-light.ts';
-import { hooksFor } from './status-light-hooks.ts';
-import { healthView, hintView, lightView, whoView } from './status-light-view.ts';
-import { freshListenUi } from './status-light-listen.ts';
-import { freshLightState } from './status-light-state.ts';
+import { askHintHtml, askWhoHtml, healthChecks, markOf } from './status-light/index.ts';
+import { hooksFor } from './status-light/hooks.ts';
+import { healthView, hintView, lightView, whoView } from './status-light/view.ts';
+import { freshListenUi } from './status-light/listen.ts';
+import { freshLightState } from './status-light/state.ts';
 import type { PanelContext } from '../host/context.ts';
-import type { StatusLightHealth } from './status-light.ts';
+import type { StatusLightHealth } from './status-light/index.ts';
 import type { StatusError } from '@once-upon-a-diff/contracts/types';
 
 export function createStatusLight(context: PanelContext) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
-import { backlogCards, mergeIntoWork } from '../src/queues/backlog/backlog.ts';
+import { backlogCards, mergeIntoWork } from '../src/queues/backlog/backlog/index.ts';
 
 const card = (over: object = {}) =>
   ({ kind: 'work', title: 'old title', agents: [], ...over }) as never as Parameters<

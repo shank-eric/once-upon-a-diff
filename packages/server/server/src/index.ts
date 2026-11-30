@@ -30,7 +30,7 @@ import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { announceBridge, retireBridge } from '@once-upon-a-diff/core/orchestration/bridge/bridge';
 import { convertReviewFiles } from '@once-upon-a-diff/core/orchestration/bridge/convert-review-files';
-import { Board, STALE_BOARD_MS } from '@once-upon-a-diff/board/board';
+import { Board, STALE_BOARD_MS } from '@once-upon-a-diff/board/board/index';
 import { boardPageUrl, localPageUrl } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { UsageCounters } from '@once-upon-a-diff/usage/counters';
 import { bridgeListening, onUsageFlush } from '@once-upon-a-diff/usage/capture';

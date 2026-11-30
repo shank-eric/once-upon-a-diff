@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson, startBridge, TOKEN, type TestBridge } from './helpers.ts';
-import { Board, noPrWatcher, type PrWatcher } from '@once-upon-a-diff/board/board';
+import { Board, noPrWatcher, type PrWatcher } from '@once-upon-a-diff/board/board/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { boardKey } from '@once-upon-a-diff/state/records/page-links/page-key';

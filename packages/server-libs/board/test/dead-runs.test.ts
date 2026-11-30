@@ -8,11 +8,11 @@ import { registerRuns } from '@once-upon-a-diff/state/test/helpers';
 import { NOW } from '@once-upon-a-diff/state/test/board-fixtures';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { QUIET_MS } from '@once-upon-a-diff/state/records/agents/events';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { livenessKey } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
-import { Board, noPrWatcher } from '../src/board.ts';
+import { Board, noPrWatcher } from '../src/board/index.ts';
 import { sourceSaying } from './board-fixtures.ts';
 import { endDeadRuns, runsToJudge } from '../src/stages/dead-runs.ts';
 

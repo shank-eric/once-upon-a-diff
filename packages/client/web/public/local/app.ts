@@ -8,7 +8,7 @@
  * This module draws the page, mounts the panel again after the story was read again, and follows the commits (polls.ts).
  */
 import { html, render, useEffect, useLayoutEffect, useMemo, useRef } from '/assets/preact.mjs';
-import { chapterNumbers } from '/assets/panel/shell/overlay.ts';
+import { chapterNumbers } from '/assets/panel/shell/overlay/index.ts';
 import { store, type LocalState } from '/assets/local/store.ts';
 import { bridge, page, PARAMS } from '/assets/local/page.ts';
 import { reloadIfChanged } from '/assets/local/actions.ts';

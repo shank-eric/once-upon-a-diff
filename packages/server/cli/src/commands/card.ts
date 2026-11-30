@@ -9,7 +9,7 @@
  */
 import { formatTime, readSettings, repoSettings } from '@once-upon-a-diff/foundation/settings';
 import { prHeadBranch } from '@once-upon-a-diff/foundation/gh';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
 import { archivedAgents } from '@once-upon-a-diff/state/records/agents/archive';
 import { PHASE_ROWS, cardPhase, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { tmp, git, writeJson, startBridge, TOKEN } from './helpers.ts';
-import { Board } from '@once-upon-a-diff/board/board';
+import { Board } from '@once-upon-a-diff/board/board/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import {

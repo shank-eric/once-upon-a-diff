@@ -20,7 +20,7 @@ const PUBLIC = path.dirname(
 );
 /** The panel package's sources (src/), wherever the workspace links it from. */
 const PANEL = path.resolve(
-  path.dirname(fileURLToPath(import.meta.resolve('@once-upon-a-diff/panel/shell/overlay'))),
+  path.dirname(fileURLToPath(import.meta.resolve('@once-upon-a-diff/panel/shell/layout'))),
   '..',
 );
 /** The github-page package's sources (src/): the GitHub host adapter, which the local page injects into the panel. */
@@ -66,7 +66,7 @@ const BOARD_MODULE = /^\/assets\/board\/([a-z0-9-]+(?:\/[a-z0-9-]+)*\.(?:ts|css)
 const LOCAL_MODULE = /^\/assets\/local\/([a-z0-9-]+(?:\/[a-z0-9-]+)*\.(?:ts|css))$/;
 
 const ASSETS: Record<string, string> = {
-  '/assets/panel/shell/overlay.ts': path.join(PANEL, 'shell/overlay.ts'),
+  '/assets/panel/shell/overlay/index.ts': path.join(PANEL, 'shell/overlay/index.ts'),
   '/assets/board.ts': path.join(PUBLIC, 'board.ts'),
   // the base both pages link (the reset, the buttons, the top bar): shared by the board and the local page, so it is neither's folder
   '/assets/page.css': path.join(PUBLIC, 'page.css'),

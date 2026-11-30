@@ -16,7 +16,7 @@ import { createDraftModel } from './draft-model.ts';
 import { createDraftEvents } from './draft-events.ts';
 import { createDraftViews } from './draft-views.ts';
 import type { PanelContext } from '../host/context.ts';
-import type { Drafts } from './drafts-type.ts';
+import type { Drafts } from './drafts/type.ts';
 
 export function createDrafts(context: PanelContext): Drafts {
   const store = createDraftStore();
