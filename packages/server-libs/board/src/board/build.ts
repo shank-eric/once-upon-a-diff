@@ -16,7 +16,6 @@ import { type PrWatcher } from '../stages/pr-watcher.ts';
 import type { BuildContext } from '../stages/types.ts';
 import type { StageTimes } from '../stages/clock.ts';
 import { takeLoopDelay } from '../loop-delay.ts';
-import { SLOW_BUILD_MS } from './constants.ts';
 import type { BoardOptions } from './options.ts';
 import type { KeptLooks } from '../kept-looks.ts';
 
@@ -102,7 +101,7 @@ export class BoardBuilder {
     this.seen = built.seen;
     const took = performance.now() - started;
     this.lastBuild = { ms: Math.round(took), load: os.loadavg()[0] };
-    this.logIfSlow(took, built.times);
+    this.logBuild(took, built.times);
     this.listeningNow = { input: built.listening };
     // what the build learned goes to the keeper, which writes stored cards and never throws: nothing it does reaches the board
     try {
@@ -113,18 +112,18 @@ export class BoardBuilder {
     return built.data;
   }
 
-  /** One line when a build passed SLOW_BUILD_MS: where the time went, and whether the event loop was held (other requests waiting). */
-  private logIfSlow(took: number, times: StageTimes): void {
+  /** One line per build: where the time went (wall ms, and the part the event loop was busy, "busy": all code on the loop during the stage, other bridge work included, so an upper bound on what the stage blocks; the rest waited on git, gh or timers) and the loop's stall since the last build (other requests waiting). */
+  private logBuild(took: number, times: StageTimes): void {
     const loop = takeLoopDelay();
-    if (took < SLOW_BUILD_MS || !this.deps.options.log) {
+    if (!this.deps.options.log) {
       return;
     }
     const stages = times
-      .filter(([, spent]) => spent >= 50)
-      .map(([stage, spent]) => `${stage} ${spent}`)
+      .filter(([, spent]) => spent >= 10)
+      .map(([stage, spent, blocked]) => `${stage} ${spent} (${blocked} busy)`)
       .join(', ');
     this.deps.options.log(
-      `board build ${Math.round(took)} ms (${stages || 'no stage over 50 ms'}); event loop max ${loop.max} ms, p99 ${loop.p99} ms since the last build; load ${os.loadavg()[0].toFixed(2)}`,
+      `board build ${Math.round(took)} ms (${stages || 'no stage over 10 ms'}); event loop max ${loop.max} ms, p99 ${loop.p99} ms, p90 ${loop.p90} ms since the last build; load ${os.loadavg()[0].toFixed(2)}`,
     );
   }
 }

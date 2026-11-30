@@ -21,7 +21,7 @@ import { until } from './board-fixtures.ts';
 const iso = (time: number) => new Date(time).toISOString();
 const DAY = 24 * 3600 * 1000;
 
-test('a quick build logs nothing', async () => {
+test('a quick build logs one line too, with each stage wall and loop-busy time and the loop p90', async () => {
   const home = tmp('board-quick-log');
   const lines: string[] = [];
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
@@ -30,7 +30,11 @@ test('a quick build logs nothing', async () => {
     log: (line) => lines.push(line),
   });
   await board.snapshot();
-  assert.deepEqual(lines, []);
+  assert.equal(lines.length, 1);
+  assert.match(
+    lines[0],
+    /^board build \d+ ms \(.*\); event loop max \d+ ms, p99 \d+ ms, p90 \d+ ms since the last build; load \d+\.\d\d$/,
+  );
 });
 
 test('the board keeps how long its last build took and the load then, and the slow-build line carries the load', async () => {
@@ -45,7 +49,7 @@ test('the board keeps how long its last build took and the load then, and the sl
   assert.ok(timing && timing.ms >= 0 && timing.load >= 0);
 });
 
-test('a build over half a second logs one line: the slow stages and how long the event loop stood still', async () => {
+test('a slow build line names the slow stages, each with its loop-busy time, and how long the event loop stood still', async () => {
   const home = tmp('board-slow-stage');
   const lines: string[] = [];
   const slowWatcher = {
@@ -67,7 +71,7 @@ test('a build over half a second logs one line: the slow stages and how long the
   assert.equal(lines.length, 2);
   assert.match(
     lines[1],
-    /^board build \d+ ms \(.*collectWorks \d+.*\); event loop max \d+ ms, p99 \d+ ms since the last build; load \d+\.\d\d$/,
+    /^board build \d+ ms \(.*collectWorks \d+ \(\d+ busy\).*\); event loop max \d+ ms, p99 \d+ ms, p90 \d+ ms since the last build; load \d+\.\d\d$/,
   );
 });
 

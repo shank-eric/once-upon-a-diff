@@ -13,8 +13,6 @@ export const CACHE_MS = 2000;
 export const STALE_BOARD_MS = Infinity;
 /** A background build still running after this long is forgotten: the next poll starts a new one and the answers say the refresh failed. */
 export const BUILD_LIMIT_MS = 5 * 60 * 1000;
-/** A build over this long logs one line: its total, the stages that took 50 ms or more, and the longest the event loop stood still. */
-export const SLOW_BUILD_MS = 500;
 
 export const BRANCH_CACHE_MS = 10000;
 /** How often a story's ref is looked at again (git rev-parse): the board is a poll or two behind a moved branch, the story page is not. */

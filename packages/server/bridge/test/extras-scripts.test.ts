@@ -497,3 +497,39 @@ test('the scripts and extras name no personal path', () => {
     assert.doesNotMatch(text, /Configuration|ClariFi|\/Users\/|OneDrive|\.larmor|Eric/, rel);
   }
 });
+
+test('board-loop-stats.mjs counts each build once (stamped lines only) and skips the "no stage over" text', async () => {
+  const dir = tmp('loop-stats');
+  const log = path.join(dir, 'bridge.log');
+  const old =
+    'board build 1000 ms (collectWorks 900); event loop max 400 ms, p99 400 ms since the last build; load 1.00';
+  const fresh =
+    'board build 2000 ms (collectWorks 1500 (1200 busy), readLive 60 (10 busy)); event loop max 800 ms, p99 800 ms, p90 90 ms since the last build; load 1.00';
+  const quick =
+    'board build 5 ms (no stage over 10 ms); event loop max 1 ms, p99 1 ms, p90 1 ms since the last build; load 1.00';
+  const lines = [
+    `once-upon bridge: ${old}`,
+    `2026-11-29T10:00:00.000Z ${old}`,
+    `once-upon bridge: ${fresh}`,
+    `2026-11-30T10:00:00.000Z ${fresh}`,
+    `once-upon bridge: ${quick}`,
+    `2026-11-30T11:00:00.000Z ${quick}`,
+  ];
+  writeFileSync(log, `${lines.join('\n')}\n`);
+  const run = await runScript(
+    process.execPath,
+    [path.join(ROOT, 'scripts/board-loop-stats.mjs'), log],
+    {},
+  );
+  assert.equal(run.code, 0, run.stderr);
+  assert.match(run.stdout, /^builds 3$/m);
+  assert.match(run.stdout, /collectWorks: 2\.4 \| 1\.2 \(1\) \| 2$/m);
+  assert.match(run.stdout, /readLive: 0\.1 \| 0\.0 \(1\) \| 1$/m);
+  assert.doesNotMatch(run.stdout, /over/);
+  const since = await runScript(
+    process.execPath,
+    [path.join(ROOT, 'scripts/board-loop-stats.mjs'), log, '--since', '2026-11-30T00:00:00Z'],
+    {},
+  );
+  assert.match(since.stdout, /^builds 2 since /m);
+});
