@@ -3,11 +3,15 @@
  * bridge that changes a file or folder goes through here or through json-file.ts, so a lint rule can keep the
  * services and the apps from reaching for `node:fs` writes themselves (configs/eslint.side-effects.mjs).
  */
+import path from 'node:path';
 import {
   appendFileSync,
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
+  readdirSync,
+  renameSync,
   rmSync,
   statSync,
   truncateSync,
@@ -75,4 +79,44 @@ export function truncateFile(file: string): void {
 /** Removes a folder and everything in it, with no error when it is not there. */
 export function removeDir(dir: string): void {
   rmSync(dir, { recursive: true, force: true });
+}
+
+/**
+ * Moves a file into a folder (made if missing), keeping its name; a file that is not there is fine. A name already taken there is
+ * never overwritten: the file goes in as `<name minus .notes.md or its extension>.<YYYY-MM-DD>.<ext>`, then `...-2`, `-3`.
+ * Returns whether it moved.
+ */
+export function moveFileInto(file: string, dir: string): boolean {
+  if (!existsSync(file)) {
+    return false;
+  }
+  ensureDir(dir, 0o755);
+  const name = file.slice(file.lastIndexOf('/') + 1);
+  renameSync(file, `${dir}/${freeName(dir, name)}`);
+  return true;
+}
+
+function freeName(dir: string, name: string): string {
+  if (!existsSync(`${dir}/${name}`)) {
+    return name;
+  }
+  const ext = name.endsWith('.notes.md') ? '.notes.md' : path.extname(name);
+  const stem = name.slice(0, name.length - ext.length);
+  const day = new Date().toISOString().slice(0, 10);
+  let candidate = `${stem}.${day}${ext}`;
+  for (let copy = 2; existsSync(`${dir}/${candidate}`); copy++) {
+    candidate = `${stem}.${day}-${copy}${ext}`;
+  }
+  return candidate;
+}
+
+/** The names of the plain files directly in a folder, [] when it is not there. */
+export function fileNamesIn(dir: string): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name);
+  } catch {
+    return [];
+  }
 }

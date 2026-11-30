@@ -115,6 +115,9 @@ const handbackCommand = (facts: BriefFacts, tail: string): string =>
 const PR_DRAFT =
   "This repo ships by pull request: as the last step, after the final publish, draft the PR text (skills/once-upon/SKILL.md step 6) and run `once-upon pr-draft` so the story page's Create pull request button holds it; redo it after every rebuild or update. Never push or run gh pr create.";
 
+const SCRATCH =
+  "Only notes files live loose in the worktrees folder: logs, codemods and other scratch go in your session's scratchpad directory (the system prompt names it), never there.";
+
 const STUCK =
   'Stuck or capped: the same command with --state waiting --outcome "<question, or capped; notes hold the rest>".';
 
@@ -250,7 +253,7 @@ export function renderBrief(facts: BriefFacts): string {
     task: facts.task ? `Task: ${facts.task}` : null,
     note: facts.note ? `Card note:\n${facts.note}` : null,
     checkout: `Checkout: ${facts.checkout} (read its AGENTS.md first).`,
-    home: `Notes file: ${facts.notes}.`,
+    home: `Notes file: ${facts.notes}. ${SCRATCH}`,
   };
   const rules = facts.rules
     ? `Standing rules for your role (you were launched as a general-purpose agent, so they are repeated here):\n${facts.rules.trim()}`

@@ -32,7 +32,7 @@ import {
   statusHookCheck,
   statusLineCheck,
 } from './doctor/claude-checks.ts';
-import { backlogCheck, repoCheck } from './doctor/card-checks.ts';
+import { backlogCheck, repoCheck, worktreeFilesCheck } from './doctor/card-checks.ts';
 import { logsCheck, reviewFilesCheck } from './doctor/log-checks.ts';
 
 /** In the order they are reported. */
@@ -51,6 +51,7 @@ const CHECKS: Check[] = [
   listenHookCheck,
   statusLineCheck,
   backlogCheck,
+  worktreeFilesCheck,
   storyCheck,
   repoCheck,
   logsCheck,

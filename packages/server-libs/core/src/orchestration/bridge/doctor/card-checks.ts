@@ -1,3 +1,5 @@
+import path from 'node:path';
+import { fileNamesIn } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { backfillCards } from '../../../features/runs/service.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import {
@@ -5,8 +7,11 @@ import {
   cardRunProblems,
   duplicateCardProblems,
 } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { openRunWorktreeProblems } from '@once-upon-a-diff/state/queues/backlog/worktree-check';
-import { seenCheckoutRepos } from '@once-upon-a-diff/foundation/repos';
+import {
+  isWorktreesFolder,
+  openRunWorktreeProblems,
+} from '@once-upon-a-diff/state/queues/backlog/worktree-check';
+import { seenCheckoutRepos, seenCheckouts } from '@once-upon-a-diff/foundation/repos';
 import { repoProblems, type RepoUse } from '../doctor-joins.ts';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { type Check, type Finding, firstFive, lookAt } from './finding.ts';
@@ -103,3 +108,42 @@ export const repoCheck: Check = ({ home, items, agents, stories: facts }) => {
   }
   return found;
 };
+
+/** A repo's worktrees folder sits next to its checkout: `<repo's parent>/<repo>-worktrees` (AGENTS.md, Git). */
+export const worktreesFolderOf = (checkout: string): string => `${checkout}-worktrees`;
+
+/**
+ * A file in a worktrees folder that is not a `<branch>.notes.md`: the folders are each known checkout's `-worktrees` folder and the
+ * `-worktrees` folders the cards' worktrees sit in (never a main checkout's parent). Dotfiles and folders (`notes-archive/`) are skipped.
+ */
+export function strayWorktreeFiles(
+  worktrees: (string | null)[],
+  checkouts: string[] = [],
+): string[] {
+  const folders = new Set([
+    ...checkouts.map(worktreesFolderOf),
+    ...worktrees.flatMap((tree) =>
+      tree && isWorktreesFolder(path.dirname(tree)) ? [path.dirname(tree)] : [],
+    ),
+  ]);
+  return [...folders].flatMap((folder) =>
+    fileNamesIn(folder)
+      .filter((name) => !name.startsWith('.') && !name.endsWith('.notes.md'))
+      .map((name) => path.join(folder, name)),
+  );
+}
+
+/** Only notes files live loose in the worktrees folder (AGENTS.md, Git): logs, codemods and scratch go in the agent's scratchpad. */
+export const worktreeFilesCheck: Check = ({ home, items }) => [
+  lookAt(
+    'Worktrees folder',
+    strayWorktreeFiles(
+      items().map((item) => item.worktree),
+      seenCheckouts(home),
+    ),
+    'only <branch>.notes.md files sit loose in the worktrees folder',
+    {
+      fix: 'Move each file to your scratchpad or delete it: AGENTS.md keeps scratch text out of the worktrees folder',
+    },
+  ),
+];

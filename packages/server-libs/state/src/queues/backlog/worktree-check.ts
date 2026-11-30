@@ -13,6 +13,9 @@ import { workAgent } from './phase.ts';
 import type { BacklogItem } from './types.ts';
 import { isClosed } from './card-state.ts';
 
+/** A worktrees folder sits next to its checkout, named `<repo>-worktrees` (AGENTS.md, Git); a main checkout's parent is not one. */
+export const isWorktreesFolder = (folder: string): boolean => folder.endsWith('-worktrees');
+
 const real = (dir: string): string => {
   try {
     return realpathSync(dir);
