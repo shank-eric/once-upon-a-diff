@@ -1,7 +1,7 @@
 /** Finishing a run: its result, checked against git and the card, and the finish row. */
-import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { BACKLOG_ID_RE, CARD_BRANCH_RE, SID_RE } from '@once-upon-a-diff/terms/patterns';
 import { SHA_RE } from '@once-upon-a-diff/terms/text';
+import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { isImplicitCard } from '@once-upon-a-diff/terms/ids';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { END_STATES, isEndState } from '@once-upon-a-diff/contracts/files/agent-states';
@@ -204,9 +204,10 @@ export function checkAgainstGit(
   }
   // nothing typed: HEAD counts as made when it moved past the run's start tip and is not the default branch's own tip (a
   // branch with nothing over main: its HEAD is the commit it was cut from, which a null start tip must not mistake for work)
-  const baseTip = defaultBranchCandidates(defaultBranchOf(dir))
-    .map((branch) => commitOf(dir, `refs/heads/${branch}`))
-    .find(Boolean);
+  const baseTip =
+    defaultBranchCandidates(defaultBranchOf(dir))
+      .map((name) => commitOf(dir, `refs/heads/${name}`))
+      .find(Boolean) ?? null;
   const untouched = facts.head === agent.tip || facts.head === baseTip;
   if (typed ? !isAncestor(dir, typed, facts.head) : !untouched) {
     result.commit = facts.head;

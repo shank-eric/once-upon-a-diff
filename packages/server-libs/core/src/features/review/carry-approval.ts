@@ -30,7 +30,8 @@ import {
   commitLog,
   branchMovedPastAsync,
   commitOf,
-  defaultBranchOf,
+  defaultBranchBases,
+  defaultBranchRefOf,
   isAncestor,
   mergeBase,
   patchId,
@@ -58,14 +59,12 @@ import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const SHA_RE = /^[0-9a-f]{7,40}$/i;
 
-/** The refs the story's base may now be called by: the `base` it was told over when that is a ref (not a sha), origin's default branch, local main or master. */
+/** The refs the story's base may now be called by: the `base` it was told over when that is a ref (not a sha), then the default branch's local head and its resolved ref. */
 export function baseRefs(repo: string, told: string | undefined): string[] {
-  const remote = defaultBranchOf(repo);
+  const found = defaultBranchRefOf(repo);
   return [
     ...(told && !SHA_RE.test(told) ? [told] : []),
-    ...(remote ? [`refs/remotes/origin/${remote}`] : []),
-    'refs/heads/main',
-    'refs/heads/master',
+    ...(found ? defaultBranchBases(found) : []),
   ];
 }
 
@@ -355,8 +354,8 @@ export async function retellOwed(
   if (!tip) {
     return null;
   }
-  const defaultBranch = defaultBranchOf(entry.repo_path);
-  const bases = defaultBranch ? [defaultBranch, `origin/${defaultBranch}`] : [];
+  const found = defaultBranchRefOf(entry.repo_path);
+  const bases = found ? defaultBranchBases(found) : [];
   const moved = await branchMovedPastAsync(entry.repo_path, entry.told_head_oid, tip, bases);
   return moved ? run.card : null;
 }

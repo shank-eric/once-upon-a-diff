@@ -2,10 +2,7 @@
  * git, through the CLI, in a checkout: rev-parse, the branch name, the diff, a file's text at a commit and the commits, plus runGitAsync for the slow
  * ones that reach origin (ls-remote, and the push behind the page's Create pull request, in stories/src/pull-request.ts).
  */
-import {
-  defaultBranchCandidates,
-  resolveDefaultBranch,
-} from '@once-upon-a-diff/terms/default-branch';
+import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { execFile, execFileSync } from 'node:child_process';
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
 import type { RunResult, Runner } from './os.ts';
@@ -585,50 +582,119 @@ export async function branchNameAsync(repo: string, timeout?: number): Promise<s
   return out.code === 0 && out.stdout.trim() ? out.stdout.trim() : null;
 }
 
-/** origin's default branch: from refs/remotes/origin/HEAD, else main or master when origin has one, else null. */
-export function defaultBranchOf(repo: string): string | null {
-  try {
-    const named = runGit(repo, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'])
-      .trim()
-      .replace(/^origin\//, '');
-    if (named) {
-      return named;
-    }
-  } catch {
-    /* origin/HEAD isn't set: look for the usual names */
-  }
-  return resolveDefaultBranch(null, (name) => {
-    try {
-      return !!revParse(repo, `refs/remotes/origin/${name}`);
-    } catch {
-      return false; // not there
-    }
-  });
+/** A git call in a checkout: what runGitAsync is, and what a caller with its own runner passes instead. */
+export type GitAsync = (
+  repo: string,
+  args: string[],
+) => Promise<{ code: number | null; stdout: string }>;
+
+/** A repo's default branch and the full ref that holds it: `refs/remotes/origin/<name>` or, for a repo with no such origin branch, `refs/heads/<name>`. */
+export interface DefaultBranch {
+  name: string;
+  ref: string;
 }
 
+const originRef = (name: string): string => `refs/remotes/origin/${name}`;
+const headRef = (name: string): string => `refs/heads/${name}`;
+
+/** Whether a ref is origin's copy of a branch (see originRef). */
+export const isOriginRef = (ref: string): boolean => ref.startsWith('refs/remotes/origin/');
+
 /**
- * defaultBranchOf without blocking the bridge: the same answer through runGitAsync. The board's watcher asks this for every
+ * The refs a comparison against the default branch reads: the local head first (a lagging origin one cannot widen a diff;
+ * here local main runs ahead of origin's), then the resolved ref, once when they are the same.
+ */
+export const defaultBranchBases = (found: DefaultBranch): string[] => [
+  ...new Set([headRef(found.name), found.ref]),
+];
+
+/** The refs to look for, in order: every name's origin ref, then every name's local one. `init` is git's `init.defaultBranch`. */
+const defaultBranchRefs = (init: string): DefaultBranch[] => {
+  const names = defaultBranchCandidates(init || null);
+  return [
+    ...names.map((name) => ({ name, ref: originRef(name) })),
+    ...names.map((name) => ({ name, ref: headRef(name) })),
+  ];
+};
+
+const nameOfOriginHead = (out: string): string => out.trim().replace(/^origin\//, '');
+
+/**
+ * The one default-branch resolver: refs/remotes/origin/HEAD, else git's `init.defaultBranch`, else main or master, the
+ * first that exists as an origin ref, then as a local branch; null when none. `ref` is the ref found, so a caller that
+ * reads the branch never builds an origin ref that is not there.
+ */
+export function defaultBranchRefOf(repo: string): DefaultBranch | null {
+  try {
+    const named = nameOfOriginHead(
+      runGit(repo, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']),
+    );
+    if (named && revParse(repo, originRef(named))) {
+      return { name: named, ref: originRef(named) };
+    }
+  } catch {
+    /* origin/HEAD isn't set, or names a branch that is gone: look for the usual names */
+  }
+  let init = '';
+  try {
+    init = runGit(repo, ['config', '--get', 'init.defaultBranch'], { quiet: true }).trim();
+  } catch {
+    /* none configured */
+  }
+  return (
+    defaultBranchRefs(init).find(({ ref }) => {
+      try {
+        return !!revParse(repo, ref);
+      } catch {
+        return false; // not there
+      }
+    }) ?? null
+  );
+}
+
+/** The default branch's name (see defaultBranchRefOf), or null. */
+export const defaultBranchOf = (repo: string): string | null =>
+  defaultBranchRefOf(repo)?.name ?? null;
+
+const refExists = async (repo: string, ref: string, run: GitAsync): Promise<boolean> => {
+  const out = await run(repo, [
+    'rev-parse',
+    '--verify',
+    '--quiet',
+    '--end-of-options',
+    `${ref}^{commit}`,
+  ]);
+  return out.code === 0 && !!out.stdout.trim();
+};
+
+/**
+ * defaultBranchRefOf without blocking the bridge: the same answer through runGitAsync. The board's watcher asks this for every
  * local story's checkout each window, which as `spawnSync` held the event loop for seconds (a build's collectWorks).
  */
-export async function defaultBranchOfAsync(repo: string): Promise<string | null> {
-  const head = await runGitAsync(repo, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
-  const named = head.code === 0 ? head.stdout.trim().replace(/^origin\//, '') : '';
-  if (named) {
-    return named;
+export async function defaultBranchRefOfAsync(
+  repo: string,
+  run: GitAsync = runGitAsync,
+): Promise<DefaultBranch | null> {
+  const head = await run(repo, ['symbolic-ref', '--short', 'refs/remotes/origin/HEAD']);
+  const named = head.code === 0 ? nameOfOriginHead(head.stdout) : '';
+  if (named && (await refExists(repo, originRef(named), run))) {
+    return { name: named, ref: originRef(named) };
   }
-  for (const name of defaultBranchCandidates(null)) {
-    const found = await runGitAsync(repo, [
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      '--end-of-options',
-      `refs/remotes/origin/${name}^{commit}`,
-    ]);
-    if (found.code === 0 && found.stdout.trim()) {
-      return name;
+  const configured = await run(repo, ['config', '--get', 'init.defaultBranch']);
+  for (const found of defaultBranchRefs(configured.code === 0 ? configured.stdout.trim() : '')) {
+    if (await refExists(repo, found.ref, run)) {
+      return found;
     }
   }
   return null;
+}
+
+/** defaultBranchOf through runGitAsync, or through the `run` given (the board scanner's own runner, with its flags and timeout). */
+export async function defaultBranchOfAsync(
+  repo: string,
+  run: GitAsync = runGitAsync,
+): Promise<string | null> {
+  return (await defaultBranchRefOfAsync(repo, run))?.name ?? null;
 }
 
 /** The URL of the checkout's `origin` remote (throws when there is none). */

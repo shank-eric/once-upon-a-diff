@@ -21,7 +21,7 @@ import path from 'node:path';
 import { liveRegistry } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import {
   commitOf,
-  defaultBranchOf,
+  defaultBranchRefOf,
   isAncestor,
   isCherryPicked,
 } from '@once-upon-a-diff/adapters/git';
@@ -103,12 +103,8 @@ function branchSettled(
   const tips = [`refs/heads/${item.branch}`, `refs/remotes/origin/${item.branch}`].flatMap(
     (ref) => commitOf(checkout, ref) ?? [],
   );
-  const main = defaultBranchOf(checkout);
-  // with no origin to name the default branch, main or master
-  const mains = (main ? [main] : ['main', 'master']).flatMap((name) => [
-    `refs/heads/${name}`,
-    `refs/remotes/origin/${name}`,
-  ]);
+  const main = defaultBranchRefOf(checkout);
+  const mains = main ? [`refs/heads/${main.name}`, main.ref] : [];
   // deploy-local cherry-picks, so a deployed branch is merged when main has every one of its commits, not only when it is behind main
   return tips.every((tip) =>
     mains.some((ref) => isAncestor(checkout, tip, ref) || isCherryPicked(checkout, ref, tip)),

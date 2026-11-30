@@ -2,10 +2,14 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import { repoOfRemote } from '@once-upon-a-diff/foundation/repos';
-import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { type RunResult, type Runner, runCommand } from '@once-upon-a-diff/adapters/os';
-import { gitVia, parseWorktreeEntries, type WorktreeEntry } from '@once-upon-a-diff/adapters/git';
+import {
+  defaultBranchOfAsync,
+  gitVia,
+  parseWorktreeEntries,
+  type WorktreeEntry,
+} from '@once-upon-a-diff/adapters/git';
 import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { foldersWithGit, hiddenWorktree, irreplaceableIgnored, real } from './worktree-parse.ts';
 import type { WorktreeFacts } from './worktree-facts.ts';
@@ -355,29 +359,9 @@ export class WorktreeScanner {
    * main or master, whichever has a ref.
    */
   private async targetsOf(main: MainInfo): Promise<Targets> {
-    const names: string[] = [];
-    const origin = await this.git(main.path, [
-      'symbolic-ref',
-      '--quiet',
-      '--short',
-      'refs/remotes/origin/HEAD',
-    ]);
-    const fromOrigin = origin.code === 0 ? origin.stdout.trim().replace(/^origin\//, '') : '';
-    if (fromOrigin) {
-      names.push(fromOrigin);
-    }
-    const init = await this.git(main.path, ['config', '--get', 'init.defaultBranch']);
-    if (init.code === 0 && init.stdout.trim()) {
-      names.push(init.stdout.trim());
-    }
-    let list = await this.lookupTargets(main, [...new Set(names)]);
-    let defaultBranch: string | null = null;
-    if (list.length) {
-      defaultBranch = branchOfRef(list[0].ref);
-    } else {
-      list = await this.lookupTargets(main, defaultBranchCandidates());
-      defaultBranch = list.length ? branchOfRef(list[0].ref) : null;
-    }
+    const name = await defaultBranchOfAsync(main.path, (cwd, args) => this.git(cwd, args));
+    const list = name ? await this.lookupTargets(main, [name]) : [];
+    const defaultBranch = list.length ? branchOfRef(list[0].ref) : null;
     await this.addCheckedOutBranch(main, list);
     return { defaultBranch, list };
   }

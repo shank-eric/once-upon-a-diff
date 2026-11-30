@@ -239,6 +239,38 @@ test('a finish with no start tip and no --commit records no commit when the bran
   assert.equal(other.run().result?.commit, undefined);
 });
 
+test('a finish with no start tip falls back to local main when origin/HEAD names a branch with no local copy', async () => {
+  const ctx = world('feat-t');
+  // origin's default is `trunk`, which only exists as an origin ref; the checkout's own base is local main
+  git(ctx.fixture.main, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD');
+  git(ctx.fixture.main, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk');
+  const started = await runCli(ctx.home, [
+    'agent',
+    'start',
+    'au-t',
+    '--role',
+    'author',
+    '--task',
+    'make it',
+    '--branch',
+    'feat-t2',
+    '--repo',
+    'acme/widgets',
+    '--cwd',
+    ctx.fixture.main,
+    '--sid',
+    SID,
+  ]);
+  assert.equal(started.code, 0, started.stderr);
+  const [card] = new BacklogStore(ctx.home).items();
+  const late = ctx.fixture.add('feat-t2');
+  assert.equal((await runCli(ctx.home, ['card', 'link', card.id, '--worktree', late])).code, 0);
+  const done = await runCli(ctx.home, ['agent', 'finish', 'au-t', '--sid', SID]);
+  assert.equal(done.code, 0, done.stderr);
+  const run = new AgentRegistry(ctx.home).agents().find((one) => one.name === 'au-t')!;
+  assert.equal(run.result?.commit, undefined, 'main is still the base, whatever origin/HEAD names');
+});
+
 test('a typed --branch main on a finish is never stamped onto a card', async () => {
   const ctx = world();
   const add = await runCli(ctx.home, ['backlog', 'add', 'No branch yet', '--repo', 'acme/widgets']);

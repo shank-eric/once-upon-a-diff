@@ -1,5 +1,10 @@
 /** Whether a local story's commit has shipped to its checkout's default branch, asked through git. */
-import { defaultBranchOfAsync, isAncestorAsync, runGitAsync } from '@once-upon-a-diff/adapters/git';
+import {
+  defaultBranchRefOfAsync,
+  isOriginRef,
+  isAncestorAsync,
+  runGitAsync,
+} from '@once-upon-a-diff/adapters/git';
 
 /**
  * Whether a commit is already in the checkout's default branch (origin's, as last fetched): the commit is the branch's tip
@@ -10,15 +15,14 @@ export async function inDefaultBranch(
   oid: string,
   { rewrittenFrom = null }: { rewrittenFrom?: string | null } = {},
 ): Promise<boolean> {
-  const name = await defaultBranchOfAsync(checkout); // the one rule Push and Create pull request use too
-  if (!name) {
+  const found = await defaultBranchRefOfAsync(checkout); // the one rule Push and Create pull request use too
+  // delivered means origin has it: a branch only the checkout has (no origin ref yet) is not shipped
+  if (!found || !isOriginRef(found.ref)) {
     return false;
   }
-  const refs = [`refs/remotes/origin/${name}`];
-  for (const ref of refs) {
-    if (await isAncestorAsync(checkout, oid, ref, 10000)) {
-      return true;
-    }
+  const ref = found.ref;
+  if (await isAncestorAsync(checkout, oid, ref, 10000)) {
+    return true;
   }
   // Commits pushed straight to the default branch after a rebase or amend are not the story's commit any more: its head
   // is in no ref, its base is in the default branch, and the checkout has nothing unpushed. Such a story's work shipped
@@ -26,10 +30,7 @@ export async function inDefaultBranch(
   if (!rewrittenFrom) {
     return false;
   }
-  for (const ref of refs) {
-    if (!(await isAncestorAsync(checkout, rewrittenFrom, ref, 10000))) {
-      continue;
-    }
+  if (await isAncestorAsync(checkout, rewrittenFrom, ref, 10000)) {
     const held = await runGitAsync(
       checkout,
       ['for-each-ref', '--count=1', '--format=%(refname)', '--contains', oid],

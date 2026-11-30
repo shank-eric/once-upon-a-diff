@@ -56,11 +56,6 @@ export function namedBase(repoPath: string, base: string | undefined): string | 
   return hasRemoteBranch(repoPath, name) ? name : null;
 }
 
-/** origin's default branch, else main. */
-function defaultBranch(repoPath: string): string {
-  return defaultBranchOf(repoPath) || 'main';
-}
-
 /** Where origin's copy of the branch stands against the local one, and what a push would send. */
 async function remoteOf(
   repoPath: string,
@@ -109,7 +104,10 @@ export async function prView(meta: StoryMeta, draft: PrDraft | null): Promise<Pr
   const repoPath = meta.repo_path as string;
   const repo = storyRepo(meta);
   const branch = meta.branch || null;
-  const base = (draft && draft.base) || namedBase(repoPath, meta.base) || defaultBranch(repoPath);
+  const base =
+    (draft && draft.base) ||
+    namedBase(repoPath, meta.base) ||
+    (defaultBranchOf(repoPath) ?? 'main');
   const headSha = branch ? headOf(repoPath, branch) : null;
   const view: PrView = {
     repo,

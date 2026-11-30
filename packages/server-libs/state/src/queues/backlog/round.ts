@@ -8,7 +8,12 @@
  */
 import { ago } from '@once-upon-a-diff/terms/time';
 import { shortSha } from '@once-upon-a-diff/terms/text';
-import { commitOf, commitTime, defaultBranchOf, isAncestor } from '@once-upon-a-diff/adapters/git';
+import {
+  commitOf,
+  commitTime,
+  defaultBranchRefOf,
+  isAncestor,
+} from '@once-upon-a-diff/adapters/git';
 import { isWorkRun } from './phase.ts';
 import type { BacklogItem } from './types.ts';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
@@ -51,8 +56,8 @@ export const isLaterRound = (
 
 /** Whether the pushed tip is already in the default branch: the branch is being reused after what it carried merged. */
 function isMergedTip(checkout: string, origin: string): boolean {
-  const main = defaultBranchOf(checkout);
-  return !!main && isAncestor(checkout, origin, `refs/remotes/origin/${main}`);
+  const main = defaultBranchRefOf(checkout);
+  return !!main && isAncestor(checkout, origin, main.ref);
 }
 
 /**

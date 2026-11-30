@@ -2,10 +2,8 @@
  * Where a card's work lives on disk, from git: the repo's main checkout (the first of `git worktree list`), its default branch,
  * and the worktree and notes-file paths the rules give a branch (`../<repo>-worktrees/<branch>`, `<branch>.notes.md` beside it).
  */
-import { resolveDefaultBranch } from '@once-upon-a-diff/terms/default-branch';
 import path from 'node:path';
 import {
-  commitOf,
   defaultBranchOf,
   parseWorktreeEntries,
   worktreeList,
@@ -21,13 +19,8 @@ export function mainCheckout(dir: string): string {
   }
 }
 
-/** The repo's default branch: origin's when this checkout has it, else main or master, else `main`. */
-export function defaultBranch(repo: string): string {
-  const named = defaultBranchOf(repo);
-  return (
-    resolveDefaultBranch(named, (name) => !!commitOf(repo, `refs/heads/${name}`)) ?? named ?? 'main'
-  );
-}
+/** The repo's default branch (the adapters' one resolver), else `main`. */
+export const defaultBranch = (repo: string): string => defaultBranchOf(repo) ?? 'main';
 
 /** A branch's folder and run name: `feat/x` is `feat-x` (the terms package's slug). */
 export const flat = (branch: string): string => slug(branch);
