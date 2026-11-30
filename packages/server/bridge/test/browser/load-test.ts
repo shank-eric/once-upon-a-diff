@@ -202,8 +202,9 @@ writeJson(path.join(home, id, 'chapters.json'), {
   chapters: [
     {
       title: 'Chapter 1: First half',
-      narrative: `### Chapter 1: First half\n\nStarts with \`${rels[0]}\`.`,
+      narrative: `### Chapter 1: First half\n\nStarts with [${path.basename(rels[0])}](ref:first).`,
       files: rels.slice(0, half),
+      refs: [{ id: 'first', path: rels[0] }],
     },
     // rels[0] is listed plainly in both chapters, with no partial flag: it's marked viewed in chapter 2, the last one
     {
