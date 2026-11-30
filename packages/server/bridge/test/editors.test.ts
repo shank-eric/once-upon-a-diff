@@ -3,18 +3,16 @@
  * with the authors launched under its session, and says on each author which editor controls it. No overall agent
  * count: the header's author chip is gone, and a slot is the editor's own.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, runCli, tmp, writeJson } from './helpers.ts';
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
+import { idleBoards, stubBoard } from './board-stub.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
-import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { BoardAgent, BoardData } from '@once-upon-a-diff/contracts/types';
 
+after(idleBoards);
 const EDITOR_SID = 'abcdef01';
 const EDITOR_SESSION = `${EDITOR_SID}-1111-4222-8333-444444444444`;
 const OTHER = '12345678';
@@ -71,11 +69,7 @@ function world(): World {
         name,
         status: 'busy',
       }),
-    snapshot: () =>
-      new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
-        source: registrySource,
-        now: () => NOW,
-      }).snapshot(),
+    snapshot: () => stubBoard(home, () => NOW).snapshot(),
   };
 }
 
@@ -243,10 +237,7 @@ test('a resumed author for a fix round is an author again once the editor starts
     sessionId: EDITOR_SESSION,
     cwd: '/work/widgets',
   });
-  const data = await new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
-    source: registrySource,
-    now: () => new Date(),
-  }).snapshot();
+  const data = await stubBoard(home, () => new Date()).snapshot();
   assert.deepEqual(
     data.editors[0].authors.map((one) => [one.name, one.state]),
     [['ou-a', 'fixing']],

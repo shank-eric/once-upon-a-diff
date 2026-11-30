@@ -2,16 +2,14 @@
  * `once-upon editor start|slots`: an editor registers as an editor, with its slots (required), and `editor slots` answers
  * how many are in use with the same function the board uses.
  */
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { runCli, tmp, writeJson } from './helpers.ts';
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
+import { idleBoards, stubBoard } from './board-stub.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
-import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 
+after(idleBoards);
 const SID = 'abcdef01';
 const SESSION = `${SID}-1111-4222-8333-444444444444`;
 const env = { CLAUDE_CODE_SESSION_ID: SESSION };
@@ -70,10 +68,7 @@ test('editor slots is the board’s in_use for the same store', async () => {
       0,
     );
   }
-  const data = await new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
-    source: registrySource,
-    now: () => new Date(),
-  }).snapshot();
+  const data = await stubBoard(home, () => new Date()).snapshot();
   const cli = JSON.parse((await editor(home, 'slots', '--json')).stdout);
   assert.equal(data.editors[0].in_use, 2);
   assert.equal(cli.in_use, data.editors[0].in_use);

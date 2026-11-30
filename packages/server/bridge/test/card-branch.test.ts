@@ -1,15 +1,12 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { claimAt, git, runCli, tmp, writeJson } from './helpers.ts';
+import { idleBoards, stubBoard } from './board-stub.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
-import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
-import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { foldAgentEvents } from '@once-upon-a-diff/state/records/agents/events';
 import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
@@ -18,6 +15,7 @@ import { parseWorktrees, startedLinks } from '@once-upon-a-diff/state/queues/bac
 import { strictAgentEvent } from '@once-upon-a-diff/contracts/files/strict';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 
+after(idleBoards);
 // A card always carries its branch (bl_mw57dztcc38e9d): `backlog branch` moves a card and its open runs together, and
 // `agent start --pr N` takes the PR's head branch from gh, so the board joins one piece of work to one card and its story.
 const REPO = 'acme/widgets';
@@ -42,12 +40,7 @@ function worktreesOf(store: BacklogStore, id: string, repoPath: string): number 
 }
 
 const cardsOf = async (home: string): Promise<BoardCard[]> =>
-  (
-    await new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
-      source: registrySource,
-      now: () => new Date(),
-    }).snapshot()
-  ).lanes.flatMap((lane) => lane.cards);
+  (await stubBoard(home, () => new Date()).snapshot()).lanes.flatMap((lane) => lane.cards);
 
 function localStory(home: string, id: string, repoPath: string, branch: string) {
   writeJson(path.join(home, id, 'meta.json'), {
