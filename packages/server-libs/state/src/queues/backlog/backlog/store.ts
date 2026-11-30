@@ -8,11 +8,13 @@ import {
 import { CARD_SOURCES, readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
 import { strictBacklogEvent } from '@once-upon-a-diff/contracts/files/strict';
 import { checkWrite } from '@once-upon-a-diff/foundation/shared-files';
+import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { BACKLOG_NOTE_MAX, SHA_RE } from '@once-upon-a-diff/terms/text';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { appendBacklogEvent } from '@once-upon-a-diff/adapters/stores/backlog-file';
 import path from 'node:path';
 import { runIsOpen } from '../../../records/agents/events.ts';
+import { AgentRegistry } from '../../../records/agents/registry/index.ts';
 import {
   displayStateOf,
   isClosed,
@@ -120,7 +122,10 @@ function editChanges(item: BacklogItem, input: EditInput): Record<string, string
 export class BacklogStore implements BacklogStorage {
   declare file: string;
 
+  private readonly home: string;
+
   constructor(home: string) {
+    this.home = home;
     this.file = path.join(home, 'backlog.jsonl');
   }
 
@@ -387,7 +392,37 @@ export class BacklogStore implements BacklogStorage {
       ...(mergedAt ? { merged_at: mergedAt } : {}),
       by: clean(input.by, 'the name', BY_MAX) || 'cli',
     });
-    return this.find(id);
+    const landed = this.find(id);
+    this.finishParkedRuns(id, landed.landed_sha ?? null);
+    return landed;
+  }
+
+  /**
+   * A landed card's runs still parked in review (a storyteller's, say) are over: finished "landed at <sha>" with the ledger line
+   * `agent finish` writes, so the card is never in Ready to review. One run that will not finish is logged and skipped: the card is landed.
+   */
+  private finishParkedRuns(id: string, sha: string | null): void {
+    const { board } = readSettings(this.home);
+    const registry = new AgentRegistry(this.home, {
+      ledger: board.ledgerFile,
+      progress: board.progressFile,
+    });
+    for (const run of registry.agents()) {
+      if (run.card !== id || !run.review || !runIsOpen(run)) {
+        continue;
+      }
+      try {
+        registry.finish(run.name, {
+          sid: run.sid,
+          run: run.run,
+          noCommit: true,
+          by: 'land',
+          outcome: sha ? `landed at ${sha}` : 'landed',
+        });
+      } catch (error) {
+        console.warn(`landing ${id}: could not finish ${run.name}: ${String(error)}`);
+      }
+    }
   }
 
   /** `closedAt`: when GitHub closed the card's PR unmerged (`dropped_at` is that time); a time that does not parse, or is in the future, is ignored like a merge time. */

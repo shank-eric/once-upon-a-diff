@@ -3021,6 +3021,62 @@ export function scrubPids(text: string, all: number[]): string {
     });
     await record('34-same-branch-followup-in-flight', boardOf(home, fakeWatcher([], {}).watcher));
   }
+  // 35. a card landed 2 hours ago (before landing finished runs) with a local story and its storyteller still parked in review:
+  // the run is over, so the card is not in Ready to review (it is off the board, like landed-b in world 8)
+  {
+    const home = tmp('home');
+    const sessions = tmp('sessions');
+    writeJson(path.join(home, 'config.json'), { board_sessions_dir: sessions });
+    const branch = 'feat/land-run';
+    localStory(home, 'story-landrun', checkoutOf('widgets', branch), branch, {
+      head_oid: 'a'.repeat(40),
+    });
+    const base = { id: 'bl_landrun01', repo: 'acme/widgets', branch, by: 'cli' };
+    const events = [
+      {
+        op: 'add',
+        ...base,
+        title: 'Landed with a parked story run',
+        note: null,
+        at: et(9, 0).toISOString(),
+      },
+      { op: 'start', ...base, at: et(9, 1).toISOString() },
+      {
+        op: 'done',
+        id: base.id,
+        sha: 'f'.repeat(40),
+        by: 'cli',
+        at: new Date(NOW.getTime() - 2 * 3600000).toISOString(),
+      },
+    ];
+    writeFileSync(
+      path.join(home, 'backlog.jsonl'),
+      events.map((event) => JSON.stringify(event)).join('\n') + '\n',
+    );
+    const runs = new AgentRegistry(home);
+    const lsid = '99887766';
+    runs.start({
+      sid: lsid,
+      name: 'tell-landrun',
+      kind: 'storyteller',
+      task: 'tell',
+      card: base.id,
+      at: et(9, 30),
+    });
+    runs.state('tell-landrun', {
+      sid: lsid,
+      state: 'review',
+      outcome: 'story ready',
+      at: et(9, 45),
+    });
+    const { watcher } = fakeWatcher([], {});
+    const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
+      source: sourceSaying({}),
+      now: () => NOW,
+      repoOf,
+    });
+    await record('35-landed-parked-run', board);
+  }
 }
 
 // ---- normalize paths and pids

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, runCli, tmp } from './helpers.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
@@ -505,4 +505,67 @@ test('a run moved to another card (drop --into) carries its commit to the new ca
   assert.equal(tips.get('bl_targetbare001'), tip);
   assert.equal(tips.has('ic_oldnamed0001'), false);
   assert.equal(tips.has('ic_oldbare00002'), false);
+});
+
+test('landing a card finishes its runs parked in review with "landed at <sha>"', async () => {
+  const lab = world();
+  const item = lab.store.add({ title: 'Story parked', repo: 'acme/widgets' });
+  lab.branch('feat/p');
+  const tip = lab.edit(3, 'p change');
+  lab.run('ou-auth', item.id, tip);
+  lab.registry.start({
+    name: 'ou-tell',
+    sid: SID,
+    kind: 'storyteller',
+    task: 'tell',
+    card: item.id,
+  });
+  lab.registry.state('ou-tell', { sid: SID, state: 'review', outcome: 'story ready' });
+  const real = await runCli(
+    lab.home,
+    ['backlog', 'land', '--from', lab.base, '--to', tip, '--by', 'deploy-local'],
+    {},
+    lab.repo,
+  );
+  assert.match(real.stdout, new RegExp(`${item.id} done at ${tip}`));
+  const teller = lab.registry.agents().find((one) => one.name === 'ou-tell');
+  assert.equal(teller?.state, 'done');
+  assert.equal(teller?.outcome, `landed at ${tip}`);
+});
+
+test('landing writes the ledger line `agent finish` writes for a parked run', async () => {
+  const lab = world();
+  const ledger = path.join(lab.home, 'ledger.md');
+  writeFileSync(path.join(lab.home, 'config.json'), JSON.stringify({ board_ledger_file: ledger }));
+  const item = lab.store.add({ title: 'Story parked', repo: 'acme/widgets' });
+  lab.branch('feat/l');
+  const tip = lab.edit(3, 'l change');
+  lab.registry.start({
+    name: 'ou-tell',
+    sid: SID,
+    kind: 'storyteller',
+    task: 'tell',
+    card: item.id,
+  });
+  lab.registry.state('ou-tell', { sid: SID, state: 'review', outcome: 'story ready' });
+  await runCli(lab.home, ['backlog', 'done', item.id, '--sha', tip], {}, lab.repo);
+  assert.match(readFileSync(ledger, 'utf8'), new RegExp(`ou-tell.*landed at ${tip}`));
+});
+
+test('a run that will not finish does not stop the card landing', async () => {
+  const lab = world();
+  const item = lab.store.add({ title: 'Story parked', repo: 'acme/widgets' });
+  lab.branch('feat/f');
+  const tip = lab.edit(3, 'f change');
+  for (const name of ['ou-tell-a', 'ou-tell-b']) {
+    lab.registry.start({ name, sid: SID, kind: 'storyteller', task: 'tell', card: item.id });
+    lab.registry.state(name, { sid: SID, state: 'review', outcome: 'story ready' });
+  }
+  // the runs file turns read-only: every finish throws at its write, the backlog file is untouched
+  chmodSync(path.join(lab.home, 'agents.jsonl'), 0o444);
+  const real = await runCli(lab.home, ['backlog', 'done', item.id, '--sha', tip], {}, lab.repo);
+  assert.equal(real.code, 0);
+  assert.equal(lab.store.items().find((one) => one.id === item.id)?.landed_sha, tip);
+  assert.match(real.stderr, /could not finish ou-tell-a/);
+  assert.match(real.stderr, /could not finish ou-tell-b/);
 });

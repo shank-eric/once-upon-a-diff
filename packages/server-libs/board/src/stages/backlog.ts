@@ -196,8 +196,9 @@ export function markLandedWorks({
       card.sessions.length ||
       card.agents.some((agent) => {
         const endedMs = Date.parse(agent.ended_at ?? '');
+        // a run parked in review on a landed card is over (landing finishes it now; older cards still carry theirs): it keeps nothing on the board
         return runIsOpen(agent)
-          ? !silent.has(agent.key)
+          ? !silent.has(agent.key) && !agent.review
           : endedMs > landedMs && isShippedWithin(endedMs, nowMs, doneHours);
       })
     ) {
