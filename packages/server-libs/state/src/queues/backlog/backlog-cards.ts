@@ -247,10 +247,11 @@ export function cardRiddenOn(
 function mergedIntoWorkCard(
   item: BacklogItem,
   homeOf: (item: BacklogItem) => BoardCard | undefined,
+  ownHomeOf: (item: BacklogItem) => BoardCard | undefined,
   views: BoardAgent[],
   waits?: { id: string; title: string },
 ): boolean {
-  const work = ridesOnWork(item) ? homeOf(item) : undefined;
+  const work = ridesOnWork(item) ? homeOf(item) : ownHomeOf(item);
   if (work) {
     mergeIntoWork(work, item, views);
     Object.assign(work, onHoldMark(item, work.agents));
@@ -278,6 +279,8 @@ export interface BacklogCardsOptions {
   views?: Map<string, BoardAgent[]>;
   phases?: Map<string, CardPhase | null>;
   homeOf?: (item: BacklogItem) => BoardCard | undefined;
+  /** the work card an item that does not ride on work (an open card) is the card of, by id (the board's homes): it rides there too */
+  ownHomeOf?: (item: BacklogItem) => BoardCard | undefined;
   waits?: Map<string, { id: string; title: string }>;
   doneHours?: number;
 }
@@ -306,6 +309,7 @@ export function backlogCards(
     views = new Map(),
     phases = new Map(),
     homeOf = (item) => cardRiddenOn(item, cards),
+    ownHomeOf = () => undefined,
     waits = new Map(),
     doneHours = shippedHours(),
   }: BacklogCardsOptions = {},
@@ -320,7 +324,7 @@ export function backlogCards(
     const derived = isOpenState(original) && isLanded(original);
     const item: BacklogItem = derived ? { ...original, state: 'started' } : original;
     const itemViews = views.get(item.id) ?? [];
-    if (mergedIntoWorkCard(item, homeOf, itemViews, waits.get(item.id))) {
+    if (mergedIntoWorkCard(item, homeOf, ownHomeOf, itemViews, waits.get(item.id))) {
       continue;
     }
     const byRuns = placeByRuns(item, link, phases);

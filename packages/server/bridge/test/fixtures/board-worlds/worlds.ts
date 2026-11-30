@@ -2983,6 +2983,44 @@ export function scrubPids(text: string, all: number[]): string {
     const infos = [prInfo(61, { title: 'Held PR', branch: 'feat/hold-pr' })];
     await record('31-on-hold-pr', boardOf(home, fakeWatcher(infos, {}).watcher));
   }
+
+  // 32. an open card and an older done card on one branch: the older card landed 10/20, a new open card was added 10/25 (never started) and its
+  // story was told after that. The open card shows in Ready with its story; the done card stays folded (its landing is not the open card's)
+  // 33. the same, where the older card's start time is unknown (done with no start row)
+  for (const [id, started] of [
+    ['32-same-branch-open-and-done', true],
+    ['33-same-branch-done-without-start', false],
+  ] as const) {
+    const day = (d: number, hour: number) => new Date(Date.UTC(2026, 9, d, hour)).toISOString();
+    const repo = 'acme/widgets';
+    const branch = 'feat/same-branch';
+    const { home } = world([
+      { op: 'add', id: 'bl_samebrold1', title: 'Older pass, done', repo, branch, at: day(20, 2) },
+      ...(started ? [{ op: 'start', id: 'bl_samebrold1', repo, branch, at: day(20, 2) }] : []),
+      { op: 'done', id: 'bl_samebrold1', sha: 'd'.repeat(40), at: day(20, 14) },
+      { op: 'add', id: 'bl_samebrnew1', title: 'Newer pass, open', repo, branch, at: day(25, 10) },
+    ]);
+    localStory(home, 'story-same-branch', checkoutOf('widgets', branch), branch, {
+      built_at: day(25, 23),
+    });
+    await record(id, boardOf(home, fakeWatcher([], {}).watcher));
+  }
+  // a follow-up card added while the older card was in flight: the older card still lands, its shipped story is not asked for again
+  {
+    const day = (d: number, hour: number) => new Date(Date.UTC(2026, 9, d, hour)).toISOString();
+    const repo = 'acme/widgets';
+    const branch = 'feat/same-branch';
+    const { home } = world([
+      { op: 'add', id: 'bl_samebrold1', title: 'Older pass, done', repo, branch, at: day(20, 2) },
+      { op: 'start', id: 'bl_samebrold1', repo, branch, at: day(20, 2) },
+      { op: 'add', id: 'bl_samebrnew1', title: 'Follow-up, open', repo, branch, at: day(20, 5) },
+      { op: 'done', id: 'bl_samebrold1', sha: 'd'.repeat(40), at: day(20, 14) },
+    ]);
+    localStory(home, 'story-same-branch', checkoutOf('widgets', branch), branch, {
+      built_at: day(20, 8),
+    });
+    await record('34-same-branch-followup-in-flight', boardOf(home, fakeWatcher([], {}).watcher));
+  }
 }
 
 // ---- normalize paths and pids

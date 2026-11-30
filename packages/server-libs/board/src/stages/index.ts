@@ -278,6 +278,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
       views,
       agents,
       homes,
+      stories: byStory,
     }),
   );
 

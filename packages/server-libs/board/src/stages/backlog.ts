@@ -45,6 +45,7 @@ import {
   ridesOnWork,
   shippedAt,
   shippedHours,
+  standingOf,
   waitsOn,
   resetAtMs,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
@@ -117,6 +118,35 @@ export interface MarkLandedOptions {
   doneHours?: number;
 }
 
+/** When a card's work began: its start, or its first run when that was earlier (an adopted card is started late). NaN when unknown. */
+function beganAtMs(item: BacklogItem, agents: LedgerAgent[]): number {
+  const starts = [
+    Date.parse(item.started_at ?? ''),
+    ...runsOf(item, agents).map((run) => run.started?.getTime() ?? NaN),
+  ].filter((time) => !Number.isNaN(time));
+  return starts.length ? Math.min(...starts) : NaN;
+}
+
+/** Whether `other` is an open card with a run on the landed card's repo and branch that began after it and before the story was told (a card nobody worked cannot own the story). */
+function isNewerOpenCardOn(
+  other: BacklogItem,
+  landed: BacklogItem,
+  builtMs: number,
+  agents: LedgerAgent[],
+): boolean {
+  if (isClosed(other) || other.branch !== landed.branch || !sameRepo(other.repo, landed.repo)) {
+    return false;
+  }
+  if (!runsOf(other, agents).length) {
+    return false;
+  }
+  // a landed card that never recorded a start or a run began at the beginning; an open one never started began when it was added
+  const landedBeganMs = beganAtMs(landed, agents);
+  const otherBeganMs = beganAtMs(other, agents);
+  const otherAtMs = Number.isNaN(otherBeganMs) ? Date.parse(other.added_at) : otherBeganMs;
+  return (Number.isNaN(landedBeganMs) || otherAtMs > landedBeganMs) && otherAtMs <= builtMs;
+}
+
 /**
  * A card that landed (`backlog done`, with or without a sha; its state may still be `open` if no `start` was written) has
  * finished the local story on its branch's work card, whether or not git can see it (a cherry-pick leaves the story's
@@ -152,13 +182,12 @@ export function markLandedWorks({
     const landedMs = shippedAt(item, undefined, NaN) ?? NaN;
     const builtMs = Date.parse(stories.get(story.id)?.built_at ?? '');
     const approvedMs = Date.parse(story.approved_at ?? '');
-    // when the card's work began: its start, or its first run when that was earlier (an adopted card is started late)
-    const starts = [
-      Date.parse(item.started_at ?? ''),
-      ...runsOf(item, agents).map((run) => run.started?.getTime() ?? NaN),
-    ].filter((time) => !Number.isNaN(time));
-    const beganMs = starts.length ? Math.min(...starts) : NaN;
+    const beganMs = beganAtMs(item, agents);
     if (builtMs > landedMs || approvedMs > landedMs || builtMs < beganMs) {
+      continue;
+    }
+    // a newer open card on the branch that began before the story was told: the story is its work, not this landed card's
+    if (items.some((other) => isNewerOpenCardOn(other, item, builtMs, agents))) {
       continue;
     }
     if (isShippedWithin(landedMs, nowMs, doneHours)) {
@@ -382,6 +411,27 @@ export interface AddBacklogCardsOptions {
   views?: Map<string, BoardAgent[]>;
   agents?: LedgerAgent[];
   homes?: Homes;
+  /** every story's facts by id, for the time a story was told */
+  stories?: Map<string, StoryFacts>;
+}
+
+/**
+ * The work card an open card is the work of, when its branch's local story was told after the card was added: the card's own story,
+ * so it rides there (Ready, with the story link) instead of showing apart. A held, set-aside or reopened card stays on its own.
+ */
+function toldAfterAdded(
+  item: BacklogItem,
+  home: BoardCard | undefined,
+  stories: Map<string, StoryFacts>,
+): BoardCard | undefined {
+  if (!home || standingOf(item) !== 'open') {
+    return undefined;
+  }
+  if (item.reset_at || !isLocalStoryCard(home)) {
+    return undefined;
+  }
+  const builtMs = Date.parse(stories.get(home.story.id)?.built_at ?? '');
+  return builtMs >= Date.parse(item.added_at) ? home : undefined;
 }
 
 /**
@@ -398,6 +448,7 @@ export function addBacklogCards({
   views = new Map(),
   agents = [],
   homes = NO_HOMES,
+  stories = new Map(),
 }: AddBacklogCardsOptions): BoardCard[] {
   const { nowMs } = ctx;
   // a card that a work run names is read by its runs (cardPhase); one no run names is a started or pending card
@@ -443,6 +494,7 @@ export function addBacklogCards({
     views,
     phases,
     homeOf: (item) => ridingHomeOf(homes, item, cards),
+    ownHomeOf: (item) => toldAfterAdded(item, homes.byCard.get(item.id), stories),
     waits,
     doneHours: ctx.settings.doneHours,
   });
