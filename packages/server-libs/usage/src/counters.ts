@@ -4,6 +4,7 @@
  * the contracts package's table (or `unmatched`), an action from terms/usage-actions.ts. Nothing a person typed can reach it.
  * Written within a few seconds of a count (a debounce), and at once on a flush (a signal, a shutdown).
  */
+import { DAY_MS } from '@once-upon-a-diff/terms/retention';
 import { isActionName, MAX_ACTION_COUNT } from '@once-upon-a-diff/terms/usage-actions';
 import { clearEpoch, readUsageJson, writeUsageJson } from './adapters/usage-file.ts';
 import { etDay } from './days.ts';
@@ -11,6 +12,7 @@ import { etDay } from './days.ts';
 export type Surface = 'board' | 'local' | 'local-view' | 'extension' | 'token';
 /** What a call that matches no route is counted under, never its path. */
 export const UNMATCHED = 'unmatched';
+// usage's own capture window (60 days of per-day counts), not a shared retention span.
 const KEEP_DAYS = 60;
 
 export interface DayCounts {
@@ -166,7 +168,7 @@ export class UsageCounters {
     if (!this.dirty && !stamp) {
       return;
     }
-    const cutoff = etDay(this.now().getTime() - KEEP_DAYS * 86400000);
+    const cutoff = etDay(this.now().getTime() - KEEP_DAYS * DAY_MS);
     for (const day of Object.keys(this.file.days)) {
       if (day < cutoff) {
         delete this.file.days[day];

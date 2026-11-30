@@ -9,6 +9,7 @@
  * (`KEEP_MS`, `board_done_hours`: how long records are kept), and lock timeouts.
  */
 
+/* terms imports nothing, so this day is not retention.ts's DAY_MS: the bridge's retention-windows test pins the two together. */
 /** A run with no event this long is taken to be dead: it holds no build slot, and an unnamed beat does not land on it. */
 export const STALE_MS = 24 * 3600 * 1000;
 

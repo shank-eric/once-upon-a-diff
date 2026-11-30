@@ -12,6 +12,7 @@
 import type { IncomingMessage } from 'node:http';
 
 export const COOKIE_NAMES = { board: '__Host-ou-board' } as const;
+// A cookie lifetime in seconds (30 days), not a retention window: it stays out of terms/retention.
 const MAX_AGE_S = 30 * 24 * 3600;
 
 /** The request's cookies, by name. */

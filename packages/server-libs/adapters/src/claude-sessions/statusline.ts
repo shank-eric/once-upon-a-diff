@@ -12,13 +12,14 @@
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { DAY_MS } from '@once-upon-a-diff/terms/retention';
 import type { BoardUsage } from '@once-upon-a-diff/contracts/types';
 import { removeFile } from '../stores/fs/files.ts';
 
 /** Usage older than this is not shown: no session has rendered its status line since. */
 const USAGE_FRESH_MS = 6 * 3600 * 1000;
 /** A gone session's file is removed after this (by the sweep, never by a read). */
-const GONE_MS = 24 * 3600 * 1000;
+export const GONE_MS = DAY_MS;
 
 const SESSION_FILE = /^([A-Za-z0-9-]+)\.json$/;
 

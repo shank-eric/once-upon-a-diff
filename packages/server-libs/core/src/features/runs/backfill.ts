@@ -13,6 +13,7 @@
  * A card is found and made under the backlog file's lock (`store.add` throws on a stored id, so the check and the add are one step).
  * Dry run: the same counts, nothing written.
  */
+import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
 import { createHash } from 'node:crypto';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
@@ -28,7 +29,7 @@ import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger'
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { runRegistry } from './registry.ts';
 
-export const BACKFILL_DAYS = 7;
+export const BACKFILL_DAYS = WEEK_DAYS;
 
 export interface BackfillCounts {
   /** cards stored (or, in a dry run, that would be) */
@@ -40,8 +41,6 @@ export interface BackfillCounts {
   /** ids already stored, or not a card id at all */
   skipped: number;
 }
-
-const DAY = 24 * 3600 * 1000;
 
 const startedAt = (run: LedgerAgent): number => run.started?.getTime() ?? 0;
 
@@ -82,7 +81,7 @@ export const backfillCardId = (key: string): string =>
 const inScope = (run: LedgerAgent, nowMs: number, days: number): boolean =>
   !run.card &&
   !run.standing &&
-  (runIsOpen(run) || nowMs - (run.ended ?? run.started ?? new Date(0)).getTime() <= days * DAY);
+  (runIsOpen(run) || nowMs - (run.ended ?? run.started ?? new Date(0)).getTime() <= days * DAY_MS);
 
 export function backfillCards(
   home: string,

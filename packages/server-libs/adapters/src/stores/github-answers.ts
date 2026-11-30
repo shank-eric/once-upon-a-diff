@@ -5,6 +5,7 @@
  * version reads as empty, and an entry of the wrong shape is skipped, so the next write leaves a clean file. Writes go
  * through writeJsonAtomic.
  */
+import { WEEK_MS } from '@once-upon-a-diff/terms/retention';
 import path from 'node:path';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { readJson, writeJsonAtomic } from './fs/json-file.ts';
@@ -13,7 +14,7 @@ const file = (home: string) => path.join(home, 'github-answers.json');
 
 const VERSION = 1;
 /** Entries this old are dropped, long after any card they could show has gone. */
-export const KEEP_MS = 7 * 24 * 3600 * 1000;
+export const KEEP_MS = WEEK_MS;
 
 /** The PR GitHub has for a branch (see BranchPr in github-checks.ts), as stored. */
 interface StoredBranchPr {

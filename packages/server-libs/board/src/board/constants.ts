@@ -1,3 +1,5 @@
+import { MONTH_MS } from '@once-upon-a-diff/terms/retention';
+
 /** How long the board keeps its answers and its background looks, and how many looks run at once. */
 
 /** The board's answers are kept this long, so several open pages cost one round of reads. */
@@ -23,6 +25,6 @@ export const MOVED_AT_ONCE = 4;
 /** A snapshot waits this long for a session's repo to be looked up, then goes on without it (what was last known, or none). */
 export const REPO_WAIT_MS = 500;
 /** A kept moved-past pair nobody has asked about for this long is dropped from the looks file (its story is gone). */
-export const MOVES_KEEP_MS = 30 * 24 * 3600 * 1000;
+export const MOVES_KEEP_MS = MONTH_MS;
 /** Looks are written to the file at most this often. */
 export const LOOKS_SAVE_MS = 1000;

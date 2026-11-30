@@ -17,6 +17,7 @@
  *
  * (Not the same word: the board's `moved.carried` and phase.ts `carriedKeys` are about agents, not approvals.)
  */
+import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
 import { commitOf, isAncestor } from '@once-upon-a-diff/adapters/git';
 import type {
   InboxLocalStory,
@@ -97,12 +98,12 @@ export function markOf(
 // ---- approved ----
 
 /** How long an approved local story with no PR stays approved (and in the board's Ready to ship). */
-export const APPROVED_DAYS = 7;
+export const APPROVED_DAYS = WEEK_DAYS;
 
 /** Whether an approval is under APPROVED_DAYS old. */
 export const approvalFresh = (found: Pick<Approval, 'at'>, now = Date.now()): boolean => {
   const approvedMs = Date.parse(found.at);
-  return !Number.isNaN(approvedMs) && now - approvedMs <= APPROVED_DAYS * 24 * 3600 * 1000;
+  return !Number.isNaN(approvedMs) && now - approvedMs <= APPROVED_DAYS * DAY_MS;
 };
 
 /**

@@ -4,6 +4,7 @@
  * under a week), takes a window (`since`), and says what changed since the last report from a small counts-only snapshot
  * (last-report.json). Reads the checkout's files to size them; writes only that snapshot.
  */
+import { DAY_MS, WEEK_MS } from '@once-upon-a-diff/terms/retention';
 import { ACTIONS } from '@once-upon-a-diff/terms/usage-actions';
 import { readUsageJson, readUsageText, writeUsageJson } from '../adapters/usage-file.ts';
 import { COMMAND_AREAS, ROUTE_AREAS } from '../areas.ts';
@@ -24,7 +25,7 @@ import { sourceFiles } from './files.ts';
 import { commandCounts, fileUse, isCommandLabel, isRouteZero, windowCounts } from './counts.ts';
 import { areaRows } from './areas.ts';
 
-const PARTIAL_UNDER_MS = 7 * 86400000;
+export const PARTIAL_UNDER_MS = WEEK_MS;
 const LAST_REPORT = 'last-report.json';
 
 /** The windows' start as a day, from `--since YYYY-MM-DD` or `--last 24h|3d`. */
@@ -40,7 +41,7 @@ export function sinceDay(
   if (!match) {
     return null;
   }
-  const millis = Number(match[1]) * (match[2] === 'h' ? 3600000 : 86400000);
+  const millis = Number(match[1]) * (match[2] === 'h' ? 3600000 : DAY_MS);
   return etDay(now.getTime() - millis);
 }
 

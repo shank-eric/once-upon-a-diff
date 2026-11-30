@@ -36,6 +36,7 @@ export const QUESTION_STALL_MS = 5 * 60_000;
  */
 export const QUESTION_RELAY_STALL_MS = 15 * 60_000;
 
+/* terms imports nothing, so this day is not retention.ts's DAY_MS: the bridge's retention-windows test pins the two together. */
 /** An agent binding older than this is stale: the agent's session has long moved on. */
 export const BINDING_FRESH_MS = 24 * 3600_000;
 

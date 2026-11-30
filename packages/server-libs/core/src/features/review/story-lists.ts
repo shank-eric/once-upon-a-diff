@@ -11,6 +11,7 @@
  * retired turn capture (its meta names a `turn`) is left out.
  */
 import path from 'node:path';
+import { DAY_MS, MONTH_DAYS } from '@once-upon-a-diff/terms/retention';
 import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { readMeta, storyRepo, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { readReads } from '@once-upon-a-diff/stories/reads';
@@ -35,7 +36,7 @@ import { shippedAtMs, shippedPast } from '@once-upon-a-diff/terms/shipped';
 export type StoredStoryList = ReturnType<StoryStore['list']>;
 
 /** How long after it was built a PR story stays in the inbox. */
-const STORY_DAYS = 30;
+export const STORY_DAYS = MONTH_DAYS;
 const MERGED = 'merged.json';
 
 /** The latest of some ISO times, or null when there are none. */
@@ -54,7 +55,7 @@ export function prStories(
     list = stories.list(),
   }: { repo?: string | null; now?: number; list?: StoredStoryList } = {},
 ): InboxStory[] {
-  const cutoff = now - STORY_DAYS * 24 * 3600 * 1000;
+  const cutoff = now - STORY_DAYS * DAY_MS;
   const found: InboxStory[] = [];
   for (const story of list) {
     const number = Number(story.number);
@@ -155,7 +156,7 @@ export function localEntries(
     tips?: TipReader;
   } = {},
 ): LocalEntry[] {
-  const cutoff = now - STORY_DAYS * 24 * 3600 * 1000;
+  const cutoff = now - STORY_DAYS * DAY_MS;
   const found: LocalEntry[] = [];
   for (const story of list) {
     if (!isLocalStory(story)) {
@@ -246,7 +247,7 @@ export function isListedLocalStory(stories: StoryStore, id: string, now = Date.n
     return false;
   }
   const built = builtOf(story, readMeta(story.dir));
-  return !!built && built >= now - STORY_DAYS * 24 * 3600 * 1000;
+  return !!built && built >= now - STORY_DAYS * DAY_MS;
 }
 
 /** One local story by id, or null when the id isn't a listed one's. */

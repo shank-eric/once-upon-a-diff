@@ -16,6 +16,7 @@
  * Before a file is swapped the folds of the old and the new lines are compared for every run and card that stays; a difference leaves
  * the file alone and says so. Nothing else rewrites a log, and a plain `doctor` only says when one is big.
  */
+import { DAY_MS, MONTH_DAYS } from '@once-upon-a-diff/terms/retention';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { liveRegistry } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
@@ -52,7 +53,7 @@ import { closedAtMs, isClosed } from '@once-upon-a-diff/state/queues/backlog/car
 /** A finished run that ended inside this many days keeps all its beats: none by default, a beat before the last is no reader's (the fold keeps the last). */
 export const DEFAULT_KEEP_DAYS = 0;
 /** Runs and cards closed for longer than this go to the archive. */
-export const DEFAULT_ARCHIVE_DAYS = 30;
+export const DEFAULT_ARCHIVE_DAYS = MONTH_DAYS;
 
 /**
  * A log this big gets a WARN from a plain doctor, naming `once-upon compact`. The limits sit above what a compacted log of this
@@ -82,8 +83,6 @@ export function bigLogs(home: string): string[] {
     return size > limit ? [`${name} ${megabytes(size)}`] : [];
   });
 }
-
-const DAY_MS = 24 * 3600 * 1000;
 
 /**
  * Whether the card's branch is gone (no local and no origin ref) or merged into the default branch, or it has none. A repo whose

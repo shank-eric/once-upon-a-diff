@@ -17,6 +17,7 @@
  * story listener is live, and takes it once the story listener is gone. A
  * question already handed to one session, or dismissed, isn't handed to another.
  */
+import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
 import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
@@ -211,7 +212,7 @@ export function noteHanded(home: string, ids: string[], consumer: string, via?: 
 const NEVER_READ = new Date(0).toISOString();
 
 /** An answer nobody has marked read counts as unread for this long, so old stories don't light up. */
-const UNREAD_DAYS = 7;
+export const UNREAD_DAYS = WEEK_DAYS;
 
 /** What a question needs to be judged unread: when it was asked, its answers, and whether it was dismissed. */
 interface Judged {
@@ -232,7 +233,7 @@ function isUnread(question: Judged, marks: QaMarks, now = Date.now()): boolean {
   if (mark) {
     return latest > (Date.parse(mark) || 0);
   }
-  return now - latest < UNREAD_DAYS * 24 * 3600 * 1000;
+  return now - latest < UNREAD_DAYS * DAY_MS;
 }
 
 /** How many questions of each story have an unread answer: {<story id>: n}, only stories with some. */

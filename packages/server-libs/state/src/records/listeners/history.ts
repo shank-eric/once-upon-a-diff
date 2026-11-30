@@ -6,10 +6,11 @@
  */
 import { repoKey } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
+import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
 import { readJson } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { updateJson } from '@once-upon-a-diff/adapters/stores/fs/lock';
 
-const HISTORY_DAYS = 7;
+export const HISTORY_DAYS = WEEK_DAYS;
 
 interface HistoryEntry {
   repo: string;
@@ -26,7 +27,7 @@ export function readHistory(home: string, now = Date.now()): History {
   const all = readJson<History>(file(home), {}) || {};
   const kept: History = {};
   for (const [key, entry] of Object.entries(all)) {
-    if (entry && now - Date.parse(entry.last_seen) < HISTORY_DAYS * 24 * 3600 * 1000) {
+    if (entry && now - Date.parse(entry.last_seen) < HISTORY_DAYS * DAY_MS) {
       kept[key] = entry;
     }
   }
@@ -50,7 +51,7 @@ export function noteListener(
   try {
     updateJson(file(home), {} as History, (all) => {
       for (const [name, entry] of Object.entries(all)) {
-        if (!entry || now - Date.parse(entry.last_seen) >= HISTORY_DAYS * 24 * 3600 * 1000) {
+        if (!entry || now - Date.parse(entry.last_seen) >= HISTORY_DAYS * DAY_MS) {
           delete all[name];
         }
       }

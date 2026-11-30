@@ -4,6 +4,7 @@
  * or beat brings it back. Writes go through readJson and writeFileAtomic.
  */
 import path from 'node:path';
+import { WEEK_MS } from '@once-upon-a-diff/terms/retention';
 import { ensureDir } from './fs/files.ts';
 import { readJson, writeJsonAtomic } from './fs/json-file.ts';
 
@@ -13,7 +14,7 @@ const file = (home: string) => path.join(home, 'finished-agents.json');
  * Entries this old are dropped on the next write, long after any card they could hide has gone. A finished author waiting
  * on your review (agent-home.ts pendingReview) stops waiting this long after its last activity, so its Finish outlives it.
  */
-export const KEEP_MS = 7 * 24 * 3600 * 1000;
+export const KEEP_MS = WEEK_MS;
 
 /** When each cleared agent's card was cleared, in ms, by `<sid>:<name>`. */
 export function readFinished(home: string): Map<string, number> {
