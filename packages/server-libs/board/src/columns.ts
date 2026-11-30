@@ -30,6 +30,7 @@
  * A card in Back to you clears when you mark its story reviewed, open it, submit your review on GitHub, or the auto-review
  * rules fire.
  */
+import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -265,7 +266,7 @@ function holdsError(agents: ColumnInput['agents'], agent: ColumnInput['agents'][
 export function columnOf(input: ColumnInput): BoardColumn {
   const { sessions, agents, pr } = input;
   // a merged PR is Done whatever still runs on it: the running agent shows on the card
-  if (pr?.state === 'merged') {
+  if (isShipped({ pr })) {
     return 'done';
   }
   const active = inProgressColumn(input);

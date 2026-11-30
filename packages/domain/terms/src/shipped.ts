@@ -40,3 +40,45 @@ export function treeShipState(tree: {
   }
   return tree.merged === false && tree.superseded === false ? 'open' : 'unknown';
 }
+
+/** What the four places that know a piece of work shipped say; each is optional, structural so terms imports nothing. */
+export type ShipSources = {
+  pr?: { state: string; merged_at?: string | null } | null;
+  tree?: { merged: boolean | null; superseded: boolean | null } | null;
+  landedAt?: string | null;
+  story?: { why?: string; at?: string; merged_at?: string | null } | null;
+  noticedMs?: number;
+};
+
+/**
+ * The one join: shipped when a card landed, a PR merged, a worktree's tree shipped or a story's merged.json says merged; open when
+ * the tree says open or a PR is open and nothing says shipped; else unknown. A PR closed without a merge is not shipped.
+ * `atMs` is the earliest time that parses (a merge time, a landing, merged.json's `at`, the noticed time), NaN when none does.
+ */
+export function shipOf(sources: ShipSources): {
+  state: 'shipped' | 'open' | 'unknown';
+  atMs: number;
+} {
+  const { pr, tree, landedAt, story } = sources;
+  const times = [
+    landedAt,
+    pr?.state === 'merged' ? pr.merged_at : null,
+    story?.why === 'merged' ? shippedAtMs(story.merged_at, story.at) : null,
+  ]
+    .map((time) => shippedAtMs(time))
+    .filter((time) => !Number.isNaN(time));
+  const atMs = times.length > 0 ? Math.min(...times) : shippedAtMs(sources.noticedMs);
+  const treeState = tree ? treeShipState(tree) : 'unknown';
+  const shipped =
+    !Number.isNaN(shippedAtMs(landedAt)) ||
+    pr?.state === 'merged' ||
+    story?.why === 'merged' ||
+    treeState === 'shipped';
+  const isOpen = treeState === 'open' || pr?.state === 'open';
+  if (shipped) {
+    return { state: 'shipped', atMs };
+  }
+  return { state: isOpen ? 'open' : 'unknown', atMs };
+}
+
+export const isShipped = (sources: ShipSources): boolean => shipOf(sources).state === 'shipped';

@@ -1,4 +1,5 @@
 /** judge: the one place that decides whether a worktree may be cleaned up. */
+import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { canonicalRepo } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
 import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
@@ -50,7 +51,7 @@ function verdictOf(facts: WorktreeFacts, context: JudgeContext): BoardWorktree['
     [isNew, 'new'],
     [!!facts.merged, 'merged'],
     [!!facts.superseded, 'superseded'],
-    [context.pr.state === 'merged', 'pr_merged'],
+    [isShipped({ pr: context.pr }), 'pr_merged'],
     [!!facts.branch && facts.unmoved && facts.onRemote, 'pushed'],
     [facts.merged === null, 'unknown'],
   ];

@@ -2,6 +2,7 @@
  * The read-only checks through the code host: a PR's facts (ghPrCheck), the open PRs waiting on you or yours
  * (ghRequestedCheck), and the PR a branch has (ghBranchCheck).
  */
+import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
 import { github } from '@once-upon-a-diff/foundation/gh';
 import { isAncestorAsync } from '@once-upon-a-diff/adapters/git';
@@ -68,7 +69,7 @@ export const ghPrCheck: PrCheck = async (repo, number) => {
       const fromRulesets = await rulesetsFor(pr, repo);
       info = infoOf(pr, login, repo, number, fromRulesets);
     }
-    if (pr.state === 'merged') {
+    if (isShipped({ pr })) {
       return { merged: true, why: null, info };
     }
     if (pr.state === 'closed' && !pr.headBranchExists) {

@@ -28,7 +28,7 @@ import {
   isShippedWithin,
   shippedAt,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
-import { shippedAtMs } from '@once-upon-a-diff/terms/shipped';
+import { isShipped, shippedAtMs } from '@once-upon-a-diff/terms/shipped';
 
 /** Adds a work to the map, with no session and no local story yet. */
 export function startWork(works: Map<string, Work>, work: Omit<Work, 'sessions' | 'local'>): void {
@@ -142,7 +142,7 @@ function linkBranchWork(
     }
     return;
   }
-  if (found.state === 'merged') {
+  if (isShipped({ pr: found })) {
     // the story's own commit is the PR's last, or among its commits when GitHub added one after the approval
     const ours =
       (!!found.head_oid && heads.includes(found.head_oid)) ||
@@ -329,7 +329,7 @@ function startOpenCardWork(
   const mergedMs = shippedAtMs(known?.merged_at);
   const settled =
     known?.state === 'closed' ||
-    (known?.state === 'merged' && isShippedPast(mergedMs, nowMs, ctx.settings.doneHours));
+    (isShipped({ pr: known }) && isShippedPast(mergedMs, nowMs, ctx.settings.doneHours));
   if (!settled) {
     review.kickInfo(card.repo, card.pr, nowMs);
   }
@@ -339,7 +339,7 @@ function startOpenCardWork(
     number: card.pr,
     branch: known?.branch ?? card.branch,
     story: null,
-    mergedAt: known?.state === 'merged' ? known.merged_at : null,
+    mergedAt: known && isShipped({ pr: known }) ? known.merged_at : null,
     title: card.title,
     built: false,
   });

@@ -9,6 +9,7 @@
  * GitHub's lookup answered for (a session on main, or whose lookup timed out, is not), and not when a run of its own is open (its
  * agent card is the card). An editor, a listener, the voice session and a blank session are never learned.
  */
+import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
@@ -82,7 +83,7 @@ export async function learnCards(
       continue;
     }
     const info = work.number ? review.info(work.repo, work.number) : null;
-    if (work.mergedAt || info?.state === 'merged' || info?.state === 'closed') {
+    if (work.mergedAt || isShipped({ pr: info }) || info?.state === 'closed') {
       if (work.number) {
         ended.push({ repo: work.repo, number: work.number });
       }

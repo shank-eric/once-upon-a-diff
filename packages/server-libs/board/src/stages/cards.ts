@@ -14,7 +14,7 @@ import type {
   PrInfo,
 } from '@once-upon-a-diff/contracts/types';
 import { gateText, plural, shortSha } from '@once-upon-a-diff/terms/text';
-import { shippedAtMs } from '@once-upon-a-diff/terms/shipped';
+import { isShipped, shippedAtMs } from '@once-upon-a-diff/terms/shipped';
 import { isShippedPast } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { Moved } from './moved.ts';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
@@ -177,7 +177,7 @@ function isOver(pr: PrInfo, work: Work, nowMs: number, hours: number): boolean {
   if (pr.state === 'closed') {
     return true;
   }
-  if (pr.state !== 'merged') {
+  if (!isShipped({ pr })) {
     return false;
   }
   const mergedMs = shippedAtMs(pr.merged_at, work.mergedAt);

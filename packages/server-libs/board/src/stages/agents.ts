@@ -2,6 +2,7 @@
  * The background agents on the board: which are shown, and where each goes. An agent whose run names a card is on that card
  * (ADR-25); every other agent is a card of its own, on its own lane.
  */
+import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { agentWorkKey, isSelfName } from '@once-upon-a-diff/terms/ids';
 import {
@@ -351,7 +352,7 @@ function storyOnMergedPr(ctx: BuildContext, agent: LedgerAgent): boolean {
     return false;
   }
   ctx.review.kickInfo(agent.repo, agent.pr, ctx.nowMs);
-  return ctx.review.info(agent.repo, agent.pr)?.state === 'merged';
+  return isShipped({ pr: ctx.review.info(agent.repo, agent.pr) });
 }
 
 /** The agents the board shows, minus the held ones, a retried run's predecessors, acked runs, dropped cards and stories of merged PRs. */

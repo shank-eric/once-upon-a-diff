@@ -35,7 +35,7 @@ import type { BuildContext, StoryFacts, Work } from './types.ts';
 import { readyFactsFor } from './ready-facts.ts';
 import { dirOf } from './worktrees.ts';
 import { branchOfWork } from './works.ts';
-import { shippedAtMs } from '@once-upon-a-diff/terms/shipped';
+import { isShipped, shippedAtMs } from '@once-upon-a-diff/terms/shipped';
 import {
   isClosed,
   isDropped,
@@ -373,7 +373,7 @@ export async function readBacklogLinks(
         ctx.review.kickBranch(repo, branch, tree.path, nowMs);
       }
       const found = repo ? ctx.review.branchPr(repo, branch) : null;
-      if (found?.state !== 'merged') {
+      if (!found || !isShipped({ pr: found })) {
         return null;
       }
       return atOrNull(shippedAtMs(found.merged_at));

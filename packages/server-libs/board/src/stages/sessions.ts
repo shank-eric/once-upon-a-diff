@@ -4,6 +4,7 @@
  * session standing alone is a card of its own (cards.ts); the voice session is pinned above the columns; an editor's session is in
  * the editors strip alone; a session that only listens is shown in the Listeners lane; one with no prompt yet is a chip in the Blank strip.
  */
+import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { prWorkKey } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
@@ -540,7 +541,7 @@ function workForBranch(
     kick();
     if (found && found.state === 'open' && !works.has(prWorkKey(placeRepo, found.number))) {
       work.number = found.number;
-    } else if (found?.state === 'merged') {
+    } else if (found && isShipped({ pr: found })) {
       // the branch's PR merged: its local story is done, so a session still on the branch is a card of its own
       work.number = found.number;
       work.mergedAt = found.merged_at;

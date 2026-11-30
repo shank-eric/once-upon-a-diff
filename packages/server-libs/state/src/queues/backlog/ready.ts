@@ -7,6 +7,7 @@
  * past the commit that was reviewed (a new commit or an amend, board/src/board/index.ts movedPast) is Working instead: someone is
  * still changing what you were to review.
  */
+import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import type { BranchPr } from '@once-upon-a-diff/adapters/host-types';
 
@@ -39,7 +40,7 @@ export function readyFactsOf(input: {
   if (typedPr?.state === 'open' || branchPr?.state === 'open') {
     return { pr: 'open', pushed };
   }
-  if (typedPr?.state === 'merged' || branchPr?.state === 'merged') {
+  if (isShipped({ pr: typedPr }) || isShipped({ pr: branchPr })) {
     return { pr: 'unknown', pushed };
   }
   return { pr: branchPr === null ? 'none' : 'unknown', pushed };

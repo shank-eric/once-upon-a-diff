@@ -10,7 +10,7 @@ import type { BoardCard, BoardSession } from '@once-upon-a-diff/contracts/types'
 import type { BuildContext, PinnedVoice } from './types.ts';
 import type { WorktreeFacts } from '../worktrees/worktrees.ts';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { treeShipState } from '@once-upon-a-diff/terms/shipped';
+import { isShipped } from '@once-upon-a-diff/terms/shipped';
 
 /** What the listening rules need to know of the sessions. */
 export interface ListenerFacts {
@@ -37,14 +37,10 @@ export interface ListenerFacts {
  */
 function shippedBy(ctx: BuildContext, trees: WorktreeFacts[]) {
   return (repo: string, branch: string): boolean =>
-    ctx.review.branchPr(repo, branch)?.state === 'merged' ||
     trees.some(
       (tree) =>
-        !!tree.repo &&
-        sameRepo(tree.repo, repo) &&
-        tree.branch === branch &&
-        treeShipState(tree) === 'shipped',
-    );
+        !!tree.repo && sameRepo(tree.repo, repo) && tree.branch === branch && isShipped({ tree }),
+    ) || isShipped({ pr: ctx.review.branchPr(repo, branch) });
 }
 
 /** Every session by id: those on cards and the ones set aside (quiet, blank, an editor's, the voice session). */
