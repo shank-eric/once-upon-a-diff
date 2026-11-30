@@ -93,11 +93,37 @@ check_main_clean() {
 $other"
 }
 
-# Switch the main checkout (detached) to $1, stashing and restoring the known edit.
-# With force ($2 = force), a conflicted or stuck $KNOWN_EDIT is discarded from the working tree. A stash keeps it.
+# Carry the known edit across a checkout switch with no stash, which every worktree shares:
+# carry_save writes its diff to a patch file and reverts it to HEAD; carry_restore applies the patch back.
+EDIT_PATCH=""
+carry_save() {
+  EDIT_PATCH=""
+  [ -n "$(git -C "$MAIN" status --porcelain -- "$KNOWN_EDIT")" ] || return 0
+  local patch dir="${ONCE_UPON_HOME:-$HOME/.once-upon}/deploy-carry"
+  mkdir -p "$dir" || { echo "deploy-local: could not save $KNOWN_EDIT" >&2; return 1; }
+  patch="$(mktemp "$dir/$(date +%Y%m%dT%H%M%S).XXXXXX")" || { echo "deploy-local: could not save $KNOWN_EDIT" >&2; return 1; }
+  git -C "$MAIN" diff --binary HEAD -- "$KNOWN_EDIT" > "$patch" || { echo "deploy-local: could not save $KNOWN_EDIT" >&2; return 1; }
+  git -C "$MAIN" checkout -q HEAD -- "$KNOWN_EDIT" || { echo "deploy-local: could not revert $KNOWN_EDIT" >&2; return 1; }
+  EDIT_PATCH="$patch"
+}
+
+# Apply the saved edit. A conflict leaves the working tree clean and the patch file in place, with a message.
+carry_restore() {
+  [ -n "$EDIT_PATCH" ] || return 0
+  if git -C "$MAIN" apply "$EDIT_PATCH"; then
+    rm -f "$EDIT_PATCH"
+    EDIT_PATCH=""
+    return 0
+  fi
+  say "your edit to $KNOWN_EDIT conflicted with the new checkout. It is saved as a patch: $EDIT_PATCH (apply it by hand: git apply --3way $EDIT_PATCH). --rollback still works."
+  return 1
+}
+
+# Switch the main checkout (detached) to $1, carrying the known edit as a patch.
+# With force ($2 = force), a conflicted or stuck $KNOWN_EDIT is discarded from the working tree. A patch file keeps it.
 # Without force a failure returns 1 (never exits), so callers can fall back: `switch_main X || switch_main X force`.
 switch_main() {
-  local sha="$1" force="${2:-}" before after stashed=0 other
+  local sha="$1" force="${2:-}" other
   other="$(main_dirt)"
   if [ -n "$other" ]; then
     echo "deploy-local: main checkout has uncommitted changes besides $KNOWN_EDIT:
@@ -105,54 +131,43 @@ $other" >&2
     return 1
   fi
   if [ "$force" = force ]; then
-    git -C "$MAIN" switch -q --detach --discard-changes "$sha" || die "could not force-switch main checkout to $sha"
+    carry_save || true
+    git -C "$MAIN" switch -q --detach --discard-changes "$sha" || die "could not force-switch main checkout to $sha${EDIT_PATCH:+. Your edit to $KNOWN_EDIT is saved in this patch file: $EDIT_PATCH}"
     say "main checkout force-switched to $(git -C "$MAIN" rev-parse --short HEAD)"
-    say "if $KNOWN_EDIT was conflicted, your edit is in this stash: $(git -C "$MAIN" stash list | grep 'deploy-local' | head -n 1 || true)"
+    [ -z "$EDIT_PATCH" ] || say "if $KNOWN_EDIT was conflicted, your edit is in this patch file: $EDIT_PATCH"
     return 0
   fi
-  before="$(git -C "$MAIN" diff -- "$KNOWN_EDIT" | shasum -a 256 || true)"
-  if [ -n "$(git -C "$MAIN" status --porcelain -- "$KNOWN_EDIT")" ]; then
-    git -C "$MAIN" stash push -q -m "deploy-local: $KNOWN_EDIT" -- "$KNOWN_EDIT" || { echo "deploy-local: could not stash $KNOWN_EDIT" >&2; return 1; }
-    stashed=1
+  if [ -n "$(git -C "$MAIN" ls-files -u -- "$KNOWN_EDIT")" ]; then
+    echo "deploy-local: $KNOWN_EDIT is conflicted in the main checkout" >&2
+    return 1
   fi
+  carry_save || return 1
   if ! git -C "$MAIN" switch -q --detach "$sha"; then
-    if [ "$stashed" = 1 ]; then git -C "$MAIN" stash pop -q || true; fi
+    carry_restore || true
     echo "deploy-local: could not switch main checkout to $sha" >&2
     return 1
   fi
-  if [ "$stashed" = 1 ]; then
-    if ! git -C "$MAIN" stash pop -q; then
-      say "stash pop of $KNOWN_EDIT conflicted. Your edit is still in git stash (stash@{0}, 'deploy-local'). Conflict markers are in the working tree. --rollback still works."
-      return 0
-    fi
-    after="$(git -C "$MAIN" diff -- "$KNOWN_EDIT" | shasum -a 256)"
-    [ "$before" = "$after" ] || say "note: $KNOWN_EDIT diff changed across the switch, check it"
-  fi
+  carry_restore || return 0
   say "main checkout detached at $(git -C "$MAIN" rev-parse --short HEAD)"
 }
 
 # Fast-forward mode: keep the main checkout on branch main and merge --ff-only $1 into it, carrying the known edit.
 ff_main() {
-  local sha="$1" stashed=0 cur
+  local sha="$1" cur
   check_main_clean
   cur="$(git -C "$MAIN" symbolic-ref -q --short HEAD || true)"
   if [ "$cur" != main ]; then
     git -C "$MAIN" merge-base --is-ancestor main HEAD || die "local main is not an ancestor of the live HEAD, so switching to it is unsafe. Fix it by hand."
   fi
-  if [ -n "$(git -C "$MAIN" status --porcelain -- "$KNOWN_EDIT")" ]; then
-    git -C "$MAIN" stash push -q -m "deploy-local: $KNOWN_EDIT" -- "$KNOWN_EDIT"
-    stashed=1
-  fi
+  carry_save || die "could not save $KNOWN_EDIT"
   if [ "$cur" != main ]; then
-    git -C "$MAIN" switch -q main || { [ "$stashed" = 1 ] && git -C "$MAIN" stash pop -q; die "could not switch the main checkout to branch main (is it checked out in another worktree?)"; }
+    git -C "$MAIN" switch -q main || { carry_restore || true; die "could not switch the main checkout to branch main (is it checked out in another worktree?)"; }
   fi
   if ! git -C "$MAIN" merge -q --ff-only "$sha"; then
-    [ "$stashed" = 1 ] && git -C "$MAIN" stash pop -q
+    carry_restore || true
     die "fast-forward of main to $sha failed"
   fi
-  if [ "$stashed" = 1 ] && ! git -C "$MAIN" stash pop -q; then
-    say "stash pop of $KNOWN_EDIT conflicted. Your edit is still in git stash ('deploy-local')."
-  fi
+  carry_restore || true
   say "main fast-forwarded to $(git -C "$MAIN" rev-parse --short HEAD) on branch main"
 }
 
@@ -212,7 +227,7 @@ if [ -n "$ROLLBACK" ]; then
   [ ${#ARGS[@]} -eq 0 ] || usage
   git -C "$MAIN" rev-parse --verify -q "$ROLLBACK^{commit}" >/dev/null || die "unknown sha $ROLLBACK"
   say "rolling back main checkout to $ROLLBACK"
-  # Rollback goes through even when the SKILL.md stash pop conflicted earlier.
+  # Rollback goes through even when the SKILL.md edit conflicted earlier.
   switch_main "$ROLLBACK" force
   rebuild_main
   respawn_bridge
