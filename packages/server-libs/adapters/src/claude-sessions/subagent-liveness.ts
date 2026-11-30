@@ -22,16 +22,29 @@ import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { agentId } from '@once-upon-a-diff/terms/ids';
 import { heavyHolders } from '../heavy-lock/index.ts';
-import { describedName, readSubagentMeta, runNameOf, type SubagentMeta } from '../subagent-meta.ts';
+import {
+  describedName,
+  readSubagentMeta,
+  readSubagentMetaChecked,
+  runNameOf,
+  type SubagentMeta,
+} from '../subagent-meta.ts';
 import { RESCAN_MS } from './transcripts.ts';
-import { metaMtimeOf, mtimeOf, statOf, type Listing, type SubagentFile } from './subagent-files.ts';
+import {
+  metaMtimeOf,
+  mtimeOf,
+  settledAt,
+  statFolder,
+  type Listing,
+  type SubagentFile,
+} from './subagent-files.ts';
 
 export type { SubagentFile } from './subagent-files.ts';
 
 /** A session's subagent folder is listed again at most this often (a transcript that appears later is seen at the next listing). */
 export const LIST_MS = 10000;
 
-/** A transcript last written this long before the run started is an earlier run's (same name, restarted), not this one's. */
+/** A transcript last written this long before the run started is an earlier run's (restarted name), not this one's. */
 const SLACK_MS = 60000;
 
 export interface LivenessQuery {
@@ -56,7 +69,7 @@ export class SubagentLiveness {
   private answered: ReadonlyMap<string, number> = new Map();
   /** the run name a transcript's meta gives ('' when it gives none): read once, a missing meta is read again next time */
   private names = new Map<string, string>();
-  /** the meta of a transcript as of the transcript write and the meta file's own mtime it was read at: a finished one is final, an unfinished one is read again when either changes (Claude marks `finished` in the meta after the last transcript write) */
+  /** the meta as of the transcript write and the meta file's own mtime it was read at: a finished one is final, an unfinished one is read again when either changes */
   private metas = new Map<
     string,
     { meta: SubagentMeta | null; atMtime: number; atMetaMtime: number }
@@ -136,40 +149,43 @@ export class SubagentLiveness {
       if (!folder) {
         return [];
       }
-      const rows: SubagentFile[] = [];
-      for (const { file, mtimeMs, birthMs } of (await this.list(folder, nowMs)).files) {
-        if (nowMs - mtimeMs > limits.keepMs) {
-          continue;
-        }
-        const meta = this.metaOf(file, mtimeMs);
-        const running = !meta?.finished && nowMs - mtimeMs <= limits.quietMs;
-        rows.push({
-          id: path.basename(file, '.jsonl'),
-          description: meta?.description ?? null,
-          name: describedName(meta),
-          agentType: meta?.agentType ?? null,
-          state: running ? 'running' : 'done',
-          startedMs: birthMs,
-          endedMs: running ? null : mtimeMs,
-        });
-      }
+      const listed = (await this.list(folder, nowMs)).files.filter(
+        ({ mtimeMs }) => nowMs - mtimeMs <= limits.keepMs,
+      );
+      const rows = await Promise.all(
+        listed.map(async ({ file, mtimeMs, birthMs }): Promise<SubagentFile> => {
+          const meta = await this.metaOf(file, mtimeMs, nowMs);
+          const running = !meta?.finished && nowMs - mtimeMs <= limits.quietMs;
+          return {
+            id: path.basename(file, '.jsonl'),
+            description: meta?.description ?? null,
+            name: describedName(meta),
+            agentType: meta?.agentType ?? null,
+            state: running ? 'running' : 'done',
+            startedMs: birthMs,
+            endedMs: running ? null : mtimeMs,
+          };
+        }),
+      );
       return rows.sort((left, right) => right.startedMs - left.startedMs);
     } catch {
       return [];
     }
   }
 
-  private metaOf(file: string, mtimeMs: number): SubagentMeta | null {
+  private async metaOf(file: string, mtimeMs: number, nowMs: number): Promise<SubagentMeta | null> {
     const known = this.metas.get(file);
-    if (known?.meta?.finished) {
+    if (known && (known.meta?.finished || settledAt(known.atMtime, mtimeMs, nowMs))) {
       return known.meta;
     }
-    const metaMtime = metaMtimeOf(file);
+    const metaMtime = await metaMtimeOf(file);
     if (known && known.atMtime === mtimeMs && known.atMetaMtime === metaMtime) {
       return known.meta;
     }
-    const meta = readSubagentMeta(file);
-    this.metas.set(file, { meta, atMtime: mtimeMs, atMetaMtime: metaMtime });
+    const { meta, failed } = await readSubagentMetaChecked(file);
+    if (!failed) {
+      this.metas.set(file, { meta, atMtime: mtimeMs, atMetaMtime: metaMtime });
+    }
     return meta;
   }
 
@@ -214,17 +230,7 @@ export class SubagentLiveness {
     if (cached && nowMs - cached.at < LIST_MS) {
       return cached;
     }
-    const files: Listing['files'] = [];
-    for (const entry of await readdir(folder)) {
-      if (!entry.endsWith('.jsonl')) {
-        continue;
-      }
-      const file = path.join(folder, entry);
-      const found = await statOf(file);
-      if (found) {
-        files.push({ file, ...found });
-      }
-    }
+    const files = await statFolder(folder, cached?.files ?? [], nowMs);
     const listing = { at: nowMs, files };
     this.listings.set(folder, listing);
     return listing;

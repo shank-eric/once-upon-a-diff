@@ -5,6 +5,7 @@
  * and by the board's liveness check (claude-sessions/subagent-liveness.ts) for a running one.
  */
 import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { AGENT_NAME_RE } from '@once-upon-a-diff/terms/patterns';
 
 /** The house form of an Agent description: `<name>: <task>`. */
@@ -19,15 +20,12 @@ export interface SubagentMeta {
   finished: boolean;
 }
 
-/** The meta file beside a subagent transcript (`…/agent-X.jsonl`), or null when there is none or it is not an object of text fields. */
-export function readSubagentMeta(transcript: string): SubagentMeta | null {
-  if (!transcript.endsWith('.jsonl')) {
-    return null;
-  }
+const metaPath = (transcript: string): string =>
+  `${transcript.slice(0, -'.jsonl'.length)}.meta.json`;
+
+function parseMeta(text: string): SubagentMeta | null {
   try {
-    const meta: unknown = JSON.parse(
-      readFileSync(`${transcript.slice(0, -'.jsonl'.length)}.meta.json`, 'utf8'),
-    );
+    const meta: unknown = JSON.parse(text);
     if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
       return null;
     }
@@ -43,6 +41,37 @@ export function readSubagentMeta(transcript: string): SubagentMeta | null {
     };
   } catch {
     return null;
+  }
+}
+
+/** The meta file beside a subagent transcript (`…/agent-X.jsonl`), or null when there is none or it is not an object of text fields. */
+export function readSubagentMeta(transcript: string): SubagentMeta | null {
+  if (!transcript.endsWith('.jsonl')) {
+    return null;
+  }
+  try {
+    return parseMeta(readFileSync(metaPath(transcript), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** `readSubagentMeta` without blocking the loop. */
+export async function readSubagentMetaAsync(transcript: string): Promise<SubagentMeta | null> {
+  return (await readSubagentMetaChecked(transcript)).meta;
+}
+
+/** `readSubagentMetaAsync` that says when the read failed for a reason other than a missing file (EMFILE...), so a caller does not remember the null. */
+export async function readSubagentMetaChecked(
+  transcript: string,
+): Promise<{ meta: SubagentMeta | null; failed: boolean }> {
+  if (!transcript.endsWith('.jsonl')) {
+    return { meta: null, failed: false };
+  }
+  try {
+    return { meta: parseMeta(await readFile(metaPath(transcript), 'utf8')), failed: false };
+  } catch (error) {
+    return { meta: null, failed: (error as NodeJS.ErrnoException).code !== 'ENOENT' };
   }
 }
 

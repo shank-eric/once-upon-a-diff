@@ -1,9 +1,9 @@
-import { statSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
 
 export interface Listing {
   at: number;
-  files: { file: string; mtimeMs: number; birthMs: number }[];
+  files: { file: string; mtimeMs: number; birthMs: number; statMs: number }[];
 }
 
 /** One subagent of a session, from its transcript and meta. */
@@ -44,10 +44,49 @@ export async function mtimeOf(file: string): Promise<number | null> {
 }
 
 /** The mtime of the meta file beside a transcript, -1 when it is missing. */
-export function metaMtimeOf(transcript: string): number {
-  try {
-    return statSync(`${transcript.slice(0, -'.jsonl'.length)}.meta.json`).mtimeMs;
-  } catch {
-    return -1;
+export async function metaMtimeOf(transcript: string): Promise<number> {
+  return (await mtimeOf(`${transcript.slice(0, -'.jsonl'.length)}.meta.json`)) ?? -1;
+}
+
+/** A transcript not written for this long is settled: a relisting stats it only every SETTLED_RECHECK_MS and skips its meta. */
+const SETTLED_MS = 3600000;
+
+/** A settled transcript is stat'd again after this long, so a resumed subagent shows within a minute of its next write. */
+const SETTLED_RECHECK_MS = 60000;
+
+/** At most this many stats in flight at once. */
+const STAT_BATCH = 32;
+
+/** Whether a transcript last written at `mtimeMs` is settled, and is the one a known entry was read at `knownAtMs`. */
+export const settledAt = (knownAtMs: number, mtimeMs: number, nowMs: number): boolean =>
+  knownAtMs === mtimeMs && nowMs - mtimeMs > SETTLED_MS;
+
+/** The transcripts of a folder with their stats, a settled one of `before` kept as it was until it is SETTLED_RECHECK_MS old. */
+export async function statFolder(
+  folder: string,
+  before: Listing['files'],
+  nowMs: number,
+): Promise<Listing['files']> {
+  const known = new Map(before.map((one) => [one.file, one]));
+  const names = (await readdir(folder)).filter((entry) => entry.endsWith('.jsonl'));
+  const files: Listing['files'] = [];
+  for (let from = 0; from < names.length; from += STAT_BATCH) {
+    const found = await Promise.all(
+      names.slice(from, from + STAT_BATCH).map(async (entry) => {
+        const file = path.join(folder, entry);
+        const kept = known.get(file);
+        if (
+          kept &&
+          settledAt(kept.mtimeMs, kept.mtimeMs, nowMs) &&
+          nowMs - kept.statMs < SETTLED_RECHECK_MS
+        ) {
+          return kept;
+        }
+        const stats = await statOf(file);
+        return stats && { file, ...stats, statMs: nowMs };
+      }),
+    );
+    files.push(...found.filter((one) => one !== null));
   }
+  return files;
 }

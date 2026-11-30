@@ -3,8 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { SubagentFile } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import type { BoardData, BoardSubagent } from '@once-upon-a-diff/contracts/types';
+import { chmodSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { tmp } from '@once-upon-a-diff/test-kit/files';
+import { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
+import type { BuildContext } from '../src/stages/types.ts';
 import {
   DONE_CAP,
+  addSubagentRows,
   attachSubagents,
   capped,
   shownSessions,
@@ -177,4 +183,118 @@ test('attachSubagents puts rows on a session card, merges a work card`s sessions
   const bare = world();
   attachSubagents(bare, new Map());
   assert.equal('subagents' in bare.lanes[0].cards[0], false);
+});
+
+test('addSubagentRows reads nothing again on unchanged files: a later build lists the folder but stats no settled transcript and reads no meta', async () => {
+  const projects = tmp('subagent-rows-projects');
+  const session = '5075b661-acf4-4be8-ba22-c1483d841cd2';
+  const folder = path.join(projects, '-x', session, 'subagents');
+  mkdirSync(folder, { recursive: true });
+  const old = new Date(NOW - 5 * 3600 * 1000);
+  for (const id of ['a', 'b']) {
+    const transcript = path.join(folder, `agent-${id}.jsonl`);
+    writeFileSync(transcript, '{}\n');
+    writeFileSync(
+      path.join(folder, `agent-${id}.meta.json`),
+      JSON.stringify({ description: `look at ${id}` }),
+    );
+    utimesSync(transcript, old, old);
+  }
+  const ctx = (nowMs: number) =>
+    ({
+      nowMs,
+      settings: { projectsDir: projects, doneHours: 24, finishedWaitMinutes: 30 },
+    }) as unknown as BuildContext;
+  const board = () =>
+    ({
+      ...world(),
+      lanes: [],
+      voice: { session },
+      editors: [],
+      listeners: [],
+      blank: [],
+    }) as unknown as BoardData;
+  const liveness = new SubagentLiveness();
+  const first = board();
+  await addSubagentRows(ctx(NOW), liveness, first, []);
+  assert.equal(first.voice?.subagents?.rows.length, 2);
+  // metas that are gone cannot be read: the answer must come from what the first build knew
+  rmSync(path.join(folder, 'agent-a.meta.json'));
+  rmSync(path.join(folder, 'agent-b.meta.json'));
+  const again = board();
+  await addSubagentRows(ctx(NOW + 30000), liveness, again, []);
+  assert.deepEqual(again.voice?.subagents, first.voice?.subagents);
+});
+
+test('addSubagentRows shows a settled transcript that is written again as running at the next relisting', async () => {
+  const projects = tmp('subagent-rows-resumed');
+  const session = '5075b661-acf4-4be8-ba22-c1483d841cd2';
+  const folder = path.join(projects, '-x', session, 'subagents');
+  mkdirSync(folder, { recursive: true });
+  const transcript = path.join(folder, 'agent-a.jsonl');
+  writeFileSync(transcript, '{}\n');
+  writeFileSync(path.join(folder, 'agent-a.meta.json'), JSON.stringify({ description: 'look' }));
+  const old = new Date(NOW - 5 * 3600 * 1000);
+  utimesSync(transcript, old, old);
+  const ctx = (nowMs: number) =>
+    ({
+      nowMs,
+      settings: { projectsDir: projects, doneHours: 24, finishedWaitMinutes: 30 },
+    }) as unknown as BuildContext;
+  const board = () =>
+    ({
+      ...world(),
+      lanes: [],
+      voice: { session },
+      editors: [],
+      listeners: [],
+      blank: [],
+    }) as unknown as BoardData;
+  const liveness = new SubagentLiveness();
+  const first = board();
+  await addSubagentRows(ctx(NOW), liveness, first, []);
+  assert.equal(first.voice?.subagents?.rows[0]?.state, 'done');
+  // resumed: written now
+  const fresh = new Date(NOW + 90000);
+  utimesSync(transcript, fresh, fresh);
+  const again = board();
+  await addSubagentRows(ctx(NOW + 100000), liveness, again, []);
+  assert.equal(again.voice?.subagents?.rows[0]?.state, 'running');
+});
+
+test('addSubagentRows retries a meta whose read failed on the next build', async () => {
+  const projects = tmp('subagent-rows-retry');
+  const session = '5075b661-acf4-4be8-ba22-c1483d841cd2';
+  const folder = path.join(projects, '-x', session, 'subagents');
+  mkdirSync(folder, { recursive: true });
+  const transcript = path.join(folder, 'agent-a.jsonl');
+  const meta = path.join(folder, 'agent-a.meta.json');
+  writeFileSync(transcript, '{}\n');
+  writeFileSync(meta, JSON.stringify({ description: 'look' }));
+  const old = new Date(NOW - 5 * 3600 * 1000);
+  utimesSync(transcript, old, old);
+  const ctx = (nowMs: number) =>
+    ({
+      nowMs,
+      settings: { projectsDir: projects, doneHours: 24, finishedWaitMinutes: 30 },
+    }) as unknown as BuildContext;
+  const board = () =>
+    ({
+      ...world(),
+      lanes: [],
+      voice: { session },
+      editors: [],
+      listeners: [],
+      blank: [],
+    }) as unknown as BoardData;
+  const liveness = new SubagentLiveness();
+  // unreadable (EACCES) with its mtime unchanged: a failed read
+  chmodSync(meta, 0o000);
+  const first = board();
+  await addSubagentRows(ctx(NOW), liveness, first, []);
+  assert.equal(first.voice?.subagents?.rows[0]?.description, 'subagent');
+  chmodSync(meta, 0o644);
+  const again = board();
+  await addSubagentRows(ctx(NOW + 30000), liveness, again, []);
+  assert.equal(again.voice?.subagents?.rows[0]?.description, 'look');
 });
