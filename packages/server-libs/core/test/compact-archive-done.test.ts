@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
@@ -13,7 +13,7 @@ import { git } from '@once-upon-a-diff/test-kit/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { archivedCards, restoreArchivedCard } from '@once-upon-a-diff/state/queues/backlog/archive';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { compactLogs } from '../src/orchestration/bridge/compact-logs.ts';
+import { cardsDiffer, compactLogs } from '../src/orchestration/bridge/compact-logs.ts';
 
 const DAY = 24 * 3600 * 1000;
 const NOW = new Date('2026-11-25T12:00:00Z');
@@ -171,5 +171,54 @@ test('a lapsed approval or a hand mark does not settle a story; a live approval 
   assert.deepEqual(
     Object.keys(records).map((story) => stored.has(cards[story]!)),
     [true, true, false, false],
+  );
+});
+
+/** A stored card of a story, with a claim row, closed that many days ago (a `done` event is how the store closes one). */
+function storyCard(days: number) {
+  const home = tmp('story-card');
+  const store = new BacklogStore(home);
+  const id = store.add({ title: 'told', source: 'story', story: 'abc' }).id;
+  const claim =
+    JSON.stringify({ op: 'claim', id, agent: 'a-b', worktree: '/w', by: 't', at: ago(days + 1) }) +
+    '\n';
+  appendFileSync(store.file, claim);
+  store.done(id, { sha: 'abc1234', mergedAt: ago(days) });
+  return { home, store, id };
+}
+
+const claimRows = (file: string) =>
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => line.includes('"claim"'));
+
+test('a story card closed 8 days ago is not archived, with its claim rows; at 31 days both move together', () => {
+  const young = storyCard(8);
+  compactLogs(young.home, { now: NOW, liveSessions: [], checkoutOf: () => null });
+  assert.ok(young.store.items().some((one) => one.id === young.id));
+  assert.equal(claimRows(young.store.file).length, 1);
+  assert.equal(young.store.items().find((one) => one.id === young.id)?.worktree, '/w');
+
+  const old = storyCard(31);
+  compactLogs(old.home, { now: NOW, liveSessions: [], checkoutOf: () => null });
+  assert.equal(
+    old.store.items().some((one) => one.id === old.id),
+    false,
+  );
+  assert.equal(claimRows(old.store.file).length, 0);
+  const archived = readFileSync(path.join(old.home, 'archive', 'backlog-2026-10.jsonl'), 'utf8');
+  assert.match(archived, /"claim"/);
+});
+
+test('the fold check refuses a plan that loses a closed card worktree', () => {
+  const { store } = storyCard(8);
+  const lines = readFileSync(store.file, 'utf8').split('\n').slice(0, -1);
+  assert.equal(cardsDiffer(lines, lines), false);
+  assert.equal(
+    cardsDiffer(
+      lines,
+      lines.filter((line) => !line.includes('"claim"')),
+    ),
+    true,
   );
 });

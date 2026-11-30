@@ -11,6 +11,7 @@ import {
   writeBridgeFile,
 } from '@once-upon-a-diff/adapters/stores/bridge-file';
 import { pidAlive, portTaken } from '@once-upon-a-diff/adapters/os';
+import { startDailyCompaction } from './daily-compaction.ts';
 import { makeBridgeLog } from './bridge-log.ts';
 import { restrictFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 
@@ -47,7 +48,7 @@ export async function portState(
 
 /** The running HTTP app, as far as the CLI needs it: an http.Server, with the stores it serves from. */
 export interface RunningBridge {
-  once(event: 'error', listener: (err: Error) => void): unknown;
+  once(event: 'error' | 'close', listener: (err: Error) => void): unknown;
   listen(port: number, host: string, listening: () => void): unknown;
   stories: StoryStore;
   inbox: Inbox;
@@ -100,6 +101,8 @@ export function serve(
       log(
         `listening on http://127.0.0.1:${port}, pid ${process.pid} (stories: ${server.stories.list().length}, inbox: ${server.inbox.file})`,
       );
+      const stopCompaction = startDailyCompaction(home, log);
+      server.once('close', stopCompaction);
       resolve(server);
     });
   });

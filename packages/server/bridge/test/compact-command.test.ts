@@ -129,5 +129,16 @@ test('compact takes day counts, 0 or more', async () => {
   }
   const wide = await runCli(home, ['compact', '--archive-days', '90']);
   assert.equal(wide.code, 0, wide.stderr);
-  assert.equal(existsSync(path.join(home, 'archive')), false, 'nothing is 90 days old');
+  // --archive-days is the runs' window only: the 45-day-old run stays, while the cards (40 and 60 days, past the fixed month window) go
+  const archived = readdirSync(path.join(home, 'archive'));
+  assert.equal(
+    archived.some((name) => name.startsWith('agents-')),
+    false,
+    'no run is 90 days old',
+  );
+  assert.equal(
+    archived.some((name) => name.startsWith('backlog-')),
+    true,
+    'the cards use their own month window',
+  );
 });

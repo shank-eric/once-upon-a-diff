@@ -16,7 +16,7 @@
  * Before a file is swapped the folds of the old and the new lines are compared for every run and card that stays; a difference leaves
  * the file alone and says so. Nothing else rewrites a log, and a plain `doctor` only says when one is big.
  */
-import { DAY_MS, MONTH_DAYS } from '@once-upon-a-diff/terms/retention';
+import { CARD_ARCHIVE_DAYS, DAY_MS, RUN_ARCHIVE_DAYS } from '@once-upon-a-diff/terms/retention';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { liveRegistry } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
@@ -52,8 +52,8 @@ import { closedAtMs, isClosed } from '@once-upon-a-diff/state/queues/backlog/car
 
 /** A finished run that ended inside this many days keeps all its beats: none by default, a beat before the last is no reader's (the fold keeps the last). */
 export const DEFAULT_KEEP_DAYS = 0;
-/** Runs and cards closed for longer than this go to the archive. */
-export const DEFAULT_ARCHIVE_DAYS = MONTH_DAYS;
+/** Runs that ended longer ago than this (a week) go to the archive, on a card closed that long too. */
+export const DEFAULT_ARCHIVE_DAYS = RUN_ARCHIVE_DAYS;
 
 /**
  * A log this big gets a WARN from a plain doctor, naming `once-upon compact`. The limits sit above what a compacted log of this
@@ -154,7 +154,7 @@ function agentsDiffer(before: string[], after: string[]): boolean {
 }
 
 /** Whether a card that stays folds differently once the lines have gone. */
-function cardsDiffer(before: string[], after: string[]): boolean {
+export function cardsDiffer(before: string[], after: string[]): boolean {
   const fold = (lines: string[]) =>
     foldBacklogEvents(
       jsonLines(lines.join('\n')).flatMap((value) => readBacklogEvent(value) ?? []),
@@ -183,6 +183,7 @@ export function compactLogs(
   {
     keepDays = DEFAULT_KEEP_DAYS,
     archiveDays = DEFAULT_ARCHIVE_DAYS,
+    cardArchiveDays = CARD_ARCHIVE_DAYS,
     now = new Date(),
     liveSessions,
     dryRun = false,
@@ -191,8 +192,10 @@ export function compactLogs(
   }: {
     /** a finished run that ended inside this many days keeps all its beats */
     keepDays?: number;
-    /** runs and cards closed for longer than this go to the archive */
+    /** runs that ended, on a card closed, longer ago than this go to the archive */
     archiveDays?: number;
+    /** stored cards closed (or idle) longer than this go to the archive, with their claim rows: not before the board stops listing their story */
+    cardArchiveDays?: number;
     now?: Date;
     /** the full ids of the sessions still running, whose cards stay; null when the registry could not be trusted (every session card stays) */
     liveSessions: string[] | null;
@@ -205,6 +208,7 @@ export function compactLogs(
 ): string[] {
   const foldCutoff = now.getTime() - keepDays * DAY_MS;
   const cutoff = now.getTime() - archiveDays * DAY_MS;
+  const cardCutoff = now.getTime() - cardArchiveDays * DAY_MS;
   const report: string[] = [];
 
   /** Runs one log through its plan: `plan` returns the new text and the lines for the archive, or null to leave the log alone. */
@@ -301,7 +305,7 @@ export function compactLogs(
   compactOne(backlog.file, 'backlog.jsonl', 'backlog', (whole) => {
     const lines = linesOf(whole);
     const plan = planBacklogLines(lines, {
-      cutoffMs: cutoff,
+      cutoffMs: cardCutoff,
       named: (id) => named.has(id),
       live: (session) => liveSessions === null || liveSessions.includes(session),
       listed: {

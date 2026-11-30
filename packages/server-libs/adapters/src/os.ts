@@ -37,7 +37,7 @@ export interface RunResult {
 export type Runner = (cmd: string, args: string[], timeoutMs: number) => Promise<RunResult>;
 
 /** 0 on success, the process's exit code when it has one, else 1 (killed, not found). */
-function exitCodeOf(failed: NodeJS.ErrnoException | null): number {
+export function exitCodeOf(failed: NodeJS.ErrnoException | null): number {
   if (!failed) {
     return 0;
   }

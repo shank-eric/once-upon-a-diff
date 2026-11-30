@@ -25,6 +25,8 @@ import { APPROVED_DAYS } from '@once-upon-a-diff/stories/story-state';
 import {
   DAY_MS,
   MONTH_DAYS,
+  RUN_ARCHIVE_DAYS,
+  CARD_ARCHIVE_DAYS,
   MONTH_MS,
   WEEK_DAYS,
   WEEK_MS,
@@ -56,10 +58,17 @@ test('each window is the span the docs quote', () => {
   for (const millis of weeks) {
     assert.equal(millis, WEEK_MS);
   }
-  for (const days of [APPROVED_DAYS, HISTORY_DAYS, UNREAD_DAYS, BACKFILL_DAYS]) {
+  for (const days of [
+    APPROVED_DAYS,
+    HISTORY_DAYS,
+    UNREAD_DAYS,
+    BACKFILL_DAYS,
+    DEFAULT_ARCHIVE_DAYS,
+    RUN_ARCHIVE_DAYS,
+  ]) {
     assert.equal(days, WEEK_DAYS);
   }
-  for (const days of [STORY_DAYS, DEFAULT_ARCHIVE_DAYS]) {
+  for (const days of [STORY_DAYS, CARD_ARCHIVE_DAYS]) {
     assert.equal(days, MONTH_DAYS);
   }
   assert.equal(MOVES_KEEP_MS, MONTH_MS);

@@ -62,14 +62,14 @@ export const checkCommands: Command[] = [
     usage: [
       '  once-upon doctor  [--port N] [--wait S]                       is everything connected? a pass/fail list with fixes',
       '                    (--wait: give a bridge that was just started up to S seconds to answer)',
-      "  once-upon doctor --fix [--keep-days N]                        compact the logs like `once-upon compact` (runs over N days old, 30, go) and fold a story's old reviewed.json and approved.json into review.json",
+      "  once-upon doctor --fix [--keep-days N]                        compact the logs like `once-upon compact` (runs over N days old, 7, go) and fold a story's old reviewed.json and approved.json into review.json",
     ],
     run: runDoctor,
   },
   {
     name: 'compact',
     usage: [
-      '  once-upon compact [--dry-run] [--keep-days N] [--archive-days N]  shrink agents.jsonl, backlog.jsonl and inbox.jsonl: runs over --archive-days (30) old on a done or dropped card,',
+      '  once-upon compact [--dry-run] [--keep-days N] [--archive-days N]  shrink agents.jsonl, backlog.jsonl and inbox.jsonl: runs over --archive-days (7) old on a done or dropped card,',
       '                    and the idle stored cards no run names, move to <home>/archive/<store>-YYYY-MM.jsonl (the board never reads it, `card status` does);',
       '                    a card someone added moves too once done or dropped for archive_done_days (14, config.json) with no open run, its branch gone or merged and its story approved or landed (`backlog reopen` brings a dropped one back);',
       '                    every run keeps its last beat (a finished run newer than --keep-days, 0, keeps all of them); the chapter reads, positions and build lines go;',

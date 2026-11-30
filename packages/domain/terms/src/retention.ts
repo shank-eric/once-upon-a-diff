@@ -5,11 +5,16 @@
  * pins both sides.
  */
 export const DAY_MS = 24 * 3600 * 1000;
-/** Seven days: listener history, kept GitHub answers, finished agents, an approval, unread questions, a backfill. */
+/** Seven days: listener history, kept GitHub answers, finished agents, the compact archive for finished runs, an approval, unread questions, a backfill. */
 export const WEEK_MS = 7 * DAY_MS;
-/** Thirty days: the board's view of stories, the moves it remembers, the compact archive. */
+/** Thirty days: the board's view of stories, the moves it remembers, the compact archive for stored cards (never shorter than the board's story window). */
 export const MONTH_MS = 30 * DAY_MS;
 
 /** The same spans as day counts, for the windows people pass in days (`--days`, `--archive-days`). */
 export const WEEK_DAYS = 7;
 export const MONTH_DAYS = 30;
+
+/** A finished run goes to the compact archive this many days after it ended. */
+export const RUN_ARCHIVE_DAYS = WEEK_DAYS;
+/** A stored card goes to the compact archive this many days after it closed: as long as the board lists its story. */
+export const CARD_ARCHIVE_DAYS = MONTH_DAYS;
