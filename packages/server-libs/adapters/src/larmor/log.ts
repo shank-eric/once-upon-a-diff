@@ -11,6 +11,28 @@ const LOG_WINDOW_S = 5 * 60;
 /** The most lines a session's log keeps between fetches. */
 const LOG_KEEP = 200;
 
+const SPOKEN_STATUSES = [
+  'queued',
+  'spoken',
+  'cut_off',
+  'not_spoken_paused',
+  'not_spoken_loading',
+  'not_spoken_failed',
+  'not_spoken_away',
+] as const;
+
+/** Whether `session` is a voice session id voice_ctl log may be asked about. */
+export const isVoiceSession = (session: string): boolean =>
+  /^[A-Za-z0-9._][A-Za-z0-9._:-]{0,199}$/.test(session);
+
+/** A spoken line's status when it is one the panel knows. */
+const spokenStatus = (value: unknown): BoardVoiceLine['status'] =>
+  SPOKEN_STATUSES.find((known) => known === value);
+
+/** What a spoken line carries besides its words: its id and, when it is one the panel knows, its status. */
+const spokenFields = (id: string | undefined, status: unknown): Partial<BoardVoiceLine> =>
+  id ? { id, status: spokenStatus(status) } : {};
+
 /**
  * Runs `voice_ctl log` for one session and returns its lines as the panel shows them (what it said, then what you said, by
  * time, oldest first). `sinceSeconds` is epoch seconds: only lines after it.
@@ -21,7 +43,7 @@ async function runVoiceLog(
   limit: number,
   sinceSeconds?: number,
 ): Promise<{ key: string; line: BoardVoiceLine }[]> {
-  if (!/^[A-Za-z0-9._][A-Za-z0-9._:-]{0,199}$/.test(session)) {
+  if (!isVoiceSession(session)) {
     throw new Error('not an allowed voice_ctl log session');
   }
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
@@ -55,8 +77,12 @@ async function runVoiceLog(
       return [];
     }
     // a line is told by its id when it has one, since a spoken line's status changes under the same id
-    const key = `${one.kind}:${typeof one.id === 'string' && one.id ? one.id : `${when}|${one.text}`}`;
-    return [{ key, line: { who: speaker, text: one.text.trim(), at: when } }];
+    const id = typeof one.id === 'string' && one.id ? one.id : undefined;
+    const key = `${one.kind}:${id ?? `${when}|${one.text}`}`;
+    const line: BoardVoiceLine = { who: speaker, text: one.text.trim(), at: when };
+    return [
+      { key, line: one.kind === 'spoken' ? { ...line, ...spokenFields(id, one.status) } : line },
+    ];
   });
 }
 
@@ -76,6 +102,8 @@ const logKept = new Map<string, KeptLog>();
 const logRunning = new Map<string, Promise<void>>();
 /** The sessions whose refresh a build is waiting on right now: it takes the lines itself, so the board need not be told. */
 const logAwaited = new Set<string>();
+/** The session each Larmor folder's board builds last asked for: the pinned one (the panel's poll may only ask for it). */
+const pinned = new Map<string, string>();
 
 function refreshLog(larmorDir: string, session: string, live: boolean): Promise<void> {
   const key = `${larmorDir}\n${session}`;
@@ -178,6 +206,7 @@ export function voiceLines(
   live: boolean,
 ): Promise<BoardVoiceLine[]> {
   const key = `${larmorDir}\n${session}`;
+  pinned.set(larmorDir, session);
   const kept = logKept.get(key);
   if (kept) {
     // with voice off and the lines fetched once since it ended, nothing new can come: no more calls until voice is on again
@@ -201,8 +230,38 @@ export function voiceLines(
   });
 }
 
+/**
+ * The session's lines as of now, for the panel's own short poll: a `voice_ctl log` call (coalesced with one already running)
+ * that the board is not told of, since the answer goes to the caller. A line just queued is there at once, with its status.
+ * Null for a session that is not the pinned one (a panel still on the old session): its call would evict the pinned
+ * session's kept lines. After a failure it waits out the back-off, as a build does; a forget while the call runs keeps what
+ * the caller's last answer had.
+ */
+export async function voiceLinesNow(
+  larmorDir: string,
+  session: string,
+): Promise<BoardVoiceLine[] | null> {
+  const pin = pinned.get(larmorDir);
+  if (pin !== undefined && pin !== session) {
+    return null;
+  }
+  const key = `${larmorDir}\n${session}`;
+  const before = logKept.get(key);
+  if (before?.failed && Date.now() - before.at < STATUS_RETRY_MS) {
+    return before.lines;
+  }
+  logAwaited.add(key);
+  try {
+    await refreshLog(larmorDir, session, true);
+  } finally {
+    logAwaited.delete(key);
+  }
+  return logKept.get(key)?.lines ?? before?.lines ?? [];
+}
+
 /** Forget the kept lines and any log call already running. */
 export function forgetLog(): void {
   logKept.clear();
   logRunning.clear();
+  pinned.clear();
 }

@@ -462,6 +462,42 @@ test('a public host that does not resolve to this machine is not offered (a setu
   }
 });
 
+test('GET /api/board/voice/lines gives the session lines with their status at once, only with the board key', async () => {
+  const home = tmp('board-voice-lines');
+  const voiceDir = tmp('board-voice');
+  const session = 'abc12345-aaaa';
+  const bridge = await startBridge({ home });
+  open.push(bridge);
+  const get = (query: string, key = boardKey(TOKEN)) =>
+    bridge.call<{ lines: { id?: string; text: string; status?: string }[] }>(
+      'GET',
+      `/api/board/voice/lines${query}`,
+      undefined,
+      { Authorization: `Bearer ${key}` },
+    );
+  assert.deepEqual((await get(`?session=${session}`)).body.lines, [], 'no Larmor set: no lines');
+  writeJson(path.join(home, 'config.json'), { board_larmor_dir: fakeLarmor(voiceDir) });
+  writeFileSync(
+    path.join(voiceDir, 'spoken.jsonl'),
+    JSON.stringify({
+      id: 'm1',
+      wall: Date.now() / 1000,
+      text: 'Hi.',
+      session_id: session,
+      status: 'queued',
+    }) + '\n',
+  );
+  const got = await get(`?session=${session}`);
+  assert.equal(got.status, 200);
+  assert.deepEqual(
+    got.body.lines.map((line) => [line.id, line.text, line.status]),
+    [['m1', 'Hi.', 'queued']],
+  );
+  assert.equal((await get('?session=')).status, 400, 'a session id is needed');
+  assert.equal((await get('')).status, 400);
+  assert.equal((await get(`?session=${session}`, pageKey(TOKEN, 'x'))).status, 403);
+});
+
 test('POST /api/board/voice/pause asks voice_ctl to pause and resume, only with voice on and the board key', async () => {
   const home = tmp('board-voice-pause');
   const voiceDir = tmp('board-voice');

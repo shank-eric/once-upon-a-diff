@@ -21,7 +21,7 @@ import type { CleanResult } from '../worktrees/worktree-clean.ts';
 import { type PhoneCommand } from '@once-upon-a-diff/adapters/larmor';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
-import type { BoardData } from '@once-upon-a-diff/contracts/types';
+import type { BoardData, BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
 import { onBackgroundChange } from '@once-upon-a-diff/adapters/change-signal';
 import { Sessions } from '../sessions/sessions.ts';
 import { BoardActions } from './actions.ts';
@@ -224,6 +224,11 @@ export class Board {
    */
   async setVoicePaused(paused: boolean): Promise<void> {
     return this.actions.setVoicePaused(paused);
+  }
+
+  /** The voice session's lines as of now, for the voice panel's own short poll (no board build). */
+  voiceLinesNow(session: string): Promise<BoardVoiceLine[]> {
+    return this.actions.voiceLinesNow(session);
   }
 
   /**

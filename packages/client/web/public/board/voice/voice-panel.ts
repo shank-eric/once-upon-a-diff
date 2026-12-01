@@ -17,6 +17,7 @@ import { ContextMeter } from '/assets/ui-kit/components/meter.ts';
 import { SubagentList } from '/assets/ui-kit/components/subagents.ts';
 import { createDrag } from '/assets/ui-kit/drag.ts';
 import type { BoardVoice, BoardVoiceLine } from '/assets/types.ts';
+import { statusLabel, useLiveLines } from '/assets/board/voice/live-lines.ts';
 import { repoName } from '/assets/terms/text.ts';
 
 const OPEN_KEY = 'ou-board-voice-open';
@@ -55,7 +56,8 @@ const isCollapsed = (voice: BoardVoice) => voice.status === 'paused' || voice.st
 export function lineKeys(lines: readonly BoardVoiceLine[]): string[] {
   const seen = new Map<string, number>();
   return lines.map((line) => {
-    const base = `${line.at}-${line.who}`;
+    // a spoken line is told by its id: its status changes under it, and the row updates in place
+    const base = line.id ? `id-${line.id}` : `${line.at}-${line.who}`;
     const count = seen.get(base) ?? 0;
     seen.set(base, count + 1);
     return count ? `${base}#${count}` : base;
@@ -77,14 +79,22 @@ export type VoicePanelProps = {
   pause: (paused: boolean) => Promise<unknown>;
   /** Called after Pause or Resume, to poll again. */
   onChanged: () => void | Promise<void>;
+  /** The session's lines as of now, asked every second while the panel is shown (the board's own lines are the fallback). */
+  fetchLines?: (session: string, signal: AbortSignal) => Promise<BoardVoiceLine[]>;
   /** Brings the voice session's iTerm tab to the front. */
   onFocus: (session: string) => Promise<void>;
   /** Counts the panel's tab being toggled, for the usage capture. */
   count: (name: 'board.voice.tab') => void;
 };
 
+/** One line of the conversation: who said it, the words and, for a spoken line not yet (or never) played, its status. */
+function LineRow({ line }: { line: BoardVoiceLine }) {
+  const label = statusLabel(line);
+  return html`<li class=${`ou-board-voice-${line.who}`}><span class="ou-local-muted">${line.who === 'you' ? 'You' : 'Voice'}</span> ${line.text}${label ? html` <span class="ou-local-muted ou-board-voice-status-note">${label}</span>` : null}</li>`;
+}
+
 export function VoicePanel(props: VoicePanelProps) {
-  const { voice, root, pause: askPause, onChanged, onFocus, count } = props;
+  const { voice: polled, root, pause: askPause, onChanged, onFocus, count, fetchLines } = props;
   const [open, setOpen] = useState(() => stored(OPEN_KEY, false, (text) => text === 'true'));
   const [peek, setPeek] = useState(false);
   const [width, setWidth] = useState<number | null>(() =>
@@ -100,8 +110,14 @@ export function VoicePanel(props: VoicePanelProps) {
   const stick = useRef(true);
   const widthNow = useRef(width);
 
-  const collapsed = !!voice && isCollapsed(voice);
-  const shown = !!voice && (collapsed ? peek : open);
+  const collapsed = !!polled && isCollapsed(polled);
+  const shown = !!polled && (collapsed ? peek : open);
+  // while shown and not over, the 1 s poll's lines replace the board's, so a queued line shows at once
+  const live = useLiveLines(
+    shown && polled && polled.status !== 'ended' ? polled.session : null,
+    fetchLines,
+  );
+  const voice = polled && live ? { ...polled, lines: live } : polled;
 
   // a peek only lasts while the panel is collapsed
   useEffect(() => {
@@ -253,7 +269,7 @@ export function VoicePanel(props: VoicePanelProps) {
             ) => {
               const list = event.currentTarget as HTMLElement;
               stick.current = nearBottom(list.scrollHeight, list.scrollTop, list.clientHeight);
-            }}>${voice.lines.map((line, index) => html`<li key=${keys[index]} class=${`ou-board-voice-${line.who}`}><span class="ou-local-muted">${line.who === 'you' ? 'You' : 'Voice'}</span> ${line.text}</li>`)}</ol>`
+            }}>${voice.lines.map((line, index) => html`<${LineRow} key=${keys[index]} line=${line} />`)}</ol>`
           : html`<p class="ou-local-muted ou-board-voice-none">Nothing said yet.</p>`
       }
       <${ActionButton} class="ou-board-focus" disabled=${!voice.can_focus} busyLabel="Switching…" onClick=${() => onFocus(voice.session)} title=${focusTitle}>Open in iTerm</${ActionButton}>

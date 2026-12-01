@@ -195,9 +195,9 @@ test('the voice session is pinned above the columns, off every card, with its ag
     can_focus: false,
     context: 37,
     lines: [
-      { who: 'voice', text: 'One sec, checking.', at: wall(5) * 1000 },
+      { who: 'voice', text: 'One sec, checking.', at: wall(5) * 1000, id: 'm1', status: 'spoken' },
       { who: 'you', text: 'Is it green?', at: wall(3) * 1000 },
-      { who: 'voice', text: 'It is green.', at: wall(2) * 1000 },
+      { who: 'voice', text: 'It is green.', at: wall(2) * 1000, id: 'm3', status: 'spoken' },
     ],
   });
   assert.deepEqual(data.usage, {

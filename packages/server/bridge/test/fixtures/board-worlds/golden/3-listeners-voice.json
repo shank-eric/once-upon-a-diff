@@ -560,6 +560,8 @@
       "lines": [
         {
           "at": 1793040900000,
+          "id": "m1",
+          "status": "spoken",
           "text": "One sec, checking.",
           "who": "voice"
         },
@@ -570,6 +572,8 @@
         },
         {
           "at": 1793041080000,
+          "id": "m3",
+          "status": "spoken",
           "text": "It is green.",
           "who": "voice"
         }

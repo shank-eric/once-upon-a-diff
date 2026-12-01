@@ -2,10 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { document, root, saved, tick, fire } from './dom-env.ts';
 import { html, render } from '@once-upon-a-diff/ui-kit/vendor/preact.mjs';
-import type { BoardVoice } from '@once-upon-a-diff/contracts/types';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
+import type { BoardVoice, BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
 
 const { VoicePanel, nearBottom, clampWidth, lineKeys, MIN_WIDTH } =
   await import('../public/board/voice/voice-panel.ts');
+const { statusLabel } = await import('../public/board/voice/live-lines.ts');
 
 const base: BoardVoice = {
   name: 'clarifi-f9',
@@ -27,8 +29,12 @@ const base: BoardVoice = {
 const calls: { paused: boolean }[] = [];
 let changed = 0;
 let focused: string[] = [];
-const props = (voice: BoardVoice | null) => ({
+const props = (
+  voice: BoardVoice | null,
+  fetchLines?: (session: string, signal: AbortSignal) => Promise<BoardVoiceLine[]>,
+) => ({
   voice,
+  fetchLines,
   root,
   pause: async (paused: boolean) => {
     calls.push({ paused });
@@ -162,6 +168,90 @@ test('once the conversation is full, a new line keeps every other line’s eleme
     lineKeys([base.lines[0], base.lines[0]]),
     ['1-you', '1-you#1'],
     'a repeat of both still has its own key',
+  );
+});
+
+test('a queued-only line shows "Speaking…" at once and updates in place to spoken; the 1 s poll replaces the board lines', async () => {
+  fresh({ 'ou-board-voice-open': 'true' });
+  let lines: BoardVoiceLine[] = [{ who: 'you', text: 'hello', at: 1 }];
+  const asked: string[] = [];
+  mount(
+    props(base, async (session: string) => {
+      asked.push(session);
+      return lines;
+    }),
+  );
+  await waitFor(
+    () => asked.length > 0 && host.querySelectorAll('.ou-board-voice-lines li').length === 1,
+  );
+  // Larmor queues a line: it shows with the phone page's label, before it has been spoken
+  lines = [
+    ...lines,
+    { who: 'voice', text: 'Checking the build.', at: 2, id: 'm2', status: 'queued' },
+  ];
+  // (the page's poll also loads when the window gets the focus, so the test needs not wait out the second)
+  fire(window as unknown as Element, 'focus');
+  const row = await waitFor(() => host.querySelectorAll('.ou-board-voice-lines li')[1]);
+  assert.match(row.textContent ?? '', /Checking the build\.\s*Speaking…/);
+  assert.deepEqual(asked, Array(asked.length).fill('sess-1'));
+  // it plays, then is spoken: the same row (not a new one) loses the label
+  lines = [{ ...lines[0] }, { ...lines[1], status: 'spoken' }];
+  fire(window as unknown as Element, 'focus');
+  await waitFor(
+    () =>
+      !(host.querySelectorAll('.ou-board-voice-lines li')[1]?.textContent ?? '').includes(
+        'Speaking…',
+      ),
+  );
+  const after = host.querySelectorAll('.ou-board-voice-lines li');
+  assert.equal(after.length, 2);
+  assert.equal(after[1], row, 'updated in place, keyed by its id');
+  assert.deepEqual(lineKeys(lines), ['1-you', 'id-m2'], 'a spoken line is keyed by its id');
+  mount(props(null)); // the panel goes away and its poll stops
+});
+
+test("a panel shown again shows the board lines, not the old poll's, until the poll answers", async () => {
+  fresh({ 'ou-board-voice-open': 'true' });
+  const stale: BoardVoiceLine[] = [
+    { who: 'voice', text: 'Old news.', at: 1, id: 'm1', status: 'queued' },
+  ];
+  mount(props(base, async () => stale));
+  await waitFor(() => host.querySelectorAll('.ou-board-voice-lines li').length === 1);
+  assert.match(host.textContent ?? '', /Old news\.\s*Speaking…/);
+  mount(props(null)); // closed
+  mount(
+    props(
+      base,
+      (_session, signal) =>
+        new Promise<BoardVoiceLine[]>((resolve) =>
+          signal.addEventListener('abort', () => resolve([])),
+        ),
+    ),
+  );
+  await tick();
+  assert.ok(
+    !(host.textContent ?? '').includes('Old news.'),
+    'the board lines show while the poll is out',
+  );
+  mount(props(null)); // the poll is aborted
+});
+
+test('the status labels: queued says Speaking…, a line that was not spoken says so (old not_spoken_away rows too)', () => {
+  const label = (status: NonNullable<BoardVoiceLine['status']>) =>
+    statusLabel({ who: 'voice', text: 't', at: 1, id: 'x', status });
+  assert.deepEqual(
+    (
+      [
+        'queued',
+        'spoken',
+        'cut_off',
+        'not_spoken_paused',
+        'not_spoken_loading',
+        'not_spoken_failed',
+        'not_spoken_away',
+      ] as const
+    ).map(label),
+    ['Speaking…', '', '(cut off)', '(not spoken)', '(not spoken)', '(not spoken)', '(not spoken)'],
   );
 });
 

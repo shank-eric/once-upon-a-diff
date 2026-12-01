@@ -96,6 +96,17 @@ export interface BoardVoiceLine {
   who: 'voice' | 'you';
   text: string;
   at: number;
+  /** A spoken line's id, as Larmor writes it: the same id as its status changes (a line you said has none). */
+  id?: string;
+  /** A spoken line's status: queued when Larmor takes it, then spoken, or cut_off, or one of the not_spoken_* (not_spoken_away is in old rows only). */
+  status?:
+    | 'queued'
+    | 'spoken'
+    | 'cut_off'
+    | 'not_spoken_paused'
+    | 'not_spoken_loading'
+    | 'not_spoken_failed'
+    | 'not_spoken_away';
 }
 
 /** One repo in the Listeners lane: who listens for it now, or when it last had a listener. */

@@ -115,6 +115,7 @@ export const ROUTE_AREAS: Record<RouteName, Area> = {
   boardListenSessions: 'Listeners and sessions',
   boardListenQueue: 'Listeners and sessions',
   boardVoicePause: 'Voice',
+  boardVoiceLines: 'Voice',
   boardVoiceStart: 'Voice',
   boardVoiceStop: 'Voice',
   boardVoicePhone: 'Voice',

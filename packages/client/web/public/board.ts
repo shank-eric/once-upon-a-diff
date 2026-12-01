@@ -103,6 +103,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /** Remembered settings: the Idle and Worktrees lanes' folds, the repo headings' folds, whether PRs waiting on their author are hidden, and the repo filter. */
+/** The voice panel's 1 s poll: the session's lines with their status, without a board build. */
+const fetchVoiceLines = (session: string, signal: AbortSignal) =>
+  bridge.ask(ROUTES.boardVoiceLines, { query: { session } }, { signal }).then((got) => got.lines);
+
 const isOpen = (text: string) => text !== 'false';
 const asText = (value: unknown) => String(value);
 
@@ -344,6 +348,7 @@ function BoardApp() {
     voice=${view.failed >= 2 ? null : full.voice}
     root=${app}
     pause=${(paused: boolean) => bridge.ask(ROUTES.boardVoicePause, { body: { paused } })}
+    fetchLines=${fetchVoiceLines}
     onChanged=${refresh}
     onFocus=${(session: string) => focusSession(bridge, session)}
     count=${usage.count}

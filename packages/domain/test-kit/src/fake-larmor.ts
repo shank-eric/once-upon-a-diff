@@ -101,7 +101,7 @@ function log(flags) {
   const spoken = [...byId.values()].map((got) => ({
     kind: 'spoken', at: got.wall, text: got.text.trim(), id: got.id,
     session_id: typeof got.session_id === 'string' ? got.session_id : null,
-    status: typeof got.status === 'string' ? got.status : null, complete: got.complete === true,
+    status: typeof got.status === 'string' ? got.status : null,
   }));
   let turns = jsonl('turns.jsonl')
     .filter((got) => got.type === 'turn' && got.is_final === true && typeof got.text === 'string' && got.text.trim() && typeof got.wall_clock === 'number')

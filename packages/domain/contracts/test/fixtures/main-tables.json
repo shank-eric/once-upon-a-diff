@@ -121,6 +121,14 @@
    "token+board"
   ],
   [
+   "boardVoiceLines",
+   "GET",
+   "/api/board/voice/lines",
+   null,
+   null,
+   "token+board"
+  ],
+  [
    "boardVoiceStart",
    "POST",
    "/api/board/voice/start",

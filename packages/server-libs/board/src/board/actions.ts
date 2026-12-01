@@ -15,6 +15,7 @@ import type {
   EditInput,
   MoveTo,
 } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import type { BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { WorktreeScanner, workingIn } from '../worktrees/worktrees.ts';
 import { cleanWorktree } from '../worktrees/worktree-clean.ts';
@@ -28,6 +29,8 @@ import {
   type PhoneCommand,
   type VoiceCommand,
   VoiceCtlError,
+  voiceLinesNow,
+  isVoiceSession,
 } from '@once-upon-a-diff/adapters/larmor';
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
@@ -140,6 +143,22 @@ export class BoardActions {
    */
   async setVoicePaused(paused: boolean): Promise<void> {
     await this.askLarmor(paused ? 'pause' : 'resume');
+  }
+
+  /** The voice session's lines as of now, for the voice panel's own short poll (no board build). [] when Larmor is not set; 400 for a bad id, 404 when it is not the pinned session. */
+  async voiceLinesNow(session: string): Promise<BoardVoiceLine[]> {
+    if (!isVoiceSession(session)) {
+      throw new BoardError(400, 'session must be a session id');
+    }
+    const { larmorDir } = readSettings(this.ctx.home).board;
+    if (!larmorDir) {
+      return [];
+    }
+    const lines = await voiceLinesNow(larmorDir, session).catch(() => []);
+    if (!lines) {
+      throw new BoardError(404, 'not the pinned voice session');
+    }
+    return lines;
   }
 
   /**

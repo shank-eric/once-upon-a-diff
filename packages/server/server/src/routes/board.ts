@@ -7,6 +7,7 @@
  *                               story's own listener with story) into the session's iTerm tab, when the session is at its prompt
  *   GET /api/board/listen-sessions?repo= | ?story=  the idle sessions Start listening may type into for that repo (or the
  *                               story's repo): the panel's Start listening button asks this, then POSTs /type
+ *   GET  /api/board/voice/lines?session=ID: the voice session's lines as of now (id, status), for the panel's 1 s poll; no board build
  *   POST /api/board/voice/phone {on: boolean}: turn phone mode on or off through Larmor's voice_ctl, which starts the phone
  *                               bridge when it turns on. 409 with Larmor's reason when it refuses; it works with voice off too
  *   POST /api/board/voice/phone/bridge-stop: stop the phone bridge, which also ends phone mode (the menu bar's order)
@@ -263,6 +264,12 @@ async function voicePause({ app, body: raw, send }: Call) {
   return send(200, { ok: true, paused });
 }
 
+/** GET ?session=: the voice session's lines as of now, with their status (the panel's 1 s poll; no board build). */
+async function voiceLines({ app, url, send }: Call) {
+  const lines = await app.board.voiceLinesNow(url.searchParams.get('session') ?? '');
+  return send(200, { lines });
+}
+
 /** POST {on}: phone mode on or off. */
 async function voicePhone({ app, body: raw, send }: Call) {
   const { on } = parseBody('boardVoicePhone', raw);
@@ -315,6 +322,7 @@ export const boardRoutes: ApiRoute[] = [
   { route: ROUTES.boardListenSessions, handle: listenSessions },
   { route: ROUTES.boardListenQueue, handle: listenQueue },
   { route: ROUTES.boardVoicePause, handle: voicePause },
+  { route: ROUTES.boardVoiceLines, handle: voiceLines },
   { route: ROUTES.boardVoiceStart, handle: voiceStart },
   { route: ROUTES.boardVoiceStop, handle: voiceStop },
   { route: ROUTES.boardVoicePhone, handle: voicePhone },
