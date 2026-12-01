@@ -96,6 +96,7 @@ test('the board finds a started card’s worktree from its agent’s task path, 
   const tree = path.join(parent, 'oddly-named-folder-worktrees', 'folder-x');
   mkdirSync(path.dirname(tree));
   git(checkout, 'worktree', 'add', '-q', tree, '-b', 'pick-me');
+  const passesOf: number[] = [];
   const worktreesOf = async (task: string | null) => {
     const home = tmp('checkouts-board');
     if (task) {
@@ -119,6 +120,8 @@ test('the board finds a started card’s worktree from its agent’s task path, 
       repoOf: async (dir) => repoOfCheckout(dir),
       // `git worktree list` gets 20 s, not its 3 s limit (board.ts worktreesOf), so a loaded machine does not lose the worktree
       worktreeListMs: 20000,
+      // a cold start (nothing kept yet): the build's log line says how many passes it took
+      log: (line) => passesOf.push(Number(/; (\d+) pass(?:es)?$/.exec(line)?.[1])),
     });
     const card = (await board.snapshot()).lanes
       .flatMap((lane) => lane.cards)
@@ -126,6 +129,8 @@ test('the board finds a started card’s worktree from its agent’s task path, 
     return card?.backlog?.started?.links?.worktrees.map((one) => one.name);
   };
   assert.deepEqual(await worktreesOf(`build in ${tree}`), ['folder-x']);
+  // the repo, its worktrees and the landing of the started card's branch are asked in one fill: a cold build is two passes at most
+  assert.ok(passesOf[0] >= 1 && passesOf[0] <= 2, `passes: ${passesOf[0]}`);
   // from a file under it too
   assert.deepEqual(await worktreesOf(`edit ${path.join(tree, 'a.txt')}`), ['folder-x']);
   assert.deepEqual(await worktreesOf(null), [], 'without that, the checkout is not known');

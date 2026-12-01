@@ -50,7 +50,7 @@ async function worktreeOn(
   branch: string,
 ): Promise<string | null> {
   for (const cwd of cwds) {
-    const trees: Worktree[] = await ctx.lookups.worktreesOf(cwd, ctx.nowMs);
+    const trees: Worktree[] = await ctx.facts.git.worktreesOf(cwd, ctx.nowMs);
     const found = trees.find((tree) => tree.branch === branch);
     if (found) {
       return found.path;
@@ -64,7 +64,8 @@ export async function learnCards(
   works: Map<string, Work>,
   sessions: SessionLearned[],
 ): Promise<LearnedCards> {
-  const { review, nowMs } = ctx;
+  const { nowMs } = ctx;
+  const review = ctx.facts.review;
   const cards: LearnedCard[] = [];
   const ended: LearnedCards['ended'] = [];
   const open: LearnedCards['open'] = [];

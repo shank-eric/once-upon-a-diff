@@ -32,7 +32,7 @@ export function dirOf(candidate: string): string | null {
 
 /** What the worktrees are placed against. */
 export interface WorktreeInput {
-  scanner: WorktreeScanner;
+  scanner: Pick<WorktreeScanner, 'kick' | 'read'>;
   /** the checkouts the board has seen (`BuildInputs.seenCheckouts`) */
   seenCheckouts: string[];
   review: PrWatcher;

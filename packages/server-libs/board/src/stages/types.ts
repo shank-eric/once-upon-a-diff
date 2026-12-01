@@ -1,7 +1,6 @@
 /** What the build stages pass between them, and what they need from the Board that holds the caches. */
 import type { RepoSettings, readSettings } from '@once-upon-a-diff/foundation/settings';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import type {
   BoardCard,
@@ -9,8 +8,7 @@ import type {
   InboxLocalStory,
   InboxStory,
 } from '@once-upon-a-diff/contracts/types';
-import type { StatusSource } from '@once-upon-a-diff/adapters/status-source';
-import type { PrWatcher } from './pr-watcher.ts';
+import type { BuildFacts } from '../facts.ts';
 
 /** The board's settings (config.json's board_* keys, read once per build). */
 type BoardSettings = ReturnType<typeof readSettings>['board'];
@@ -56,7 +54,10 @@ export interface PinnedVoice {
  * What only the Board can answer, because it holds the caches (a few seconds each) and the background looks. The stages
  * call these and never touch the caches themselves.
  */
-export interface Lookups {
+export interface Lookups extends GitReads, SyncLooks {}
+
+/** The git reads (a branch, a repo, the worktrees, a landing): the Board's kept answers (facts.ts `GitFacts`), as a build reads them. */
+export interface GitReads {
   /** a checkout's current branch (null when detached or not a repo) */
   branchOf(cwd: string, now: number): Promise<string | null>;
   /** the GitHub repo of a session's folder, waiting for the lookup only a moment */
@@ -71,6 +72,10 @@ export interface Lookups {
     branch: string,
     now: number,
   ): Promise<{ at: number | null } | null>;
+}
+
+/** The kept git answers a build reads without waiting; a build reads a copy (facts.ts `LookFacts`) and the Board starts the look afterwards. */
+export interface SyncLooks {
   /**
    * Where a story's ref (in its checkout) was last seen, null until the background look answers or when git cannot say.
    * It never runs git for the caller: an approval is held against the tip, and a null leaves it standing.
@@ -105,10 +110,7 @@ export interface BuildContext {
   settings: BoardSettings;
   /** config.json's per-repo settings (`repos`), by lower-cased key: read with `repoSettings` */
   repos: Record<string, RepoSettings>;
-  stories: StoryStore;
-  review: PrWatcher;
+  /** the main-thread state the build reads, copied (facts.ts); its kicks are applied after the build */
+  facts: BuildFacts;
   builds: Builds;
-  lookups: Lookups;
-  /** a status source to use in place of the configured one (tests give their own) */
-  sourceOverride?: StatusSource;
 }

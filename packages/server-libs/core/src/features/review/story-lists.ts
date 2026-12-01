@@ -28,9 +28,13 @@ import {
 import { readReviewRecord, type MarkBy } from '@once-upon-a-diff/stories/review-record';
 import { updateReviewRecord } from './review-record.ts';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
+import type { StoryStateReader } from '@once-upon-a-diff/stories/types';
 import type { InboxLocalStory, InboxStory } from '@once-upon-a-diff/contracts/types';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import { shippedAtMs, shippedPast } from '@once-upon-a-diff/terms/shipped';
+
+/** What a build reads of the stories: their list and state files (`StoryStore`, or the board's preloaded copy of both). */
+export type StoryLister = StoryStateReader & { list(): StoredStoryList };
 
 /** What `StoryStore.list` answers: a build lists once and hands it to each reader of the stories. */
 export type StoredStoryList = ReturnType<StoryStore['list']>;
@@ -48,7 +52,7 @@ const latestOf = (times: (string | null | undefined)[]): string | null =>
 
 /** The PR stories (newest first), or only a repo's (owner/name). */
 export function prStories(
-  stories: StoryStore,
+  stories: StoryLister,
   {
     repo = null,
     now = Date.now(),
@@ -141,7 +145,7 @@ function builtOf(story: { version: string }, meta: { built_at?: unknown }): numb
  * retired turn capture is not one.
  */
 export function localEntries(
-  stories: StoryStore,
+  stories: StoryLister,
   {
     repo = null,
     now = Date.now(),
@@ -268,7 +272,7 @@ export interface MergedStory {
 
 /** The stories whose PR merged in the last `hours` hours (the board's `board_done_hours`): merged.json's `merged_at`, else when the bridge noticed. */
 export function mergedStories(
-  stories: StoryStore,
+  stories: StoryLister,
   {
     hours,
     now = Date.now(),

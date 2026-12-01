@@ -17,14 +17,16 @@ const ctxOf = (rows: Row[], merged: Record<string, unknown> = {}) =>
     nowMs: NOW,
     now: new Date(NOW),
     settings: { doneHours: 1 },
-    review: noPrWatcher,
     builds: { pending: () => [] },
-    lookups: { tipOf: () => null },
-    stories: {
-      home: tmp('landed-works-home'),
-      list: () => rows,
-      readState: (id: string, file: string, fallback: unknown) =>
-        file === 'merged.json' && merged[id] ? merged[id] : fallback,
+    facts: {
+      review: noPrWatcher,
+      looks: { tipOf: () => null },
+      stories: {
+        home: tmp('landed-works-home'),
+        list: () => rows,
+        readState: (id: string, file: string, fallback: unknown) =>
+          file === 'merged.json' && merged[id] ? merged[id] : fallback,
+      },
     },
   }) as unknown as BuildContext;
 

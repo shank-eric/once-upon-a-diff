@@ -311,14 +311,14 @@ export async function readBacklogLinks(
               ...[...localCheckouts.values()].map((found) => found.checkout),
             ],
             dirOf,
-            repoOf: (dir) => ctx.lookups.repoOf(dir),
+            repoOf: (dir) => ctx.facts.git.repoOf(dir),
             fallback: () => checkoutFor(ctx.home, repo),
           }),
         );
         const seenPaths = new Set<string>();
         const list: Worktree[] = [];
         for (const dir of await Promise.all(
-          [...dirs].map((one) => ctx.lookups.worktreesOf(one, nowMs)),
+          [...dirs].map((one) => ctx.facts.git.worktreesOf(one, nowMs)),
         )) {
           for (const tree of dir) {
             if (!seenPaths.has(tree.path)) {
@@ -335,7 +335,7 @@ export async function readBacklogLinks(
   const landedBranches = new Map<string, { at: number | null }>();
   await Promise.all(
     worked.map(async (item) => {
-      const landed = await ctx.lookups.mergedLocally(
+      const landed = await ctx.facts.git.mergedLocally(
         treesByRepo.get(repoKey(item.repo)) ?? [],
         item.branch as string,
         nowMs,
@@ -366,16 +366,16 @@ export async function readBacklogLinks(
           work.repo &&
           repo &&
           sameRepo(work.repo, repo) &&
-          branchOfWork(ctx.review, work) === branch,
+          branchOfWork(ctx.facts.review, work) === branch,
       );
       if (mergedWork) {
         return atOrNull(shippedAtMs(mergedWork.mergedAt));
       }
       const tree = treesByRepo.get(repoKey(repo))?.find((one) => one.branch === branch);
       if (repo && tree) {
-        ctx.review.kickBranch(repo, branch, tree.path, nowMs);
+        ctx.facts.review.kickBranch(repo, branch, tree.path, nowMs);
       }
-      const found = repo ? ctx.review.branchPr(repo, branch) : null;
+      const found = repo ? ctx.facts.review.branchPr(repo, branch) : null;
       if (!found || !isShipped({ pr: found })) {
         return null;
       }
@@ -475,11 +475,11 @@ export function addBacklogCards({
       const ready =
         item.state === 'started' && item.branch
           ? readyFactsFor(
-              ctx.review,
+              ctx.facts.review,
               { repo: item.repo ?? null, branch: item.branch, typedPr },
               trees,
               nowMs,
-              { commit: latestWork?.result?.commit, movedPast: ctx.lookups.movedPast },
+              { commit: latestWork?.result?.commit, movedPast: ctx.facts.looks.movedPast },
             )
           : undefined;
       const phase = cardPhase(item, runs, nowMs, {

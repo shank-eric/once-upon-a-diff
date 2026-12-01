@@ -14,10 +14,25 @@ import { buildBoard } from '../stages/index.ts';
 import type { SeenSession } from '../stages/sessions.ts';
 import { type PrWatcher } from '../stages/pr-watcher.ts';
 import type { BuildContext } from '../stages/types.ts';
-import type { StageTimes } from '../stages/clock.ts';
+import { StageClock, type StageTimes } from '../stages/clock.ts';
+import { applyKicks, loadFacts, type BuildFacts } from '../facts.ts';
+import { loadSessionSources } from '../sessions/session-sources.ts';
 import { takeLoopDelay } from '../loop-delay.ts';
 import type { BoardOptions } from './options.ts';
 import type { KeptLooks } from '../kept-looks.ts';
+
+/** How many times a build runs over when git questions had no kept answer (each pass fills what the last asked). */
+const MAX_PASSES = 4;
+
+/** The stage times of every pass of a build added up by stage, in the order the stages first ran. */
+function sumStages(times: StageTimes): StageTimes {
+  const sums = new Map<string, [number, number]>();
+  for (const [stage, spent, busy] of times) {
+    const sum = sums.get(stage) ?? [0, 0];
+    sums.set(stage, [sum[0] + spent, sum[1] + busy]);
+  }
+  return [...sums].map(([stage, [spent, busy]]) => [stage, spent, busy]);
+}
 
 /** How long a build took (ms) and the one-minute load average when it finished. */
 export interface BuildTiming {
@@ -76,32 +91,79 @@ export class BoardBuilder {
     const nowMs = now.getTime();
     const started = performance.now();
     const settings = readSettings(this.deps.home);
-    const ctx: BuildContext = {
+    // what lives in memory or needs a process is read here, on the main thread, before the stages run (session-sources.ts)
+    const sourcesClock = new StageClock();
+    const sessions = await loadSessionSources({
       home: this.deps.home,
-      now,
       nowMs,
       settings: settings.board,
-      repos: settings.repos,
-      stories: this.deps.stories,
-      review: this.deps.review,
-      builds: this.deps.builds,
-      lookups: this.deps.looks.lookups,
-      sourceOverride: this.deps.options.source,
-    };
-    const built = await buildBoard(ctx, {
-      seen: this.seen,
+      git: this.deps.looks.lookups,
       blank: this.blank,
       titles: this.titles,
-      liveness: this.liveness,
-      listenerSessions: this.listenerSessions,
-      backlog: this.deps.backlog,
-      scanner: this.deps.scanner,
-      learn: !!this.deps.options.keeper,
+      sourceOverride: this.deps.options.source,
     });
+    sourcesClock.mark('sessionSources');
+    let built: Awaited<ReturnType<typeof buildBoard>>;
+    let facts: BuildFacts | undefined;
+    let pass = 0;
+    const stageTimes: StageTimes = [];
+    let fillMs = 0;
+    for (;;) {
+      pass++;
+      facts = loadFacts(
+        {
+          ...this.deps,
+          scanner: settings.board.worktrees ? this.deps.scanner : null,
+          sessions,
+        },
+        facts,
+      );
+      const passFacts = facts;
+      const ctx: BuildContext = {
+        home: this.deps.home,
+        now,
+        nowMs,
+        settings: settings.board,
+        repos: settings.repos,
+        facts: passFacts,
+        builds: this.deps.builds,
+      };
+      try {
+        built = await buildBoard(ctx, {
+          seen: this.seen,
+          liveness: this.liveness,
+          listenerSessions: this.listenerSessions,
+          backlog: this.deps.backlog,
+          learn: !!this.deps.options.keeper,
+        });
+      } catch (error) {
+        applyKicks(passFacts.kicks, this.deps.review, this.deps.looks, this.deps.scanner);
+        throw error;
+      }
+      stageTimes.push(...built.times);
+      // a git question with no kept answer is asked here (waiting for git, on the main thread) and the build runs again with it
+      const { misses, wanted } = passFacts.git;
+      if (!misses.length || pass >= MAX_PASSES) {
+        // what the build's reads would have started (asking GitHub, a git look, the scan), done here on the main thread
+        applyKicks(passFacts.kicks, this.deps.review, this.deps.looks, this.deps.scanner);
+        if (misses.length) {
+          // out of passes: the board goes out as it is, and the answers are asked in the background for the next one
+          this.deps.looks.fillLater(misses, wanted, nowMs);
+        }
+        break;
+      }
+      const filling = performance.now();
+      await this.deps.looks.fill(misses, wanted, nowMs);
+      fillMs += performance.now() - filling;
+    }
     this.seen = built.seen;
     const took = performance.now() - started;
     this.lastBuild = { ms: Math.round(took), load: os.loadavg()[0] };
-    this.logBuild(took, built.times);
+    this.logBuild(
+      took,
+      [...sourcesClock.times, ...sumStages(stageTimes), ['fill', Math.round(fillMs), 0]],
+      pass,
+    );
     this.listeningNow = { input: built.listening };
     // what the build learned goes to the keeper, which writes stored cards and never throws: nothing it does reaches the board
     try {
@@ -113,7 +175,7 @@ export class BoardBuilder {
   }
 
   /** One line per build: where the time went (wall ms, and the part the event loop was busy, "busy": all code on the loop during the stage, other bridge work included, so an upper bound on what the stage blocks; the rest waited on git, gh or timers) and the loop's stall since the last build (other requests waiting). */
-  private logBuild(took: number, times: StageTimes): void {
+  private logBuild(took: number, times: StageTimes, passes: number): void {
     const loop = takeLoopDelay();
     if (!this.deps.options.log) {
       return;
@@ -123,7 +185,7 @@ export class BoardBuilder {
       .map(([stage, spent, blocked]) => `${stage} ${spent} (${blocked} busy)`)
       .join(', ');
     this.deps.options.log(
-      `board build ${Math.round(took)} ms (${stages || 'no stage over 10 ms'}); event loop max ${loop.max} ms, p99 ${loop.p99} ms, p90 ${loop.p90} ms since the last build; load ${os.loadavg()[0].toFixed(2)}`,
+      `board build ${Math.round(took)} ms (${stages || 'no stage over 10 ms'}); event loop max ${loop.max} ms, p99 ${loop.p99} ms, p90 ${loop.p90} ms since the last build; load ${os.loadavg()[0].toFixed(2)}; ${passes} ${passes === 1 ? 'pass' : 'passes'}`,
     );
   }
 }

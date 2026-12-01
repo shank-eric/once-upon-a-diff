@@ -6,6 +6,7 @@ import { type StatusSource } from '@once-upon-a-diff/adapters/status-source';
 import { type BranchPr } from '@once-upon-a-diff/core/features/review/github-checks';
 import { type PrInfo } from '@once-upon-a-diff/contracts/types';
 import { pause, procStartOf } from '@once-upon-a-diff/state/test/board-fixtures';
+import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
 
 /** A source that says what it's told, keyed by session id prefix. */
 export const sourceSaying = (
@@ -58,6 +59,22 @@ export function fakeWatcher(
     locals: [] as string[],
   };
   const watcher: PrWatcher = {
+    // what the board reads as data: the repo of each PR is the one in its url
+    snapshot: () => ({
+      infos: new Map(
+        infos.map((info) => [
+          prKey(info.url.split('/').slice(3, 5).join('/'), info.number),
+          { at: Infinity, info },
+        ]),
+      ),
+      branches: new Map(
+        Object.entries(branchPrs).map(([key, pr]) => {
+          const sep = key.indexOf('@');
+          return [branchKey(key.slice(0, sep), key.slice(sep + 1)), { answeredAt: Infinity, pr }];
+        }),
+      ),
+      requested: requested as never,
+    }),
     kick: (list) => asked.stories.push(...list.map((story) => story.id)),
     kickInfo: (_repo, number) => asked.infos.push(number),
     kickBranch: (repo, branch, checkout) => {

@@ -24,7 +24,7 @@
 import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { branchKey, prKey, repoKey } from '@once-upon-a-diff/terms/ids';
 import type { PrInfo, ReviewedBy } from '@once-upon-a-diff/contracts/types';
-import type { RequestedPr } from './github-checks.ts';
+import type { BranchPr, RequestedPr } from './github-checks.ts';
 import { LocalStories } from './github-watcher/local-stories.ts';
 
 /** The least time between two refreshes of the same branch or PR (a burst of pings is one). */
@@ -36,7 +36,28 @@ export const REFRESH_GAP_MS = GITHUB_WINDOWS.refreshGap;
  */
 export const LIST_GAP_MS = GITHUB_WINDOWS.listGap;
 
+/** What the watcher knows right now, as plain data (keys are `prKey` and `branchKey`): the board's build reads this copy and never the watcher itself. */
+export interface ReviewSnapshot {
+  infos: Map<string, { at: number; info: PrInfo }>;
+  branches: Map<string, { answeredAt: number | null; pr: BranchPr | null | undefined }>;
+  requested: RequestedPr[];
+}
+
 export class AutoReview extends LocalStories {
+  /** A copy of what GitHub last said (PR details, branch PRs, the requested list), for a build to read without the watcher. */
+  snapshot(): ReviewSnapshot {
+    const infos = new Map(
+      [...this.known].map(([key, one]) => [key, { at: one.at, info: one.info }]),
+    );
+    const branches = new Map(
+      [...this.branches].map(([key, one]) => [
+        key,
+        { answeredAt: one.answeredAt ?? null, pr: one.pr },
+      ]),
+    );
+    return { infos, branches, requested: [...this.requested()] };
+  }
+
   /** What GitHub last said about a PR, or null when it hasn't answered yet (or the check carries no detail). */
   info(repo: string, number: number): PrInfo | null {
     return this.known.get(prKey(repo, number))?.info || null;

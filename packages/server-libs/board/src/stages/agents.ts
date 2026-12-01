@@ -293,17 +293,17 @@ function pendingReviews(
       pendingReview({
         agent,
         trees,
-        branchPr: (repo, branch) => ctx.review.branchPr(repo, branch),
+        branchPr: (repo, branch) => ctx.facts.review.branchPr(repo, branch),
         nowMs,
         // the PR number an author typed at finish counts once GitHub has answered for it (asked only for a finished
         // author's commit that passed pendingReview's other checks)
         prInfo: (repo, number) => {
-          ctx.review.kickInfo(repo, number, nowMs);
-          return ctx.review.info(repo, number);
+          ctx.facts.review.kickInfo(repo, number, nowMs);
+          return ctx.facts.review.info(repo, number);
         },
         moved: {
           past: (tree, commit, tip) =>
-            ctx.lookups.movedPast(tree.path, commit, tip, tree.defaultBranch),
+            ctx.facts.looks.movedPast(tree.path, commit, tip, tree.defaultBranch),
           carried: (repo, branch, tip) =>
             agents.some(
               (other) =>
@@ -351,8 +351,8 @@ function storyOnMergedPr(ctx: BuildContext, agent: LedgerAgent): boolean {
   if (!isStoryteller(agent) || isFinished(agent) || !agent.repo || !agent.pr) {
     return false;
   }
-  ctx.review.kickInfo(agent.repo, agent.pr, ctx.nowMs);
-  return isShipped({ pr: ctx.review.info(agent.repo, agent.pr) });
+  ctx.facts.review.kickInfo(agent.repo, agent.pr, ctx.nowMs);
+  return isShipped({ pr: ctx.facts.review.info(agent.repo, agent.pr) });
 }
 
 /** The agents the board shows, minus the held ones, a retried run's predecessors, acked runs, dropped cards and stories of merged PRs. */
@@ -408,7 +408,7 @@ function agentColumn(
   if (agent.review) {
     return readyColumn(
       readyFactsFor(
-        ctx.review,
+        ctx.facts.review,
         {
           repo: agent.repo ?? null,
           branch: agent.result?.branch ?? agent.branch ?? null,
@@ -416,7 +416,7 @@ function agentColumn(
         },
         trees,
         ctx.nowMs,
-        { commit: agent.result?.commit, movedPast: ctx.lookups.movedPast },
+        { commit: agent.result?.commit, movedPast: ctx.facts.looks.movedPast },
       ),
     );
   }

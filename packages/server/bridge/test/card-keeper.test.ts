@@ -21,6 +21,7 @@ import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/i
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
+import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
 
 const REPO = 'acme/widgets';
 const NOW = new Date('2026-11-18T15:00:00Z');
@@ -63,6 +64,25 @@ interface Says {
 
 function watcherOf(says: Says): PrWatcher {
   return {
+    // what the board reads as data: the repo of each PR is the one in its url
+    snapshot: () => ({
+      infos: new Map(
+        says.infos.map((info) => [
+          prKey(info.url.split('/').slice(3, 5).join('/'), info.number),
+          { at: Infinity, info },
+        ]),
+      ),
+      branches: new Map(
+        Object.entries(says.branchPrs).map(([key, pr]) => {
+          const sep = key.indexOf('@');
+          return [
+            branchKey(key.slice(0, sep), key.slice(sep + 1)),
+            { answeredAt: Infinity, pr: pr as never },
+          ];
+        }),
+      ),
+      requested: says.requested as never,
+    }),
     kick: () => undefined,
     kickInfo: () => undefined,
     kickBranch: () => undefined,

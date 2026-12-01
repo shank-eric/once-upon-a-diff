@@ -159,7 +159,8 @@ type Start = (work: Omit<Work, 'sessions' | 'local'>) => void;
 
 /** A PR GitHub is waiting on your review for, or a PR a session has claimed a build, rebuild or fix for, is a unit of work too. */
 function startRequestedWorks(ctx: BuildContext, works: Map<string, Work>, start: Start): void {
-  const { nowMs, review, builds } = ctx;
+  const { nowMs, builds } = ctx;
+  const review = ctx.facts.review;
   const bare = { branch: null, story: null, mergedAt: null, title: null, built: false };
   // PRs GitHub is waiting on your review for, and your own open ones, are units of work too, with or without a story
   review.kickRequested(nowMs);
@@ -297,7 +298,7 @@ function startLandedCardWork(
   card: BacklogItem & { repo: string; pr: number },
 ): void {
   const landedMs = shippedAt(card, undefined, NaN) ?? NaN;
-  const found = workOfCard(ctx.review, works, card);
+  const found = workOfCard(ctx.facts.review, works, card);
   if (found?.mergedAt) {
     // the earlier of the two times wins, as the fold does: a landing written later than the merge does not move it
     if (landedMs < shippedAtMs(found.mergedAt)) {
@@ -323,7 +324,8 @@ function startOpenCardWork(
   start: Start,
   card: BacklogItem & { repo: string; pr: number },
 ): void {
-  const { nowMs, review } = ctx;
+  const { nowMs } = ctx;
+  const review = ctx.facts.review;
   // a renamed head shows its new branch, and a PR it says merged carries its merge time (so a long-merged one is not asked about again)
   const known = review.info(card.repo, card.pr);
   const mergedMs = shippedAtMs(known?.merged_at);
@@ -370,7 +372,7 @@ function startStoredWorks(
       continue;
     }
     // a PR GitHub's lists or a story already found, or a branch's work that has the PR's number or branch, is not doubled
-    const there = workOfCard(ctx.review, works, placed);
+    const there = workOfCard(ctx.facts.review, works, placed);
     if (!there) {
       startOpenCardWork(ctx, start, placed);
     }
@@ -384,11 +386,12 @@ function startStoredWorks(
 
 /** Reads the stories and the PR lists into works. Asks the GitHub watcher about what it reads (kick, kickRequested, kickLocal), in this order. */
 export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): CollectedWorks {
-  const { nowMs, review } = ctx;
+  const { nowMs } = ctx;
+  const review = ctx.facts.review;
   // the units of work: every built PR story, and the PRs merged in the last day
   // listed once: each of the three readers below would list the story folders again
-  const list = ctx.stories.list();
-  const stories = prStories(ctx.stories, { now: nowMs, list });
+  const list = ctx.facts.stories.list();
+  const stories = prStories(ctx.facts.stories, { now: nowMs, list });
   review.kick(stories, nowMs);
   const works = new Map<string, Work>();
   const start: Start = (work) => startWork(works, work);
@@ -404,7 +407,7 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
       built: true,
     });
   }
-  for (const merged of mergedStories(ctx.stories, {
+  for (const merged of mergedStories(ctx.facts.stories, {
     hours: ctx.settings.doneHours,
     now: nowMs,
     list,
@@ -421,7 +424,11 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
     });
   }
   startRequestedWorks(ctx, works, start);
-  const localEntryList = localEntries(ctx.stories, { now: nowMs, list, tips: ctx.lookups.tipOf });
+  const localEntryList = localEntries(ctx.facts.stories, {
+    now: nowMs,
+    list,
+    tips: ctx.facts.looks.tipOf,
+  });
   review.kickLocal(localEntryList, nowMs);
   const localCheckouts = checkoutsOf(localEntryList);
   const localStoryList = localEntryList.map((entry) => entry.story);

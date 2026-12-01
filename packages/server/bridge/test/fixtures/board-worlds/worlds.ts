@@ -25,6 +25,7 @@ import { dirOf } from '../../../../../../configs/layers.mjs';
 import { fileURLToPath } from 'node:url';
 import { voiceState } from '@once-upon-a-diff/adapters/larmor';
 import { runCommand } from '@once-upon-a-diff/adapters/os';
+import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
 import { fakeLarmorIn } from '@once-upon-a-diff/test-kit/fake-larmor';
 import path from 'node:path';
 
@@ -388,6 +389,25 @@ function fakeWatcher(
 ) {
   const asked: string[] = [];
   const watcher = {
+    // what the board reads as data: the repo of each PR is the one in its url
+    snapshot: () => ({
+      infos: new Map(
+        infos.map((info) => [
+          prKey(info.url.split('/').slice(3, 5).join('/'), info.number),
+          { at: Infinity, info },
+        ]),
+      ),
+      branches: new Map(
+        Object.entries(branchPrs).map(([key, pr]) => {
+          const sep = key.indexOf('@');
+          return [
+            branchKey(key.slice(0, sep), key.slice(sep + 1)),
+            { answeredAt: Infinity, pr: pr as never },
+          ];
+        }),
+      ),
+      requested: requested as never,
+    }),
     kick: (list: { id: string }[]) => asked.push(`kick ${list.map((story) => story.id).join(',')}`),
     kickInfo: (repo: string, number: number) => asked.push(`kickInfo ${repo}#${number}`),
     kickBranch: (repo: string, branch: string, checkout: string) =>

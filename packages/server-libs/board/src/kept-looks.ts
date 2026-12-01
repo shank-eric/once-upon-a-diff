@@ -22,8 +22,33 @@ import { parseWorktrees } from '@once-upon-a-diff/state/queues/backlog/backlog-l
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import { readBoardLooks, writeBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
+import { landingKey, movedAnswer } from './looks-rules.ts';
 import type { Lookups } from './stages/types.ts';
 import type { BoardOptions } from './board/options.ts';
+
+/** The kept answers of the sync looks as plain data (keys as in the maps below): what a build reads (facts.ts). */
+export interface LooksSnapshot {
+  aheads: Map<string, number | null>;
+  moves: Map<string, boolean | null>;
+  lastMoved: Map<string, boolean>;
+  tips: Map<string, string | null>;
+}
+
+/** The kept git answers (branch, repo, worktrees, landing) as plain data, with the time each was kept: what a build reads (facts.ts `GitFacts`). */
+export interface GitSnapshot {
+  branches: Map<string, { at: number; branch: string | null }>;
+  trees: Map<string, { at: number; list: Worktree[] }>;
+  landed: Map<string, { at: number; merged: boolean; mergedAt: number | null }>;
+  /** the last answer of `repoOf` per folder, and whether it came in time */
+  repos: Map<string, { repo: string | null; answered: boolean }>;
+}
+
+/** A git question a build found no kept answer for: asked by `KeptLooks.fill`, then the build runs again. */
+export type GitMiss =
+  | { call: 'branchOf'; args: [string, number] }
+  | { call: 'repoOf'; args: [string] }
+  | { call: 'worktreesOf'; args: [string, number] }
+  | { call: 'mergedLocally'; args: [Worktree[], string, number] };
 
 /** What the looks need of the Board: its home, its options, and the two ways to drop the kept snapshot. */
 export interface LooksHost {
@@ -74,6 +99,9 @@ export class KeptLooks {
   /** whether `repoOf` last answered for a folder in time, as against the last known repo */
   private repoAnswers = new Map<string, boolean>();
 
+  /** what `repoOf` last answered per folder, for the build's copy */
+  private repoKept = new Map<string, string | null>();
+
   /** what the build stages ask of this Board's caches */
   readonly lookups: Lookups = {
     branchOf: (cwd, now) => this.branchOf(cwd, now),
@@ -90,6 +118,91 @@ export class KeptLooks {
   constructor(host: LooksHost) {
     this.host = host;
     this.loadLooks();
+  }
+
+  /** A copy of the kept answers the build reads without waiting (tips, ahead counts, moved-past pairs). */
+  snapshot(): LooksSnapshot {
+    const answers = <T>(map: Map<string, T>, pick: (one: T) => unknown) =>
+      new Map([...map].map(([key, one]) => [key, pick(one)]));
+    return {
+      aheads: answers(this.aheads, (one) => one.count) as LooksSnapshot['aheads'],
+      moves: answers(this.moves, (one) => one.moved) as LooksSnapshot['moves'],
+      lastMoved: new Map(this.lastMoved),
+      tips: answers(this.tips, (one) => one.tip) as LooksSnapshot['tips'],
+    };
+  }
+
+  /** A copy of the kept git answers (not the tips, aheads and moves: `snapshot`), taken once a build starts. */
+  gitSnapshot(): GitSnapshot {
+    return {
+      branches: new Map(this.branches),
+      trees: new Map(this.trees),
+      landed: new Map(this.landed),
+      repos: new Map(
+        [...this.repoKept].map(([cwd, repo]) => [
+          cwd,
+          { repo, answered: this.repoAnswers.get(cwd) ?? false },
+        ]),
+      ),
+    };
+  }
+
+  /**
+   * Answers the git questions a build found no kept answer for (waiting for git, as the build once did), so the next build has
+   * them. The questions those answers lead to are answered in the same fill: a folder's repo also fills its worktrees, and a
+   * worktree list also fills the landing of each branch the build `wanted` a landing for, so a cold build needs one fill.
+   */
+  async fill(misses: GitMiss[], wanted: Iterable<string> = [], now = Date.now()): Promise<void> {
+    const asked = new Map<string, Promise<unknown>>();
+    const lists: Worktree[][] = [];
+    const ask = (key: string, look: () => Promise<unknown>): Promise<unknown> => {
+      let one = asked.get(key);
+      if (!one) {
+        one = look();
+        asked.set(key, one);
+      }
+      return one;
+    };
+    const askTrees = (cwd: string, atMs: number) =>
+      ask(`trees\0${cwd}`, async () => lists.push(await this.worktreesOf(cwd, atMs)));
+    await Promise.all(
+      misses.map((miss) => {
+        if (miss.call === 'repoOf') {
+          return Promise.all([
+            this.repoOf(miss.args[0]),
+            // the folder's worktrees are asked next whatever its repo is: the build asks them once it knows the folder
+            askTrees(miss.args[0], now),
+          ]);
+        }
+        if (miss.call === 'worktreesOf') {
+          return askTrees(miss.args[0], miss.args[1]);
+        }
+        if (miss.call === 'branchOf') {
+          return this.branchOf(...miss.args);
+        }
+        return ask(`landed\0${landingKey(miss.args[0], miss.args[1])}`, () =>
+          this.mergedLocally(...miss.args),
+        );
+      }),
+    );
+    const branches = [...wanted];
+    await Promise.all(
+      lists.flatMap((list) =>
+        branches.map((branch) => {
+          const key = landingKey(list, branch);
+          return key ? ask(`landed\0${key}`, () => this.mergedLocally(list, branch, now)) : null;
+        }),
+      ),
+    );
+  }
+
+  /** Starts `fill` in the background (a build that ran out of passes) and drops the kept snapshot when it lands. */
+  fillLater(misses: GitMiss[], wanted: Iterable<string>, now: number): void {
+    this.track(
+      this.fill(misses, wanted, now)
+        .then(() => this.host.invalidateSoft())
+        .catch(() => undefined),
+    );
   }
 
   /** Counts a background look (the board's landing included) among those idle() waits for. */
@@ -140,10 +253,13 @@ export class KeptLooks {
     clearTimeout(timer);
     this.repoAnswers.set(cwd, first !== late);
     if (first !== late) {
+      this.repoKept.set(cwd, first);
       return first;
     }
     this.track(lookup.then(() => this.host.invalidateSoft()).catch(() => undefined));
-    return lastKnownRepo(cwd) ?? null;
+    const known = lastKnownRepo(cwd) ?? null;
+    this.repoKept.set(cwd, known);
+    return known;
   }
 
   /** Starts from the looks the last run kept in the home (board-looks.json): moved pairs as answered, tips and aheads with their time. */
@@ -248,19 +364,19 @@ export class KeptLooks {
     const kept = this.moves.get(key);
     const now = Date.now();
     // no answer for this tip yet: what the branch's last tip answered stands, so the card keeps its column
-    const unknown = this.lastMoved.get(told) ?? null;
+    const last = this.lastMoved.get(told);
     if (kept && kept.moved !== null) {
       this.movesSeen.set(key, now);
-      if (this.lastMoved.get(told) !== kept.moved) {
+      if (last !== kept.moved) {
         this.lastMoved.set(told, kept.moved);
         this.saveLooks(); // the file keeps which pair was used last
       }
     }
     if (kept && (kept.asking || kept.moved !== null || now - kept.at < BRANCH_CACHE_MS)) {
-      return kept.moved ?? unknown;
+      return movedAnswer(kept.moved, last);
     }
     if ([...this.moves.values()].filter((one) => one.asking).length >= MOVED_AT_ONCE) {
-      return kept?.moved ?? unknown;
+      return movedAnswer(kept?.moved, last);
     }
     this.moves.set(key, { at: now, moved: null, asking: true });
     this.movesSeen.set(key, now);
@@ -281,7 +397,7 @@ export class KeptLooks {
         })
         .catch(() => this.moves.set(key, { at: Date.now(), moved: null, asking: false })),
     );
-    return unknown;
+    return movedAnswer(null, last);
   }
 
   /**
@@ -429,11 +545,11 @@ export class KeptLooks {
     branch: string,
     now: number,
   ): Promise<{ at: number | null } | null> {
-    const main = trees[0];
-    if (!main || !trees.some((tree) => tree.branch === branch)) {
+    const key = landingKey(trees, branch);
+    if (!key) {
       return null;
     }
-    const key = `${main.path}@${branch}`;
+    const main = trees[0];
     const kept = this.landed.get(key);
     if (kept && now - kept.at < BRANCH_CACHE_MS) {
       return kept.merged ? { at: kept.mergedAt } : null;

@@ -27,7 +27,7 @@ const ctx = () =>
     now: new Date(NOW),
     nowMs: NOW,
     settings: { finishedWaitMinutes: 30, doneHours: 4 },
-    lookups: { movedPast: () => null },
+    facts: { looks: { movedPast: () => null } },
   }) as unknown as BuildContext;
 
 /** A work card (or a session card, with `kind`), as far as placement reads it. */
@@ -688,7 +688,11 @@ const placeWith = (
     },
   };
   return placeAgents(
-    { ...ctx(), ...(home ? { home } : {}), review, lookups } as unknown as BuildContext,
+    {
+      ...ctx(),
+      ...(home ? { home } : {}),
+      facts: { review, looks: lookups },
+    } as unknown as BuildContext,
     cards,
     {
       agents,

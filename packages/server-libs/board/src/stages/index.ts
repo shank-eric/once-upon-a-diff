@@ -32,13 +32,10 @@
  */
 import { loadInputs } from './inputs.ts';
 import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
-import type { BlankSessions } from '@once-upon-a-diff/adapters/claude-sessions/blank-sessions';
 import { listenersLane } from '../listeners/board-view.ts';
 import { listenCandidates } from '../sessions/listening.ts';
 import type { ListeningInput } from '../sessions/listening.ts';
 import type { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
-import type { SessionTitles } from '@once-upon-a-diff/adapters/claude-sessions/titles';
-import type { WorktreeScanner } from '../worktrees/worktrees.ts';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';
 import { runViews, placeAgents } from './agents.ts';
 import { editorsOf } from './editors.ts';
@@ -57,7 +54,6 @@ import { isStandingHelper, standingHelpers } from './helpers.ts';
 import { groupLanes } from './lanes.ts';
 import { laneLabels } from '@once-upon-a-diff/terms/lane-key';
 import { markListening } from './listeners.ts';
-import { voiceLines } from '@once-upon-a-diff/adapters/larmor';
 import { learnCards, mergeNoticedOf } from './learned.ts';
 import { NOTHING_LEARNED } from '@once-upon-a-diff/core/features/cards/learned';
 import type { LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
@@ -76,13 +72,10 @@ import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 export interface BoardState {
   /** when each session entered its status, since the registry's time is for its own */
   seen: Map<string, SeenSession>;
-  blank: BlankSessions;
-  titles: SessionTitles;
   /** where each open run's subagent transcript last changed (dead-runs.ts) */
   liveness: SubagentLiveness;
   listenerSessions: Map<string, string>;
   backlog: BacklogStore;
-  scanner: WorktreeScanner;
   /** work out what the card keeper is to write (`BuiltBoard.learned`); left off, it is nothing */
   learn?: boolean;
 }
@@ -104,7 +97,7 @@ export interface BuiltBoard {
  * The stages, in order: the live sessions; the works (PRs, branches and local stories); what else is known of the
  * sessions; where each session goes; the cards; the agents; the columns; who listens; the Backlog; the worktrees; the
  * lanes. Each stage is a function in its own file taking what it needs, and none of them touches the Board's caches
- * except through `ctx.lookups`. The few that change what an earlier stage returned (`works`, `cards`) say so.
+ * except through `ctx.facts` (a copy of what they know: stories, GitHub, git, the worktree scan and the live sessions). The few that change what an earlier stage returned (`works`, `cards`) say so.
  */
 export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<BuiltBoard> {
   const { now, nowMs, settings } = ctx;
@@ -113,7 +106,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   const inputs = loadInputs(
     ctx.home,
     nowMs,
-    settings.worktrees ? state.scanner.read().items : [],
+    settings.worktrees ? ctx.facts.scan.read().items : [],
     () => clock.mark('unreadAnswers'),
   );
   const { unreadById, trees } = inputs;
@@ -141,8 +134,6 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   };
 
   const facts = await readSessionFacts(ctx, liveFacts, {
-    blank: state.blank,
-    titles: state.titles,
     listenerSessions: state.listenerSessions,
   });
   clock.mark('readSessionFacts');
@@ -171,14 +162,10 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   const pin = placed.pin;
   clock.mark('placeSessions');
   // the pinned voice session's last lines, from voice_ctl: asked only when the strip is shown
-  const lines =
-    pin && settings.larmorDir
-      ? await voiceLines(settings.larmorDir, pin.view.id, !!voiceFiles?.on)
-      : [];
-  clock.mark('voiceLines');
+  const lines = pin ? ctx.facts.sessions.voiceLines : [];
 
   // the works the sessions started are on their stored cards too (a work a session found has no card id until now)
-  assignCards(works, storedCards, ctx.review);
+  assignCards(works, storedCards, ctx.facts.review);
   // cards for the works: PR details from what GitHub last said
   const cards = buildCards(ctx, cardFacts, works, sessionCards);
   clock.mark('buildCards');
@@ -241,7 +228,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
       cards,
       toldHeads: collected.toldHeads,
       trees,
-      movedPast: ctx.lookups.movedPast,
+      movedPast: ctx.facts.looks.movedPast,
       agents,
       nowMs,
     }),
@@ -292,9 +279,9 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   clock.mark('addBacklogCards');
   const worktrees = settings.worktrees
     ? worktreeSection({
-        scanner: state.scanner,
+        scanner: ctx.facts.scan,
         seenCheckouts: inputs.seenCheckouts,
-        review: ctx.review,
+        review: ctx.facts.review,
         cards,
         live,
         sessionViews,
@@ -332,7 +319,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   const lanes = groupLanes(cards, labels);
   const data: BoardData = {
     at: now.toISOString(),
-    status_source: picked.source.name,
+    status_source: picked.name,
     warning: picked.warning,
     voice: voiceOf(pin, voiceFiles, agents, nowMs, lines),
     phone,

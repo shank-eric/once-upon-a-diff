@@ -40,7 +40,7 @@ function shippedBy(ctx: BuildContext, trees: WorktreeFacts[]) {
     trees.some(
       (tree) =>
         !!tree.repo && sameRepo(tree.repo, repo) && tree.branch === branch && isShipped({ tree }),
-    ) || isShipped({ pr: ctx.review.branchPr(repo, branch) });
+    ) || isShipped({ pr: ctx.facts.review.branchPr(repo, branch) });
 }
 
 /** Every session by id: those on cards and the ones set aside (quiet, blank, an editor's, the voice session). */

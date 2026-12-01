@@ -33,7 +33,7 @@ test('a quick build logs one line too, with each stage wall and loop-busy time a
   assert.equal(lines.length, 1);
   assert.match(
     lines[0],
-    /^board build \d+ ms \(.*\); event loop max \d+ ms, p99 \d+ ms, p90 \d+ ms since the last build; load \d+\.\d\d$/,
+    /^board build \d+ ms \(.*\); event loop max \d+ ms, p99 \d+ ms, p90 \d+ ms since the last build; load \d+\.\d\d; \d+ pass(?:es)?$/,
   );
 });
 
@@ -52,17 +52,19 @@ test('the board keeps how long its last build took and the load then, and the sl
 test('a slow build line names the slow stages, each with its loop-busy time, and how long the event loop stood still', async () => {
   const home = tmp('board-slow-stage');
   const lines: string[] = [];
-  const slowWatcher = {
-    ...noPrWatcher,
-    kick: () => {
+  // a stage that blocks the loop: the status source is read before the stages, with the other live session sources
+  const slowSource: typeof registrySource = {
+    ...registrySource,
+    statuses: async (sessions) => {
       const until = Date.now() + 600;
       while (Date.now() < until) {
-        // held: a stage that blocks the loop
+        // held
       }
+      return registrySource.statuses(sessions);
     },
   };
-  const board = new Board(home, new StoryStore({ home }), slowWatcher, new Builds(home), {
-    source: registrySource,
+  const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+    source: slowSource,
     now: () => NOW,
     log: (line) => lines.push(line),
   });
@@ -71,7 +73,7 @@ test('a slow build line names the slow stages, each with its loop-busy time, and
   assert.equal(lines.length, 2);
   assert.match(
     lines[1],
-    /^board build \d+ ms \(.*collectWorks \d+ \(\d+ busy\).*\); event loop max \d+ ms, p99 \d+ ms, p90 \d+ ms since the last build; load \d+\.\d\d$/,
+    /^board build \d+ ms \(.*sessionSources \d+ \(\d+ busy\).*\); event loop max \d+ ms, p99 \d+ ms, p90 \d+ ms since the last build; load \d+\.\d\d; \d+ pass(?:es)?$/,
   );
 });
 

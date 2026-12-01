@@ -1,0 +1,333 @@
+/**
+ * What a build reads of the Board's main-thread state, as plain data (`BuildFacts`): the stories, what GitHub last said, and the
+ * kept git answers, copied once before the stages run. A stage reads the copy and never the watcher, the looks or the story
+ * store. What a live read would also have done (asked GitHub, started a git look) is written down as a `Kick` instead, and
+ * `applyKicks` does it on the main thread after the build, so a later step can run the build off the main thread.
+ */
+import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
+import type { ReviewSnapshot } from '@once-upon-a-diff/core/features/review/github-watcher';
+import type { StoredStoryList } from '@once-upon-a-diff/core/features/review/story-lists';
+import type { LocalEntry } from '@once-upon-a-diff/core/features/review/story-lists';
+import type { BranchPr, RequestedPr } from '@once-upon-a-diff/core/features/review/github-checks';
+import type { InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
+import type { StoryStore } from '@once-upon-a-diff/stories/store';
+import type { StoryStateReader } from '@once-upon-a-diff/stories/types';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { landingKey, movedAnswer } from './looks-rules.ts';
+import type { GitMiss, GitSnapshot, KeptLooks, LooksSnapshot } from './kept-looks.ts';
+import { BRANCH_CACHE_MS } from './board/constants.ts';
+import type { PrWatcher } from './stages/pr-watcher.ts';
+import type { GitReads, SyncLooks } from './stages/types.ts';
+import type { SessionSources } from './sessions/session-sources.ts';
+import type { Scan, WorktreeScanner } from './worktrees/worktrees.ts';
+
+/** The state files of a story the build reads (story-lists.ts and the review record). */
+const STORY_STATE_FILES = ['merged.json', 'position.json', 'review.json'];
+
+/** The stories a build reads: their list and the state files it asks for, read once. A file not read here answers its fallback. */
+export interface StoryRecords extends StoryStateReader {
+  list(): StoredStoryList;
+}
+
+/** Lists the stories and reads their state files once, for the build. */
+export function loadStoryRecords(stories: StoryStore): StoryRecords {
+  const list = stories.list();
+  const states = new Map<string, unknown>();
+  for (const story of list) {
+    for (const name of STORY_STATE_FILES) {
+      states.set(`${story.id}\0${name}`, stories.readState(story.id, name, null));
+    }
+  }
+  return {
+    home: stories.home,
+    list: () => list,
+    readState: <T>(id: string, name: string, fallback: T) =>
+      (states.get(`${id}\0${name}`) as T | null | undefined) ?? fallback,
+  };
+}
+
+/** A read that would also have started something on the main thread, written down to be done after the build. */
+export type Kick =
+  | { on: 'review'; call: 'kick'; args: [InboxStory[], number] }
+  | { on: 'review'; call: 'kickInfo'; args: [string, number, number] }
+  | { on: 'review'; call: 'kickBranch'; args: [string, string, string, number, string[]?] }
+  | { on: 'review'; call: 'kickLocal'; args: [LocalEntry[], number] }
+  | { on: 'review'; call: 'kickRequested'; args: [number] }
+  | { on: 'looks'; call: 'tipOf'; args: [string, string] }
+  | { on: 'looks'; call: 'aheadFor'; args: Parameters<SyncLooks['aheadFor']> }
+  | { on: 'looks'; call: 'movedPast'; args: Parameters<SyncLooks['movedPast']> }
+  | { on: 'looks'; call: 'branchOf'; args: [string, number] }
+  | { on: 'looks'; call: 'repoOf'; args: [string] }
+  | { on: 'looks'; call: 'worktreesOf'; args: [string, number] }
+  | { on: 'looks'; call: 'mergedLocally'; args: [Worktree[], string, number] }
+  | { on: 'scanner'; call: 'kick'; args: [string[]] };
+
+/** The GitHub watcher as a build sees it: reads answer from the copy, kicks are written down. */
+export class ReviewFacts implements PrWatcher {
+  private data: ReviewSnapshot;
+
+  private kicks: Kick[];
+
+  constructor(data: ReviewSnapshot, kicks: Kick[]) {
+    this.data = data;
+    this.kicks = kicks;
+  }
+
+  snapshot(): ReviewSnapshot {
+    return this.data;
+  }
+
+  kick(stories: InboxStory[], now: number): void {
+    this.kicks.push({ on: 'review', call: 'kick', args: [stories, now] });
+  }
+
+  kickInfo(repo: string, number: number, now: number): void {
+    this.kicks.push({ on: 'review', call: 'kickInfo', args: [repo, number, now] });
+  }
+
+  kickBranch(repo: string, branch: string, checkout: string, now: number, heads?: string[]): void {
+    this.kicks.push({
+      on: 'review',
+      call: 'kickBranch',
+      args: [repo, branch, checkout, now, heads],
+    });
+  }
+
+  kickLocal(list: LocalEntry[], now: number): void {
+    this.kicks.push({ on: 'review', call: 'kickLocal', args: [list, now] });
+  }
+
+  kickRequested(now: number): void {
+    this.kicks.push({ on: 'review', call: 'kickRequested', args: [now] });
+  }
+
+  requested(): RequestedPr[] {
+    return this.data.requested;
+  }
+
+  info(repo: string, number: number): PrInfo | null {
+    return this.data.infos.get(prKey(repo, number))?.info || null;
+  }
+
+  infoAt(repo: string, number: number): number | null {
+    return this.data.infos.get(prKey(repo, number))?.at ?? null;
+  }
+
+  branchPr(repo: string, branch: string): BranchPr | null | undefined {
+    return this.data.branches.get(branchKey(repo, branch))?.pr;
+  }
+
+  branchAt(repo: string, branch: string): number | null {
+    return this.data.branches.get(branchKey(repo, branch))?.answeredAt ?? null;
+  }
+}
+
+/** The kept git answers a build reads without waiting (tips, ahead counts, moved-past pairs), from the copy; each call is written down so the Board starts the look the live call would have. */
+export class LookFacts implements SyncLooks {
+  private data: LooksSnapshot;
+
+  private kicks: Kick[];
+
+  constructor(data: LooksSnapshot, kicks: Kick[]) {
+    this.data = data;
+    this.kicks = kicks;
+  }
+
+  tipOf = (repo: string, ref: string): string | null => {
+    this.kicks.push({ on: 'looks', call: 'tipOf', args: [repo, ref] });
+    return this.data.tips.get(`${repo}\0${ref}`) ?? null;
+  };
+
+  aheadFor: SyncLooks['aheadFor'] = (found, branch) => {
+    this.kicks.push({ on: 'looks', call: 'aheadFor', args: [found, branch] });
+    const count = this.data.aheads.get(`${found.checkout}\0${branch}`) ?? found.count;
+    return count ? { count, story: found.story } : null;
+  };
+
+  movedPast: SyncLooks['movedPast'] = (checkout, told, tip, defaultBranch) => {
+    this.kicks.push({ on: 'looks', call: 'movedPast', args: [checkout, told, tip, defaultBranch] });
+    const own = this.data.moves.get(`${told}\0${tip}`);
+    // as the live look does, an answer of this pair is the branch's last answer from then on in this build
+    if (own !== undefined && own !== null) {
+      this.data.lastMoved.set(told, own);
+    }
+    return movedAnswer(own, this.data.lastMoved.get(told));
+  };
+}
+
+/**
+ * The kept git answers as a build reads them (branch, repo, worktrees, landing), from the copy, never waiting. A fresh answer is
+ * used; a stale one is used and its refresh is kicked; no answer at all is a `miss`: the build goes on with none, and the Board
+ * asks git (`KeptLooks.fill`) and builds again, so the answer is there and the build never waited.
+ */
+export class GitFacts implements GitReads {
+  private data: GitSnapshot;
+
+  private kicks: Kick[];
+
+  readonly misses: GitMiss[] = [];
+
+  /** the branches a landing was asked of before their worktrees were known: `KeptLooks.fill` answers them once it has the worktrees */
+  readonly wanted = new Set<string>();
+
+  constructor(data: GitSnapshot, kicks: Kick[]) {
+    this.data = data;
+    this.kicks = kicks;
+  }
+
+  async branchOf(cwd: string, now: number): Promise<string | null> {
+    const kept = this.data.branches.get(cwd);
+    if (!kept) {
+      this.misses.push({ call: 'branchOf', args: [cwd, now] });
+      return null;
+    }
+    if (now - kept.at >= BRANCH_CACHE_MS) {
+      this.kicks.push({ on: 'looks', call: 'branchOf', args: [cwd, now] });
+    }
+    return kept.branch;
+  }
+
+  async repoOf(cwd: string): Promise<string | null> {
+    const kept = this.data.repos.get(cwd);
+    if (!kept) {
+      this.misses.push({ call: 'repoOf', args: [cwd] });
+      return null;
+    }
+    // the live call looks again each time (the lookup keeps its own answer), so this one is looked at again after the build
+    this.kicks.push({ on: 'looks', call: 'repoOf', args: [cwd] });
+    return kept.repo;
+  }
+
+  repoAnswered(cwd: string): boolean {
+    return this.data.repos.get(cwd)?.answered ?? false;
+  }
+
+  async worktreesOf(cwd: string, now: number): Promise<Worktree[]> {
+    const kept = this.data.trees.get(cwd);
+    if (!kept) {
+      this.misses.push({ call: 'worktreesOf', args: [cwd, now] });
+      return [];
+    }
+    if (now - kept.at >= BRANCH_CACHE_MS) {
+      this.kicks.push({ on: 'looks', call: 'worktreesOf', args: [cwd, now] });
+    }
+    return kept.list;
+  }
+
+  async mergedLocally(
+    trees: Worktree[],
+    branch: string,
+    now: number,
+  ): Promise<{ at: number | null } | null> {
+    const key = landingKey(trees, branch);
+    if (!key) {
+      this.wanted.add(branch);
+      return null;
+    }
+    const kept = this.data.landed.get(key);
+    if (!kept) {
+      this.misses.push({ call: 'mergedLocally', args: [trees, branch, now] });
+      return null;
+    }
+    if (now - kept.at >= BRANCH_CACHE_MS) {
+      this.kicks.push({ on: 'looks', call: 'mergedLocally', args: [trees, branch, now] });
+    }
+    return kept.merged ? { at: kept.mergedAt } : null;
+  }
+}
+
+/** The worktree scanner as a build sees it: what it had when the build started, and a kick written down instead of started. */
+export class ScanFacts {
+  private scan: Scan;
+
+  private kicks: Kick[];
+
+  constructor(scan: Scan, kicks: Kick[]) {
+    this.scan = scan;
+    this.kicks = kicks;
+  }
+
+  read(): Scan {
+    return this.scan;
+  }
+
+  kick(seeds: string[] = []): void {
+    this.kicks.push({ on: 'scanner', call: 'kick', args: [seeds] });
+  }
+}
+
+/** Everything a build reads of the main thread, and the kicks it collects. */
+export interface BuildFacts {
+  stories: StoryRecords;
+  review: ReviewFacts;
+  looks: LookFacts;
+  /** the kept git answers; a question with no answer is in `git.misses` */
+  git: GitFacts;
+  /** the worktree scanner's items (empty when the worktrees section is off) */
+  scan: ScanFacts;
+  /** the live sessions and what is read about them (session-sources.ts) */
+  sessions: SessionSources;
+  kicks: Kick[];
+}
+
+/** Copies the main-thread state a build reads. `scanner` is read only when the worktrees section is on. */
+export function loadFacts(
+  sources: {
+    stories: StoryStore;
+    review: PrWatcher;
+    looks: KeptLooks;
+    scanner: WorktreeScanner | null;
+    sessions: SessionSources;
+  },
+  prior?: BuildFacts,
+): BuildFacts {
+  const kicks: Kick[] = [];
+  // a build that runs again (git answers came in) keeps the stories and the scan it copied: only the looks and the watcher change
+  let scan: Scan = { finished: null, scanning: false, items: [], prunable: [] };
+  if (prior) {
+    scan = prior.scan.read();
+  } else if (sources.scanner) {
+    scan = structuredClone(sources.scanner.read());
+  }
+  return {
+    stories: prior?.stories ?? loadStoryRecords(sources.stories),
+    review: new ReviewFacts(sources.review.snapshot(), kicks),
+    looks: new LookFacts(sources.looks.snapshot(), kicks),
+    git: new GitFacts(sources.looks.gitSnapshot(), kicks),
+    scan: new ScanFacts(scan, kicks),
+    sessions: sources.sessions,
+    kicks,
+  };
+}
+
+/** Does on the main thread what the build's reads would have started, in the order they were made. */
+export function applyKicks(
+  kicks: Kick[],
+  review: PrWatcher,
+  looks: KeptLooks,
+  scanner: Pick<WorktreeScanner, 'kick'>,
+): void {
+  const seen = new Set<string>();
+  for (const kick of kicks) {
+    if (kick.on === 'review') {
+      (review[kick.call] as (...args: unknown[]) => void)(...kick.args);
+      continue;
+    }
+    // a look or scan asked twice in one build is one
+    const key = `${kick.on}\0${kick.call}\0${JSON.stringify(kick.args)}`;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+    if (kick.on === 'scanner') {
+      scanner.kick(...kick.args);
+    } else {
+      // tracked, so `idle()` waits for the look (the repo's lookup waits on a timer and a git child before its own tracking)
+      looks.track(
+        Promise.resolve(
+          (looks.lookups[kick.call] as (...args: unknown[]) => unknown)(...kick.args),
+        ).catch(() => undefined),
+      );
+    }
+  }
+}

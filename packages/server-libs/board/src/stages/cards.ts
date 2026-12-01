@@ -132,11 +132,11 @@ function aheadFor(
 ): BoardCard['ahead'] {
   const found = facts.localCheckouts.get(branchKey(repo, branch));
   if (found) {
-    return ctx.lookups.aheadFor(found, branch);
+    return ctx.facts.looks.aheadFor(found, branch);
   }
   const tree = findTree(facts.trees, repo, branch);
   return tree?.unpushed
-    ? ctx.lookups.aheadFor({ story: null, checkout: tree.path, count: tree.unpushed }, branch)
+    ? ctx.facts.looks.aheadFor({ story: null, checkout: tree.path, count: tree.unpushed }, branch)
     : null;
 }
 
@@ -151,11 +151,11 @@ function prOf(ctx: BuildContext, work: Work): PrInfo | null {
   const { nowMs } = ctx;
   // a merged PR past `board_done_hours` is dropped below, so GitHub is not asked about it again
   const mergedMs = shippedAtMs(work.mergedAt);
-  const cached = ctx.review.info(work.repo, work.number);
+  const cached = ctx.facts.review.info(work.repo, work.number);
   if (cached?.state !== 'closed' && !isShippedPast(mergedMs, nowMs, ctx.settings.doneHours)) {
-    ctx.review.kickInfo(work.repo, work.number, nowMs);
+    ctx.facts.review.kickInfo(work.repo, work.number, nowMs);
   }
-  const known = ctx.review.info(work.repo, work.number);
+  const known = ctx.facts.review.info(work.repo, work.number);
   if (known) {
     return known;
   }
@@ -252,7 +252,7 @@ function isUnconfirmed(ctx: BuildContext, work: Work, pr: PrInfo | null): boolea
   if (pr?.state !== 'open' || !work.repo || !work.number) {
     return false;
   }
-  const answeredAt = ctx.review.infoAt(work.repo, work.number);
+  const answeredAt = ctx.facts.review.infoAt(work.repo, work.number);
   return (
     answeredAt !== undefined && (answeredAt === null || ctx.nowMs - answeredAt > UNCONFIRMED_MS)
   );

@@ -11,14 +11,11 @@ import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import type { BlankSessions } from '@once-upon-a-diff/adapters/claude-sessions/blank-sessions';
 import type { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
-import type { SessionTitles } from '@once-upon-a-diff/adapters/claude-sessions/titles';
 import { readStatusLines } from '@once-upon-a-diff/adapters/claude-sessions/statusline';
-import { phoneReady, readVoice, voiceState } from '@once-upon-a-diff/adapters/larmor';
+import { phoneReady, readVoice } from '@once-upon-a-diff/adapters/larmor';
 import { Listening, type Listener } from '@once-upon-a-diff/core/features/listeners/service';
 import { adoptHandlers, listeningOnly, parentMap } from '../listeners/board-view.ts';
-import { pickSource } from '../sessions/sources.ts';
 import { type SourceStatus, type StatusSource } from '@once-upon-a-diff/adapters/status-source';
 import { type LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import type {
@@ -29,10 +26,6 @@ import type {
 } from '@once-upon-a-diff/contracts/types';
 import { sessionCard } from './cards.ts';
 import { laneOf } from './lanes.ts';
-import {
-  liveRegistry,
-  registryNotice,
-} from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import type { BuildContext, PinnedVoice, SessionView, Work } from './types.ts';
 import { branchOfWork, startWork } from './works.ts';
 import {
@@ -48,7 +41,7 @@ import { launchedBy, type Launched } from './dispatching.ts';
 
 /** What the registry and the status source say of the live sessions and the agents. */
 export interface LiveFacts {
-  picked: { source: StatusSource; warning: string | null };
+  picked: { name: StatusSource['name']; warning: string | null };
   live: LiveSession[];
   /** each session's status from the status source, by session id */
   known: Map<string, SourceStatus>;
@@ -69,24 +62,11 @@ export async function readLive(
   registry: { agents: LedgerAgent[]; editors: LedgerAgent[] },
 ): Promise<LiveFacts> {
   const { settings, nowMs } = ctx;
-  const status: { source: StatusSource; warning: string | null } = ctx.sourceOverride
-    ? { source: ctx.sourceOverride, warning: null }
-    : pickSource(settings.it2Path, ctx.home);
-  const { sessions: live, health, unknown } = await liveRegistry(settings.sessionsDir);
-  // the board's one warning line also says when Claude Code's session files are there and none could be used
-  const picked = {
-    source: status.source,
-    warning: [status.warning, registryNotice(health)].filter(Boolean).join(' ') || null,
-  };
-  const [known, branches, repos] = await Promise.all([
-    picked.source.statuses(live),
-    Promise.all(live.map((session) => ctx.lookups.branchOf(session.cwd, nowMs))),
-    Promise.all(live.map((session) => ctx.lookups.repoOf(session.cwd))),
-  ]);
+  const { live, known, branches, repos, trusted, warning, sourceName } = ctx.facts.sessions;
+  const picked = { name: sourceName, warning };
   const { agents: registered, editors } = registry;
   // a self run of a session that is gone is shown stopped (self-runs.ts); an unusable registry scan changes nothing, and
   // neither does one with a file it could not use whose pid runs (its session may be that one: unknown, not gone)
-  const trusted = health.folder === 'ok' && !unknown;
   const gone = trusted
     ? endGoneSelfRuns(
         registered,
@@ -122,10 +102,8 @@ export interface SessionFacts {
   statusLines: ReturnType<typeof readStatusLines>;
 }
 
-/** The Board's trackers of what a session's transcript says (blank-sessions.ts, titles.ts), which keep what they read between builds. */
+/** What the Board keeps between builds that the session stage writes to. */
 export interface Trackers {
-  blank: BlankSessions;
-  titles: SessionTitles;
   /** the session each listener's wait ran in ({consumer: session}), for the handling beat its wait leaves behind */
   listenerSessions: Map<string, string>;
 }
@@ -144,8 +122,8 @@ export async function readSessionFacts(
   const quiet = listeningOnly({ live, known, waits, parents, sessionByPid, agents });
 
   // the voice session is pinned above the columns, so it is on no card (its agents keep theirs)
-  // voice, pause, phone mode and the bridge all come from one `voice_ctl status`; null when Larmor cannot say, shown as off
-  const larmor = settings.larmorDir ? await voiceState(settings.larmorDir) : null;
+  // voice, pause, phone mode and the bridge all come from one `voice_ctl status` (read before the build); null when Larmor cannot say, shown as off
+  const { larmor, titles, statusLines } = ctx.facts.sessions;
   const voiceFiles = readVoice(larmor, nowMs);
   // the phone buttons need Larmor's checkout to run its voice_ctl, and its answer
   const phone: BoardData['phone'] =
@@ -154,45 +132,8 @@ export async function readSessionFacts(
       : null;
 
   // sessions with no prompt yet (new, or just cleared) that are at rest and would be cards of their own: the Blank strip
-  const blankIds = new Set<string>();
-  await Promise.all(
-    live.map(async (session) => {
-      const status = known.get(session.session)?.status;
-      const resting =
-        session.status !== 'busy' && (!status || status === 'idle' || status === 'done');
-      const voiced = !!voiceFiles && session.session === voiceFiles.session;
-      if (
-        resting &&
-        !voiced &&
-        !quiet.has(session.session) &&
-        (await trackers.blank.isBlank(settings.projectsDir, session.session, session.cwd, nowMs))
-      ) {
-        blankIds.add(session.session);
-      }
-    }),
-  );
-  trackers.blank.keep(new Set(live.map((session) => session.session)));
-  // each session's own title from its transcript, for when the tab's name says nothing (titles.ts)
-  const titles = new Map<string, string>();
-  await Promise.all(
-    live.map(async (session) => {
-      const title = await trackers.titles.titleOf(
-        settings.projectsDir,
-        session.session,
-        session.cwd,
-        nowMs,
-      );
-      if (title) {
-        titles.set(session.session, title);
-      }
-    }),
-  );
-  trackers.titles.keep(new Set(live.map((session) => session.session)));
-  // each session's context use and the usage limits, from the status line's copies (statusline.ts)
-  const statusLines = readStatusLines(
-    ctx.home,
-    new Set(live.map((session) => session.session)),
-    nowMs,
+  const blankIds = new Set(
+    [...ctx.facts.sessions.blankChecked].filter((session) => !quiet.has(session)),
   );
   // Start voice: the last voice session if it is still live, and each live session with whether it is at its prompt
   let voiceStart: BoardData['voice_start'] = null;
@@ -419,7 +360,7 @@ function learn(
     title: view.card.title,
     cwd: session.cwd,
     repo,
-    repoAnswered: sort.ctx.lookups.repoAnswered(session.cwd),
+    repoAnswered: sort.ctx.facts.git.repoAnswered(session.cwd),
     branch,
     workKey,
     hasRun: sort.withRun.has(session.session.slice(0, 8)),
@@ -482,7 +423,7 @@ function isOpenWork(ctx: BuildContext, candidate: Work): boolean {
     !candidate.mergedAt &&
     (!candidate.number ||
       !candidate.repo ||
-      (ctx.review.info(candidate.repo, candidate.number)?.state ?? 'open') === 'open')
+      (ctx.facts.review.info(candidate.repo, candidate.number)?.state ?? 'open') === 'open')
   );
 }
 
@@ -500,7 +441,7 @@ function workForBranch(
   // GitHub is asked from the session's own folder, so only for a branch of the repo it is in
   const kick = () => {
     if (where.kickable) {
-      ctx.review.kickBranch(placeRepo, placeBranch, session.cwd, ctx.nowMs);
+      ctx.facts.review.kickBranch(placeRepo, placeBranch, session.cwd, ctx.nowMs);
     }
   };
   const hasWork = (candidate: Work) =>
@@ -515,11 +456,11 @@ function workForBranch(
       (candidate) =>
         candidate.repo &&
         sameRepo(candidate.repo, placeRepo) &&
-        branchOfWork(ctx.review, candidate) === placeBranch &&
+        branchOfWork(ctx.facts.review, candidate) === placeBranch &&
         hasWork(candidate),
     );
   if (!work) {
-    const found = ctx.review.branchPr(placeRepo, placeBranch);
+    const found = ctx.facts.review.branchPr(placeRepo, placeBranch);
     kick();
     if (found && found.state === 'open') {
       const key = prWorkKey(placeRepo, found.number);
@@ -540,7 +481,7 @@ function workForBranch(
   }
   if (work && !work.number && work.local) {
     // a branch with a local story and no PR yet, until GitHub says it has one
-    const found = ctx.review.branchPr(placeRepo, placeBranch);
+    const found = ctx.facts.review.branchPr(placeRepo, placeBranch);
     kick();
     if (found && found.state === 'open' && !works.has(prWorkKey(placeRepo, found.number))) {
       work.number = found.number;

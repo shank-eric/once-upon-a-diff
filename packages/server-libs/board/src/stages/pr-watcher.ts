@@ -1,5 +1,6 @@
 import type { LocalEntry } from '@once-upon-a-diff/core/features/review/story-lists';
 import type { BranchPr, RequestedPr } from '@once-upon-a-diff/core/features/review/github-checks';
+import type { ReviewSnapshot } from '@once-upon-a-diff/core/features/review/github-watcher';
 import type { InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
 
 /**
@@ -9,6 +10,8 @@ import type { InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
 export interface PrWatcher {
   /** set by the Board: called after a background write to a story's mark or approval, so the next poll shows it */
   onWrite?: (() => void) | null;
+  /** a copy of what it knows, for a build to read as data (facts.ts) */
+  snapshot(): ReviewSnapshot;
   kick(stories: InboxStory[], now: number): void;
   kickInfo(repo: string, number: number, now: number): void;
   kickBranch(repo: string, branch: string, checkout: string, now: number, heads?: string[]): void;
@@ -25,6 +28,7 @@ export interface PrWatcher {
 
 /** A watcher that knows nothing (the CLI's one-off count, which has no cache to read). */
 export const noPrWatcher: PrWatcher = {
+  snapshot: () => ({ infos: new Map(), branches: new Map(), requested: [] }),
   kick: () => undefined,
   kickInfo: () => undefined,
   kickBranch: () => undefined,

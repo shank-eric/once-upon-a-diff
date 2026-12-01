@@ -19,6 +19,8 @@ import { registrySource } from '../src/sessions/sources.ts';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
+import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
+import type { ReviewSnapshot } from '@once-upon-a-diff/core/features/review/github-watcher';
 import type { BoardCard, BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
 
 const NOW = new Date('2026-10-26T19:00:00Z');
@@ -142,6 +144,19 @@ function repoWithWorktree(home: string) {
   return checkout;
 }
 
+/** What a fake watcher knows, as the build reads it: one branch's PR, and PR 9's details. */
+function snapshotSaying(branch: string, pr: unknown, info: unknown = null): ReviewSnapshot {
+  return {
+    infos: new Map(info ? [[prKey('acme/widgets', 9), { at: Infinity, info: info as never }]] : []),
+    branches: new Map(
+      pr === undefined
+        ? []
+        : [[branchKey('acme/widgets', branch), { answeredAt: Infinity, pr: pr as never }]],
+    ),
+    requested: [],
+  };
+}
+
 function boardOf(home: string, now: Date, review: PrWatcher = noPrWatcher) {
   return new Board(home, new StoryStore({ home }), review, new Builds(home), {
     source: registrySource,
@@ -252,6 +267,7 @@ test('a finished carded author on a branch with no work card: unpushed is Ready 
       asked.push(number);
     },
     info: () => info as never,
+    snapshot: () => snapshotSaying('kill-inbox', answer, info),
   });
   // the scanner fills its memory on a pass (the first snapshot starts it), so the board is read again once it is idle
   const column = async (review: PrWatcher) => {
@@ -395,6 +411,12 @@ test('a merged branch shows merged, and an unlinked started card stays in Backlo
       branch === 'kill-inbox'
         ? { number: 9, state: 'merged', merged_at: NOW.toISOString() }
         : undefined,
+    snapshot: () =>
+      snapshotSaying('kill-inbox', {
+        number: 9,
+        state: 'merged',
+        merged_at: NOW.toISOString(),
+      }),
   };
   const card = await backlogCard(boardOf(home, NOW, merged), item.id);
   assert.equal(card?.backlog?.started?.links?.merged, true);
@@ -508,6 +530,7 @@ test('a stored PR card whose PR merged long ago, or was closed, is not asked abo
       asked.push(number);
     },
     info: () => info as never,
+    snapshot: () => snapshotSaying('x', undefined, info),
   });
   const long = new Date(Date.parse('2026-10-26T19:00:00Z') + 400 * 24 * 3600 * 1000);
   await boardOf(home, new Date(NOW), watcher(null)).snapshot();
