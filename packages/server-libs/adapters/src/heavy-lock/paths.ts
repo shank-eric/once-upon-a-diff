@@ -52,15 +52,6 @@ export function lstatSafe(file: string) {
   }
 }
 
-/** How long ago the folder was made or last changed (0 when it is gone). */
-export function ageMs(file: string): number {
-  try {
-    return Date.now() - statSync(file).mtimeMs;
-  } catch {
-    return 0;
-  }
-}
-
 export function readFileSafe(file: string): string {
   try {
     return readFileSync(file, 'utf8');

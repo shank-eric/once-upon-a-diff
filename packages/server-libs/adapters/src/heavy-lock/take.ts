@@ -4,7 +4,7 @@ import lockfile from 'proper-lockfile';
 import { decideTaken } from '../stores/fs/folder-lock.ts';
 import { LOCK_RULES } from '../stores/fs/lock-rule.ts';
 import { holderOf } from './paths.ts';
-import { deployAhead, queuePosition, stalledHolderLives } from './queue.ts';
+import { deployAhead, lockFsSparingLiveHolders, queuePosition } from './queue.ts';
 
 export const wait = (millis: number) => new Promise((resolve) => setTimeout(resolve, millis));
 
@@ -70,13 +70,11 @@ export async function take({
           yielded = true;
           throw Object.assign(new Error('a deploy waits'), { code: 'ELOCKED' });
         }
-        if (stalledHolderLives(lock, staleMs)) {
-          throw Object.assign(new Error('the holder is alive'), { code: 'ELOCKED' });
-        }
         const release = await lockfile.lock(lock, {
           lockfilePath: lock,
           realpath: false,
           stale: staleMs,
+          fs: lockFsSparingLiveHolders(lock),
           onCompromised: lost,
         });
         writeFileSync(`${lock}.who`, `${who.replace(/\s+/g, ' ')}\npid ${process.pid}\n`);

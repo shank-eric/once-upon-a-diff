@@ -2,7 +2,7 @@
  * The heavy-run lock: a fresh lock is waited for and named, a crashed holder's lock is taken over, a live holder is never
  * taken from however long it runs, waiters never run together, and what earlier versions left at the lock path is dealt with.
  */
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
@@ -14,12 +14,15 @@ import {
   readFileSync,
   rmdirSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { heavyHolders, runHeavy } from '../src/heavy-lock/index.ts';
+import { take } from '../src/heavy-lock/take.ts';
 
 const heavyLockModule = new URL('../src/heavy-lock/index.ts', import.meta.url).href;
 
@@ -120,18 +123,20 @@ test('a live holder is never taken from however long it runs: its lock is kept f
 });
 
 /** Runs a node script in a child under a hard timeout, and resolves to its exit code, stdout and stderr. */
-function child(script: string, args: string[], timeoutMs: number) {
-  return new Promise<{ code: number | null; out: string; err: string }>((resolve) => {
-    const proc = spawn(process.execPath, ['--input-type=module', '-e', script, ...args], {
-      timeout: timeoutMs,
-      killSignal: 'SIGKILL',
-    });
+function child(script: string, args: string[], timeoutMs: number, detached = false) {
+  const proc = spawn(process.execPath, ['--input-type=module', '-e', script, ...args], {
+    timeout: timeoutMs,
+    killSignal: 'SIGKILL',
+    detached, // its own process group, so a test can kill the child and its grandchildren together
+  });
+  const done = new Promise<{ code: number | null; out: string; err: string }>((resolve) => {
     let out = '';
     let err = '';
     proc.stdout.on('data', (chunk) => (out += chunk));
     proc.stderr.on('data', (chunk) => (err += chunk));
     proc.on('close', (code) => resolve({ code, out, err }));
   });
+  return Object.assign(done, { pid: proc.pid });
 }
 
 // Waits for the go time, then runs a command holding the lock that fails if another holder is inside.
@@ -222,55 +227,110 @@ test(
   },
 );
 
-// Holds the heavy lock for a few seconds, running a command that leaves a file when it ends.
+// Holds the heavy lock until a `release` file appears, running a command that leaves a file when it ends.
 const HOLD = `
 import { runHeavy } from ${JSON.stringify(heavyLockModule)};
-const [lock, ended] = process.argv.slice(1);
-const command = \`setTimeout(() => require('node:fs').writeFileSync(process.argv[1], 'x'), 1000)\`;
+const [lock, ended, release] = process.argv.slice(1);
+const command = \`const fs = require('node:fs'); const t = setInterval(() => { if (fs.existsSync(process.argv[2])) { clearInterval(t); fs.writeFileSync(process.argv[1], 'x'); } }, 20)\`;
 const env = { ...process.env, ONCE_UPON_HEAVY_LOCK: lock, ONCE_UPON_HEAVY_POLL: '0.05', ONCE_UPON_HEAVY_STALE_MS: '2000' };
-process.exit(await runHeavy('holder', [process.execPath, '-e', command, ended], () => {}, env));
+process.exit(await runHeavy('holder', [process.execPath, '-e', command, ended, release], () => {}, env));
 `;
 
-test('a holder that stalled past the stale age but still runs (the Mac slept) is not taken from; a dead one is', async () => {
+test('a holder that stalled past the stale age but still runs (the Mac slept) is not taken from; a dead one is', async (ctx) => {
   const dir = tmp('heavy-lock');
   const lock = path.join(dir, 'lock');
   const ended = path.join(dir, 'ended');
+  const release = path.join(dir, 'release');
   const env = { ...lockEnv(lock), ONCE_UPON_HEAVY_STALE_MS: '2000' };
-  const holder = child(HOLD, [lock, ended], 30_000);
-  while (!existsSync(`${lock}.who`) || !readFileSync(`${lock}.who`, 'utf8').includes('pid ')) {
-    await pause(20);
-  }
-  const pid = Number(/^pid (\d+)$/m.exec(readFileSync(`${lock}.who`, 'utf8'))?.[1]);
+  const holder = child(HOLD, [lock, ended, release], 30_000, true);
+  let pid = 0;
+  ctx.after(() => {
+    // the holder's whole group (it and its command), when the test failed before they ended
+    if (holder.pid) {
+      for (const signal of ['SIGCONT', 'SIGKILL'] as const) {
+        try {
+          process.kill(-holder.pid, signal);
+        } catch {
+          // gone
+        }
+      }
+    }
+    rmSync(release, { force: true });
+  });
+  await waitFor(
+    () => existsSync(`${lock}.who`) && readFileSync(`${lock}.who`, 'utf8').includes('pid '),
+    {
+      label: 'the holder to write its pid',
+    },
+  );
+  pid = Number(/^pid (\d+)$/m.exec(readFileSync(`${lock}.who`, 'utf8'))?.[1]);
   process.kill(pid, 'SIGSTOP'); // its refresh stops, like a sleeping Mac's
   let sawEnded: boolean | null = null;
-  try {
-    const waiter = runHeavy(
-      'waiter',
-      [
-        process.execPath,
-        '-e',
-        'process.exit(require("node:fs").existsSync(process.argv[1]) ? 0 : 1)',
-        ended,
-      ],
-      () => {},
-      env,
-    ).then((code) => {
-      sawEnded = code === 0;
-      return code;
-    });
-    await pause(3500); // well past the 2 s stale age: the holder's folder is stale by age, its pid is alive
-    assert.equal(sawEnded, null, 'the waiter did not start while the stalled holder was alive');
-    process.kill(pid, 'SIGCONT');
-    assert.equal(await waiter, 0, 'the waiter ran after the holder ended');
-  } finally {
-    try {
-      process.kill(pid, 'SIGCONT');
-    } catch {
-      // gone
-    }
-  }
+  const lines: string[] = [];
+  const waiter = runHeavy(
+    'waiter',
+    [
+      process.execPath,
+      '-e',
+      'process.exit(require("node:fs").existsSync(process.argv[1]) ? 0 : 1)',
+      ended,
+    ],
+    (line) => lines.push(line),
+    env,
+  ).then((code) => {
+    sawEnded = code === 0;
+    return code;
+  });
+  // wait until the holder's folder is stale by age (its refresh is stopped), then let the waiter poll a few times
+  await waitFor(() => Date.now() - statSync(lock).mtimeMs > 2500, {
+    label: 'the lock to go stale',
+  });
+  await waitFor(() => lines.length > 0, { label: 'the waiter to say it waits' });
+  assert.match(readFileSync(`${lock}.who`, 'utf8'), /^holder/, 'the lock is still the holder’s');
+  assert.equal(sawEnded, null, 'the waiter did not start while the stalled holder was alive');
+  writeFileSync(release, 'x');
+  process.kill(pid, 'SIGCONT');
+  assert.equal(await waiter, 0, 'the waiter ran after the holder ended');
   assert.equal((await holder).code, 0);
-  assert.deepEqual(readdirSync(dir).sort(), ['ended']);
+  assert.deepEqual(readdirSync(dir).sort(), ['ended', 'release']);
+});
+
+// The race: a lock a hair younger than the stale age when we look is older than it a moment later, when the lock library
+// checks. The clock is moved past the stale age for everything but a look of ours (the old `stalledHolderLives`), so the two
+// checks disagree on purpose; a take that decides by an age read at another moment than the library's check fails here.
+test('a live holder is not taken from when the lock turns stale between our look and the lock library’s', async (ctx) => {
+  const dir = tmp('heavy-lock');
+  const lock = path.join(dir, 'lock');
+  const staleMs = 5000;
+  const holder = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
+  ctx.after(() => holder.kill('SIGKILL'));
+  mkdirSync(lock);
+  writeFileSync(`${lock}.who`, `holder\npid ${holder.pid}\n`);
+  const realNow = Date.now;
+  mock.method(Date, 'now', () =>
+    new Error().stack?.includes('stalledHolderLives') ? realNow() : realNow() + staleMs * 2,
+  );
+  ctx.after(() => mock.restoreAll());
+  const told: string[] = [];
+  let taken = false;
+  const run = take({
+    lock,
+    who: 'waiter',
+    pollMs: 20,
+    staleMs,
+    waiting: (who) => told.push(who),
+    lost: () => {},
+  }).then((got) => {
+    taken = true;
+    return got;
+  });
+  await waitFor(() => told.length > 0 || taken, { label: 'the waiter to wait or take the lock' });
+  assert.equal(taken, false, 'a live holder’s lock was taken');
+  assert.match(readFileSync(`${lock}.who`, 'utf8'), /^holder/);
+  holder.kill('SIGKILL'); // dead, and the lock stale by age: now it is taken over
+  await new Promise((resolve) => holder.once('close', resolve));
+  const { release } = await run;
+  await release();
 });
 
 test('a stale lock whose holder’s pid is dead is taken over', async () => {
