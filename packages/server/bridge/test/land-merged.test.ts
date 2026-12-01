@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { startBridge, tmp } from './helpers.ts';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -11,6 +12,12 @@ import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged'
 import type { MergedCheck, MergedPr } from '@once-upon-a-diff/core/features/review/merged-pr';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
+
+/** Waits until the clock reads a later millisecond than now, so a time taken after it is strictly after one taken before. */
+const clockMoves = async () => {
+  const was = Date.now();
+  await waitFor(() => Date.now() > was, { label: 'the clock to move on' });
+};
 
 const MERGE = 'c'.repeat(40);
 const TIP = 'a'.repeat(40);
@@ -234,21 +241,17 @@ test('the board lands a merged card while it is polled, once, and shows it in Do
   try {
     assert.equal((await bridge.call('GET', '/api/board')).status, 200, 'the board answers at once');
     const file = path.join(home, 'backlog.jsonl');
-    for (
-      let tries = 0;
-      tries < 40 && !readFileSync(file, 'utf8').includes('"op":"done"');
-      tries++
-    ) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    await waitFor(() => readFileSync(file, 'utf8').includes('"op":"done"'), {
+      label: 'the card to be landed',
+    });
     const lines = readFileSync(file, 'utf8')
       .split('\n')
       .filter((line) => line.includes('"op":"done"'));
     assert.equal(lines.length, 1);
     assert.equal(JSON.parse(lines[0]!).sha, MERGE);
     assert.equal(store.items()[0]!.landed_sha, MERGE);
+    // the second board build decides in its own kick, before it answers, whether to ask again: nothing is left to wait for
     await bridge.call('GET', '/api/board');
-    await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(
       readFileSync(file, 'utf8')
         .split('\n')
@@ -293,7 +296,7 @@ test('a Board built with no check asks nothing of gh and lands nothing, so no te
     store.start(card.id, { branch: 'work', repo: 'acme/widgets' });
     const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home));
     await board.snapshot();
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await board.idle(); // the background landing kick has run
     assert.equal(existsSync(log) ? readFileSync(log, 'utf8') : '', '');
     assert.equal(store.items()[0]!.landed_at, null);
   } finally {
@@ -310,7 +313,11 @@ test('a merge-landed card lands at the PR merged_at, not at the write time; a fu
   let pastMergedAt = '';
   const past = world(async () => ({ ...merged(), merged_at: pastMergedAt }));
   const id = past.started('fix-past');
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  // merged_at is 5 ms before `before`: it must still be after the card's own start, or the card is skipped as ended before its work
+  const startedMs = Date.parse(past.item(id).started_at as string);
+  await waitFor(() => Date.now() - startedMs > 5, {
+    label: 'the clock to pass the card start by 5 ms',
+  });
   const before = Date.now();
   pastMergedAt = new Date(before - 5).toISOString();
   assert.equal(await past.lander.kick(), 1);
@@ -344,7 +351,7 @@ test('a started card whose PR was closed unmerged is dropped at the close time, 
   // closed just now, after the cards started (a time in the future would be ignored as clock skew)
   let closedAt = '';
   const ctx = world(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await clockMoves();
     closedAt ||= new Date().toISOString();
     return { number: 9, closed_at: closedAt };
   });
@@ -384,12 +391,12 @@ test('a reopened card is not dropped again by the PR that already dropped it', a
     task: 'build',
     card: id,
   });
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await clockMoves();
   closedAt = new Date().toISOString();
   assert.equal(await ctx.lander.kick(), 1);
   assert.equal(ctx.item(id).state, 'dropped');
 
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  await clockMoves();
   ctx.store.reopen(id);
   ctx.advance(11 * MIN);
   assert.equal(await ctx.lander.kick(), 0);

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { document, root, saved, tick, fire, window } from './dom-env.ts';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { render } from '@once-upon-a-diff/ui-kit/vendor/preact.mjs';
 import { BACKLOG_NOTE_MAX } from '@once-upon-a-diff/terms/text';
 import type {
@@ -1210,8 +1211,16 @@ test('a poll redraw leaves the focus and the typed text of an open Hold form alo
   answer = () => withCards(withHold('bl_a', 'off'), withHold('bl_b', 'off'));
   await pollNow();
   await click($('[data-backlog-hold="bl_a"]'));
-  const reason = $('[data-backlog-hold-form] input') as HTMLInputElement;
-  assert.ok(document.activeElement === reason, 'the form focuses its input as it opens');
+  // the form draws and focuses on Preact's debounced render, not on the click: wait for it, not a fixed tick
+  const reason = await waitFor(
+    () => $('[data-backlog-hold-form] input') as HTMLInputElement | null,
+    {
+      label: 'the Hold form to open',
+    },
+  );
+  await waitFor(() => document.activeElement === reason, {
+    label: 'the form to focus its input as it opens',
+  });
   reason.value = 'half typed';
   const other = $('[data-backlog-hold="bl_b"]') as HTMLElement;
   other.focus();

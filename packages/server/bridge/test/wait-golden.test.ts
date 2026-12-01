@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { tmp, githubStory, writeJson, TOKEN, CLAUDE_DIR, FAST_CLI_ENV } from './helpers.ts';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
@@ -793,10 +794,13 @@ describe('wait', { concurrency: 2 }, () => {
       const board = homeWith();
       const waiting = cli(board.home, [...REPO_WAIT, '--timeout', '20']);
       // the stop counts only for a wait that started before it: wait for this one's first beat, then a moment
-      while (!existsSync(path.join(board.home, 'listeners', 'repo-acme-widgets.json'))) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // the beat file is written after the wait took its start time, so a stop asked once it exists counts for this wait
+      await waitFor(
+        () => existsSync(path.join(board.home, 'listeners', 'repo-acme-widgets.json')),
+        {
+          label: "the wait's first beat",
+        },
+      );
       const { requestStop } = await import('@once-upon-a-diff/core/features/listeners/auto-stop');
       requestStop(board.home, 'Acme/Widgets');
       check('stops-board', section('board stop', await waiting, board.home));
@@ -829,10 +833,13 @@ describe('wait', { concurrency: 2 }, () => {
       const waiting = cli(board.home, [...REPO_WAIT, '--keep', '--timeout', '20']);
       const run = await cli(repo.home, [...REPO_WAIT, '--keep', '--timeout', '4']);
       // the idle window (1 second) is long past in the first; this one is stopped by the board, which still counts
-      while (!existsSync(path.join(board.home, 'listeners', 'repo-acme-widgets.json'))) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // the beat file is written after the wait took its start time, so a stop asked once it exists counts for this wait
+      await waitFor(
+        () => existsSync(path.join(board.home, 'listeners', 'repo-acme-widgets.json')),
+        {
+          label: "the wait's first beat",
+        },
+      );
       const { requestStop } = await import('@once-upon-a-diff/core/features/listeners/auto-stop');
       requestStop(board.home, 'Acme/Widgets');
       check(
@@ -946,10 +953,11 @@ describe('wait', { concurrency: 2 }, () => {
           inbox.setCursor('repo-acme-widgets', 0);
           const running = cli(home, [...REPO_WAIT, '--timeout', '20'], { env: PRODUCTION_POLL });
           // it is asleep in its poll once it has beaten; ask a different moment later each time
-          while (!existsSync(path.join(home, 'listeners', 'repo-acme-widgets.json'))) {
-            await new Promise((resolve) => setTimeout(resolve, 20));
-          }
-          await new Promise((resolve) => setTimeout(resolve, 300 + index * 350));
+          await waitFor(() => existsSync(path.join(home, 'listeners', 'repo-acme-widgets.json')), {
+            label: "the wait's first beat",
+          });
+          const askAt = performance.now() + 300 + index * 350;
+          await waitFor(() => performance.now() >= askAt, { label: 'the moment to ask' });
           const asked = Date.now();
           ask(inbox, 'q_late', { repo: 'acme/widgets' });
           const run = await running;
@@ -970,21 +978,14 @@ describe('wait', { concurrency: 2 }, () => {
       const beatFile = path.join(home, 'listeners', 'repo-acme-widgets.json');
       const read = () =>
         existsSync(beatFile) ? (JSON.parse(readFileSync(beatFile, 'utf8')).at as string) : null;
-      let first = read();
-      while (!first) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        first = read();
-      }
-      const seen = Date.now();
-      let later = read();
-      while (later === first && Date.now() - seen < 11000) {
-        await new Promise((resolve) => setTimeout(resolve, 50));
-        later = read();
-      }
-      assert.notEqual(later, first, 'the beat was not rewritten');
+      const first = await waitFor(read, { label: "the wait's first beat" });
+      const later = await waitFor(() => (read() === first ? null : read()), {
+        timeoutMs: 11000,
+        label: 'the beat to be rewritten',
+      });
       // the gap between the two beats' own timestamps, not between the moments this test noticed them: a loaded machine
       // delays the noticing (the file is polled here) but not the beat's own clock, so the cadence is measured where it is written
-      const gap = Date.parse(later!) - Date.parse(first);
+      const gap = Date.parse(later) - Date.parse(first);
       assert.ok(gap > 3000 && gap < 8000, `rewritten after ${gap} ms`);
       await running;
     });
@@ -995,12 +996,22 @@ describe('wait', { concurrency: 2 }, () => {
 describe('wait: --timeout alone on the machine', () => {
   test('--timeout 1 on an empty inbox ends in one poll: exit 2, no output, between 1 and 9.5 s (two 5 s polls would not fit)', async () => {
     const { home } = homeWith();
-    // one poll is 5 s here, so a second poll cannot fit under the ceiling however loaded the machine is
-    const run = await cli(home, [...REPO_WAIT, '--timeout', '1'], {
+    // one poll is 5 s here, so a second poll cannot fit under the ceiling: counted from its first beat, so a loaded machine's slow
+    // start (node booting) is not held against the wait
+    const running = cli(home, [...REPO_WAIT, '--timeout', '1'], {
       env: { ONCE_UPON_WAIT_POLL: '5' },
     });
+    await waitFor(() => existsSync(path.join(home, 'listeners', 'repo-acme-widgets.json')), {
+      label: "the wait's first beat",
+    });
+    const beaten = Date.now();
+    const run = await running;
+    const sinceBeat = Date.now() - beaten;
     assert.equal(run.code, 2);
     assert.equal(run.stdout, '');
-    assert.ok(run.exitMs >= 1000 && run.exitMs < 9500, `${run.exitMs} ms`);
+    assert.ok(
+      run.exitMs >= 1000 && sinceBeat < 9500,
+      `${run.exitMs} ms, ${sinceBeat} ms after its first beat`,
+    );
   });
 });

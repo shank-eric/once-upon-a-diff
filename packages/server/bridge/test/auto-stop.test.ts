@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { tmp, githubStory, startBridge, runCli, writeJson, TOKEN } from './helpers.ts';
 import { listeners } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
@@ -52,8 +53,15 @@ describe('a story listener has no idle stop', { concurrency: 6 }, () => {
     // the old window is 1 second: main stopped this wait that long after its start, with no page showing the story
     const home = homeWith({ oldStoryWindow: 1 });
     const waiting = storyWait(home, '--timeout', '30');
-    // no page ever shows the story (no seen.json): the wait is still there well after its first look, then hears the approval
-    await new Promise((resolve) => setTimeout(resolve, 3000));
+    // no page ever shows the story (no seen.json): the wait is still there well after its first look, then hears the approval.
+    // Counted from the wait's first beat, so a loaded machine's slow start is not part of the 3 s the old window would have ended it in
+    await waitFor(() => existsSync(path.join(home, 'listeners', `${CONSUMER}.json`)), {
+      label: "the wait's first beat",
+    });
+    const beaten = performance.now();
+    await waitFor(() => performance.now() - beaten >= 3000, {
+      label: 'three seconds of listening',
+    });
     assert.equal(existsSync(seenFile(home)), false);
     assert.equal(
       listeners(home).filter((entry) => entry.live).length,
@@ -79,9 +87,9 @@ describe('a story listener has no idle stop', { concurrency: 6 }, () => {
   test('a story wait stops itself only when its story is deleted', async () => {
     const home = homeWith();
     const waiting = storyWait(home, '--timeout', '30');
-    while (!existsSync(path.join(home, 'listeners', `${CONSUMER}.json`))) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
+    await waitFor(() => existsSync(path.join(home, 'listeners', `${CONSUMER}.json`)), {
+      label: "the wait's first beat",
+    });
     rmSync(path.join(home, STORY), { recursive: true });
     const result = await waiting;
     assert.equal(result.code, 0, result.stderr);
@@ -115,9 +123,9 @@ describe(
       test(`${flag} keeps a story wait going after its story is deleted`, async () => {
         const home = homeWith();
         const waiting = storyWait(home, flag, '--timeout', '4');
-        while (!existsSync(path.join(home, 'listeners', `${CONSUMER}.json`))) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
+        await waitFor(() => existsSync(path.join(home, 'listeners', `${CONSUMER}.json`)), {
+          label: "the wait's first beat",
+        });
         rmSync(path.join(home, STORY), { recursive: true });
         const result = await waiting;
         assert.equal(result.code, 2, result.stdout); // ran into --timeout, didn't stop itself
@@ -151,7 +159,7 @@ describe("the pages' signal that a story is shown", { concurrency: 6 }, () => {
       assert.equal(first.status, 200, first.text);
       const seenAt = (): number => Date.parse(JSON.parse(readFileSync(seenFile(home), 'utf8')).at);
       const before = seenAt();
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      await waitFor(() => Date.now() > before, { label: 'the clock to move on' });
       assert.equal((await bridge.call('POST', `/api/stories/${STORY}/seen`, {})).status, 200);
       assert.ok(seenAt() > before, 'every signal refreshes seen.json');
       // nothing else moved: no position, no reads, and the story's own files are as they were
