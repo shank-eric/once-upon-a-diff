@@ -27,6 +27,9 @@ import {
   MONTH_DAYS,
   RUN_ARCHIVE_DAYS,
   CARD_ARCHIVE_DAYS,
+  CURSOR_FILE_WINDOW_MS,
+  DEPLOY_LOG_WINDOW_MS,
+  LISTENER_FILE_WINDOW_MS,
   MONTH_MS,
   WEEK_DAYS,
   WEEK_MS,
@@ -54,7 +57,14 @@ test('the spans are a day, a week and 30 days', () => {
 });
 
 test('each window is the span the docs quote', () => {
-  const weeks = [FINISHED_KEEP_MS, ANSWERS_KEEP_MS, PARTIAL_UNDER_MS];
+  const weeks = [
+    FINISHED_KEEP_MS,
+    ANSWERS_KEEP_MS,
+    PARTIAL_UNDER_MS,
+    LISTENER_FILE_WINDOW_MS,
+    CURSOR_FILE_WINDOW_MS,
+    DEPLOY_LOG_WINDOW_MS,
+  ];
   for (const millis of weeks) {
     assert.equal(millis, WEEK_MS);
   }
@@ -83,6 +93,8 @@ test('docs/state-map.md and the README quote those lengths', () => {
   assert.match(pruned, new RegExp(`kept GitHub answers \\(${WEEK_DAYS} days\\)`));
   assert.match(pruned, new RegExp(`board's ${MONTH_DAYS}-day view of stories`));
   assert.match(pruned, /status line file \(a day old\)/);
+  assert.match(pruned, /a listener file a week after its last beat/);
+  assert.match(pruned, /a deploy log a week after it was written/);
   assert.match(
     lineWith(STATE_MAP, '| `listener-history.json` |'),
     new RegExp(`entries over ${HISTORY_DAYS} days dropped`),

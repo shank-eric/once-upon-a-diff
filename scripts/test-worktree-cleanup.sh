@@ -136,27 +136,35 @@ git -C "$W/mg" merge -q --no-commit --no-ff side 2>/dev/null || true
 echo evil >"$W/mg/evil.txt"; git -C "$W/mg" add .; git -C "$W/mg" commit -qm merge
 out="$(cleanup_landed_branch "$R" "$W" mg main)"
 git -C "$R" rev-parse -q --verify refs/heads/mg >/dev/null && [ -e "$W/mg/evil.txt" ] || fail "merge branch deleted: $out"
-# 14. a landed worktree's local story folder (.once-upon/<id>/, ignored) moves to <home>/<id>/ and the worktree goes
+# 14. a landed worktree's local story folder (.once-upon/<id>/, ignored) moves to <home>/kept-stories/<id>/ and the worktree goes
 printf '# x\n/.once-upon/\n' >>"$R/.git/info/exclude"
 export ONCE_UPON_HOME="$T/home"
 story() { mkdir -p "$W/$1/.once-upon/$2"; echo '{}' >"$W/$1/.once-upon/$2/meta.json"; echo '{}' >"$W/$1/.once-upon/$2/chapters.json"; echo d >"$W/$1/.once-upon/$2/local.diff"; }
 mk st; story st local-st-feat; echo 1 >"$W/st/.eslintcache"
 out="$(cleanup_landed_worktree "$R" "$W" st main)"
-echo "$out" | grep -q "moved story folder .once-upon/local-st-feat to $T/home/local-st-feat" && echo "$out" | grep -q "removed worktree $W/st" || fail "story: $out"
-[ ! -e "$W/st" ] && [ -f "$T/home/local-st-feat/chapters.json" ] && [ -f "$T/home/local-st-feat/local.diff" ] || fail "story folder not kept outside"
+echo "$out" | grep -q "moved story folder .once-upon/local-st-feat to $T/home/kept-stories/local-st-feat" && echo "$out" | grep -q "removed worktree $W/st" || fail "story: $out"
+[ ! -e "$W/st" ] && [ -f "$T/home/kept-stories/local-st-feat/chapters.json" ] && [ -f "$T/home/kept-stories/local-st-feat/local.diff" ] || fail "story folder not kept outside"
 # two story folders, patch mode through cleanup_landed_branch: both kept, worktree and branch go
 mk st2; story st2 local-a; story st2 local-b; echo 3 >"$W/st2/s2.txt"; git -C "$W/st2" add s2.txt; git -C "$W/st2" commit -qm s2
 GIT_COMMITTER_DATE=2001-01-01T00:00:00 git -C "$R" cherry-pick "$(git -C "$W/st2" rev-parse HEAD)" >/dev/null
 out="$(cleanup_landed_branch "$R" "$W" st2 main)"
-[ ! -e "$W/st2" ] && [ -f "$T/home/local-a/meta.json" ] && [ -f "$T/home/local-b/meta.json" ] && echo "$out" | grep -q "deleted branch st2" || fail "two stories: $out"
+[ ! -e "$W/st2" ] && [ -f "$T/home/kept-stories/local-a/meta.json" ] && [ -f "$T/home/kept-stories/local-b/meta.json" ] && echo "$out" | grep -q "deleted branch st2" || fail "two stories: $out"
 # a story folder plus another real file: nothing moves, worktree kept
 mk st3; story st3 local-c; echo x >"$W/st3/new.txt"
 out="$(cleanup_landed_worktree "$R" "$W" st3 main)"
-echo "$out" | grep -q "new.txt" && [ -f "$W/st3/.once-upon/local-c/meta.json" ] && [ ! -e "$T/home/local-c" ] || fail "story+dirt: $out"
+echo "$out" | grep -q "new.txt" && [ -f "$W/st3/.once-upon/local-c/meta.json" ] && [ ! -e "$T/home/kept-stories/local-c" ] || fail "story+dirt: $out"
 # the home already has that id: worktree kept, nothing overwritten
-mk st4; story st4 local-st-feat; echo mine >"$T/home/local-st-feat/keep.txt"
+mk st4; story st4 local-st-feat; echo mine >"$T/home/kept-stories/local-st-feat/keep.txt"
 out="$(cleanup_landed_worktree "$R" "$W" st4 main)"
-echo "$out" | grep -q "no place to go" && [ -e "$W/st4" ] && [ -f "$T/home/local-st-feat/keep.txt" ] || fail "story exists: $out"
+echo "$out" | grep -q "no place to go" && [ -e "$W/st4" ] && [ -f "$T/home/kept-stories/local-st-feat/keep.txt" ] || fail "story exists: $out"
+# an old copy at the home's root also keeps the worktree, so no newer story hides behind it
+mk st7; story st7 local-old-root; mkdir -p "$T/home/local-old-root"; echo old >"$T/home/local-old-root/meta.json"
+out="$(cleanup_landed_worktree "$R" "$W" st7 main)"
+echo "$out" | grep -q "no place to go" && [ -e "$W/st7" ] && [ ! -e "$T/home/kept-stories/local-old-root" ] || fail "root copy: $out"
+# an id named like a home folder (state): the temp home has no state/, so it moves; on a real home the existing $home/state keeps the worktree, and storyDirFor refuses the id
+mk st6; story st6 state
+out="$(cleanup_landed_worktree "$R" "$W" st6 main)"
+[ ! -e "$W/st6" ] && [ -f "$T/home/kept-stories/state/meta.json" ] || fail "state id: $out"
 # a folder under .once-upon that is not a story (no chapters.json) is still unknown ignored files
 mk st5; mkdir -p "$W/st5/.once-upon/notes"; echo n >"$W/st5/.once-upon/notes/n.txt"
 out="$(cleanup_landed_worktree "$R" "$W" st5 main)"

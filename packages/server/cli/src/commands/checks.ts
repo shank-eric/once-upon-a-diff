@@ -6,6 +6,7 @@ import {
   compactLogs,
   liveSessionIds,
 } from '@once-upon-a-diff/core/orchestration/bridge/compact-logs';
+import { sweepHome } from '@once-upon-a-diff/core/orchestration/bridge/home-retention';
 import { out } from '../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
@@ -49,6 +50,7 @@ async function runCompact(home: string, _cfg: Config, opts: CliOpts) {
     // a session still running keeps its card; with a registry that cannot be trusted, every session card stays
     liveSessions: await liveSessionIds(home),
   });
+  report.push(...(await sweepHome(home, { dryRun: opts['dry-run'] === true })));
   out(
     report.length
       ? report.join('\n')

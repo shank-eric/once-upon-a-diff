@@ -1,4 +1,5 @@
 import { bigLogs, compactLogs, liveSessionIds } from '../compact-logs.ts';
+import { sweepHome } from '../home-retention.ts';
 import { convertReviewFiles, legacyReviewFolders } from '../convert-review-files.ts';
 import { type Check } from './finding.ts';
 
@@ -10,8 +11,10 @@ export const logsCheck: Check = async ({ home, fix, keepDays }) => {
       archiveDays: keepDays,
       liveSessions: await liveSessionIds(home),
     });
+    const swept = await sweepHome(home);
     const nothing = `nothing in agents.jsonl, backlog.jsonl or inbox.jsonl to drop (runs older than ${keepDays} days)`;
-    return [{ level: 'PASS', name: 'Logs', detail: done.length ? done.join('; ') : nothing }];
+    const all = [...done, ...swept];
+    return [{ level: 'PASS', name: 'Logs', detail: all.length ? all.join('; ') : nothing }];
   }
   const big = bigLogs(home);
   if (!big.length) {

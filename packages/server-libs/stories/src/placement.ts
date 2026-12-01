@@ -6,6 +6,7 @@
  *   <worktree>/.once-upon/<id>/           a local story, in the checkout or worktree it diffs
  *   <main checkout>/.once-upon/<id>/      a PR story, in the repo's main checkout (worktrees come and go)
  *   ~/.once-upon/<id>/                    a story whose repo has no known checkout, as before
+ *   ~/.once-upon/kept-stories/<id>/       a story that landed and whose worktree was cleaned up (keptDirOf)
  *   ~/.once-upon/stories.json             the index: {id: folder}
  *
  * Everything bridge-wide stays in ~/.once-upon: config, prefs, the inbox,
@@ -27,6 +28,29 @@ import { readStoryKinds, type StoryKind } from '@once-upon-a-diff/contracts/file
 import { runGit } from '@once-upon-a-diff/adapters/git';
 
 const STORY_FOLDER = '.once-upon';
+/** The folder in the home that holds the stories of landed work, so the home's root keeps only what the bridge itself writes. */
+export const KEPT_STORIES = 'kept-stories';
+/** Names in the home that belong to the bridge: a story id equal to one would take its place. */
+export const RESERVED_IDS: readonly string[] = [
+  'state',
+  'cursors',
+  'logs',
+  'listeners',
+  'statusline',
+  'status',
+  'editor',
+  'archive',
+  'usage',
+  'reviews',
+  'examples',
+  'pending-listen',
+  'bin',
+  'parts',
+  KEPT_STORIES,
+];
+
+/** Where a landed story's folder goes: <home>/kept-stories/<id>. */
+export const keptDirOf = (home: string, id: string): string => path.join(home, KEPT_STORIES, id);
 const EXCLUDE_LINE = `/${STORY_FOLDER}/`;
 
 /** The main checkout of the repo dir is in (for a worktree, the checkout its .git belongs to), or dir itself. */
@@ -110,7 +134,7 @@ const indexFile = (home: string) => path.join(home, 'stories.json');
 export function readIndex(home: string): Record<string, string> {
   return readJson<Record<string, string>>(indexFile(home), {}) || {};
 }
-function indexStory(home: string, id: string, dir: string): void {
+export function indexStory(home: string, id: string, dir: string): void {
   const all = readIndex(home);
   if (all[id] === dir) {
     return;
@@ -137,6 +161,12 @@ export function recordKind(home: string, id: string, kind: string): void {
   });
 }
 
+function refuseReserved(id: string): void {
+  if (RESERVED_IDS.includes(id)) {
+    throw new Error(`"${id}" is a folder of the bridge's own home: pick another story id`);
+  }
+}
+
 /** The folder a new story goes in: <checkout>/.once-upon/<id>, made and excluded, or <home>/<id>. `kind` is recorded for the id. */
 export function storyDirFor(
   home: string,
@@ -147,6 +177,7 @@ export function storyDirFor(
     kind = null,
   }: { checkout?: string | null; repo?: string | null; kind?: StoryKind | null } = {},
 ): string {
+  refuseReserved(id);
   if (kind) {
     recordKind(home, id, kind);
   }
@@ -160,7 +191,8 @@ export function storyDirFor(
     indexStory(home, id, dir);
     return dir;
   }
-  const dir = path.join(home, id);
+  const kept = keptDirOf(home, id);
+  const dir = existsSync(kept) ? kept : path.join(home, id); // a moved story keeps its place: a new folder at the root would hide it
   ensureDir(dir);
   return dir;
 }

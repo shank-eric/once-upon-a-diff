@@ -3,7 +3,6 @@
  * bridge that changes a file or folder goes through here or through json-file.ts, so a lint rule can keep the
  * services and the apps from reaching for `node:fs` writes themselves (configs/eslint.side-effects.mjs).
  */
-import path from 'node:path';
 import {
   appendFileSync,
   chmodSync,
@@ -17,6 +16,7 @@ import {
   truncateSync,
   writeFileSync,
 } from 'node:fs';
+import path from 'node:path';
 
 /**
  * Makes the folder (and its parents) if it is missing, the user's alone (0700) unless `mode` says otherwise. The mode applies
@@ -118,5 +118,19 @@ export function fileNamesIn(dir: string): string[] {
       .map((entry) => entry.name);
   } catch {
     return [];
+  }
+}
+
+/** Moves a folder to a new path on the same filesystem (a rename), making the parent first; false when the path is taken or the move failed. */
+export function moveDir(source: string, target: string): boolean {
+  if (existsSync(target)) {
+    return false;
+  }
+  try {
+    mkdirSync(path.dirname(target), { recursive: true });
+    renameSync(source, target);
+    return true;
+  } catch {
+    return false;
   }
 }

@@ -22,6 +22,8 @@ const USAGE_FRESH_MS = 6 * 3600 * 1000;
 export const GONE_MS = DAY_MS;
 
 const SESSION_FILE = /^([A-Za-z0-9-]+)\.json$/;
+/** The status line script writes `<id>.json.<pid>.tmp` and renames it; a script killed between the two leaves the temp file behind. */
+const LEFTOVER_TEMP = /^[A-Za-z0-9-]+\.json\.\d+\.tmp$/;
 
 const percent = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
@@ -178,11 +180,19 @@ export async function sweepSessionFiles(
     return [];
   }
   const old: { name: string; session: string; file: string }[] = [];
+  const removed: string[] = [];
   for (const name of names) {
     const match = SESSION_FILE.exec(name);
     const file = path.join(dir, name);
     try {
-      if (match && nowMs - statSync(file).mtimeMs > GONE_MS) {
+      if (nowMs - statSync(file).mtimeMs <= GONE_MS) {
+        continue;
+      }
+      if (LEFTOVER_TEMP.test(name)) {
+        // a day-old temp file is never a live write, whoever its session is
+        removeFile(file);
+        removed.push(name);
+      } else if (match) {
         old.push({ name, session: match[1], file });
       }
     } catch {
@@ -190,10 +200,9 @@ export async function sweepSessionFiles(
     }
   }
   if (!old.length) {
-    return [];
+    return removed;
   }
   const alive = await live();
-  const removed: string[] = [];
   for (const one of old) {
     if (!alive.has(one.session)) {
       removeFile(one.file);

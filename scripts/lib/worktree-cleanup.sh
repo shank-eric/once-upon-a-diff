@@ -160,17 +160,20 @@ EOS
     return 0
   fi
   home="${ONCE_UPON_HOME:-$HOME/.once-upon}"
+  kept="$home/kept-stories"
   for id in ${stories[@]+"${stories[@]}"}; do
     [ -d "$wt/.once-upon/$id" ] || continue # listed once per file, moved once
-    if [ -e "$home/$id" ] || [ -L "$home/$id" ]; then
-      echo "deploy-local: worktree $wt kept: its story folder .once-upon/$id has no place to go, $home/$id exists"
-      return 0
-    fi
-    mkdir -p "$home" && mv "$wt/.once-upon/$id" "$home/$id" 2>/dev/null || {
-      echo "deploy-local: worktree $wt kept: could not move its story folder .once-upon/$id to $home/$id"
+    for taken in "$kept/$id" "$home/$id"; do
+      if [ -e "$taken" ] || [ -L "$taken" ]; then
+        echo "deploy-local: worktree $wt kept: its story folder .once-upon/$id has no place to go, $taken exists"
+        return 0
+      fi
+    done
+    mkdir -p "$kept" && mv "$wt/.once-upon/$id" "$kept/$id" 2>/dev/null || {
+      echo "deploy-local: worktree $wt kept: could not move its story folder .once-upon/$id to $kept/$id"
       return 0
     }
-    echo "deploy-local: moved story folder .once-upon/$id to $home/$id"
+    echo "deploy-local: moved story folder .once-upon/$id to $kept/$id"
   done
   if git -C "$repo" worktree remove --force "$wt" 2>/dev/null; then
     echo "deploy-local: removed worktree $wt"

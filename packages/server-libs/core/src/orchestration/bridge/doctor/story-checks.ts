@@ -5,6 +5,7 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readIndex } from '@once-upon-a-diff/stories/placement';
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
+import { keepLandedStories, landedRootStories } from '../keep-stories.ts';
 import { inboxStoryProblems, stateFolderProblems } from '../doctor-joins.ts';
 import { type Check, type Finding, type DoctorStoryFacts, firstFive, lookAt } from './finding.ts';
 
@@ -117,4 +118,31 @@ export const storyCheck: Check = ({ home, stories: facts }) => {
     });
   }
   return found;
+};
+
+/** Story folders of landed work at the home's root go under kept-stories/ with `--fix`; a plain doctor counts them. */
+export const keptStoriesCheck: Check = ({ home, fix }) => {
+  if (fix) {
+    const moved = keepLandedStories(home);
+    return moved.length
+      ? [
+          {
+            level: 'PASS',
+            name: 'Kept stories',
+            detail: `${moved.length} landed story folders moved under kept-stories/`,
+          },
+        ]
+      : [];
+  }
+  const { landed } = landedRootStories(home);
+  return landed.length
+    ? [
+        {
+          level: landed.length > 20 ? 'WARN' : 'INFO',
+          name: 'Kept stories',
+          detail: `${landed.length} landed story folders sit at the home's root`,
+          fix: 'Run: once-upon doctor --fix (moves them under kept-stories/)',
+        },
+      ]
+    : [];
 };

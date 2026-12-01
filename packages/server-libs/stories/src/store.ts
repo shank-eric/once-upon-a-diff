@@ -13,7 +13,7 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { readJsonCached, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
-import { readIndex } from './placement.ts';
+import { KEPT_STORIES, readIndex } from './placement.ts';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
 import { isStoryDir, readMeta, refusalOf, storyVersion } from './meta.ts';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
@@ -70,7 +70,8 @@ export class StoryStore {
         add(dir);
       }
     }
-    for (const dir of childDirs(this.home)) {
+    // kept-stories/ first: a move is a rename, so a folder in both places is an old root copy the newer kept one replaced
+    for (const dir of [...childDirs(path.join(this.home, KEPT_STORIES)), ...childDirs(this.home)]) {
       if (isStoryDir(dir)) {
         add(dir);
       }

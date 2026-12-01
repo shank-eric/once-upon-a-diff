@@ -18,3 +18,10 @@ export const MONTH_DAYS = 30;
 export const RUN_ARCHIVE_DAYS = WEEK_DAYS;
 /** A stored card goes to the compact archive this many days after it closed: as long as the board lists its story. */
 export const CARD_ARCHIVE_DAYS = MONTH_DAYS;
+
+/** A listener's heartbeat file (`listeners/<consumer>.json`) is removed once its last beat is this old: no live listener beats that rarely. */
+export const LISTENER_FILE_WINDOW_MS = WEEK_MS;
+/** A consumer's cursor file (`cursors/<consumer>.json`) is removed this long after its last move, once its listener file is gone: a consumer that returns reads the inbox again from its start. */
+export const CURSOR_FILE_WINDOW_MS = WEEK_MS;
+/** A deploy log (`logs/deploy-*.log`) is removed this long after it was last written. */
+export const DEPLOY_LOG_WINDOW_MS = WEEK_MS;
