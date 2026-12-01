@@ -2631,7 +2631,7 @@ export function scrubPids(text: string, all: number[]): string {
   // 25. your own open PR whose branch has commits not pushed (the board asks each checkout, `aheadOf`) goes back to the Mac's side,
   // on its local story: a (1 ahead, story not reviewed) and d (1 ahead, story reviewed, approved at an older head: the armada
   // case: its PR story and its retold local story) are Ready; b (1 ahead, story approved for the head) is Ready to ship; f (1 ahead, a PR story and a local
-  // one) shows the local story; c (pushed, 0 ahead) stays on the PR side; e is someone else's PR, which stays where it was
+  // one) shows the local story; c (pushed, 0 ahead) stays on the PR side; e is someone else's PR with an unapproved local story: Ready for your review on that story, not by being ahead (world 36)
   {
     const approvedAt = '2026-10-26T15:00:00Z';
     const { home } = world([]);
@@ -3105,6 +3105,79 @@ export function scrubPids(text: string, all: number[]): string {
       repoOf,
     });
     await record('35-landed-parked-run', board);
+  }
+  // 36. a started card whose branch has an open PR by someone else (Dependabot, the 12/1 case) and a local story the PR watcher marked
+  // `pr` (a PR exists) but you have not reviewed: Ready for your review, with the story, not PR open. Beside it, the same on your
+  // own PR (the `pr` mark retires the story: PR open) and on a merged PR by someone else (Done). None of the PRs is in GitHub's
+  // `requested` list (Dependabot's is not): each is reached only through the card's `link pr` and the branch's `branchPr`
+  {
+    const { home } = world([]);
+    const cases: [string, number, Record<string, unknown>][] = [
+      ['foreign', 40, { author: 'dependabot', mine: false }],
+      ['own', 41, { author: 'octocat', mine: true }],
+      [
+        'merged',
+        42,
+        {
+          author: 'dependabot',
+          mine: false,
+          state: 'merged',
+          merged_at: new Date(NOW.getTime() - 3600000).toISOString(),
+        },
+      ],
+    ];
+    const infos = cases.map(([label, number, extra]) =>
+      prInfo(number, { branch: `feat/dep-${label}`, ...extra }),
+    );
+    const head = 'c'.repeat(40);
+    const events = cases.flatMap(([label, number]) => {
+      const base = {
+        id: `bl_dep${label}0001`,
+        repo: 'acme/widgets',
+        branch: `feat/dep-${label}`,
+        by: 'cli',
+      };
+      localStory(
+        home,
+        `story-dep-${label}`,
+        checkoutOf('widgets', base.branch),
+        base.branch,
+        { head_oid: head },
+        { 'review.json': { mark: { at: '2026-10-26T14:00:00Z', by: 'pr', head_oid: head } } },
+      );
+      return [
+        {
+          op: 'add',
+          ...base,
+          title: `Dependabot ${label}`,
+          note: null,
+          at: et(9, 0).toISOString(),
+        },
+        { op: 'start', ...base, at: et(9, 1).toISOString() },
+        {
+          op: 'link',
+          ...base,
+          pr: number,
+          story: `story-dep-${label}`,
+          at: et(9, 2).toISOString(),
+        },
+      ];
+    });
+    writeFileSync(
+      path.join(home, 'backlog.jsonl'),
+      events.map((event) => JSON.stringify(event)).join('\n') + '\n',
+    );
+    const board = new Board(
+      home,
+      new StoryStore({ home }),
+      fakeWatcher(
+        infos,
+        Object.fromEntries(infos.map((info) => [`acme/widgets@${info.branch}`, info])),
+      ).watcher as never,
+      new Builds(home),
+      { source: sourceSaying({}), now: () => NOW, repoOf },
+    );
+    await record('36-foreign-pr-local-story', board);
   }
 }
 

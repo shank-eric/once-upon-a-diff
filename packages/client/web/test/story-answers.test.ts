@@ -45,3 +45,11 @@ test('the answer is still on the card in PR open: a chip and Open story', () => 
 test('a card in Error still offers its story', () => {
   assert.ok(answerBits(card('error', {})).openable);
 });
+
+test('a local story waiting for review offers Open story in Ready only (a foreign PR card lands there); no other column does', () => {
+  const local = { kind: 'local' as const, url: null };
+  assert.ok(answerBits(card('ready', local)).openable, 'Ready');
+  for (const column of ['done', 'working', 'checks', 'pr_open'] as const) {
+    assert.ok(!answerBits(card(column, local)).openable, column);
+  }
+});

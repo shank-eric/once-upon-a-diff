@@ -20,6 +20,7 @@ const prOf = (kind: string): PrInfo | null => {
   return {
     state: kind === 'merged' ? 'merged' : 'open',
     mine: kind !== 'theirs',
+    author: 'someone',
     draft: kind === 'draft',
   } as PrInfo;
 };
@@ -95,10 +96,10 @@ const EXPECTED: Record<string, string> = {
   'mine|Pans|ahead': 'back',
 
   'theirs|none|-': 'pr_open',
-  'theirs|L|-': 'pr_open',
+  'theirs|L|-': 'ready', // someone else's open PR is not where you review your local story (isForeignOpenPr)
   'theirs|Ldone|-': 'pr_open',
   'theirs|LA|-': 'pr_open',
-  'theirs|Lans|-': 'pr_open',
+  'theirs|Lans|-': 'ready',
   'theirs|P|-': 'pr_open',
   'theirs|Pn|-': 'pr_open',
   'theirs|Pu|-': 'back',

@@ -1,0 +1,132 @@
+import '@once-upon-a-diff/test-kit/env';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
+import { registerRuns } from '@once-upon-a-diff/state/test/helpers';
+import { checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { StoryStore } from '@once-upon-a-diff/stories/store';
+import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
+import { Board } from '../src/board/index.ts';
+import { registrySource } from '../src/sessions/sources.ts';
+import { fakeWatcher, prInfo } from './board-fixtures.ts';
+import type { PrInfo } from '@once-upon-a-diff/contracts/types';
+
+/*
+ * A started card whose branch has an open PR by someone else (Dependabot #7170's shape) and a local story that waits for your
+ * review: the watcher's `pr` mark (a PR exists) does not retire it, and the card is in Ready for your review with its story,
+ * not on the GitHub side. Whole board builds, because the rule spans stages/cards.ts (reviewed) and columns.ts (column).
+ */
+
+const NOW = new Date('2026-10-26T19:00:00Z');
+const BRANCH = 'rollup-removal';
+
+async function cardWith(
+  label: string,
+  pr: Partial<PrInfo>,
+  story: { approved?: boolean } = {},
+  branchPrKnown = true,
+) {
+  const home = tmp(`foreign-pr-${label}`);
+  writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp(`foreign-pr-${label}-s`) });
+  const store = new BacklogStore(home);
+  const item = store.add({ title: 'Remove rollup', repo: 'acme/widgets' });
+  store.start(item.id, { branch: BRANCH, repo: 'acme/widgets', by: 'build-rollup' });
+  // the real cards: the card links its PR and its local story (`card status`), whatever opened the PR
+  store.link(item.id, { pr: 7170, story: 'local-rollup' });
+  store.skipCritic(item.id, true);
+  registerRuns(home, {
+    sid: '54736864',
+    kind: 'author',
+    card: item.id,
+    branch: BRANCH,
+    repo: 'acme/widgets',
+    name: 'build-rollup',
+    task: 'remove',
+    started: '2026-10-26T18:00:00Z',
+    now: { state: 'done', at: '2026-10-26T18:10:00Z', outcome: 'built' },
+  });
+  const head = 'a'.repeat(40);
+  localStory(
+    home,
+    'local-rollup',
+    checkoutOf('widgets', BRANCH),
+    BRANCH,
+    { built_at: '2026-10-26T18:20:00Z', head_oid: head },
+    {
+      // what the watcher wrote for a story whose branch has a PR (the real record of #7170), and the approval if there is one
+      'review.json': {
+        mark: { at: '2026-10-26T18:25:00Z', by: 'pr', head_oid: head },
+        ...(story.approved
+          ? { approval: { at: '2026-10-26T18:30:00Z', head_oid: head, base_oid: null } }
+          : {}),
+      },
+    },
+  );
+  const info = prInfo(7170, { branch: BRANCH, ...pr });
+  // the PR is in no GitHub list (not requested from you, not yours): only the card's link and, when the watcher has asked, the
+  // branch's PR reach it. A story the watcher marked `pr` is never asked about its branch, so `branchPrKnown` false is the live case
+  const { watcher } = fakeWatcher(
+    [info],
+    branchPrKnown
+      ? {
+          'acme/widgets@rollup-removal': {
+            number: 7170,
+            state: info.state === 'merged' ? 'merged' : 'open',
+            merged_at: info.merged_at,
+          },
+        }
+      : {},
+  );
+  const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
+    source: registrySource,
+    now: () => NOW,
+  });
+  const cards = (await board.snapshot()).lanes.flatMap((lane) => lane.cards);
+  return cards.find((card) => card.story?.id === 'local-rollup' || card.backlog?.id === item.id);
+}
+
+const dependabot = { author: 'dependabot', mine: false };
+
+test("someone else's open PR the watcher has not matched to the branch: the card's link reaches it", async () => {
+  const card = await cardWith('linked', dependabot, {}, false);
+  assert.equal(card?.column, 'ready');
+  assert.equal(card?.story?.id, 'local-rollup');
+  assert.equal(card?.story?.reviewed, false);
+});
+
+test("someone else's open PR with a local story that waits: Ready for your review, with the story", async () => {
+  const card = await cardWith('foreign', dependabot);
+  assert.equal(card?.column, 'ready');
+  assert.equal(card?.story?.id, 'local-rollup');
+  assert.equal(card?.story?.kind, 'local');
+  assert.equal(card?.story?.reviewed, false, 'the pr mark says a PR exists, not that you reviewed');
+});
+
+test('your own PR keeps its rule: the pr mark retires the story, so no story card is drawn (as on main)', async () => {
+  for (const branchPrKnown of [true, false]) {
+    const card = await cardWith('own', { author: 'octocat', mine: true }, {}, branchPrKnown);
+    assert.equal(card?.story ?? null, null);
+  }
+});
+
+test("someone else's merged PR is not Ready", async () => {
+  const card = await cardWith('merged', {
+    ...dependabot,
+    state: 'merged',
+    merged_at: '2026-10-26T18:50:00Z',
+  });
+  assert.notEqual(card?.column, 'ready');
+});
+
+test("an approved local story on someone else's PR is not Ready (approval ends the review)", async () => {
+  const card = await cardWith('approved', dependabot, { approved: true });
+  assert.equal(card?.column, 'pr_open');
+  assert.equal(card?.story?.reviewed, true);
+});
+
+test('a stub PR (GitHub has not said who wrote it) is not foreign: it stays on the PR side', async () => {
+  const card = await cardWith('stub', { author: null, mine: false });
+  assert.notEqual(card?.column, 'ready');
+});

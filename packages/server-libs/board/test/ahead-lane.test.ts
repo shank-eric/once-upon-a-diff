@@ -69,7 +69,11 @@ test("not ahead, a PR story, someone else's PR: the PR side as before", () => {
 });
 
 test('the caller sets ahead only for your own open PR: columnOf takes it as given', () => {
-  assert.equal(columnOf(input({ pr: theirs, ahead: false })), 'pr_open');
+  // (a reviewed story: an unreviewed local story on someone else's open PR is Ready for its own reason, isForeignOpenPr)
+  assert.equal(
+    columnOf(input({ pr: theirs, ahead: false, story: local({ reviewed: true }) })),
+    'pr_open',
+  );
 });
 
 test('a merged PR is Done whatever ahead says', () => {

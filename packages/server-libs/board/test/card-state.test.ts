@@ -129,5 +129,9 @@ test('isResolved: marked done by a check and not approved (a hand mark counts fo
   assert.equal(isResolved(local({ ...marked, reviewed_by: 'approved' })), false);
   assert.equal(isResolved(local()), false);
   assert.equal(isResolved(local({ ...marked, approved_at: '2026-01-02T00:00:00Z' })), false);
+  // a check's mark is no review while the branch's PR is someone else's and open
+  const foreign = { state: 'open', author: 'dependabot', mine: false } as PrInfo;
+  assert.equal(isResolved(local(marked), foreign), false);
+  assert.equal(isResolved(local(marked), { ...foreign, mine: true }), true);
   assert.equal(isResolved(local({ approved_at: '2026-01-02T00:00:00Z' })), false);
 });

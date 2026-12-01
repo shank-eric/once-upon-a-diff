@@ -17,7 +17,9 @@
  *             question you asked in the story of your own PR
  *   ready     the Mac's side (`onLocalSide`): a built story you haven't reviewed with no PR yet, an agent's `[review]`
  *             ("done" is not done until you've seen it), or a finished author's commit on an unpushed branch with no PR. A
- *             card with a PR is on GitHub's side (back or pr_open) unless it is your own PR with commits not pushed yet
+ *             card with a PR is on GitHub's side (back or pr_open) unless it is your own PR with commits not pushed yet, or
+ *             the open PR is someone else's (`isForeignOpenPr`) and the card's local story is not approved: that PR is not
+ *             where you review your story, so the story waits in Ready (stages/cards.ts keeps it unreviewed)
  *   pr_open   pushed with a PR, and nothing waits on you
  *   research  a finished research agent with no card and no result, or a session that was Thinking and went idle within the
  *             finished-agent timer (its `researched` flag; never one that launched agents)
@@ -35,11 +37,13 @@ import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isLaterRound } from '@once-upon-a-diff/state/queues/backlog/round';
+import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import type {
   BoardAgent,
   BoardCard,
   BoardColumn,
   BoardSession,
+  InboxLocalStory,
   PrInfo,
 } from '@once-upon-a-diff/contracts/types';
 
@@ -150,6 +154,26 @@ export function onLocalSide({ pr, ahead }: Pick<ColumnInput, 'pr' | 'ahead'>): b
   return !pr || isLaterRound({ pr }, ahead);
 }
 
+/**
+ * An open PR that GitHub says someone else wrote (Dependabot, a colleague): not the place your local story is reviewed. A stub
+ * PR (no author yet) is not known to be anyone's, so it is not foreign. Who committed or pushed does not matter.
+ */
+export function isForeignOpenPr(pr: Pick<PrInfo, 'state' | 'author' | 'mine'> | null): boolean {
+  return !!pr && pr.state === 'open' && pr.author !== null && !pr.mine;
+}
+
+/**
+ * A local story that still waits on your review on its card: not approved, and not yet reviewed. On someone else's open PR
+ * (`isForeignOpenPr`) the watcher's `pr` mark (a PR exists, true of Dependabot's too) is not a review, so it waits until you
+ * approve it. The one rule for reviewed-ness of a local story on a card (works, cards and the story's `reviewed` flag).
+ */
+export function localWaitsOnReview(
+  local: InboxLocalStory,
+  pr: Parameters<typeof isForeignOpenPr>[0],
+): boolean {
+  return !local.approved_at && (isForeignOpenPr(pr) || !isReviewedStory(local));
+}
+
 /** A local story approved for its current head, with no PR yet (or a PR with commits not pushed): ready to ship. */
 export function isApprovedLocal(input: Pick<ColumnInput, 'story' | 'pr' | 'ahead'>): boolean {
   return !!input.story?.local && !!input.story.approved && onLocalSide(input);
@@ -211,8 +235,13 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
   const { agents, pr, story, moved } = input;
   // a moved story with nothing running is a retell owed: Agent checks (a running agent was Working already, above)
   const ready = moved ? 'checks' : 'ready';
-  // an ahead PR is on the Mac's side through its local story only: a PR story keeps the GitHub side's rules for its own arms
-  const local = !pr || (onLocalSide(input) && !!story?.local);
+  // an ahead PR is on the Mac's side through its local story only: a PR story keeps the GitHub side's rules for its own arms.
+  // Someone else's open PR does the same for a local story that is not approved (an approved one falls through to pr_open: there
+  // is nothing of yours to ship on their PR). A PR card never goes to Agent checks for a moved branch (couldBeReady needs no PR)
+  const local =
+    !pr ||
+    (onLocalSide(input) && !!story?.local) ||
+    (isForeignOpenPr(pr) && !!story?.local && !story.approved);
   // an answer to a question you asked, unread: back to you on the GitHub side for your own PR, in Ready while there is
   // no PR. On someone else's PR the answer is a chip on the card, not a reason to leave PR open (you asked about their
   // code while reviewing it; the ball is theirs unless GitHub requests you or its story has a new version)
@@ -225,7 +254,8 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
     return ready;
   }
   // Ready for your review is the Mac's side: a story whose work has no PR. Once a PR exists (even with a local story
-  // of its branch, or a PR story you haven't opened), the card follows the PR's rules on the GitHub side
+  // of its branch, or a PR story you haven't opened), the card follows the PR's rules on the GitHub side, except for
+  // the local story of someone else's open PR (`local`, above)
   if (story?.unread) {
     if (local) {
       return ready;

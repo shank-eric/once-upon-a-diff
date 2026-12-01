@@ -14,10 +14,10 @@ import {
   mergedStories,
   prStories,
 } from '@once-upon-a-diff/core/features/review/story-lists';
-import type { InboxLocalStory, InboxStory } from '@once-upon-a-diff/contracts/types';
+import type { InboxLocalStory, InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
-import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
+import { isForeignOpenPr, localWaitsOnReview } from '../columns.ts';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
 import {
@@ -83,9 +83,18 @@ export function isBranchWithLocalStory(work: Work): work is BranchWithLocalStory
   return !!work.local && !work.number && !work.story && !work.mergedAt && hasRepoAndBranch(work);
 }
 
-/** A local story a check has marked done and not approved: resolved, so GitHub is not asked about its branch (a hand mark counts for nothing on a local story: story-state.ts). */
-export function isResolved(local: InboxLocalStory): boolean {
-  return !local.approved_at && isReviewedStory(local);
+/**
+ * A local story that neither waits on review (`localWaitsOnReview`: a check marked it done, a hand mark counts for nothing)
+ * nor is approved: resolved, so GitHub is not asked about its branch. `pr` is the PR already known for the branch, if any.
+ */
+export function isResolved(local: InboxLocalStory, pr: PrInfo | null = null): boolean {
+  return !local.approved_at && !localWaitsOnReview(local, pr);
+}
+
+/** The PR GitHub's cache already holds for a branch's work (its `branchPr` answer, then that PR's info), or null. */
+function knownBranchPr(review: PrWatcher, work: BranchWithLocalStory): PrInfo | null {
+  const found = review.branchPr(work.repo, work.branch);
+  return found ? review.info(work.repo, found.number) : null;
 }
 
 /**
@@ -105,7 +114,7 @@ function linkBranchWorks(
   nowMs: number,
 ): void {
   for (const work of [...works.values()]) {
-    if (!isBranchWithLocalStory(work) || isResolved(work.local)) {
+    if (!isBranchWithLocalStory(work) || isResolved(work.local, knownBranchPr(review, work))) {
       continue;
     }
     const checkout = checkouts.get(branchKey(work.repo, work.branch));
@@ -348,6 +357,27 @@ function startOpenCardWork(
 }
 
 /**
+ * A branch's work found for a card (by its branch, no PR number yet) takes the card's linked PR when that is someone else's open
+ * PR and the local story still waits on review: the story is not retired by the watcher's `pr` mark, and the card is Ready for
+ * your review with it. Own, merged and approved ones are left as they were.
+ */
+function giveBranchWorkItsPr(
+  ctx: BuildContext,
+  work: Work,
+  card: BacklogItem & { repo: string; pr: number },
+): void {
+  if (!isBranchWithLocalStory(work) || !sameRepo(work.repo, card.repo)) {
+    return;
+  }
+  const review = ctx.facts.review;
+  review.kickInfo(card.repo, card.pr, ctx.nowMs);
+  const known = review.info(card.repo, card.pr);
+  if (isForeignOpenPr(known) && localWaitsOnReview(work.local, known)) {
+    work.number = card.pr;
+  }
+}
+
+/**
  * A stored card that has a PR is a work too, once the others are in (asked from GitHub by number, as a card's PR is), whether or
  * not a story or GitHub's lists found it; GitHub's lists stay the discovery for a PR no card has. A card's story that is among
  * the local stories goes on the work when it has none (the story store is read by `card.story`).
@@ -373,7 +403,9 @@ function startStoredWorks(
     }
     // a PR GitHub's lists or a story already found, or a branch's work that has the PR's number or branch, is not doubled
     const there = workOfCard(ctx.facts.review, works, placed);
-    if (!there) {
+    if (there) {
+      giveBranchWorkItsPr(ctx, there, placed);
+    } else {
       startOpenCardWork(ctx, start, placed);
     }
     const work = there ?? (works.get(prWorkKey(placed.repo, placed.pr)) as Work);

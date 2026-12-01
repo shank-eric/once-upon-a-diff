@@ -5,7 +5,7 @@ import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import { handMarkedAt, isAutoDone, isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import { requestFor } from '@once-upon-a-diff/state/queues/requests/progress';
-import { columnOf } from '../columns.ts';
+import { columnOf, localWaitsOnReview } from '../columns.ts';
 import type {
   BoardCard,
   BoardSession,
@@ -219,21 +219,29 @@ function localToReview(
   facts: CardFacts,
   work: Work,
   story: InboxStory | InboxLocalStory | null,
+  pr: PrInfo | null,
 ): boolean {
-  if (!story || story !== work.local) {
+  const local = work.local;
+  if (!local || story !== local) {
     return false;
   }
   return (
-    !isReviewedStory(story) ||
-    unreadOf(story) ||
-    !!(story as InboxLocalStory).approved_at ||
-    !!facts.unreadById.get(story.id)
+    localWaitsOnReview(local, pr) ||
+    unreadOf(local) ||
+    !!local.approved_at ||
+    !!facts.unreadById.get(local.id)
   );
+}
+
+/** Whether a story counts as reviewed on the card: a local story's answer is `localWaitsOnReview`'s. */
+function isReviewedOnCard(story: InboxStory | InboxLocalStory, pr: PrInfo | null): boolean {
+  return isReviewedStory(story) && ('number' in story || !localWaitsOnReview(story, pr));
 }
 
 function storyView(
   story: InboxStory | InboxLocalStory | null,
   facts: CardFacts,
+  pr: PrInfo | null,
 ): BoardCard['story'] {
   if (!story) {
     return null;
@@ -243,7 +251,7 @@ function storyView(
     kind: 'number' in story ? ('pr' as const) : ('local' as const),
     url: 'number' in story ? story.url : null,
     // a local story has no hand mark: only a check's (its PR, or its head already in the default branch) counts
-    reviewed: isReviewedStory(story),
+    reviewed: isReviewedOnCard(story, pr),
     // built after you last opened or reviewed it (never opened: it is ready for review, not back to you)
     unread: unreadOf(story),
     unread_answers: facts.unreadById.get(story.id) ?? 0,
@@ -305,7 +313,7 @@ function workCard(ctx: BuildContext, facts: CardFacts, work: Work): BoardCard | 
   story = aheadStoryOf(facts, ahead, pr) ?? story;
   const known =
     (!!pr && (pr.mine || pr.review_requested || !!story || work.built || !!building)) ||
-    localToReview(facts, work, story);
+    localToReview(facts, work, story, pr);
   if (!work.sessions.length && !known) {
     return null;
   }
@@ -324,7 +332,7 @@ function workCard(ctx: BuildContext, facts: CardFacts, work: Work): BoardCard | 
     pr,
     ...(isUnconfirmed(ctx, work, pr) ? { pr_unconfirmed: true as const } : {}),
     ahead,
-    story: storyView(story, facts),
+    story: storyView(story, facts, pr),
     building,
     sessions,
     agents: [],

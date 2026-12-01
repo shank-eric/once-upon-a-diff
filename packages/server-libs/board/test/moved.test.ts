@@ -43,7 +43,10 @@ test('columnOf: a would-be Ready card with a moved branch is Agent checks (retel
   assert.equal(column({ moved: true, story: story({ landed: true }) }), 'done');
   // a local story a check marked done (reviewed) is not Ready either
   assert.equal(column({ moved: true, story: story({ reviewed: true }) }), 'idle');
-  assert.equal(column({ moved: true, pr: { state: 'open' } as ColumnInput['pr'] }), 'pr_open');
+  assert.equal(
+    column({ moved: true, pr: { state: 'open', mine: true } as ColumnInput['pr'] }),
+    'pr_open',
+  );
 });
 
 const TOLD = 'a'.repeat(40);

@@ -1,0 +1,181 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [],
+            "ahead": null,
+            "branch": "feat/dep-foreign",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ready",
+            "detail": null,
+            "focus_session": null,
+            "from_backlog": [
+              {
+                "hold": "off",
+                "id": "bl_depforeign0001",
+                "title": "Dependabot foreign"
+              }
+            ],
+            "id": "branch:acme/widgets@feat/dep-foreign",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": {
+              "approvals": 0,
+              "author": "dependabot",
+              "branch": "feat/dep-foreign",
+              "checks": null,
+              "draft": false,
+              "merge": null,
+              "merged_at": null,
+              "mine": false,
+              "number": 40,
+              "others_at": null,
+              "required": null,
+              "review": null,
+              "review_requested": false,
+              "state": "open",
+              "title": "PR 40",
+              "unresolved": 0,
+              "url": "https://github.com/acme/widgets/pull/40",
+              "viewer_at": null
+            },
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:17:00.000Z",
+            "story": {
+              "approved_at": null,
+              "id": "story-dep-foreign",
+              "kind": "local",
+              "reviewed": false,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "PR 40"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_depown0001",
+              "start_line": "once-upon backlog start bl_depown0001 --branch feat/dep-own",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/dep-own",
+                "links": {
+                  "active": true,
+                  "agent": null,
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": [
+                    {
+                      "name": "checkout-116",
+                      "path": "<WORK>/checkout-116"
+                    }
+                  ]
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/dep-own",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_depown0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:00:00.000Z",
+            "story": null,
+            "title": "Dependabot own"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_depmerged0001",
+              "start_line": "once-upon backlog start bl_depmerged0001 --branch feat/dep-merged",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/dep-merged",
+                "links": {
+                  "active": false,
+                  "agent": null,
+                  "merged": true,
+                  "merged_at": "2026-10-26T18:00:00.000Z",
+                  "sessions": [],
+                  "worktrees": [
+                    {
+                      "name": "checkout-117",
+                      "path": "<WORK>/checkout-117"
+                    }
+                  ]
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/dep-merged",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "done",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_depmerged0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T18:00:00.000Z",
+            "story": null,
+            "title": "Dependabot merged"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": null,
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": true,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

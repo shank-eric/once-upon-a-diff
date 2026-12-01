@@ -274,7 +274,7 @@
             "build": null,
             "building": null,
             "can_focus": false,
-            "column": "pr_open",
+            "column": "ready",
             "detail": null,
             "focus_session": null,
             "id": "branch:acme/widgets@feat/ahead-e",
@@ -304,7 +304,7 @@
             },
             "repo": "acme/widgets",
             "sessions": [],
-            "since": null,
+            "since": "2026-10-26T13:13:00.000Z",
             "story": {
               "approved_at": null,
               "id": "story-ahead-e",
