@@ -2,7 +2,6 @@
   "sleep": [
     "packages/client-libs/bridge-client/test/usage.test.ts",
     "packages/client-libs/ui-kit/test/copy-button.test.ts",
-    "packages/client-libs/ui-kit/test/elapsed.test.ts",
     "packages/server-libs/adapters/test/heavy-lock.test.ts",
     "packages/server-libs/adapters/test/iterm-kept.test.ts",
     "packages/server-libs/adapters/test/lock-rule.test.ts",

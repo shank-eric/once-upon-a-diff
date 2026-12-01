@@ -72,6 +72,12 @@ test('the board: a card per branch or PR with its sessions and agents, columns t
   const gadgets = checkoutOf('gadgets', 'main');
   const noRepo = tmp('board-no-repo');
   const stale = checkoutOf('widgets', 'old/merged');
+  const repoOfFolder = new Map([
+    [widgetsX, 'acme/widgets'],
+    [widgetsY, 'acme/widgets'],
+    [stale, 'acme/widgets'],
+    [gadgets, 'acme/gadgets'],
+  ]);
   // two sessions on the branch that has a story, one on a branch GitHub knows a PR for, one on a default branch, one outside any repo
   registry(
     sessions,
@@ -274,6 +280,8 @@ test('the board: a card per branch or PR with its sessions and agents, columns t
       [sid(staleTwo)]: { status: 'done', detail: null },
     }),
     now: () => NOW,
+    // the folder's repo is answered at once: the board gives a real `git remote` lookup only 500 ms, and a loaded machine misses it
+    repoOf: async (cwd) => repoOfFolder.get(cwd) ?? null,
   });
   const data = await board.snapshot();
   assert.equal(data.status_source, 'registry');

@@ -11,6 +11,7 @@ import {
   forgetProbes,
   STATUS_FRESH_MS,
   readVoice,
+  setVoiceWaits,
   voiceState,
 } from '@once-upon-a-diff/adapters/larmor';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -22,8 +23,14 @@ import {
   liveChild,
   pause,
   registry,
+  WIDE_WAITS,
   withBoardWaits,
 } from '@once-upon-a-diff/state/test/board-fixtures';
+
+/** The kill of the hung status call in the test that hangs it. */
+const HUNG_KILL_MS = 8000;
+/** "Served at once": inside half the kill, so a build that waited on the hung call even in part fails. */
+const SERVED_AT_ONCE_MS = HUNG_KILL_MS / 2;
 
 /** How many times the fake voice_ctl was asked for status. */
 const statusCalls = (larmor: string) =>
@@ -296,27 +303,34 @@ test('a hung voice_ctl never holds up the board: the last answer is served, one 
   };
   forgetProbes();
   assert.equal((await timed()).data.voice?.session, fullId(child.pid), 'warm: voice is there');
-  // the hung part is the board's own 3 s call kill
-  await withBoardWaits(async () => {
+  // the hung part is the board's own call kill, set here to 8 s (not the 3 s default) so a build that a loaded machine slows
+  // to a second or two still lands well before it: "served at once" means before the kill, not under a stopwatch of 1 s
+  setVoiceWaits({ ...WIDE_WAITS, quickTimeoutMs: HUNG_KILL_MS });
+  try {
     writeFileSync(path.join(larmor, 'status.hang'), '');
     await pause(STATUS_FRESH_MS + 100);
     const calls = statusCalls(larmor);
     const [first, second] = [await timed(), await timed()];
     for (const one of [first, second]) {
-      assert.ok(one.ms < 1000, `served in ${one.ms} ms, not after the 3 s limit`);
+      assert.ok(
+        one.ms < SERVED_AT_ONCE_MS,
+        `served in ${one.ms} ms, not held for the ${HUNG_KILL_MS} ms kill`,
+      );
       assert.equal(one.data.voice?.session, fullId(child.pid), 'the last known voice state');
     }
     await until(
       () => statusCalls(larmor),
       (count) => count > calls,
     );
-    await pause(300); // a second call, if there were one, would have started by now
+    await timed(); // a build after the call began: it would start a second call if it did not share the first
     assert.equal(statusCalls(larmor), calls + 1, 'one refresh in flight for both builds');
     // the hung call is killed at its limit, and then voice is unknown
-    const later = await until(timed, (one) => one.data.voice === null);
-    assert.ok(later.ms < 1000);
+    const later = await until(timed, (one) => one.data.voice === null, 30);
+    assert.ok(later.ms < SERVED_AT_ONCE_MS, `served in ${later.ms} ms`);
     assert.equal(later.data.voice, null, 'unknown once the call failed');
     assert.equal(statusCalls(larmor), calls + 1, 'and not asked again for a while');
-  });
+  } finally {
+    setVoiceWaits(WIDE_WAITS);
+  }
   forgetProbes();
 });
