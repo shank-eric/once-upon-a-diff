@@ -246,19 +246,26 @@ export const readStoredMeta = (dir: string): StoryMeta =>
 /**
  * A story's repo: a PR story's own, or a local story's checkout's origin (asked of git when the config can't say).
  * `known` is for a board build: it never runs git on the loop, and a checkout git hasn't answered for yet is null until
- * the look off the loop lands.
+ * the look off the loop lands. `repoOf` is the caller's own answer for a checkout (a build's, sent from the main thread).
  */
 export function storyRepo(
   meta: StoryMeta | null | undefined,
-  { known = false }: { known?: boolean } = {},
+  {
+    known = false,
+    repoOf,
+  }: { known?: boolean; repoOf?: (dir: string | null | undefined) => string | null } = {},
 ): string | null {
   if (!meta) {
     return null;
   }
   if (meta.kind === 'local') {
-    return (
-      meta.repo || (known ? repoOfCheckoutKnown(meta.repo_path) : repoOfCheckout(meta.repo_path))
-    );
+    if (meta.repo) {
+      return meta.repo;
+    }
+    if (repoOf) {
+      return repoOf(meta.repo_path);
+    }
+    return known ? repoOfCheckoutKnown(meta.repo_path) : repoOfCheckout(meta.repo_path);
   }
   return meta.repo || null;
 }

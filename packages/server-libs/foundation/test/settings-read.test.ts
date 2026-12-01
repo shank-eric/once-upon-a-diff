@@ -36,6 +36,7 @@ test('readSettings: an empty or wrongly shaped config reads as the defaults', ()
       doneHours: 1,
       finishedWaitMinutes: 30,
       worktrees: true,
+      worker: true,
       keepBranches: [],
     });
     assert.deepEqual(got.repos, {});
@@ -74,6 +75,7 @@ test('readSettings: text, number, list and path settings of the wrong type or em
   assert.equal(bad.board.doneHours, 1);
   assert.equal(bad.board.finishedWaitMinutes, 30);
   assert.equal(bad.board.worktrees, true);
+  assert.equal(bad.board.worker, true);
   assert.deepEqual(bad.board.keepBranches, []);
   assert.equal(bad.extensionIds.length, 1);
   assert.deepEqual(bad.allowedHosts, ['once-upon.test', 'once-upon.fidev.net']);
@@ -95,6 +97,7 @@ test('readSettings: good values are kept, trimmed or expanded as each setting sa
     board_done_hours: 2,
     board_finished_wait_minutes: 10,
     board_worktrees: false,
+    board_worker: false,
     board_keep_branches: [' Widgets ', '', 3],
     checkout_dirs: ['~/Dev', '', 4, '/abs'],
     repos: { 'Acme/Kept': { keep_branches: true }, other: { keep_branches: false } },
@@ -115,6 +118,7 @@ test('readSettings: good values are kept, trimmed or expanded as each setting sa
   assert.equal(got.board.doneHours, 2);
   assert.equal(got.board.finishedWaitMinutes, 10);
   assert.equal(got.board.worktrees, false);
+  assert.equal(got.board.worker, false);
   assert.deepEqual(got.board.keepBranches, ['widgets', 'acme/kept']);
   assert.ok(got.checkoutDirs.includes(path.join(os.homedir(), 'Dev')));
   assert.ok(got.checkoutDirs.includes('/abs'));

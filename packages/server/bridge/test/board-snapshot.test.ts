@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 // The /api/board answer for four fixture worlds, kept as golden JSON. A refactor of the board must leave them
 // byte-identical. After a change that should alter the board, review the diff and rewrite them with:
 //   UPDATE_SNAPSHOTS=1 node --test test/board-snapshot.test.ts
+// Every world is built twice, in-process and with the board's passes in its worker thread (the way production runs); both must match the goldens.
 const golden = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   'fixtures/board-worlds/golden',
@@ -19,18 +20,31 @@ const {
   keeperChangesNothing,
   compactionChangesNothing,
 } = await import('./fixtures/board-worlds/worlds.ts');
+// the query makes a second copy of the module, built with the worker
+const workerUrl = './fixtures/board-worlds/worlds.ts?worker';
+const worker: typeof import('./fixtures/board-worlds/worlds.ts') = await import(workerUrl);
 after(finish);
+after(worker.finish);
 
-for (const [name, text] of Object.entries(snapshots)) {
-  test(`board snapshot ${name}`, () => {
-    const file = path.join(golden, `${name}.json`);
-    if (process.env.UPDATE_SNAPSHOTS === '1') {
-      mkdirSync(golden, { recursive: true });
-      writeFileSync(file, text);
-      return;
-    }
-    assert.equal(text, readFileSync(file, 'utf8'), `${name} differs from ${file}`);
-  });
+const modes = [
+  ['', snapshots],
+  [' in the worker', worker.snapshots],
+] as const;
+for (const [label, set] of modes) {
+  for (const [name, text] of Object.entries(set)) {
+    test(`board snapshot ${name}${label}`, () => {
+      const file = path.join(golden, `${name}.json`);
+      if (process.env.UPDATE_SNAPSHOTS === '1') {
+        if (label) {
+          return;
+        }
+        mkdirSync(golden, { recursive: true });
+        writeFileSync(file, text);
+        return;
+      }
+      assert.equal(text, readFileSync(file, 'utf8'), `${name}${label} differs from ${file}`);
+    });
+  }
 }
 
 // A bridge whose pid is 2026 (it happened: deploy 11/20) must not turn every `2026-...` timestamp into a pid token.

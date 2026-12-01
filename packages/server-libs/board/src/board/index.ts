@@ -170,6 +170,7 @@ export class Board {
   /** Stops listening for background changes (the bridge closing): a closed board's cache is no longer dropped. */
   close(): void {
     this.stopBackground();
+    this.builder.close().catch(() => undefined);
   }
 
   /**

@@ -332,6 +332,7 @@ test('a closed board no longer invalidates on a background change', async () => 
     now: () => NOW,
   });
   await board.snapshot();
+  await board.idle(); // the looks the first build started land before the change, not during the next build
   announceChange();
   assert.equal(
     board['cache']['cache'],

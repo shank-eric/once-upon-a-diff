@@ -13,6 +13,9 @@ import type { InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { StoryStateReader } from '@once-upon-a-diff/stories/types';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { isLocalStory } from '@once-upon-a-diff/core/features/review/story-lists';
+import { readMeta } from '@once-upon-a-diff/stories/meta';
+import { repoOfCheckoutKnown } from '@once-upon-a-diff/foundation/repos';
 import { landingKey, movedAnswer } from './looks-rules.ts';
 import type { GitMiss, GitSnapshot, KeptLooks, LooksSnapshot } from './kept-looks.ts';
 import { BRANCH_CACHE_MS } from './board/constants.ts';
@@ -27,10 +30,21 @@ const STORY_STATE_FILES = ['merged.json', 'position.json', 'review.json'];
 /** The stories a build reads: their list and the state files it asks for, read once. A file not read here answers its fallback. */
 export interface StoryRecords extends StoryStateReader {
   list(): StoredStoryList;
+  /** the GitHub repo of a local story's checkout, as the main thread knew it when the build began */
+  repoOf(dir: string | null | undefined): string | null;
 }
 
-/** Lists the stories and reads their state files once, for the build. */
-export function loadStoryRecords(stories: StoryStore): StoryRecords {
+/** The stories a build reads as plain data: the list and the state files read once (what a worker thread is sent). */
+export interface StoryWire {
+  home: string;
+  list: StoredStoryList;
+  states: Map<string, unknown>;
+  /** each local story's checkout (meta.json's repo_path) and its repo, resolved on the main thread: a worker's own repo cache starts empty */
+  repos: Map<string, string | null>;
+}
+
+/** Lists the stories and reads their state files once. */
+export function readStoryWire(stories: StoryStore): StoryWire {
   const list = stories.list();
   const states = new Map<string, unknown>();
   for (const story of list) {
@@ -38,12 +52,43 @@ export function loadStoryRecords(stories: StoryStore): StoryRecords {
       states.set(`${story.id}\0${name}`, stories.readState(story.id, name, null));
     }
   }
+  const repos = new Map<string, string | null>();
+  for (const story of list) {
+    if (isLocalStory(story)) {
+      const { repo_path: checkout } = readMeta(story.dir);
+      if (checkout && !repos.has(checkout)) {
+        repos.set(checkout, repoOfCheckoutKnown(checkout));
+      }
+    }
+  }
+  return { home: stories.home, list, states, repos };
+}
+
+/** A later pass asks again for the repos that were unknown (null) on the pass before: a checkout's repo may have been learned since. */
+function refreshedStoryWire(wire: StoryWire): StoryWire {
+  const repos = new Map(wire.repos);
+  for (const [checkout, repo] of repos) {
+    if (repo === null) {
+      repos.set(checkout, repoOfCheckoutKnown(checkout));
+    }
+  }
+  return { ...wire, repos };
+}
+
+/** The records a build reads, over their plain data. */
+export function storyRecordsOf(wire: StoryWire): StoryRecords {
   return {
-    home: stories.home,
-    list: () => list,
+    home: wire.home,
+    list: () => wire.list,
+    repoOf: (dir) => (dir ? (wire.repos.get(dir) ?? null) : null),
     readState: <T>(id: string, name: string, fallback: T) =>
-      (states.get(`${id}\0${name}`) as T | null | undefined) ?? fallback,
+      (wire.states.get(`${id}\0${name}`) as T | null | undefined) ?? fallback,
   };
+}
+
+/** Lists the stories and reads their state files once, for the build. */
+export function loadStoryRecords(stories: StoryStore): StoryRecords {
+  return storyRecordsOf(readStoryWire(stories));
 }
 
 /** A read that would also have started something on the main thread, written down to be done after the build. */
@@ -268,6 +313,33 @@ export interface BuildFacts {
   /** the live sessions and what is read about them (session-sources.ts) */
   sessions: SessionSources;
   kicks: Kick[];
+  /** the plain data these were made from: all a worker thread is sent (`factsFromWire` makes them again) */
+  wire: FactsWire;
+}
+
+/** Everything a build reads of the main thread, as data that structured-clones across a thread. */
+export interface FactsWire {
+  stories: StoryWire;
+  review: ReviewSnapshot;
+  looks: LooksSnapshot;
+  git: GitSnapshot;
+  scan: Scan;
+  sessions: SessionSources;
+}
+
+/** The facts over their data, with a fresh list of kicks. */
+export function factsFromWire(wire: FactsWire): BuildFacts {
+  const kicks: Kick[] = [];
+  return {
+    stories: storyRecordsOf(wire.stories),
+    review: new ReviewFacts(wire.review, kicks),
+    looks: new LookFacts(wire.looks, kicks),
+    git: new GitFacts(wire.git, kicks),
+    scan: new ScanFacts(wire.scan, kicks),
+    sessions: wire.sessions,
+    kicks,
+    wire,
+  };
 }
 
 /** Copies the main-thread state a build reads. `scanner` is read only when the worktrees section is on. */
@@ -281,23 +353,21 @@ export function loadFacts(
   },
   prior?: BuildFacts,
 ): BuildFacts {
-  const kicks: Kick[] = [];
   // a build that runs again (git answers came in) keeps the stories and the scan it copied: only the looks and the watcher change
   let scan: Scan = { finished: null, scanning: false, items: [], prunable: [] };
   if (prior) {
-    scan = prior.scan.read();
+    scan = prior.wire.scan;
   } else if (sources.scanner) {
     scan = structuredClone(sources.scanner.read());
   }
-  return {
-    stories: prior?.stories ?? loadStoryRecords(sources.stories),
-    review: new ReviewFacts(sources.review.snapshot(), kicks),
-    looks: new LookFacts(sources.looks.snapshot(), kicks),
-    git: new GitFacts(sources.looks.gitSnapshot(), kicks),
-    scan: new ScanFacts(scan, kicks),
+  return factsFromWire({
+    stories: prior ? refreshedStoryWire(prior.wire.stories) : readStoryWire(sources.stories),
+    review: sources.review.snapshot(),
+    looks: sources.looks.snapshot(),
+    git: sources.looks.gitSnapshot(),
+    scan,
     sessions: sources.sessions,
-    kicks,
-  };
+  });
 }
 
 /** Does on the main thread what the build's reads would have started, in the order they were made. */

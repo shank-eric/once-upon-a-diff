@@ -189,7 +189,7 @@ flowchart LR
 | 8 | `service` | a 2 s cache, one build in flight for every caller, and a generation so a stale build can't refill it | `packages/server-libs/board/src/board/index.ts` (`async snapshot(`) |
 | 9 | `service` | the build gathers its context and runs the stages | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
 | 10 | `service` | the stages, in order | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
-| 11 | `service` | live sessions, their status, branches and repos | `packages/server-libs/board/src/stages/sessions.ts` (`liveRegistry`) |
+| 11 | `service` | live sessions, their status, branches and repos | `packages/server-libs/board/src/sessions/session-sources.ts` (`liveRegistry`) |
 | 12 | `adapter` | **reads `~/.claude/sessions/<pid>.json`**, live pids only | `packages/server-libs/adapters/src/claude-sessions/live-sessions.ts` (`liveRegistry`) |
 | 13 | `service` | the agents, from the registry (read up front with the other inputs) | `packages/server-libs/board/src/stages/inputs.ts` (`loadInputs`) |
 | 14 | `service` | **reads `agents.jsonl`** (only what was appended since this process last read it: `events-file.ts`) and folds its events into one view per agent. (Nothing else is read: the ledger and progress files are logs the registry writes, not input.) | `packages/server-libs/state/src/records/agents/read.ts` (`foldAgentEvents`) |

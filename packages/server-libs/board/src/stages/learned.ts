@@ -71,7 +71,9 @@ export async function learnCards(
   const open: LearnedCards['open'] = [];
   const building = ctx.builds
     .pending()
-    .filter((build) => ctx.builds.stateOf(build) === 'building' && build.repo && build.number);
+    .filter(
+      (build) => ctx.builds.stateOf(build, nowMs) === 'building' && build.repo && build.number,
+    );
   const cwdsOf = new Map<string, string[]>();
   for (const one of sessions) {
     if (one.workKey) {

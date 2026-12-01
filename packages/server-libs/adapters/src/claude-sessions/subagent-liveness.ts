@@ -110,6 +110,11 @@ export class SubagentLiveness {
     return this.answered;
   }
 
+  /** Takes the answer a build in a worker thread found, as if this one had asked (the board's Finish reads `lastAnswer`). */
+  adopt(found: ReadonlyMap<string, number>): void {
+    this.answered = found;
+  }
+
   private async lastWriteOf(
     projectsDir: string,
     run: LivenessQuery,

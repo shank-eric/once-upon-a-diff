@@ -193,11 +193,16 @@ function buildingOf(
   // a session is building, rebuilding or fixing for it (claimed): the PR sits in Working, whatever the sessions' branches
   const request =
     work.repo && work.number
-      ? requestFor(ctx.home, ctx.builds, {
-          repo: work.repo,
-          number: work.number,
-          story: work.story?.id ?? null,
-        })
+      ? requestFor(
+          ctx.home,
+          ctx.builds,
+          {
+            repo: work.repo,
+            number: work.number,
+            story: work.story?.id ?? null,
+          },
+          ctx.nowMs,
+        )
       : null;
   if (request?.state === 'building') {
     return { kind: request.kind, since: request.claimed_at, by: request.claimed_by };

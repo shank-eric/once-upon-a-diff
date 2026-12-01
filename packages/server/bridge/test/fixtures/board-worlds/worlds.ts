@@ -88,7 +88,17 @@ globalThis.Date = FrozenDate as unknown as DateConstructor;
 
 const src = (pkg: string, file: string) =>
   import(path.join(ROOT, 'packages', dirOf(pkg), 'src', file));
-const { Board, noPrWatcher } = await src('board', 'board/index.ts');
+const { Board: BoardBase, noPrWatcher } = await src('board', 'board/index.ts');
+// Every world runs in-process, or in the board's worker thread when this module is imported as `worlds.ts?worker`: the goldens are the same either way.
+const IN_WORKER = new URL(import.meta.url).search === '?worker';
+class Board extends BoardBase {
+  constructor(home: string, stories: any, watcher: any, builds: any, options: any) {
+    super(home, stories, watcher, builds, {
+      ...options,
+      worker: IN_WORKER,
+    });
+  }
+}
 const { backfillCards } = await src('core', 'features/runs/backfill.ts');
 const { StoryStore } = await src('stories', 'store.ts');
 const { Builds } = await src('state', 'queues/requests/builds.ts');

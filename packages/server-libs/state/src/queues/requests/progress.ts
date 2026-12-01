@@ -24,8 +24,8 @@ const kindOf = (build: Build): StoryRequest['kind'] => {
 };
 
 /** A build request as a StoryRequest, or null once it is done, failed or none. */
-function ofBuild(builds: Builds, build: Build | null): StoryRequest | null {
-  const state = builds.stateOf(build);
+function ofBuild(builds: Builds, build: Build | null, now: number): StoryRequest | null {
+  const state = builds.stateOf(build, now);
   if (!build || (state !== 'queued' && state !== 'building')) {
     return null;
   }
@@ -46,6 +46,7 @@ export function requestFor(
   home: string,
   builds: Builds,
   { repo, number, story }: { repo?: string | null; number?: number | null; story?: string | null },
+  now = Date.now(),
 ): StoryRequest | null {
   const found: StoryRequest[] = [];
   let build: Build | null = null;
@@ -58,7 +59,7 @@ export function requestFor(
   if (story && isRebuild(build) && build?.story !== story) {
     build = null;
   }
-  const own = ofBuild(builds, build);
+  const own = ofBuild(builds, build, now);
   if (own) {
     found.push(own);
   }
@@ -73,10 +74,10 @@ export function requestFor(
     if (fix.status === 'pending' && (forStory || forPr)) {
       found.push({
         kind: 'fix',
-        state: isFixClaimed(fix) ? 'building' : 'queued',
+        state: isFixClaimed(fix, now) ? 'building' : 'queued',
         requested_at: fix.requested_at,
-        claimed_by: isFixClaimed(fix) ? fix.claimed_by || null : null,
-        claimed_at: isFixClaimed(fix) ? fix.claimed_at || null : null,
+        claimed_by: isFixClaimed(fix, now) ? fix.claimed_by || null : null,
+        claimed_at: isFixClaimed(fix, now) ? fix.claimed_at || null : null,
       });
     }
   }

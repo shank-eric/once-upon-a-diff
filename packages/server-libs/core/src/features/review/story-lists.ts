@@ -151,6 +151,7 @@ export function localEntries(
     now = Date.now(),
     list = stories.list(),
     tips,
+    repoOf,
   }: {
     repo?: string | null;
     now?: number;
@@ -158,6 +159,8 @@ export function localEntries(
     list?: StoredStoryList;
     /** where a story's ref is, when the caller keeps tips (the board's build, which must not run git); default: ask git */
     tips?: TipReader;
+    /** a checkout's repo, when the caller already has the answers (the board's build, whose worker thread has no repo cache of its own) */
+    repoOf?: (dir: string | null | undefined) => string | null;
   } = {},
 ): LocalEntry[] {
   const cutoff = now - STORY_DAYS * DAY_MS;
@@ -171,7 +174,7 @@ export function localEntries(
     if (!built || built < cutoff) {
       continue;
     }
-    const owner = storyRepo(meta, { known: !!tips });
+    const owner = storyRepo(meta, { known: !!tips, repoOf });
     const repoName =
       typeof meta.repo_name === 'string' && meta.repo_name
         ? meta.repo_name

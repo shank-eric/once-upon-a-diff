@@ -178,7 +178,7 @@ function startRequestedWorks(ctx: BuildContext, works: Map<string, Work>, start:
       build.repo &&
       build.number &&
       !works.has(key) &&
-      builds.stateOf(build) === 'building'
+      builds.stateOf(build, nowMs) === 'building'
     ) {
       start({ key, repo: build.repo, number: build.number, ...bare });
     }
@@ -428,6 +428,7 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
     now: nowMs,
     list,
     tips: ctx.facts.looks.tipOf,
+    repoOf: ctx.facts.stories.repoOf,
   });
   review.kickLocal(localEntryList, nowMs);
   const localCheckouts = checkoutsOf(localEntryList);

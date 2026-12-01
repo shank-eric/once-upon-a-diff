@@ -371,6 +371,7 @@ function readBoard(cfg: Record<string, unknown>, repos: Record<string, RepoSetti
     doneHours: positiveNumber(cfg.board_done_hours) ?? 1,
     finishedWaitMinutes: positiveNumber(cfg.board_finished_wait_minutes) ?? 30,
     worktrees: cfg.board_worktrees !== false,
+    worker: cfg.board_worker !== false,
     keepBranches: [...new Set([...keepNames, ...keptByRepo])],
   };
 }
@@ -411,6 +412,7 @@ function readBoard(cfg: Record<string, unknown>, repos: Record<string, RepoSetti
  *                           author) in Waiting stays board_done_hours instead
  *   board_worktrees         false to leave git worktrees off the board (default: shown, with a Clean up button on the ones
  *                           whose work is in the main line)
+ *   board_worker            false to build the board on the bridge's main thread (default: a worker thread, so a slow build never stalls requests)
  *   board_keep_branches     repos (a name like "widgets" or owner/name) whose branches Clean up never deletes (nothing is
  *                           built in: `repos.<name>.keep_branches` below does the same, per repo)
  *   repos                   per-repo settings the board and the editor both read, keyed by a bare repo name or owner/name

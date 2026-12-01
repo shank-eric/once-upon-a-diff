@@ -10,10 +10,12 @@ import type { ListeningInput } from '../sessions/listening.ts';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';
-import { buildBoard } from '../stages/index.ts';
+import type { BuiltBoard } from '../stages/index.ts';
 import type { SeenSession } from '../stages/sessions.ts';
 import { type PrWatcher } from '../stages/pr-watcher.ts';
-import type { BuildContext } from '../stages/types.ts';
+import { BUILD_LIMIT_MS } from './constants.ts';
+import { PassFailed, runStages } from './pass.ts';
+import { PassHost } from './worker-host.ts';
 import { StageClock, type StageTimes } from '../stages/clock.ts';
 import { applyKicks, loadFacts, type BuildFacts } from '../facts.ts';
 import { loadSessionSources } from '../sessions/session-sources.ts';
@@ -73,8 +75,33 @@ export class BoardBuilder {
   /** the session each listener's wait ran in, for its handling beat (adoptHandlers) */
   private listenerSessions = new Map<string, string>();
 
+  /** the worker thread the passes run in (started on the first pass, when the worker is on) */
+  private host: PassHost | null = null;
+
   constructor(deps: BuildDeps) {
     this.deps = deps;
+  }
+
+  /** Stops the worker thread, if one was started (the board closing). */
+  async close(): Promise<void> {
+    await this.host?.close();
+  }
+
+  /** Whether the passes run in the worker: an explicit option wins, else config.json's `board_worker` (the clock is sent with each request, so a test's own `now` works in the worker too). */
+  private useWorker(configured: boolean): boolean {
+    return this.deps.options.worker ?? configured;
+  }
+
+  /** The worker thread when the passes run in one: on unless config.json's `board_worker` or the options say false. */
+  private workerHost(useWorker: boolean): PassHost | null {
+    if (!useWorker) {
+      return null;
+    }
+    this.host ??= new PassHost(
+      new URL('./worker.ts', import.meta.url),
+      this.deps.options.buildLimitMs ?? BUILD_LIMIT_MS,
+    );
+    return this.host;
   }
 
   /** The last finished build's duration and the machine's load then; null before the first build. */
@@ -103,7 +130,7 @@ export class BoardBuilder {
       sourceOverride: this.deps.options.source,
     });
     sourcesClock.mark('sessionSources');
-    let built: Awaited<ReturnType<typeof buildBoard>>;
+    let built: BuiltBoard;
     let facts: BuildFacts | undefined;
     let pass = 0;
     const stageTimes: StageTimes = [];
@@ -119,25 +146,17 @@ export class BoardBuilder {
         facts,
       );
       const passFacts = facts;
-      const ctx: BuildContext = {
-        home: this.deps.home,
-        now,
-        nowMs,
-        settings: settings.board,
-        repos: settings.repos,
-        facts: passFacts,
-        builds: this.deps.builds,
-      };
       try {
-        built = await buildBoard(ctx, {
-          seen: this.seen,
-          liveness: this.liveness,
-          listenerSessions: this.listenerSessions,
-          backlog: this.deps.backlog,
-          learn: !!this.deps.options.keeper,
+        built = await this.runPass({
+          nowMs,
+          settings,
+          facts: passFacts,
+          host: this.workerHost(this.useWorker(settings.board.worker)),
         });
       } catch (error) {
-        applyKicks(passFacts.kicks, this.deps.review, this.deps.looks, this.deps.scanner);
+        // the reads the pass wrote down before it failed (a failed worker pass carries its own) are still done
+        const kicks = [...passFacts.kicks, ...(error instanceof PassFailed ? error.kicks : [])];
+        applyKicks(kicks, this.deps.review, this.deps.looks, this.deps.scanner);
         throw error;
       }
       stageTimes.push(...built.times);
@@ -172,6 +191,53 @@ export class BoardBuilder {
       /* the keeper logs its own failures */
     }
     return built.data;
+  }
+
+  /** One pass of the stages: in the worker thread when there is a host (the reads it wrote down come back and join the facts' own), else here. */
+  private async runPass(pass: {
+    nowMs: number;
+    settings: ReturnType<typeof readSettings>;
+    facts: BuildFacts;
+    host: PassHost | null;
+  }): Promise<BuiltBoard> {
+    const { nowMs, settings, facts, host } = pass;
+    const learn = !!this.deps.options.keeper;
+    const request = {
+      home: this.deps.home,
+      nowMs,
+      settings: settings.board,
+      repos: settings.repos,
+      learn,
+    };
+    if (!host) {
+      return runStages({
+        request,
+        facts,
+        seen: this.seen,
+        listenerSessions: this.listenerSessions,
+        builds: this.deps.builds,
+        backlog: this.deps.backlog,
+        liveness: this.liveness,
+      });
+    }
+    const reply = await host.run({
+      ...request,
+      wire: facts.wire,
+      seen: [...this.seen],
+      listenerSessions: [...this.listenerSessions],
+    });
+    facts.kicks.push(...reply.kicks);
+    facts.git.misses.push(...reply.misses);
+    reply.wanted.forEach((branch) => facts.git.wanted.add(branch));
+    this.liveness.adopt(new Map(reply.liveness));
+    this.listenerSessions = new Map(reply.listenerSessions);
+    return {
+      data: reply.data,
+      listening: reply.listening,
+      learned: reply.learned,
+      times: reply.times,
+      seen: new Map(reply.seen),
+    };
   }
 
   /** One line per build: where the time went (wall ms, and the part the event loop was busy, "busy": all code on the loop during the stage, other bridge work included, so an upper bound on what the stage blocks; the rest waited on git, gh or timers) and the loop's stall since the last build (other requests waiting). */
