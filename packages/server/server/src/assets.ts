@@ -82,9 +82,20 @@ const ASSETS: Record<string, string> = {
 /** Each stripped module and the mtime of the file it came from, so an edit shows on the next load. */
 const stripped = new Map<string, { mtime: number; code: string }>();
 
+/** The packages a served module may name by package; each is served at /assets/<name>/ (configs/tsconfig.assets.json maps the same names, and a bridge test keeps the two in step). */
+export const PACKAGE_SCOPES = [
+  'panel',
+  'contracts',
+  'terms',
+  'github-page',
+  'bridge-client',
+  'ui-kit',
+] as const;
 /** The specifiers a served module may name by package, and the /assets/ URL each is loaded from (the package's name is the folder). */
-const PACKAGE_SPECIFIER =
-  /(\bfrom\s*|\bimport\s*\(?\s*)(['"])@once-upon-a-diff\/(panel|contracts|terms|github-page|bridge-client|ui-kit)\/([a-z0-9/-]+)\2/g;
+const PACKAGE_SPECIFIER = new RegExp(
+  `(\\bfrom\\s*|\\bimport\\s*\\(?\\s*)(['"])@once-upon-a-diff\\/(${PACKAGE_SCOPES.join('|')})\\/([a-z0-9/-]+)\\2`,
+  'g',
+);
 /** A stripped module with its package specifiers (the panel, the contracts package, the terms package, the host adapter) spelled as the URLs the bridge serves them at. */
 export const forBrowser = (code: string): string =>
   code.replace(

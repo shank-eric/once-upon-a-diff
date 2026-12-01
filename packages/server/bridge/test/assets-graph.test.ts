@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assetFor, forBrowser } from '@once-upon-a-diff/server/assets';
+import { PACKAGE_SCOPES, assetFor, forBrowser } from '@once-upon-a-diff/server/assets';
 import { startBridge, tmp } from './helpers.ts';
 
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)(['"])([^'"]+)\1/g;
@@ -319,4 +319,17 @@ test("each page links its web package's assets.json sheets, shared first", async
     [...page.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((match) => match[1]);
   assert.deepEqual(hrefs(boardPage()), [...lists.shared, ...lists.board]);
   assert.deepEqual(hrefs(localPage('x', { title: 't' })), [...lists.shared, ...lists.local]);
+});
+
+test('configs/tsconfig.assets.json maps /assets/<name>/* to a package src for exactly the packages forBrowser rewrites', () => {
+  const config = JSON.parse(
+    readFileSync(
+      fileURLToPath(import.meta.resolve('../../../../configs/tsconfig.assets.json')),
+      'utf8',
+    ),
+  ) as { compilerOptions: { paths: Record<string, string[]> } };
+  const mapped = Object.entries(config.compilerOptions.paths)
+    .filter(([, [target]]) => /^\.\.\/packages\/[a-z-]+\/[a-z-]+\/src\/\*$/.test(target ?? ''))
+    .map(([key]) => /^\/assets\/([a-z-]+)\/\*$/.exec(key)?.[1]);
+  assert.deepEqual(mapped.sort(), [...PACKAGE_SCOPES].sort());
 });
