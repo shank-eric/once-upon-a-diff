@@ -36,7 +36,6 @@ export const BOARD_BODIES = {
   /** POST /api/board/listen-queue: a repo's listener, or one story's */
   boardListenQueue: object({ repo: optional(string()), story: optional(string()) }),
   boardVoicePause: object({ paused: boolean() }),
-  boardVoicePhone: object({ on: boolean() }),
   boardVoiceStart: object({ session: optional(sessionId) }),
   boardStopListening: object({ repo: optional(string(), '') }),
   boardFocus: object({ session: sessionId }),
@@ -87,7 +86,6 @@ export const BOARD_MESSAGES: Partial<Record<keyof typeof BOARD_BODIES, Record<st
     session: 'a kind (build or listen) and a session id are needed',
   },
   boardVoicePause: { paused: 'paused (true or false) is needed' },
-  boardVoicePhone: { on: 'on (true or false) is needed' },
   boardVoiceStart: { session: 'session must be a session id' },
   boardFocus: { session: 'a session id is needed' },
   boardBacklogMove: { edge: MOVE_NEEDS },

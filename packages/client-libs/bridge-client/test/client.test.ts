@@ -78,11 +78,11 @@ test('the client sends a POST with a body ({} when it has none) and never a GET 
     sent.push(request);
     return { ok: true, status: 200, body: { ok: true } };
   });
-  await client.call(ROUTES.boardVoiceBridgeStop);
+  await client.call(ROUTES.boardVoiceStop);
   await client.call(ROUTES.health);
   await client.call(ROUTES.boardFocus, { body: { session: 's1' } });
   assert.deepEqual(sent, [
-    { method: 'POST', path: '/api/board/voice/phone/bridge-stop', body: {} },
+    { method: 'POST', path: '/api/board/voice/stop', body: {} },
     { method: 'GET', path: '/api/health' },
     { method: 'POST', path: '/api/board/focus', body: { session: 's1' } },
   ]);

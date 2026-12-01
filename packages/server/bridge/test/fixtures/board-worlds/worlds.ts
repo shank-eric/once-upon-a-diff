@@ -837,7 +837,7 @@ async function record(
   (results['2-busy-mix'] as Record<string, unknown>).asked2 = asked.slice();
 }
 
-// ---- 3. listeners (repo and story), a voice session with phone mode, agents on the voice session
+// ---- 3. listeners (repo and story), a voice session, agents on the voice session
 {
   const home = tmp('home');
   const sessions = tmp('sessions');
@@ -943,7 +943,6 @@ async function record(
     last_speak: 4,
   });
   writeFileSync(path.join(voiceDir, 'voice-session-name'), 'clarifi-f9\n');
-  writeFileSync(path.join(voiceDir, 'away'), '');
   const wall = (minutes: number) => NOW.getTime() / 1000 - minutes * 60;
   writeFileSync(
     path.join(voiceDir, 'spoken.jsonl'),
@@ -1005,8 +1004,6 @@ async function record(
   const it2 = path.join(tmp('it2'), 'it2');
   writeFileSync(it2, '#!/bin/sh\necho "[]"\n');
   chmodSync(it2, 0o755);
-  // the fake voice_ctl says the phone bridge runs, so `phone.bridge` never depends on the machine running the tests
-  writeFileSync(path.join(larmor, 'bridge-up'), '');
   writeJson(path.join(home, 'config.json'), {
     board_sessions_dir: sessions,
     board_larmor_dir: larmor,

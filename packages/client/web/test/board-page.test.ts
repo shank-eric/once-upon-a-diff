@@ -16,7 +16,7 @@ import type {
 /*
  * The board page itself, loaded as the browser loads it with a fake bridge behind fetch and linkedom for a DOM: one Preact
  * tree in the app element, the poll feeding it, and each region's main interactions (add, drag, filter, the Idle
- * fold, the phone buttons, Clean up) driven with the events a browser would send.
+ * fold, the voice buttons, Clean up) driven with the events a browser would send.
  */
 const voice: BoardVoice = {
   name: 'clarifi-f9',
@@ -117,7 +117,6 @@ const board = (over: Partial<BoardData> = {}): BoardData => ({
   status_source: 'registry',
   warning: null,
   voice,
-  phone: null,
   voice_start: null,
   editors: [],
   voice_paused: false,
@@ -948,26 +947,6 @@ test('rule: the header’s Pause, Stop and Start voice load the board after a ca
   await pollNow();
 });
 
-test('rule: the Phone menu’s calls load the board after, and wait on, a call that worked and a refused one', async () => {
-  requests.length = 0;
-  answer = () => board({ phone: { on: false, bridge: true } });
-  await pollNow();
-  await bothWays(
-    '/api/board/voice/phone',
-    () => pickPhone(0),
-    () => $('[data-voice-phone-menu]'),
-    /Couldn't turn phone mode on: it moved on/,
-  );
-  await bothWays(
-    '/api/board/voice/phone/bridge-stop',
-    () => pickPhone(1),
-    () => $('[data-voice-phone-menu]'),
-    /Couldn't stop the phone bridge: it moved on/,
-  );
-  answer = () => board();
-  await pollNow();
-});
-
 test('rule: Finish, Stop listening and Build story load the board after a call that worked and after a refused one', async () => {
   requests.length = 0;
   sure = true;
@@ -1763,50 +1742,6 @@ test('the Worktrees lane folds, and Clean up asks first, then asks the bridge', 
   assert.ok($('.ou-board-trees-grid'));
 });
 
-/** Opens the Phone menu and picks its item by position. */
-async function pickPhone(index: number) {
-  await click($('[data-voice-phone-menu]'));
-  await click(document.querySelectorAll('.ou-menu-item')[index] as HTMLElement);
-}
-
-test('the Phone menu waits while the bridge works, then asks for the opposite', async () => {
-  requests.length = 0;
-  answer = () => board({ phone: { on: false, bridge: true } });
-  await pollNow();
-  const group = $('.ou-board-voice-phone') as HTMLElement;
-  assert.match($('[data-voice-phone-menu]')?.textContent as string, /^Phone ▾$/);
-  await click($('[data-voice-phone-menu]'));
-  assert.deepEqual(
-    [...document.querySelectorAll('.ou-menu-label')].map((one) => one.textContent),
-    ['Turn on phone mode', 'Stop phone bridge'],
-  );
-  await click($('[data-voice-phone-menu]')); // a second click closes it
-  let release = () => {};
-  held.set('/api/board/voice/phone', new Promise<void>((resolve) => (release = resolve)));
-  await pickPhone(0);
-  assert.deepEqual(sentTo('/api/board/voice/phone')[0].body, { on: true });
-  assert.ok(
-    ([...group.querySelectorAll('button')] as HTMLButtonElement[]).every((one) => one.disabled),
-  );
-  release();
-  await tick();
-  await tick();
-  assert.ok(
-    ([...group.querySelectorAll('button')] as HTMLButtonElement[]).every((one) => !one.disabled),
-  );
-  await pickPhone(1);
-  assert.equal(sentTo('/api/board/voice/phone/bridge-stop').length, 1);
-  held.clear();
-  // phone mode on: a dot, and the menu offers to turn it off
-  answer = () => board({ phone: { on: true, bridge: false } });
-  await pollNow();
-  assert.match($('[data-voice-phone-menu]')?.textContent as string, /Phone ● ▾/);
-  await pickPhone(0);
-  assert.deepEqual(sentTo('/api/board/voice/phone').at(-1)?.body, { on: false });
-  answer = () => board();
-  await pollNow();
-});
-
 const START = {
   last: { id: 'sess-1', name: 'clarifi-f9' },
   candidates: [
@@ -1815,7 +1750,7 @@ const START = {
     { id: 'sess-3', name: 'busy-3', idle: false },
   ],
 };
-const voiceOff = { voice: null, phone: { on: false, bridge: false } };
+const voiceOff = { voice: null };
 
 test('with voice off the header starts voice in the last session, or in another one from the menu', async () => {
   requests.length = 0;
@@ -1834,7 +1769,7 @@ test('with voice off the header starts voice in the last session, or in another 
   assert.deepEqual(sentTo('/api/board/voice/start')[0].body, { session: 'sess-1' });
   assert.match($('[data-voice-start="last"]')?.textContent as string, /Starting…/);
   assert.ok(
-    ([...root.querySelectorAll('.ou-board-voice-phone button')] as HTMLButtonElement[]).every(
+    ([...root.querySelectorAll('.ou-board-voice-controls button')] as HTMLButtonElement[]).every(
       (one) => one.disabled,
     ),
     'every voice button waits while Larmor types and checks',
@@ -1934,16 +1869,15 @@ test('a pause left with voice off shows Resume next to Start, and Resume asks th
   await pollNow();
 });
 
-test('with no Larmor (voice, phone and Start all null) the header and page draw no voice controls', async () => {
+test('with no Larmor (voice and Start both null) the header and page draw no voice controls', async () => {
   requests.length = 0;
-  answer = () => board({ voice: null, phone: null, voice_start: null, voice_paused: false });
+  answer = () => board({ voice: null, voice_start: null, voice_paused: false });
   await pollNow();
   assert.equal($('.ou-board-voice'), null, 'no voice tab');
   assert.equal($('[data-voice-pause]'), null);
   assert.equal($('[data-voice-start]'), null);
   assert.equal($('[data-voice-start-menu]'), null);
   assert.equal($('[data-voice-stop]'), null);
-  assert.equal($('[data-voice-phone-menu]'), null);
   answer = () => board();
   await pollNow();
 });
@@ -2184,12 +2118,12 @@ test('one failed poll keeps the last board and a peeked panel; a second in a row
 
 test('a failed poll does not give back a button that is still waiting on its own call, nor take the Add title’s focus', async () => {
   requests.length = 0;
-  answer = () => board({ phone: { on: false, bridge: true } });
+  answer = () => board({ ...voiceOff, voice_start: START });
   await pollNow();
   let release = () => {};
-  held.set('/api/board/voice/phone', new Promise<void>((resolve) => (release = resolve)));
-  await pickPhone(0);
-  assert.equal(sentTo('/api/board/voice/phone').length, 1);
+  held.set('/api/board/voice/start', new Promise<void>((resolve) => (release = resolve)));
+  await click($('[data-voice-start="last"]'));
+  assert.equal(sentTo('/api/board/voice/start').length, 1);
   await click($('[data-backlog-add-open]'));
   const title = $('[data-backlog-title]') as HTMLInputElement;
   assert.ok(document.activeElement === title);
@@ -2199,13 +2133,13 @@ test('a failed poll does not give back a button that is still waiting on its own
   await pollNow();
   await pollNow();
   assert.match(root.textContent as string, /Couldn't load the board/);
-  answer = () => board({ phone: { on: false, bridge: true } });
+  answer = () => board({ ...voiceOff, voice_start: START });
   await pollNow();
   assert.ok(
-    ([...root.querySelectorAll('.ou-board-voice-phone button')] as HTMLButtonElement[]).every(
+    ([...root.querySelectorAll('.ou-board-voice-controls button')] as HTMLButtonElement[]).every(
       (one) => one.disabled,
     ),
-    'the phone call is still out, so its buttons wait',
+    'the Start call is still out, so its buttons wait',
   );
   assert.ok($('[data-backlog-add]'), 'the Add panel is still open');
   assert.ok(
@@ -2217,7 +2151,7 @@ test('a failed poll does not give back a button that is still waiting on its own
   await idle();
   held.clear();
   assert.ok(
-    ([...root.querySelectorAll('.ou-board-voice-phone button')] as HTMLButtonElement[]).every(
+    ([...root.querySelectorAll('.ou-board-voice-controls button')] as HTMLButtonElement[]).every(
       (one) => !one.disabled,
     ),
     'free once the call returns',
@@ -2365,7 +2299,7 @@ test('Build story and Start and Stop listening ask first, then type into the ses
 });
 
 /*
- * The popover menu behind every menu button on the board (the repo filter, the Add panel's repo, Start voice, Phone, a Blank chip and
+ * The popover menu behind every menu button on the board (the repo filter, the Add panel's repo, Start voice, a Blank chip and
  * Start listening): it opens on its first (or ticked) item with the button saying it is expanded, the arrows move, Escape or Tab
  * closes it and gives the focus back to the button, a click elsewhere or a second click on the button closes it, and a pick closes
  * it, gives the focus back and sends the value.
@@ -2521,22 +2455,6 @@ test('the voice header’s Start voice menus behave as menus', async () => {
   await pollNow();
 });
 
-test('the Phone menu behaves as a menu', async () => {
-  requests.length = 0;
-  answer = () => board({ phone: { on: false, bridge: true } });
-  await pollNow();
-  await menuBehaves(
-    () => $('[data-voice-phone-menu]'),
-    'Phone',
-    ['Turn on phone mode', 'Stop phone bridge'],
-    1,
-  );
-  assert.equal(sentTo('/api/board/voice/phone').length, 0);
-  assert.equal(sentTo('/api/board/voice/phone/bridge-stop').length, 1);
-  answer = () => board();
-  await pollNow();
-});
-
 test('the Blank chip’s menu behaves as a menu', async () => {
   requests.length = 0;
   answer = () => ({
@@ -2607,15 +2525,15 @@ test('Start listening, with several idle sessions, is a menu of them; with one i
 });
 
 test('only one menu is open at a time', async () => {
-  answer = () => board({ phone: { on: false, bridge: false } });
+  answer = () => board({ ...voiceOff, voice_start: { ...START, last: null } });
   await pollNow();
   await click($('[data-board-filter]'));
   assert.equal(document.querySelectorAll('.ou-menu').length, 1);
-  await click($('[data-voice-phone-menu]'));
+  await click($('[data-voice-start="pick"]'));
   assert.equal(document.querySelectorAll('.ou-menu').length, 1, 'opening another closes the first');
-  assert.equal(menuEl()?.getAttribute('aria-label'), 'Phone');
+  assert.equal(menuEl()?.getAttribute('aria-label'), 'Start voice in');
   assert.equal($('[data-board-filter]')?.getAttribute('aria-expanded'), 'false');
-  assert.equal($('[data-voice-phone-menu]')?.getAttribute('aria-expanded'), 'true');
+  assert.equal($('[data-voice-start="pick"]')?.getAttribute('aria-expanded'), 'true');
   press('Escape');
   await tick();
   answer = () => board();

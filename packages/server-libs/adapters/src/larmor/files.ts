@@ -7,10 +7,6 @@ export interface VoiceFiles {
   /** voice mode is on right now; false when it ended and the session is only remembered from today */
   on: boolean;
   name: string | null;
-  /** phone mode is on while voice is on */
-  away: boolean;
-  /** phone mode is on, whether or not voice is */
-  phoneOn: boolean;
   paused: boolean;
   /** epoch ms, 0 when it never has */
   lastListen: number;
@@ -48,8 +44,6 @@ export function readVoice(state: CtlResult | null, now: number = Date.now()): Vo
     session,
     on: live,
     name: state.name,
-    away: live && state.away,
-    phoneOn: state.away,
     paused: state.paused,
     lastListen: live ? (state.lastListen ?? 0) : 0,
     lastSpeak: live ? (state.lastSpeak ?? 0) : 0,
@@ -57,7 +51,7 @@ export function readVoice(state: CtlResult | null, now: number = Date.now()): Vo
 }
 
 /** Whether the Larmor checkout has what voice_ctl runs: its venv python and app/voice_ctl.py. */
-export function phoneReady(larmorDir: string): boolean {
+export function ctlReady(larmorDir: string): boolean {
   return (
     existsSync(path.join(larmorDir, '.venv-app', 'bin', 'python')) &&
     existsSync(path.join(larmorDir, 'app', 'voice_ctl.py'))

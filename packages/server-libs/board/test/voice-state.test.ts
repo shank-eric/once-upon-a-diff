@@ -12,7 +12,6 @@ import {
   STATUS_FRESH_MS,
   readVoice,
   voiceState,
-  type CtlResult,
 } from '@once-upon-a-diff/adapters/larmor';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { ctl, sourceSaying, until } from './board-fixtures.ts';
@@ -38,7 +37,7 @@ const coldState = (larmor: string) => {
   return voiceState(larmor);
 };
 
-test('the voice session: voice_ctl says on, paused, away, the times, the name and the last session; nothing when voice is off', () => {
+test('the voice session: voice_ctl says on, paused, the times, the name and the last session; nothing when voice is off', () => {
   assert.equal(readVoice(null), null, 'voice_ctl gave no answer');
   assert.equal(readVoice(ctl()), null, 'voice is off and never started today');
   const live = ctl({
@@ -51,8 +50,6 @@ test('the voice session: voice_ctl says on, paused, away, the times, the name an
     session: 'abc12345-aaaa',
     on: true,
     name: null,
-    away: false,
-    phoneOn: false,
     paused: false,
     lastListen: 1000000,
     lastSpeak: 990000,
@@ -79,12 +76,6 @@ test('the voice session: voice_ctl says on, paused, away, the times, the name an
   assert.equal(voiceStatus({ ...files, on: false }, false, now), 'ended', 'ended wins over all');
   const paused = readVoice({ ...live, paused: true }) as typeof files;
   assert.equal(voiceStatus(paused, false, now), 'paused');
-  assert.equal(
-    voiceStatus(readVoice({ ...live, paused: true, away: true }) as typeof files, false, now),
-    'paused',
-    'paused wins over away, so Resume is offered',
-  );
-  assert.equal(voiceStatus(readVoice({ ...live, away: true }) as typeof files, false, now), 'away');
   // voice off, the last session today: remembered as ended, with the times of an ended voice at zero
   const ended = readVoice(
     ctl({
@@ -134,23 +125,6 @@ test('the voice session counts as today by its last activity, at the local midni
   );
 });
 
-test('phone mode is voice_ctl’s away, and it is only “away” while voice is on', () => {
-  const read = (extra: Partial<CtlResult>) =>
-    readVoice(ctl({ voiceOn: true, sessionId: 'abc12345-aaaa', ...extra })) as NonNullable<
-      ReturnType<typeof readVoice>
-    >;
-  assert.deepEqual([read({}).phoneOn, read({}).away], [false, false]);
-  assert.deepEqual([read({ away: true }).phoneOn, read({ away: true }).away], [true, true]);
-  const ended = readVoice(
-    ctl({ away: true, lastVoice: { session: 'abc12345-aaaa', cwd: null, at: Date.now() } }),
-  ) as NonNullable<ReturnType<typeof readVoice>>;
-  assert.deepEqual(
-    [ended.phoneOn, ended.away],
-    [true, false],
-    'voice ended: phone mode is voice_ctl’s, away is voice on',
-  );
-});
-
 test('voiceState says what voice_ctl status says, as Larmor’s voice_state does, and null (voice unknown) when it cannot answer', async () => {
   const voiceDir = tmp('board-voice-state');
   const larmor = fakeLarmor(voiceDir);
@@ -170,17 +144,15 @@ test('voiceState says what voice_ctl status says, as Larmor’s voice_state does
     owner: 2 ** 22 + 1,
   });
   assert.equal((await coldState(larmor))?.voiceOn, false, 'a dead owner: voice is off');
-  // on, paused, away, with the bridge up
+  // on, and paused
   writeJson(path.join(voiceDir, 'session'), {
     on: true,
     session_id: 'abc12345-aaaa',
     owner: process.pid,
   });
-  writeJson(path.join(voiceDir, 'away'), { on: true });
-  writeFileSync(path.join(larmor, 'bridge-up'), '');
   assert.deepEqual(
     await coldState(larmor),
-    ctl({ voiceOn: true, sessionId: 'abc12345-aaaa', paused: true, away: true, bridge: true }),
+    ctl({ voiceOn: true, sessionId: 'abc12345-aaaa', paused: true }),
   );
   // voice on but the session not recorded yet: a null session id
   writeJson(path.join(voiceDir, 'session'), { on: true, owner: process.pid });

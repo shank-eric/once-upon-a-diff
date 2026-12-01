@@ -42,7 +42,7 @@ function refreshStatus(larmorDir: string): Promise<void> {
 }
 
 /**
- * What Larmor's voice_ctl last said voice and phone mode are doing, or null when it cannot say (no checkout, it failed, timed
+ * What Larmor's voice_ctl last said voice is doing, or null when it cannot say (no checkout, it failed, timed
  * out or printed nothing usable: the board then shows voice as off). The board does not wait for voice_ctl: a build uses the
  * last answer, and when that is older than a poll (a failure: 10 s) starts one refresh in the background, one at a time. Only
  * with no answer at all does a build wait, and for a second at most (the cold wait, which a test may widen with

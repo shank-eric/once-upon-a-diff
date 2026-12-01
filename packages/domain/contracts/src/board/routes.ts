@@ -40,16 +40,6 @@ export const BOARD_ROUTES = {
     '/api/board/voice/stop',
     'token+board',
   ),
-  boardVoicePhone: api<In<'boardVoicePhone'>, Ok & { on: boolean; bridge: boolean }>(
-    'POST',
-    '/api/board/voice/phone',
-    'token+board',
-  ),
-  boardVoiceBridgeStop: api<undefined, Ok & { on: boolean; bridge: boolean }>(
-    'POST',
-    '/api/board/voice/phone/bridge-stop',
-    'token+board',
-  ),
   boardStopListening: api<In<'boardStopListening'>, Ok>(
     'POST',
     '/api/board/stop-listening',

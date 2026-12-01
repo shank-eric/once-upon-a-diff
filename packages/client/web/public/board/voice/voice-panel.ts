@@ -33,7 +33,6 @@ const STATUS: Record<BoardVoice['status'], string> = {
   speaking: 'Speaking',
   working: 'Working',
   paused: 'Paused',
-  away: 'Away on the phone',
   ended: 'Ended',
 };
 

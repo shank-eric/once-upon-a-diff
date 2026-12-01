@@ -2,21 +2,11 @@ import { execFile } from 'node:child_process';
 import path from 'node:path';
 
 /** The subcommands of Larmor's `voice_ctl` the board runs with runVoiceCtl, and `log`, which has its own function (runVoiceLog). */
-export type PhoneCommand = 'phone-on' | 'phone-off' | 'bridge-stop';
-export type VoiceCommand = PhoneCommand | 'start' | 'stop' | 'status' | 'pause' | 'resume';
+export type VoiceCommand = 'start' | 'stop' | 'status' | 'pause' | 'resume';
 
-const CTL_COMMANDS: readonly string[] = [
-  'phone-on',
-  'phone-off',
-  'bridge-stop',
-  'start',
-  'stop',
-  'status',
-  'pause',
-  'resume',
-];
+const CTL_COMMANDS: readonly string[] = ['start', 'stop', 'status', 'pause', 'resume'];
 
-/** voice_ctl waits for the bridge to listen after phone-on, up to about 10 s. */
+/** start and stop wait on the engine and iTerm: up to 30 s. */
 const CTL_TIMEOUT_MS = 30 * 1000;
 /** status, pause and resume read and write a file: each is over in well under a second. The board polls status, so it never waits long. */
 const QUICK_TIMEOUT_MS = 3 * 1000;
@@ -69,10 +59,6 @@ export class VoiceCtlError extends Error {}
 export interface CtlResult {
   ok: boolean;
   why: string;
-  /** phone mode is on */
-  away: boolean;
-  /** the phone bridge runs */
-  bridge: boolean;
   /** voice mode is on, after the command ran */
   voiceOn: boolean;
   paused: boolean;
@@ -164,8 +150,6 @@ export function runVoiceCtl(
     return {
       ok: got.ok === true,
       why: typeof got.why === 'string' ? got.why : '',
-      away: got.away === true,
-      bridge: got.bridge === true,
       voiceOn: voice.on === true,
       paused: voice.paused === true,
       sessionId: typeof id === 'string' && id ? id : null,

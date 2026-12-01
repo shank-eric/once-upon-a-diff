@@ -145,22 +145,6 @@
    "token+board"
   ],
   [
-   "boardVoicePhone",
-   "POST",
-   "/api/board/voice/phone",
-   null,
-   null,
-   "token+board"
-  ],
-  [
-   "boardVoiceBridgeStop",
-   "POST",
-   "/api/board/voice/phone/bridge-stop",
-   null,
-   null,
-   "token+board"
-  ],
-  [
    "boardStopListening",
    "POST",
    "/api/board/stop-listening",
@@ -3178,23 +3162,6 @@
     "async": false,
     "entries": {
      "paused": {
-      "kind": "schema",
-      "type": "boolean",
-      "expects": "boolean",
-      "async": false
-     }
-    }
-   }
-  ],
-  [
-   "boardVoicePhone",
-   {
-    "kind": "schema",
-    "type": "object",
-    "expects": "Object",
-    "async": false,
-    "entries": {
-     "on": {
       "kind": "schema",
       "type": "boolean",
       "expects": "boolean",

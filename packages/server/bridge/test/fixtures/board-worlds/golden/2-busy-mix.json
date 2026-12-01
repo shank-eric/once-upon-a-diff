@@ -1775,7 +1775,6 @@
       }
     ],
     "listeners": [],
-    "phone": null,
     "status_source": "registry",
     "usage": {
       "at": "2026-10-26T18:59:30.000Z",

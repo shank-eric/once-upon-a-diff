@@ -8,9 +8,6 @@
  *   GET /api/board/listen-sessions?repo= | ?story=  the idle sessions Start listening may type into for that repo (or the
  *                               story's repo): the panel's Start listening button asks this, then POSTs /type
  *   GET  /api/board/voice/lines?session=ID: the voice session's lines as of now (id, status), for the panel's 1 s poll; no board build
- *   POST /api/board/voice/phone {on: boolean}: turn phone mode on or off through Larmor's voice_ctl, which starts the phone
- *                               bridge when it turns on. 409 with Larmor's reason when it refuses; it works with voice off too
- *   POST /api/board/voice/phone/bridge-stop: stop the phone bridge, which also ends phone mode (the menu bar's order)
  *   POST /api/board/voice/start {session?}: Start voice: Larmor's voice_ctl types /larmor into that session's tab (the last voice
  *                               session when none is given) and waits for voice to come on. 409 with Larmor's reason when it
  *                               refuses (voice already on, engine not ready, the session busy or gone). Takes up to about 30 s
@@ -270,13 +267,6 @@ async function voiceLines({ app, url, send }: Call) {
   return send(200, { lines });
 }
 
-/** POST {on}: phone mode on or off. */
-async function voicePhone({ app, body: raw, send }: Call) {
-  const { on } = parseBody('boardVoicePhone', raw);
-  const got = await app.board.setPhone(on ? 'phone-on' : 'phone-off');
-  return send(200, { ok: true, ...got });
-}
-
 /** POST {session?}: Start voice in that session, or the last voice session. */
 async function voiceStart({ app, body: raw, send }: Call) {
   const { session } = parseBody('boardVoiceStart', raw);
@@ -286,12 +276,6 @@ async function voiceStart({ app, body: raw, send }: Call) {
 /** POST: Stop voice. */
 async function voiceStop({ app, send }: Call) {
   return send(200, { ok: true, ...(await app.board.stopVoice()) });
-}
-
-/** POST: stop the phone bridge (and so phone mode). */
-async function voiceBridgeStop({ app, send }: Call) {
-  const got = await app.board.setPhone('bridge-stop');
-  return send(200, { ok: true, ...got });
 }
 
 /** POST {path, ack?}: Clean up a worktree the board lists. Everything but the path is the bridge's own look at it. */
@@ -325,8 +309,6 @@ export const boardRoutes: ApiRoute[] = [
   { route: ROUTES.boardVoiceLines, handle: voiceLines },
   { route: ROUTES.boardVoiceStart, handle: voiceStart },
   { route: ROUTES.boardVoiceStop, handle: voiceStop },
-  { route: ROUTES.boardVoicePhone, handle: voicePhone },
-  { route: ROUTES.boardVoiceBridgeStop, handle: voiceBridgeStop },
   { route: ROUTES.boardStopListening, handle: stopListening },
   { route: ROUTES.boardAgentFinish, handle: finishAgent },
   { route: ROUTES.boardFocus, handle: focus },

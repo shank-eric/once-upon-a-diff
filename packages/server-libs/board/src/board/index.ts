@@ -18,7 +18,6 @@ import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
 import { WorktreeScanner } from '../worktrees/worktrees.ts';
 import type { CleanResult } from '../worktrees/worktree-clean.ts';
-import { type PhoneCommand } from '@once-upon-a-diff/adapters/larmor';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { BoardData, BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
@@ -229,15 +228,6 @@ export class Board {
   /** The voice session's lines as of now, for the voice panel's own short poll (no board build). */
   voiceLinesNow(session: string): Promise<BoardVoiceLine[]> {
     return this.actions.voiceLinesNow(session);
-  }
-
-  /**
-   * Turn phone mode on or off from the board, and stop the phone bridge, by asking Larmor's voice_ctl (it makes the checks
-   * the menu bar makes, writes or removes the `away` file and starts or stops larmor_phone.py). Phone mode can turn on with voice off too. Larmor may refuse (not paired, firewall, another network): that is a 409 carrying its reason.
-   * After bridge-stop voice_ctl waits up to 3 s for the bridge to be gone, so the bridge it reports is the real one.
-   */
-  async setPhone(command: PhoneCommand): Promise<{ on: boolean; bridge: boolean }> {
-    return this.actions.setPhone(command);
   }
 
   /**

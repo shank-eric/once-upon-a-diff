@@ -1,6 +1,6 @@
 /*
  * A fake Larmor checkout for tests. Its venv python is a node script that plays Larmor's `voice_ctl`: `status` answers from the
- * voice folder's `session`, `away` and `paused` files the way Larmor's voice_state and read_away do, `pause` and `resume` make
+ * voice folder's `session` and `paused` files the way Larmor's voice_state does, `pause` and `resume` make
  * and remove `paused` (pause refuses with voice off), `log` reads spoken.jsonl and turns.jsonl there too (each call's flags go to `log.log`), and the other commands print a fixed
  * answer. Every call but status and log is
  * appended to `calls.log` in the checkout, each status call to `status.log`.
@@ -8,8 +8,7 @@
  * Marker files in the checkout change what it does:
  *   slow         every command but status waits 1 s first
  *   silent       every command but status fails with a Python traceback and exit 3
- *   refuse       phone-on and start answer ok: false
- *   bridge-up    status says the phone bridge runs
+ *   refuse       start answers ok: false
  *   status.raw   status prints this file's text instead of an answer (bad JSON, empty, a bare number)
  *   log.slow     the one log call that claims the marker (it is removed) waits 0.8 s first
  *   log.hang     log waits 20 s
@@ -44,8 +43,6 @@ const fail = (...lines) => { lines.forEach((line) => console.error(line)); proce
 const alive = (owner) => {
   try { process.kill(Number.parseInt(owner, 10), 0); return true; } catch (err) { return err.code === 'EPERM'; }
 };
-const truthy = (value) =>
-  Array.isArray(value) ? value.length > 0 : value && typeof value === 'object' ? Object.keys(value).length > 0 : !!value;
 const num = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 const sessionFile = () => { try { return JSON.parse(read('session')); } catch { return null; } };
 // Larmor's voice_state: with no readable session file everything is off, paused included
@@ -117,10 +114,7 @@ function log(flags) {
   const lines = [...mine, ...turns].filter((one) => one.at > since).sort((a, b) => a.at - b.at);
   print({ ok: true, why: '', lines: lines.slice(-limit) });
 }
-function away() {
-  try { const got = JSON.parse(read('away')); return !!got && typeof got === 'object' && !Array.isArray(got) && truthy(got.on); } catch { return false; }
-}
-const state = (why) => ({ ok: !why, why: why || '', away: away(), bridge: has('bridge-up'), voice: voice() });
+const state = (why) => ({ ok: !why, why: why || '', voice: voice() });
 const print = (value) => console.log(JSON.stringify(value));
 
 if (cmd === 'log') {
@@ -147,22 +141,18 @@ if (cmd === 'status') {
 fs.appendFileSync('calls.log', args.join(' ') + '\\n');
 if (has('slow')) wait(1000);
 if (has('silent')) fail('Traceback (most recent call last):', "ModuleNotFoundError: No module named 'rumps'");
-if (has('refuse') && cmd === 'phone-on') {
-  print({ ok: false, why: "The phone isn't paired yet. Pair it first.", away: false, bridge: false });
-} else if (has('refuse') && cmd === 'start') {
-  print({ ok: false, why: 'Voice is already on in another session', away: false, bridge: false, voice: { on: true, paused: false } });
+if (has('refuse') && cmd === 'start') {
+  print({ ok: false, why: 'Voice is already on in another session', voice: { on: true, paused: false } });
 } else if (cmd === 'pause') {
   if (!voice().on) { print(state("Voice isn't on")); } else { fs.writeFileSync(path.join(VOICE_DIR, 'paused'), ''); print(state('')); }
 } else if (cmd === 'resume') {
   try { fs.unlinkSync(path.join(VOICE_DIR, 'paused')); } catch {}
   print(state(''));
 } else if (cmd === 'start') {
-  print({ ok: true, why: '', away: false, bridge: false, voice: { on: true, paused: false } });
-} else if (cmd === 'phone-on') {
   console.log('noise before the answer');
-  print({ ok: true, why: '', away: true, bridge: true });
+  print({ ok: true, why: '', voice: { on: true, paused: false } });
 } else {
-  print({ ok: true, why: '', away: false, bridge: false });
+  print({ ok: true, why: '' });
 }
 `,
   );

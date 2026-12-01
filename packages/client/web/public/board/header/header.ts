@@ -1,6 +1,6 @@
 /*
  * The board's top header, drawn by Preact (ADR-14): the title and the summary line, the usage meters, the repo filter and the
- * voice controls (Start, Pause or Resume and Stop voice, and the Phone menu). The filter's value is the page root's (remembered).
+ * voice controls (Start, Pause or Resume and Stop voice). The filter's value is the page root's (remembered).
  */
 import { html } from '/assets/preact.mjs';
 import { ROUTES } from '/assets/contracts/routes.ts';
@@ -53,8 +53,7 @@ function Usage(props: { usage: BoardUsage | null; now: number }) {
 
 /**
  * What the voice buttons are waiting on: the page root's `useBusy()`, so that it outlives the header. Its key is the call that
- * is out ('start', 'stop', 'pause' or 'phone': Start voice takes up to about 20 s, Stop voice about 3 s, and phone mode can
- * take several seconds), and every button in the row waits while one is, through the refresh that follows it.
+ * is out ('start', 'stop' or 'pause': Start voice takes up to about 20 s, Stop voice about 3 s), and every button in the row waits while one is, through the refresh that follows it.
  */
 type VoiceBusy = ReturnType<typeof useBusy>;
 
@@ -63,18 +62,16 @@ type VoiceBusy = ReturnType<typeof useBusy>;
  *  - voice off: Start voice in the last voice session, and a menu of the other sessions at their prompt (Larmor types
  *    /larmor into the tab, as its menu bar does; the last session busy leaves the others);
  *  - voice on: Pause (Resume while paused) and Stop voice;
- *  - a Phone menu (a dot while phone mode is on): turn phone mode on or off, and Stop phone bridge while the bridge runs.
  * Start and Stop need the Larmor checkout that can run voice_ctl; Pause and Resume only need its folder. Nothing when none applies.
  */
 function VoiceControls(props: {
   voice: BoardData['voice'];
-  phone: BoardData['phone'];
   voiceStart: BoardData['voice_start'];
   voicePaused: boolean;
   api: Api;
   busy: VoiceBusy;
 }) {
-  const { voice, phone, voiceStart, voicePaused, api } = props;
+  const { voice, voiceStart, voicePaused, api } = props;
   const { busy, run } = props.busy;
   const waiting = busy !== null;
   const voiceOn = !!voice && voice.status !== 'ended';
@@ -96,15 +93,6 @@ function VoiceControls(props: {
       api.bridge.ask(ROUTES.boardVoiceStart, { body: session ? { session } : {} }),
     );
   const stop = () => voiceCallOf('stop', 'stop voice', () => api.bridge.ask(ROUTES.boardVoiceStop));
-  const phoneCall = (action: 'on' | 'off' | 'bridge-stop') =>
-    voiceCallOf(
-      'phone',
-      action === 'bridge-stop' ? 'stop the phone bridge' : `turn phone mode ${action}`,
-      () =>
-        action === 'bridge-stop'
-          ? api.bridge.ask(ROUTES.boardVoiceBridgeStop)
-          : api.bridge.ask(ROUTES.boardVoicePhone, { body: { on: action === 'on' } }),
-    );
   // the sessions at their prompt, the last one ticked: with none there is nothing to choose, and the click says so
   const idleSessions = () => (voiceStart?.candidates ?? []).filter((one) => one.idle);
   const pickItems = () =>
@@ -119,27 +107,6 @@ function VoiceControls(props: {
       return false;
     }
   };
-  const phoneItems = () =>
-    phone
-      ? [
-          phone.on
-            ? { value: 'off', label: 'Turn off phone mode', detail: 'Play lines on the Mac again' }
-            : {
-                value: 'on',
-                label: 'Turn on phone mode',
-                detail: "Send lines to your phone, free the Mac's mic",
-              },
-          ...(phone.bridge
-            ? [
-                {
-                  value: 'bridge-stop',
-                  label: 'Stop phone bridge',
-                  detail: 'Also turns phone mode off',
-                },
-              ]
-            : []),
-        ]
-      : [];
   const last = voiceStart?.last
     ? voiceStart.candidates.find((one) => one.id === voiceStart.last?.id)
     : undefined;
@@ -152,7 +119,6 @@ function VoiceControls(props: {
   const pauseTitle = paused
     ? 'Resume voice (removes ~/.larmor/paused, as the menu bar does)'
     : 'Pause voice: the mic is released and replies come as text';
-  const phoneTitle = phone?.on ? 'Phone mode is on: lines go to your phone' : 'Phone mode is off';
   const buttons = [
     !voiceOn &&
       voiceStart &&
@@ -168,11 +134,9 @@ function VoiceControls(props: {
     voiceOn &&
       voiceStart &&
       html`<button type="button" data-voice-stop disabled=${waiting} onClick=${stop} title="Stop voice, as the menu bar's Stop voice does">${busy === 'stop' ? 'Stopping…' : 'Stop voice'}</button>`,
-    phone &&
-      html`<${MenuButton} key="phone" data-voice-phone-menu=${phone.on ? 'on' : 'off'} disabled=${waiting} items=${phoneItems} onPick=${(value: string) => void phoneCall(value as 'on' | 'off' | 'bridge-stop')} label="Phone" title=${phoneTitle}>Phone${phone.on ? ' ●' : ''} ▾</${MenuButton}>`,
   ].filter(Boolean);
   return buttons.length > 0
-    ? html`<div class="ou-local-top-voice ou-board-voice-phone" role="group" aria-label="Voice controls">${buttons}</div>`
+    ? html`<div class="ou-local-top-voice ou-board-voice-controls" role="group" aria-label="Voice controls">${buttons}</div>`
     : null;
 }
 
@@ -216,6 +180,6 @@ export function Header(props: HeaderProps) {
     <${Usage} usage=${data.usage} now=${now} />
     <${MenuButton} data-board-filter items=${filterItems} onPick=${pickFilter} label="Show one repo" title="Narrow the whole board to one repo's lane">Repo: ${filterOn ? (api.board.lanes.find((lane) => sameLaneKey(lane.key, filter))?.name ?? filter) : 'All'} ▾</${MenuButton}>
     <button type="button" data-board-tabs aria-pressed=${String(tabs)} onClick=${onToggleTabs} title="Show This Mac and GitHub as two tabs at any width (a narrow window always does)">Tabs${tabs ? ' ●' : ''}</button>
-    <${VoiceControls} voice=${data.voice} phone=${data.phone} voiceStart=${data.voice_start} voicePaused=${data.voice_paused} api=${api} busy=${busy} />
+    <${VoiceControls} voice=${data.voice} voiceStart=${data.voice_start} voicePaused=${data.voice_paused} api=${api} busy=${busy} />
   </header>`;
 }

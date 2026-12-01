@@ -18,7 +18,6 @@ test('with no board_larmor_dir the board has no voice, and every voice route ref
   const key = { Authorization: `Bearer ${boardKey(TOKEN)}` };
   const board = (await bridge.call<BoardData>('GET', '/api/board', undefined, key)).body;
   assert.equal(board.voice, null);
-  assert.equal(board.phone, null);
   assert.equal(board.voice_start, null);
   assert.equal(board.voice_paused, false);
   // each body is valid, so Larmor's absence is the only reason left to refuse
@@ -26,8 +25,6 @@ test('with no board_larmor_dir the board has no voice, and every voice route ref
     ['start', {}],
     ['stop', {}],
     ['pause', { paused: true }],
-    ['phone', { on: true }],
-    ['phone/bridge-stop', {}],
   ];
   const home = tmp('no-larmor-bridge');
   const send = (target: TestBridge, route: string, body: unknown) =>

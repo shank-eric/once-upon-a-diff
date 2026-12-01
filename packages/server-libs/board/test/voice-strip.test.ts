@@ -9,9 +9,9 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { Board, noPrWatcher } from '../src/board/index.ts';
 import {
   forgetProbes,
-  phoneReady,
+  ctlReady,
   runVoiceCtl,
-  type PhoneCommand,
+  type VoiceCommand,
 } from '@once-upon-a-diff/adapters/larmor';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import {
@@ -292,17 +292,17 @@ test('voice on with no session id yet shows no strip, and the strip appears with
   assert.notEqual(shown?.status, 'ended');
 });
 
-test('the phone buttons need the checkout’s venv python and app/voice_ctl.py', () => {
+test('Start and Stop voice need the checkout’s venv python and app/voice_ctl.py', () => {
   const larmor = fakeLarmor();
-  assert.equal(phoneReady(larmor), true);
+  assert.equal(ctlReady(larmor), true);
   rmSync(path.join(larmor, 'app', 'voice_ctl.py'));
-  assert.equal(phoneReady(larmor), false, 'no script');
-  assert.equal(phoneReady(tmp('board-no-larmor')), false);
+  assert.equal(ctlReady(larmor), false, 'no script');
+  assert.equal(ctlReady(tmp('board-no-larmor')), false);
 });
 
 test('runVoiceCtl runs only its fixed commands, from the checkout, and reads the last line it prints', async () => {
   const larmor = fakeLarmor();
-  assert.throws(() => runVoiceCtl(larmor, 'bridge-start' as PhoneCommand), /not an allowed/);
+  assert.throws(() => runVoiceCtl(larmor, 'bridge-start' as VoiceCommand), /not an allowed/);
   assert.throws(() => runVoiceCtl(larmor, 'status', 'sess-1'), /not an allowed/);
   assert.throws(() => runVoiceCtl(larmor, 'pause', 'sess-1'), /not an allowed/);
   // a session id goes to start alone, and only in an id's own shape
@@ -312,22 +312,19 @@ test('runVoiceCtl runs only its fixed commands, from the checkout, and reads the
   assert.deepEqual(await runVoiceCtl(larmor, 'start', 'sess-1'), ctl({ voiceOn: true }));
   assert.deepEqual(await runVoiceCtl(larmor, 'stop'), ctl());
   rmSync(path.join(larmor, 'calls.log'));
-  assert.deepEqual(await runVoiceCtl(larmor, 'phone-on'), ctl({ away: true, bridge: true }));
-  assert.equal(readFileSync(path.join(larmor, 'calls.log'), 'utf8'), 'app/voice_ctl.py phone-on\n');
+  assert.deepEqual(await runVoiceCtl(larmor, 'start'), ctl({ voiceOn: true }));
+  assert.equal(readFileSync(path.join(larmor, 'calls.log'), 'utf8'), 'app/voice_ctl.py start\n');
   writeFileSync(path.join(larmor, 'silent'), '');
   await assert.rejects(
-    runVoiceCtl(larmor, 'bridge-stop'),
-    /voice_ctl bridge-stop failed: ModuleNotFoundError: No module named 'rumps'/,
+    runVoiceCtl(larmor, 'stop'),
+    /voice_ctl stop failed: ModuleNotFoundError: No module named 'rumps'/,
     'stderr’s last line is the reason',
   );
-  await assert.rejects(
-    runVoiceCtl(tmp('board-no-larmor'), 'phone-off'),
-    /voice_ctl phone-off failed/,
-  );
+  await assert.rejects(runVoiceCtl(tmp('board-no-larmor'), 'stop'), /voice_ctl stop failed/);
 });
 
-test('the phone state: null without a ready board_larmor_dir, else phone mode and the bridge from voice_ctl, with voice on or not', async () => {
-  const home = tmp('board-voice-phone');
+test('the Start voice sessions: null without a ready board_larmor_dir, else the live sessions and the last voice session', async () => {
+  const home = tmp('board-voice-start');
   const sessions = tmp('board-sessions');
   const voiceDir = tmp('board-voice');
   const child = liveChild();
@@ -353,13 +350,10 @@ test('the phone state: null without a ready board_larmor_dir, else phone mode an
   };
   writeJson(path.join(home, 'config.json'), settings);
   const noCheckout = await make().snapshot();
-  assert.equal(noCheckout.phone, null, 'no checkout to ask');
   assert.equal(noCheckout.voice_start, null, 'nor to start voice with');
   const larmorDir = fakeLarmor(voiceDir);
-  writeFileSync(path.join(larmorDir, 'bridge-up'), '');
   writeJson(path.join(home, 'config.json'), { ...settings, board_larmor_dir: larmorDir });
   forgetProbes();
-  assert.deepEqual((await make().snapshot()).phone, { on: false, bridge: true });
   // Start voice: the live sessions with whether each is at its prompt, and the last voice session when it is still live
   const started = (await make().snapshot()).voice_start;
   assert.equal(started?.last, null, 'no last-voice.json yet');
@@ -380,27 +374,26 @@ test('the phone state: null without a ready board_larmor_dir, else phone mode an
     ...settings,
     board_larmor_dir: tmp('board-larmor-bare'),
   });
-  assert.equal((await make().snapshot()).phone, null, 'no venv or voice_ctl there, no buttons');
+  assert.equal(
+    (await make().snapshot()).voice_start,
+    null,
+    'no venv or voice_ctl there, no buttons',
+  );
   writeJson(path.join(home, 'config.json'), { ...settings, board_larmor_dir: larmorDir });
-  writeJson(path.join(voiceDir, 'away'), { on: true, since: 1, by: 'phone' });
-  assert.equal((await make().snapshot()).voice?.status, 'away');
-  assert.deepEqual((await make().snapshot()).phone, { on: true, bridge: true });
-  rmSync(path.join(larmorDir, 'bridge-up'));
-  assert.deepEqual((await make().snapshot()).phone, { on: true, bridge: false });
   // voice_ctl failing: voice and the buttons are unknown, shown as off, and the board still builds
   writeFileSync(path.join(larmorDir, 'status.fail'), '');
   forgetProbes();
   const unknown = await make().snapshot();
-  assert.equal(unknown.phone, null);
+  assert.equal(unknown.voice_start, null);
   assert.equal(unknown.voice, null);
   assert.equal(unknown.voice_paused, false);
   rmSync(path.join(larmorDir, 'status.fail'));
   forgetProbes();
-  // the buttons do not depend on voice: with voice never started today there is no panel, and the phone state is there
+  // the buttons do not depend on voice: with voice never started today there is no panel, and Start voice is there
   writeJson(path.join(voiceDir, 'session'), { on: false, since: 1 });
   const quiet = await make().snapshot();
   assert.equal(quiet.voice, null);
-  assert.deepEqual(quiet.phone, { on: true, bridge: false });
+  assert.notEqual(quiet.voice_start, null);
 });
 
 test('the voice state: a pause file shows with voice off, only interactive sessions can take Start, and a dead owner means voice is off', async () => {

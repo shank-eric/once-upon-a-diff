@@ -97,8 +97,6 @@ export function fakeWatcher(
 export const ctl = (extra: Partial<CtlResult> = {}): CtlResult => ({
   ok: true,
   why: '',
-  away: false,
-  bridge: false,
   voiceOn: false,
   paused: false,
   sessionId: null,

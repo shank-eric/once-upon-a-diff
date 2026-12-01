@@ -13,7 +13,7 @@ import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger'
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import { readStatusLines } from '@once-upon-a-diff/adapters/claude-sessions/statusline';
-import { phoneReady, readVoice } from '@once-upon-a-diff/adapters/larmor';
+import { ctlReady, readVoice } from '@once-upon-a-diff/adapters/larmor';
 import { Listening, type Listener } from '@once-upon-a-diff/core/features/listeners/service';
 import { adoptHandlers, listeningOnly, parentMap } from '../listeners/board-view.ts';
 import { type SourceStatus, type StatusSource } from '@once-upon-a-diff/adapters/status-source';
@@ -82,7 +82,7 @@ export async function readLive(
   return { picked, live, known, branches, repos, agents, editors, trusted };
 }
 
-/** What else is known of the live sessions: who listens, the voice session, phone mode, blank sessions, titles and usage. */
+/** What else is known of the live sessions: who listens, the voice session, blank sessions, titles and usage. */
 export interface SessionFacts {
   /** the live listeners (each a running `once-upon wait`), the process parents `ps` knows, and which session each pid is */
   waits: Listener[];
@@ -91,8 +91,9 @@ export interface SessionFacts {
   /** sessions that listen: shown in the Listeners lane alone, each with whether it is busy there */
   quiet: Map<string, boolean>;
   voiceFiles: ReturnType<typeof readVoice>;
-  phone: BoardData['phone'];
-  /** the sessions Start voice may type into (same gate as `phone`) */
+  /** whether Larmor's checkout can run voice_ctl and answered */
+  voiceReady: boolean;
+  /** the sessions Start voice may type into (same gate as `voiceReady`) */
   voiceStart: BoardData['voice_start'];
   voicePaused: boolean;
   /** sessions with no prompt yet, at rest: the Blank strip */
@@ -122,14 +123,11 @@ export async function readSessionFacts(
   const quiet = listeningOnly({ live, known, waits, parents, sessionByPid, agents });
 
   // the voice session is pinned above the columns, so it is on no card (its agents keep theirs)
-  // voice, pause, phone mode and the bridge all come from one `voice_ctl status` (read before the build); null when Larmor cannot say, shown as off
+  // voice and pause both come from one `voice_ctl status` (read before the build); null when Larmor cannot say, shown as off
   const { larmor, titles, statusLines } = ctx.facts.sessions;
   const voiceFiles = readVoice(larmor, nowMs);
-  // the phone buttons need Larmor's checkout to run its voice_ctl, and its answer
-  const phone: BoardData['phone'] =
-    larmor && settings.larmorDir && phoneReady(settings.larmorDir)
-      ? { on: larmor.away, bridge: larmor.bridge }
-      : null;
+  // Start and Stop need Larmor's checkout to run its voice_ctl, and its answer
+  const voiceReady = !!larmor && !!settings.larmorDir && ctlReady(settings.larmorDir);
 
   // sessions with no prompt yet (new, or just cleared) that are at rest and would be cards of their own: the Blank strip
   const blankIds = new Set(
@@ -137,7 +135,7 @@ export async function readSessionFacts(
   );
   // Start voice: the last voice session if it is still live, and each live session with whether it is at its prompt
   let voiceStart: BoardData['voice_start'] = null;
-  if (phone) {
+  if (voiceReady) {
     const candidates = live
       .filter((session) => !session.kind || session.kind === 'interactive')
       .map((session) => {
@@ -158,7 +156,7 @@ export async function readSessionFacts(
     sessionByPid,
     quiet,
     voiceFiles,
-    phone,
+    voiceReady,
     voiceStart,
     voicePaused: !!larmor?.paused,
     blankIds,

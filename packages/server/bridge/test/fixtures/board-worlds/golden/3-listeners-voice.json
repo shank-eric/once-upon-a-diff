@@ -541,10 +541,6 @@
         "repo": "acme/widgets"
       }
     ],
-    "phone": {
-      "bridge": true,
-      "on": false
-    },
     "status_source": "registry",
     "usage": null,
     "voice": {

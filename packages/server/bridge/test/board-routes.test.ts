@@ -116,8 +116,6 @@ test('the board page and its key: the board routes only, the other pages’ link
     ['POST', '/api/board/type'],
     ['POST', '/api/board/focus'],
     ['POST', '/api/board/voice/pause'],
-    ['POST', '/api/board/voice/phone'],
-    ['POST', '/api/board/voice/phone/bridge-stop'],
     ['POST', '/api/board/stop-listening'],
     ['POST', '/api/board/agent/finish'],
   ] as const) {
@@ -536,7 +534,7 @@ test('POST /api/board/voice/pause asks voice_ctl to pause and resume, only with 
   assert.equal((await post({ paused: true }, pageKey(TOKEN, 'x'))).status, 403);
 });
 
-test('Pause and Resume have their own guard: they work while a Start or a phone action runs, and refuse only another Pause or Resume', async () => {
+test('Pause and Resume have their own guard: they work while a Start action runs, and refuse only another Pause or Resume', async () => {
   const home = tmp('board-voice-pause-guard');
   const voiceDir = tmp('board-voice');
   const larmor = fakeLarmor(voiceDir);
@@ -568,71 +566,6 @@ test('Pause and Resume have their own guard: they work while a Start or a phone 
   assert.equal(second.status, 409);
   assert.match(second.text, /still working/);
   assert.equal((await first).status, 200);
-});
-
-test('POST /api/board/voice/phone and /phone/bridge-stop ask Larmor’s voice_ctl, voice on or not, with the board key', async () => {
-  const home = tmp('board-voice-phone-post');
-  const voiceDir = tmp('board-voice');
-  const larmor = fakeLarmor(voiceDir);
-  const bridge = await startBridge({ home });
-  open.push(bridge);
-  const post = (route: string, body: unknown, key = boardKey(TOKEN)) =>
-    bridge.call('POST', `/api/board/voice/${route}`, body, { Authorization: `Bearer ${key}` });
-  const calls = () =>
-    existsSync(path.join(larmor, 'calls.log'))
-      ? readFileSync(path.join(larmor, 'calls.log'), 'utf8')
-      : '';
-  assert.equal((await post('phone', { on: true })).status, 400, 'no folders are set');
-  writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp('board-sessions') });
-  assert.equal((await post('phone', { on: true })).status, 400, 'board_larmor_dir is not set');
-  writeJson(path.join(home, 'config.json'), { board_larmor_dir: tmp('board-larmor-bare') });
-  assert.equal((await post('phone', { on: false })).status, 400, 'no venv or voice_ctl to run');
-  writeJson(path.join(home, 'config.json'), {
-    board_larmor_dir: larmor,
-  });
-  assert.equal((await post('phone', {})).status, 400, 'on is needed');
-  assert.equal((await post('phone', { on: 'yes' })).status, 400);
-  // phone mode does not need voice: with voice off Larmor is asked all the same
-  writeJson(path.join(voiceDir, 'session'), { on: false, since: 1 });
-  const turned = await post('phone', { on: true });
-  assert.equal(turned.status, 200);
-  assert.deepEqual(JSON.parse(turned.text), { ok: true, on: true, bridge: true });
-  assert.equal(calls(), 'app/voice_ctl.py phone-on\n');
-  assert.equal((await post('phone', { on: false })).status, 200);
-  const stopped = await post('phone/bridge-stop', {});
-  assert.equal(stopped.status, 200);
-  assert.deepEqual(JSON.parse(stopped.text), { ok: true, on: false, bridge: false });
-  assert.equal(
-    calls(),
-    'app/voice_ctl.py phone-on\napp/voice_ctl.py phone-off\napp/voice_ctl.py bridge-stop\n',
-  );
-  // Larmor refuses (not paired, firewall, wrong network): its reason comes back as a 409
-  writeJson(path.join(voiceDir, 'session'), {
-    on: true,
-    session_id: 'abc12345-aaaa',
-    owner: process.pid,
-  });
-  writeFileSync(path.join(larmor, 'refuse'), '');
-  const refused = await post('phone', { on: true });
-  assert.equal(refused.status, 409);
-  assert.match(refused.text, /isn.t paired yet/);
-  // no answer from voice_ctl at all
-  writeFileSync(path.join(larmor, 'silent'), '');
-  assert.equal((await post('phone/bridge-stop', {})).status, 502);
-  // one call at a time: while Larmor works on the first, the second is refused
-  rmSync(path.join(larmor, 'silent'));
-  rmSync(path.join(larmor, 'refuse'));
-  writeFileSync(path.join(larmor, 'slow'), '');
-  const first = post('phone', { on: true });
-  await new Promise((resolve) => setTimeout(resolve, 300));
-  const second = await post('phone', { on: false });
-  assert.equal(second.status, 409);
-  assert.match(second.text, /still working/);
-  assert.equal((await first).status, 200);
-  assert.equal((await post('phone', { on: false })).status, 200, 'free again');
-  // another page's key doesn't reach them
-  assert.equal((await post('phone', { on: true }, pageKey(TOKEN, 'x'))).status, 403);
-  assert.equal((await post('phone/bridge-stop', {}, pageKey(TOKEN, 'x'))).status, 403);
 });
 
 test('POST /api/board/voice/start and /stop ask Larmor’s voice_ctl with the board key, one at a time, and carry its refusal', async () => {
@@ -667,7 +600,12 @@ test('POST /api/board/voice/start and /stop ask Larmor’s voice_ctl with the bo
   assert.equal(refused.status, 409);
   assert.match(refused.text, /already on in another session/);
   rmSync(path.join(larmor, 'refuse'));
-  // one call at a time across start, stop and the phone buttons
+  // no answer from voice_ctl at all: a 502 for start and for stop
+  writeFileSync(path.join(larmor, 'silent'), '');
+  assert.equal((await post('start', {})).status, 502);
+  assert.equal((await post('stop', {})).status, 502);
+  rmSync(path.join(larmor, 'silent'));
+  // one call at a time across start and stop
   writeFileSync(path.join(larmor, 'slow'), '');
   const first = post('start', {});
   await new Promise((resolve) => setTimeout(resolve, 300));

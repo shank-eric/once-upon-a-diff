@@ -402,8 +402,8 @@ function readBoard(cfg: Record<string, unknown>, repos: Record<string, RepoSetti
  *   board_progress_file     the same for progress beats (`- <time> <name> <N>/<M> <step>: <note>`); no default, off when unset
  *   board_larmor_dir        optional voice add-on, for people who run Larmor (a voice MCP): its checkout. The board runs its
  *                           `.venv-app/bin/python app/voice_ctl.py` there for everything of Larmor's, and reads none of Larmor's
- *                           files: voice state and what was said (status, log), Pause and Resume, Start and Stop voice and the
- *                           phone buttons. Once voice has started in a session today, that session is pinned at the top of the
+ *                           files: voice state and what was said (status, log), Pause and Resume, Start and Stop voice.
+ *                           Once voice has started in a session today, that session is pinned at the top of the
  *                           board instead of sitting in a column (collapsed while paused or ended). Without it there is no voice
  *                           panel and no buttons
  *   board_done_hours        how long a finished agent stays on the board (default 1)

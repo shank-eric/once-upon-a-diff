@@ -149,7 +149,6 @@ test('the board’s bodies keep their messages: a session id, a kind, a flag, an
     repo: 'a/b',
   });
   bad('boardVoicePause', { paused: 'yes' }, 'paused \\(true or false\\) is needed');
-  bad('boardVoicePhone', {}, 'on \\(true or false\\) is needed');
   bad(
     'boardBacklogMove',
     { id: 'bl_abcdef' },

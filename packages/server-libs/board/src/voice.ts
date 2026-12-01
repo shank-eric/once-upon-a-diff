@@ -9,7 +9,7 @@ import type { VoiceStatus } from '@once-upon-a-diff/contracts/types';
 const SPEAKING_MS = 20 * 1000;
 
 /**
- * Where the voice session stands: ended (voice mode is off, the session only remembered from today), paused or away on the phone
+ * Where the voice session stands: ended (voice mode is off, the session only remembered from today), or paused
  * (files; paused wins, so Resume is offered), else speaking just after it spoke, listening
  * when it asked and is waiting for you, else working. `busy` is the session's own busy flag: a session that is working
  * is working whatever it last said.
@@ -20,9 +20,6 @@ export function voiceStatus(files: VoiceFiles, busy: boolean, now: number): Voic
   }
   if (files.paused) {
     return 'paused';
-  }
-  if (files.away) {
-    return 'away';
   }
   if (!busy && files.lastListen >= files.lastSpeak && files.lastListen > 0) {
     return 'listening';

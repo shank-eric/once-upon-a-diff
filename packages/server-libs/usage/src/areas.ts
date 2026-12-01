@@ -118,8 +118,6 @@ export const ROUTE_AREAS: Record<RouteName, Area> = {
   boardVoiceLines: 'Voice',
   boardVoiceStart: 'Voice',
   boardVoiceStop: 'Voice',
-  boardVoicePhone: 'Voice',
-  boardVoiceBridgeStop: 'Voice',
   boardStopListening: 'Listeners and sessions',
   boardAgentFinish: 'Ledger and agent registry',
   boardFocus: 'Board backend',

@@ -15,13 +15,8 @@ export interface BoardData {
   /** the voice session when voice mode is on and board_larmor_dir names the Larmor checkout; it is not on a card */
   voice: BoardVoice | null;
   /**
-   * The phone buttons' state, whether or not voice is on: phone mode (Larmor's away mode) and whether its phone bridge
-   * runs, both from `voice_ctl status`. Null unless board_larmor_dir is set and the checkout can run voice_ctl.
-   */
-  phone: { on: boolean; bridge: boolean } | null;
-  /**
    * What Start voice may type into: the last voice session (when it is still live) and the live sessions with whether each is
-   * at its prompt. Null when the Larmor checkout can't run voice_ctl (the same gate as `phone`).
+   * at its prompt. Null unless board_larmor_dir is set and the checkout can run voice_ctl.
    */
   voice_start: BoardVoiceStart | null;
   /** the editors running a repo's queue (each a live session that registered), with their authors: the strip above the columns */
@@ -61,7 +56,7 @@ export interface BoardWorktrees {
 }
 
 /** Where the voice session stands (Larmor's voice mode). */
-export type VoiceStatus = 'listening' | 'speaking' | 'working' | 'paused' | 'away' | 'ended';
+export type VoiceStatus = 'listening' | 'speaking' | 'working' | 'paused' | 'ended';
 
 /** The voice session, pinned above the columns once voice has started in it today, and kept (collapsed) while paused or ended (Larmor's voice mode: src/board/voice.ts). */
 export interface BoardVoice {

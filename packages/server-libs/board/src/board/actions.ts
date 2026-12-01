@@ -22,11 +22,10 @@ import { cleanWorktree } from '../worktrees/worktree-clean.ts';
 import type { CleanResult } from '../worktrees/worktree-clean.ts';
 import {
   forgetProbes,
-  phoneReady,
+  ctlReady,
   rememberVoiceState,
   runVoiceCtl,
   type CtlResult,
-  type PhoneCommand,
   type VoiceCommand,
   VoiceCtlError,
   voiceLinesNow,
@@ -62,12 +61,12 @@ export interface ActionContext {
   invalidate(): void;
 }
 
-/** The board's actions: what a click on the page writes (backlog cards, voice and phone, worktree cleanup, Finish, Stop listening). */
+/** The board's actions: what a click on the page writes (backlog cards, voice, worktree cleanup, Finish, Stop listening). */
 export class BoardActions {
   private ctx: ActionContext;
 
-  /** a voice_ctl call (phone, start or stop) is running */
-  private phoneBusy = false;
+  /** a voice_ctl call (start or stop) is running */
+  private slowBusy = false;
 
   /** a voice_ctl pause or resume is running */
   private pauseBusy = false;
@@ -162,16 +161,6 @@ export class BoardActions {
   }
 
   /**
-   * Turn phone mode on or off from the board, and stop the phone bridge, by asking Larmor's voice_ctl (it makes the checks
-   * the menu bar makes, writes or removes the `away` file and starts or stops larmor_phone.py). Phone mode can turn on with voice off too. Larmor may refuse (not paired, firewall, another network): that is a 409 carrying its reason.
-   * After bridge-stop voice_ctl waits up to 3 s for the bridge to be gone, so the bridge it reports is the real one.
-   */
-  async setPhone(command: PhoneCommand): Promise<{ on: boolean; bridge: boolean }> {
-    const { result } = await this.askLarmor(command);
-    return { on: result.away, bridge: result.bridge };
-  }
-
-  /**
    * Start voice from the board: Larmor's voice_ctl `start` types /larmor into the session's tab (the last voice session when
    * none is given) and waits for voice to come on in it. Larmor makes every check (voice already on, engine not ready, the
    * session busy or gone, no iTerm) and its reason comes back as a 409. Takes up to about 30 s.
@@ -191,28 +180,28 @@ export class BoardActions {
   }
 
   /**
-   * One voice_ctl call at a time (a second while phone-on waits for the bridge would undo it). Pause and Resume are quick and
-   * independent of the slow commands, so they have a guard of their own and work while a Start or a phone action runs.
+   * One voice_ctl call at a time (a second Start while the first waits on iTerm would type twice). Pause and Resume are quick and
+   * independent of the slow commands, so they have a guard of their own and work while a Start or Stop runs.
    */
   private async askLarmor(command: VoiceCommand, session?: string): Promise<{ result: CtlResult }> {
     const board = readSettings(this.ctx.home).board;
     if (!board.larmorDir) {
-      throw new BoardError(400, 'board_larmor_dir is needed for the voice and phone buttons');
+      throw new BoardError(400, 'board_larmor_dir is needed for the voice buttons');
     }
-    if (!phoneReady(board.larmorDir)) {
+    if (!ctlReady(board.larmorDir)) {
       throw new BoardError(
         400,
         `${board.larmorDir} has no .venv-app/bin/python and app/voice_ctl.py to run`,
       );
     }
     const pausing = command === 'pause' || command === 'resume';
-    if (pausing ? this.pauseBusy : this.phoneBusy) {
-      throw new BoardError(409, 'Larmor is still working on the last voice or phone request');
+    if (pausing ? this.pauseBusy : this.slowBusy) {
+      throw new BoardError(409, 'Larmor is still working on the last voice request');
     }
     if (pausing) {
       this.pauseBusy = true;
     } else {
-      this.phoneBusy = true;
+      this.slowBusy = true;
     }
     try {
       const result = await runVoiceCtl(board.larmorDir, command, session).catch((err: unknown) => {
@@ -229,7 +218,7 @@ export class BoardActions {
       if (pausing) {
         this.pauseBusy = false;
       } else {
-        this.phoneBusy = false;
+        this.slowBusy = false;
       }
       this.ctx.invalidate();
     }

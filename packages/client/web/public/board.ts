@@ -153,7 +153,6 @@ const EMPTY: BoardData = {
   status_source: 'registry',
   warning: null,
   voice: null,
-  phone: null,
   voice_start: null,
   editors: [],
   voice_paused: false,

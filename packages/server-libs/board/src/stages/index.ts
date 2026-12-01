@@ -137,17 +137,8 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     listenerSessions: state.listenerSessions,
   });
   clock.mark('readSessionFacts');
-  const {
-    waits,
-    parents,
-    sessionByPid,
-    quiet,
-    voiceFiles,
-    phone,
-    voiceStart,
-    voicePaused,
-    statusLines,
-  } = facts;
+  const { waits, parents, sessionByPid, quiet, voiceFiles, voiceStart, voicePaused, statusLines } =
+    facts;
 
   // the Backlog's items: a card shows the agents whose runs name it, so those agents have no card of their own
   const placed = placeSessions({
@@ -322,7 +313,6 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     status_source: picked.name,
     warning: picked.warning,
     voice: voiceOf(pin, voiceFiles, agents, nowMs, lines),
-    phone,
     voice_start: voiceStart,
     voice_paused: voicePaused,
     editors: editing.editors,
