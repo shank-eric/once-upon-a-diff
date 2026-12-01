@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { claimAt, runCli, tmp, writeJson } from './helpers.ts';
+import { claimAt, runVerb, tmp, writeJson } from './helpers.ts';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
@@ -135,20 +135,20 @@ test('B. a critic that typed the wrong repo is on its card, not a card of its ow
 test('B2. `agent start` refuses a critic with no --card, which is how the wrong-repo critic got no card', async () => {
   const home = tmp('card-runs-cli-critic');
   const env = { CLAUDE_CODE_SESSION_ID: `${SID}-0000-4000-8000-000000000000` };
-  const refused = await runCli(
+  const refused = await runVerb(
     home,
     ['agent', 'start', 'review-x', '--kind', 'critic', '--task', 'review it', '--repo', 'a/b'],
     env,
   );
   assert.notEqual(refused.code, 0);
   assert.match(refused.stderr, /--card/);
-  const role = await runCli(
+  const role = await runVerb(
     home,
     ['agent', 'start', 'fix-x', '--role', 'fixer', '--task', 'fix it'],
     env,
   );
   assert.notEqual(role.code, 0);
-  const helper = await runCli(
+  const helper = await runVerb(
     home,
     ['agent', 'start', 'look', '--kind', 'helper', '--task', 'x'],
     env,
@@ -186,16 +186,16 @@ test('D. a carded critic’s `finish --state done` without --findings is refused
   const item = store.add({ title: 'Review me', repo: REPO });
   store.start(item.id, { branch: 'review-me' });
   const env = { CLAUDE_CODE_SESSION_ID: `${SID}-0000-4000-8000-000000000000` };
-  const started = await runCli(
+  const started = await runVerb(
     home,
     ['agent', 'start', 'review-me', '--role', 'critic', '--card', item.id, '--task', 'review'],
     env,
   );
   assert.equal(started.code, 0, started.stderr);
-  const bare = await runCli(home, ['agent', 'finish', 'review-me', '--state', 'done'], env);
+  const bare = await runVerb(home, ['agent', 'finish', 'review-me', '--state', 'done'], env);
   assert.notEqual(bare.code, 0);
   assert.match(bare.stderr, /--findings/);
-  const zero = await runCli(
+  const zero = await runVerb(
     home,
     ['agent', 'finish', 'review-me', '--state', 'done', '--findings', '0'],
     env,
@@ -489,7 +489,7 @@ test('I. `backlog claim --repo` cannot move a card to another repo, and doctor l
   const home = tmp('card-runs-claim-repo');
   const store = new BacklogStore(home);
   const item = store.add({ title: 'On widgets', repo: 'acme/widgets' });
-  const refused = await runCli(home, [
+  const refused = await runVerb(home, [
     'backlog',
     'claim',
     item.id,
@@ -643,7 +643,7 @@ test('N. a card takes --role alone: --kind beside it is refused, whether it agre
   const item = new BacklogStore(home).add({ title: 'Alias', repo: REPO, branch: 'alias-branch' });
   const env = { CLAUDE_CODE_SESSION_ID: `${SID}-0000-4000-8000-000000000000` };
   const start = (name: string, ...flags: string[]) =>
-    runCli(home, ['agent', 'start', name, ...flags, '--card', item.id, '--task', 'x'], env);
+    runVerb(home, ['agent', 'start', name, ...flags, '--card', item.id, '--task', 'x'], env);
   assert.equal((await start('a-one', '--role', 'critic')).code, 0);
   const agrees = await start('a-two', '--role', 'critic', '--kind', 'reviewer');
   assert.notEqual(agrees.code, 0);

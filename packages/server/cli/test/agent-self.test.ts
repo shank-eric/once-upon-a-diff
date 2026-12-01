@@ -6,14 +6,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { runCli, tmp } from './helpers.ts';
+import { runVerb, tmp } from './helpers.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 
 const SID = 'abcdef01';
 const env = { CLAUDE_CODE_SESSION_ID: `${SID}-1111-4222-8333-444444444444` };
-const agent = (home: string, ...args: string[]) => runCli(home, ['agent', ...args], env);
-const cardCmd = (home: string, ...args: string[]) => runCli(home, ['card', ...args], env);
+const agent = (home: string, ...args: string[]) => runVerb(home, ['agent', ...args], env);
+const cardCmd = (home: string, ...args: string[]) => runVerb(home, ['card', ...args], env);
 const agentsFile = (home: string) => path.join(home, 'agents.jsonl');
 
 function startedCard(home: string, branch = 'feat/x', repo = 'acme/widgets') {
@@ -109,7 +109,7 @@ test('finish --self --commit puts the card in Agent checks, then Ready for your 
   const waiting = await cardCmd(home, 'status', id);
   assert.match(waiting.stdout, /column: Agent checks/);
   assert.match(waiting.stdout, /rule: 5 /);
-  const skip = await runCli(home, ['backlog', 'skip-critic', id], env);
+  const skip = await runVerb(home, ['backlog', 'skip-critic', id], env);
   assert.equal(skip.code, 0, skip.stderr);
   assert.match(skip.stdout, /critic skipped/);
   const status = await cardCmd(home, 'status', id);
@@ -145,9 +145,9 @@ test("every repo's built card waits in Waiting (rule 5) until a critic has passe
   await agent(home, 'start', '--self', '--role', 'author', '--card', other, '--task', 'b');
   await agent(home, 'finish', '--self', '--state', 'done', '--commit', 'abc1234def');
   assert.match((await cardCmd(home, 'status', other)).stdout, /rule: 5 /);
-  await runCli(home, ['backlog', 'skip-critic', other], env);
+  await runVerb(home, ['backlog', 'skip-critic', other], env);
   assert.match((await cardCmd(home, 'status', other)).stdout, /rule: 6 /);
-  await runCli(home, ['backlog', 'skip-critic', other, '--off'], env);
+  await runVerb(home, ['backlog', 'skip-critic', other, '--off'], env);
   assert.match((await cardCmd(home, 'status', other)).stdout, /rule: 5 /);
 });
 
@@ -181,7 +181,7 @@ test('--self refusals each name their cause and write nothing', async () => {
     assert.match(result.stderr, message, args.join(' '));
   }
   assert.equal(existsSync(agentsFile(home)), false);
-  const noSession = await runCli(
+  const noSession = await runVerb(
     home,
     ['agent', 'start', '--self', '--role', 'research', '--task', 't'],
     {
@@ -198,7 +198,7 @@ test('--self refusals each name their cause and write nothing', async () => {
 test('a card another session’s author is running is refused by the open-author check; once that run is finished it is taken', async () => {
   const home = tmp('self-claimed');
   const id = startedCard(home);
-  const theirs = await runCli(
+  const theirs = await runVerb(
     home,
     ['agent', 'start', '--self', '--role', 'author', '--card', id, '--task', 't'],
     otherEnv,
@@ -219,7 +219,7 @@ test('a card another session’s author is running is refused by the open-author
   assert.match(refused.stderr, /already has an open author run/);
   assert.equal(new AgentRegistry(home).agents().length, 1);
   assert.equal(
-    (await runCli(home, ['agent', 'finish', '--self', '--state', 'done'], otherEnv)).code,
+    (await runVerb(home, ['agent', 'finish', '--self', '--state', 'done'], otherEnv)).code,
     0,
   );
   const taken = await agent(
@@ -309,7 +309,7 @@ test('a self run whose session is gone is closed as stopped by the next start, a
   assert.equal(first.code, 0, first.stderr);
   const firstName = nameOf(first.stdout);
   liveSession(dir, `${OTHER}-1111-4222-8333-444444444444`);
-  const second = await runCli(
+  const second = await runVerb(
     home,
     ['agent', 'start', '--self', '--role', 'author', '--card', id, '--task', 'again'],
     otherEnv,
@@ -346,7 +346,7 @@ test('an empty session scan closes nothing, so the old run stays open and a new 
     (await agent(home, 'start', '--self', '--role', 'author', '--card', id, '--task', 'b')).code,
     0,
   );
-  const second = await runCli(
+  const second = await runVerb(
     home,
     ['agent', 'start', '--self', '--role', 'author', '--card', id, '--task', 'again'],
     otherEnv,
@@ -367,7 +367,7 @@ test('a session file that cannot be read, whose pid runs, means the sweep closes
   liveSession(dir, `${OTHER}-1111-4222-8333-444444444444`);
   // a second file, half-written, of a process that runs: that session may be the old one, so it is unknown, not gone
   writeFileSync(path.join(dir, `${process.ppid}.json`), '{"pid": 1, "sessionId": "abcdef0');
-  const swept = await runCli(home, ['agent', 'sweep']);
+  const swept = await runVerb(home, ['agent', 'sweep']);
   assert.equal(swept.code, 0, swept.stderr);
   assert.equal(new AgentRegistry(home).agents()[0]?.state, 'running');
 });

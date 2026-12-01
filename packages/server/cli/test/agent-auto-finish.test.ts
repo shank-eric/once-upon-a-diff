@@ -8,8 +8,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { git, runCli, tmp, writeJson } from './helpers.ts';
-import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
+import { runVerb, tmp, writeJson } from './helpers.ts';
+import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 
 const SID = 'abcdef01';
@@ -34,7 +34,7 @@ function world() {
     return transcript;
   };
   const stop = (transcript: string, extra: string[] = []) =>
-    runCli(home, ['agent', 'auto-finish', '--transcript', transcript, ...extra]);
+    runVerb(home, ['agent', 'auto-finish', '--transcript', transcript, ...extra]);
   const finishes = () => registry.events().filter((one) => one.op === 'finish');
   const run = (name: string) => registry.agents().find((one) => one.name === name);
   return { home, ledger, registry, subagent, stop, finishes, run };
@@ -188,7 +188,7 @@ test('a real finish after an auto-finish is accepted and replaces it: its state,
   await stop(transcript);
   assert.equal(run('ou-run')?.outcome, 'stopped without agent finish');
   const sha = 'a'.repeat(40);
-  const done = await runCli(home, [
+  const done = await runVerb(home, [
     'agent',
     'finish',
     'ou-run',
@@ -215,7 +215,7 @@ test('a real finish after an auto-finish is accepted and replaces it: its state,
   const again = await stop(transcript);
   assert.equal(again.stdout, '');
   assert.equal(run('ou-run')?.outcome, 'really failed');
-  const second = await runCli(home, ['agent', 'finish', 'ou-run', '--sid', SID]);
+  const second = await runVerb(home, ['agent', 'finish', 'ou-run', '--sid', SID]);
   assert.notEqual(second.code, 0);
   assert.match(second.stderr, /already finished/);
 });
@@ -227,7 +227,7 @@ test('a state after an auto-finish is accepted like a finish: the run is parked 
   await stop(subagent({ description: 'ou-plan: x' }));
   await stop(subagent({ description: 'ou-late: x' }, SESSION, 'a2'));
   assert.equal(run('ou-plan')?.outcome, 'stopped without agent finish');
-  const waiting = await runCli(home, [
+  const waiting = await runVerb(home, [
     'agent',
     'state',
     'ou-plan',
@@ -248,13 +248,13 @@ test('a state after an auto-finish is accepted like a finish: the run is parked 
   // a later stop leaves a run parked on a person alone, and the agent's own finish still ends it
   await stop(subagent({ description: 'ou-plan: x' }));
   assert.equal(run('ou-plan')?.state, 'waiting');
-  const review = await runCli(home, ['agent', 'state', 'ou-late', '--state', 'review']);
+  const review = await runVerb(home, ['agent', 'state', 'ou-late', '--state', 'review']);
   assert.equal(review.code, 0, review.stderr);
   assert.equal(run('ou-late')?.state, 'waiting');
   assert.equal(run('ou-late')?.review, true);
   // a run that is over for real still refuses a state
   registry.finish('ou-plan', { sid: SID });
-  const over = await runCli(home, [
+  const over = await runVerb(home, [
     'agent',
     'state',
     'ou-plan',
@@ -320,7 +320,7 @@ test('a run that reopens after an auto-finish loses its ack, so a later failure 
   await stop(subagent({ description: 'ou-ack: x' }));
   registry.ack('ou-ack', { sid: SID });
   assert.ok(run('ou-ack')?.acked);
-  const out = await runCli(home, ['agent', 'state', 'ou-ack', '--sid', SID, '--state', 'running']);
+  const out = await runVerb(home, ['agent', 'state', 'ou-ack', '--sid', SID, '--state', 'running']);
   assert.equal(out.code, 0, out.stderr);
   assert.equal(run('ou-ack')?.acked, undefined);
 });

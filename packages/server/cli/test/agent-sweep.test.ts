@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { runCli, tmp, writeJson } from './helpers.ts';
+import { runVerb, tmp, writeJson } from './helpers.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 
 const ago = (hours: number) => new Date(Date.now() - hours * 3600 * 1000);
@@ -44,7 +44,7 @@ test('agent sweep stops a running or fixing run silent for 25 hours, by sweep, w
   registry.start({ name: 'ou-dead', sid: SID, kind: 'author', task: 'x', at: ago(25) });
   registry.start({ name: 'ou-fix', sid: SID, kind: 'author', task: 'x', at: ago(30) });
   registry.state('ou-fix', { state: 'fixing', at: ago(26) });
-  const swept = await runCli(home, ['agent', 'sweep']);
+  const swept = await runVerb(home, ['agent', 'sweep']);
   assert.equal(swept.code, 0, swept.stderr);
   assert.deepEqual(
     [...states()],
@@ -70,7 +70,7 @@ test('agent sweep leaves a 23-hour run, a beat is a sign of life, and a second s
   registry.start({ name: 'ou-beating', sid: SID, kind: 'author', task: 'x', at: ago(40) });
   registry.beat('ou-beating', { sid: SID, n: 1, of: 4, step: 'read', at: ago(2) });
   registry.start({ name: 'ou-dead', sid: SID, kind: 'author', task: 'x', at: ago(25) });
-  await runCli(home, ['agent', 'sweep']);
+  await runVerb(home, ['agent', 'sweep']);
   assert.deepEqual(
     [...states()],
     [
@@ -80,7 +80,7 @@ test('agent sweep leaves a 23-hour run, a beat is a sign of life, and a second s
     ],
   );
   const before = registry.events().length;
-  await runCli(home, ['agent', 'sweep']);
+  await runVerb(home, ['agent', 'sweep']);
   assert.equal(registry.events().length, before);
 });
 
@@ -92,7 +92,7 @@ test('agent sweep never closes a run parked on you: a question, a plan check or 
   registry.state('ou-asked', { state: 'waiting', outcome: 'which?', at: ago(80) });
   registry.state('ou-plan', { state: 'plan', at: ago(80) });
   registry.state('ou-review', { state: 'review', outcome: 'story abc', at: ago(80) });
-  const swept = await runCli(home, ['agent', 'sweep']);
+  const swept = await runVerb(home, ['agent', 'sweep']);
   assert.equal(swept.code, 0, swept.stderr);
   assert.deepEqual(
     [...states()],
@@ -113,7 +113,7 @@ test('agent sweep leaves every helper (standing or not) and an editor registered
   registry.start({ name: 'tell-quiet', sid: SID, kind: 'storyteller', task: 'x', at: ago(25) });
   registry.start({ name: 'ou-dead', sid: SID, kind: 'author', task: 'x', at: ago(25) });
   registry.start({ name: 'review-dead', sid: SID, kind: 'critic', task: 'x', at: ago(25) });
-  const swept = await runCli(home, ['agent', 'sweep']);
+  const swept = await runVerb(home, ['agent', 'sweep']);
   assert.equal(swept.code, 0, swept.stderr);
   assert.deepEqual(
     [...states()],
@@ -147,11 +147,11 @@ test('agent sweep leaves a standing helper and an editor, and --dry-run writes n
     at: ago(90),
   });
   registry.start({ name: 'ou-dead', sid: SID, kind: 'author', task: 'x', at: ago(25) });
-  const dry = await runCli(home, ['agent', 'sweep', '--dry-run']);
+  const dry = await runVerb(home, ['agent', 'sweep', '--dry-run']);
   assert.equal(dry.code, 0, dry.stderr);
   assert.match(dry.stdout, /ou-dead/);
   assert.equal(states().get('ou-dead'), 'running');
-  await runCli(home, ['agent', 'sweep']);
+  await runVerb(home, ['agent', 'sweep']);
   assert.deepEqual(
     [...states()],
     [
@@ -165,7 +165,7 @@ test('agent sweep leaves a standing helper and an editor, and --dry-run writes n
 test('agent start sweeps as it writes', async () => {
   const { home, registry, states } = world();
   registry.start({ name: 'ou-dead', sid: SID, kind: 'author', task: 'x', at: ago(25) });
-  const started = await runCli(home, [
+  const started = await runVerb(home, [
     'agent',
     'start',
     'ou-new',
@@ -186,7 +186,7 @@ test('agent start sweeps as it writes', async () => {
 test('agent finish does not sweep first: a silent run’s own finish still records its commit', async () => {
   const { home, registry } = world();
   registry.start({ name: 'ou-late', sid: SID, kind: 'author', task: 'x', at: ago(26) });
-  const finished = await runCli(home, [
+  const finished = await runVerb(home, [
     'agent',
     'finish',
     'ou-late',
@@ -205,7 +205,7 @@ test('agent sweep leaves a parent session’s own run (self-XXXXXX): a long sess
   const { home, registry, states } = world();
   registry.start({ name: 'self-ab12cd', sid: SID, kind: 'author', task: 'x', at: ago(100) });
   registry.start({ name: 'ou-dead', sid: SID, kind: 'author', task: 'x', at: ago(25) });
-  await runCli(home, ['agent', 'sweep']);
+  await runVerb(home, ['agent', 'sweep']);
   assert.deepEqual(
     [...states()],
     [
@@ -231,7 +231,7 @@ test('agent sweep ends an author or critic whose transcript has been silent 30 m
   transcript('ou-live', 5);
   transcript('ou-beat', 40);
   transcript('ou-help', 40);
-  const swept = await runCli(home, ['agent', 'sweep']);
+  const swept = await runVerb(home, ['agent', 'sweep']);
   assert.equal(swept.code, 0, swept.stderr);
   assert.deepEqual(
     [...states()],
@@ -252,7 +252,7 @@ test('agent sweep ends an author or critic whose transcript has been silent 30 m
       ['ou-crit', 'auto-finish'],
     ],
   );
-  const late = await runCli(home, [
+  const late = await runVerb(home, [
     'agent',
     'finish',
     'ou-dead',
@@ -272,10 +272,10 @@ test('agent sweep keeps a run that waits for the heavy lock (a live waiter recor
   writeFileSync(path.join(`${lock}-waiters`, `ou-wait.${process.pid}`), '');
   registry.start({ name: 'ou-wait', sid: SID, kind: 'author', task: 'x', at: min(60) });
   transcript('ou-wait', 40);
-  await runCli(home, ['agent', 'sweep'], { ONCE_UPON_HEAVY_LOCK: lock });
+  await runVerb(home, ['agent', 'sweep'], { ONCE_UPON_HEAVY_LOCK: lock });
   assert.equal(states().get('ou-wait'), 'running');
   // the same run with no waiter record is ended
-  await runCli(home, ['agent', 'sweep'], {
+  await runVerb(home, ['agent', 'sweep'], {
     ONCE_UPON_HEAVY_LOCK: path.join(tmp('sweep-lock2'), 'lock'),
   });
   assert.equal(states().get('ou-wait'), 'failed');
