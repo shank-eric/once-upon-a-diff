@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { chmodSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { claimAt, git, runCli, tmp, writeJson } from './helpers.ts';
+import { claimAt, git, tmp, writeJson } from './helpers.ts';
+import { runCommand } from '@once-upon-a-diff/cli/index';
 import { idleBoards, stubBoard } from './board-stub.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
@@ -19,6 +20,11 @@ after(idleBoards);
 // A card always carries its branch (bl_mw57dztcc38e9d): `backlog branch` moves a card and its open runs together, and
 // `agent start --pr N` takes the PR's head branch from gh, so the board joins one piece of work to one card and its story.
 const REPO = 'acme/widgets';
+
+/** The CLI in this process (no child process): the same {code, stdout, stderr} as the bridge's runCli. */
+const runInProcess = (home: string, args: string[], env: Record<string, string> = {}) =>
+  runCommand(args, { home, env: { ONCE_UPON_WAIT_POLL: '0.2', ...env } });
+
 const SID = 'aaaaaaaa';
 
 const cardOf = (store: BacklogStore, id: string) => store.items().find((one) => one.id === id);
@@ -86,7 +92,7 @@ test('1. backlog branch: a renamed claimed card keeps its worktree, story and ag
   seenCheckout(home, REPO, main);
   const store = new BacklogStore(home);
   const item = store.add({ title: 'Widgets, but better', repo: REPO });
-  const claim = await runCli(home, [
+  const claim = await runInProcess(home, [
     'backlog',
     'claim',
     item.id,
@@ -100,7 +106,7 @@ test('1. backlog branch: a renamed claimed card keeps its worktree, story and ag
     tree,
   ]);
   assert.equal(claim.code, 0, claim.stderr);
-  const start = await runCli(home, [
+  const start = await runInProcess(home, [
     'agent',
     'start',
     'old-build',
@@ -133,7 +139,7 @@ test('1. backlog branch: a renamed claimed card keeps its worktree, story and ag
   assert.equal(stranded[0]?.story ?? null, null, 'without the command the card loses its story');
   assert.equal(worktreesOf(store, item.id, main), 0, 'and its worktree');
 
-  const moved = await runCli(home, ['backlog', 'branch', item.id, 'feat/new']);
+  const moved = await runInProcess(home, ['backlog', 'branch', item.id, 'feat/new']);
   assert.equal(moved.code, 0, moved.stderr);
   assert.match(moved.stdout, new RegExp(`${item.id} branch feat/old -> feat/new \\(runs: 1\\)`));
   assert.equal(cardOf(store, item.id)?.branch, 'feat/new');
@@ -156,7 +162,7 @@ test('1. backlog branch: a renamed claimed card keeps its worktree, story and ag
 
   // again is a no-op that says so, and the card keeps when it started
   const startedAt = cardOf(store, item.id)?.started_at;
-  const again = await runCli(home, ['backlog', 'branch', item.id, 'feat/new']);
+  const again = await runInProcess(home, ['backlog', 'branch', item.id, 'feat/new']);
   assert.match(again.stdout, new RegExp(`${item.id} already on feat/new`));
   assert.equal(cardOf(store, item.id)?.started_at, startedAt);
 });
@@ -167,23 +173,23 @@ test('backlog branch: refuses a dropped or done card, a bad name and a missing o
   const open = store.add({ title: 'Not started', repo: REPO });
   const dropped = store.add({ title: 'Dropped', repo: REPO });
   store.drop(dropped.id);
-  const noName = await runCli(home, ['backlog', 'branch', open.id]);
+  const noName = await runInProcess(home, ['backlog', 'branch', open.id]);
   assert.notEqual(noName.code, 0);
   assert.match(noName.stderr, /new branch/);
-  const bad = await runCli(home, ['backlog', 'branch', open.id, 'not a branch']);
+  const bad = await runInProcess(home, ['backlog', 'branch', open.id, 'not a branch']);
   assert.notEqual(bad.code, 0);
   assert.match(bad.stderr, /branch/);
-  const gone = await runCli(home, ['backlog', 'branch', dropped.id, 'feat/x']);
+  const gone = await runInProcess(home, ['backlog', 'branch', dropped.id, 'feat/x']);
   assert.notEqual(gone.code, 0);
   assert.match(gone.stderr, /dropped/);
   const landed = store.add({ title: 'Landed', repo: REPO });
   store.start(landed.id, { branch: 'feat/l' });
   store.done(landed.id, { sha: 'abc1234' });
-  const over = await runCli(home, ['backlog', 'branch', landed.id, 'feat/m']);
+  const over = await runInProcess(home, ['backlog', 'branch', landed.id, 'feat/m']);
   assert.notEqual(over.code, 0);
   assert.match(over.stderr, /is done/);
   // an open card gets a branch (that is a start), as `backlog start --branch` does
-  const set = await runCli(home, ['backlog', 'branch', open.id, 'feat/x']);
+  const set = await runInProcess(home, ['backlog', 'branch', open.id, 'feat/x']);
   assert.equal(set.code, 0, set.stderr);
   assert.match(set.stdout, new RegExp(`${open.id} branch none -> feat/x \\(runs: 0\\)`));
 });
@@ -253,7 +259,7 @@ test('2. a storyteller started with --pr only is one work card with its story an
   writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp('card-branch-pr-sess') });
   prStory(home, 'acme-widgets-91', 91, 'feat/x');
   const env = fakeGh('feat/x');
-  const started = await runCli(
+  const started = await runInProcess(
     home,
     [
       'agent',
@@ -309,7 +315,7 @@ test('--pr with no card and no branch is stamped from gh for any run; a gh failu
     'work',
     ...more,
   ];
-  const ok = await runCli(home, args('helper-a'), fakeGh('feat/y'));
+  const ok = await runInProcess(home, args('helper-a'), fakeGh('feat/y'));
   assert.equal(ok.code, 0, ok.stderr);
   assert.equal(
     new AgentRegistry(home).agents().find((agent) => agent.name === 'helper-a')?.branch,
@@ -317,14 +323,14 @@ test('--pr with no card and no branch is stamped from gh for any run; a gh failu
   );
   // gh fails: a plain run carries on with a warning
   const noGh = fakeGh(null);
-  const warned = await runCli(home, args('helper-b'), noGh);
+  const warned = await runInProcess(home, args('helper-b'), noGh);
   assert.equal(warned.code, 0, warned.stderr);
   assert.match(warned.stderr, /gh could not read #91/);
   // a storyteller has nothing to read without the branch: refused with the one-line hint
   // (a storyteller is its own kind now, so it is started by --role alone)
   const storyArgs = args('story-b', '--role', 'storyteller');
   storyArgs.splice(storyArgs.indexOf('--kind'), 2);
-  const refused = await runCli(home, storyArgs, noGh);
+  const refused = await runInProcess(home, storyArgs, noGh);
   assert.notEqual(refused.code, 0);
   assert.match(refused.stderr, /gh could not read #91/);
   assert.match(refused.stderr, /--branch NAME/);
@@ -334,7 +340,7 @@ test('refusals: a storyteller with nothing to read; a `story-` run with no role,
   const home = tmp('card-branch-refusals');
   const store = new BacklogStore(home);
   const bare = store.add({ title: 'No branch yet', repo: REPO });
-  const none = await runCli(home, [
+  const none = await runInProcess(home, [
     'agent',
     'start',
     'story-q',
@@ -349,7 +355,7 @@ test('refusals: a storyteller with nothing to read; a `story-` run with no role,
   ]);
   assert.notEqual(none.code, 0);
   assert.match(none.stderr, /a storyteller needs --pr N, --branch NAME or --card ID/);
-  const named = await runCli(home, [
+  const named = await runInProcess(home, [
     'agent',
     'start',
     'story-tst-1',
@@ -366,7 +372,7 @@ test('refusals: a storyteller with nothing to read; a `story-` run with no role,
     /a story run needs --role storyteller with --pr N \(or --branch NAME\)/,
   );
   // a story- helper that has a branch is untouched
-  const fine = await runCli(home, [
+  const fine = await runInProcess(home, [
     'agent',
     'start',
     'story-ok',
@@ -383,7 +389,7 @@ test('refusals: a storyteller with nothing to read; a `story-` run with no role,
   ]);
   assert.equal(fine.code, 0, fine.stderr);
   // a storyteller with --branch and no card is let through
-  const byBranch = await runCli(home, [
+  const byBranch = await runInProcess(home, [
     'agent',
     'start',
     'story-r',
@@ -400,7 +406,7 @@ test('refusals: a storyteller with nothing to read; a `story-` run with no role,
   ]);
   assert.equal(byBranch.code, 0, byBranch.stderr);
   // a critic on a card with no branch: the short hint names what works under --card
-  const critic = await runCli(home, [
+  const critic = await runInProcess(home, [
     'agent',
     'start',
     'review-q',
@@ -423,7 +429,7 @@ test('--card with a typed --branch on a card with no branch stamps the card, and
   const home = tmp('card-branch-card-typed');
   const store = new BacklogStore(home);
   const item = store.add({ title: 'Typed branch', repo: REPO });
-  const started = await runCli(home, [
+  const started = await runInProcess(home, [
     'agent',
     'start',
     'ou-t',
@@ -441,7 +447,7 @@ test('--card with a typed --branch on a card with no branch stamps the card, and
   assert.equal(started.code, 0, started.stderr);
   assert.equal(cardOf(store, item.id)?.branch, 'feat/typed');
   assert.equal(new AgentRegistry(home).agents()[0].branch, 'feat/typed');
-  const critic = await runCli(home, [
+  const critic = await runInProcess(home, [
     'agent',
     'start',
     'review-t',
@@ -456,7 +462,7 @@ test('--card with a typed --branch on a card with no branch stamps the card, and
   ]);
   assert.equal(critic.code, 0, critic.stderr);
   // a card that has a branch is not restamped, and the typed one is refused
-  const kept = await runCli(home, [
+  const kept = await runInProcess(home, [
     'agent',
     'start',
     'ou-u',
@@ -479,7 +485,7 @@ test('--card with --pr on a card with no branch stamps the card from the PR’s 
   const home = tmp('card-branch-card-pr');
   const store = new BacklogStore(home);
   const item = store.add({ title: 'From a PR', repo: REPO });
-  const started = await runCli(
+  const started = await runInProcess(
     home,
     [
       'agent',
@@ -504,7 +510,7 @@ test('--card with --pr on a card with no branch stamps the card from the PR’s 
   // a card that has a branch is left alone
   const other = store.add({ title: 'Has one', repo: REPO });
   store.start(other.id, { branch: 'feat/own' });
-  const kept = await runCli(
+  const kept = await runInProcess(
     home,
     [
       'agent',
@@ -575,7 +581,7 @@ test('fix 1: a renamed card whose earlier run finished on the old branch gets no
   registry.start({ name: 'plan', sid: SID, kind: 'author', task: 'plan', card: item.id });
   registry.finish('plan', { sid: SID, outcome: 'planned' });
   registry.start({ name: 'build', sid: SID, kind: 'author', task: 'build', card: item.id });
-  const moved = await runCli(home, ['backlog', 'branch', item.id, 'feat/new']);
+  const moved = await runInProcess(home, ['backlog', 'branch', item.id, 'feat/new']);
   assert.equal(moved.code, 0, moved.stderr);
   const agents = new AgentRegistry(home).agents();
   assert.equal(agents[0].name === 'plan' ? agents[0].branch : agents[1]?.branch, 'feat/old');
@@ -598,7 +604,7 @@ test('fix 2: a refused --card --pr start leaves the card’s branch unchanged', 
   const home = tmp('card-branch-refused');
   const store = new BacklogStore(home);
   const item = store.add({ title: 'Refused start', repo: REPO });
-  const refused = await runCli(
+  const refused = await runInProcess(
     home,
     [
       'agent',

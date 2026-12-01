@@ -2,10 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { git, runCli, tmp, writeJson } from './helpers.ts';
+import { runVerb, tmp, writeJson } from './helpers.ts';
 import { runGit } from '@once-upon-a-diff/adapters/git';
 import { branchTip } from '@once-upon-a-diff/state/records/agents/made';
-import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
+import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
 import { cardRunProblems } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
@@ -162,7 +162,7 @@ test('the CLI round trip: start takes the sid from the session, beat and finish 
   });
   const env = { CLAUDE_CODE_SESSION_ID: `${SID}-0000-4000-8000-000000000000` };
   const card = new BacklogStore(home).add({ title: 'Check the thing', branch: 'check-it' }).id;
-  const started = await runCli(
+  const started = await runVerb(
     home,
     [
       'agent',
@@ -179,9 +179,9 @@ test('the CLI round trip: start takes the sid from the session, beat and finish 
   );
   assert.equal(started.code, 0, started.stderr);
   assert.match(started.stdout, new RegExp(`${SID}:ou-cli r_`));
-  const beat = await runCli(home, ['agent', 'beat', 'ou-cli', '3/6', 'code', 'half done']);
+  const beat = await runVerb(home, ['agent', 'beat', 'ou-cli', '3/6', 'code', 'half done']);
   assert.equal(beat.code, 0, beat.stderr);
-  const state = await runCli(home, [
+  const state = await runVerb(home, [
     'agent',
     'state',
     'ou-cli',
@@ -191,7 +191,7 @@ test('the CLI round trip: start takes the sid from the session, beat and finish 
     '4',
   ]);
   assert.equal(state.code, 0, state.stderr);
-  const finish = await runCli(home, [
+  const finish = await runVerb(home, [
     'agent',
     'finish',
     'ou-cli',
@@ -204,7 +204,7 @@ test('the CLI round trip: start takes the sid from the session, beat and finish 
   ]);
   assert.equal(finish.code, 0, finish.stderr);
 
-  const listed = JSON.parse((await runCli(home, ['agent', 'list', '--all', '--json'])).stdout);
+  const listed = JSON.parse((await runVerb(home, ['agent', 'list', '--all', '--json'])).stdout);
   assert.equal(listed.length, 1);
   assert.equal(listed[0].sid, SID);
   assert.equal(listed[0].kind, 'critic');
@@ -233,10 +233,10 @@ test('the CLI round trip: start takes the sid from the session, beat and finish 
     /^- \d{1,2}:\d{2} [AP]M ou-cli 3\/6 code: half done\n$/,
   );
 
-  const bad = await runCli(home, ['agent', 'start', 'ou-bad', '--kind', 'wizard', '--task', 'x']);
+  const bad = await runVerb(home, ['agent', 'start', 'ou-bad', '--kind', 'wizard', '--task', 'x']);
   assert.notEqual(bad.code, 0);
   assert.match(bad.stderr, /kind/);
-  const noRun = await runCli(home, ['agent', 'beat', 'ou-ghost', '1/6', 'read']);
+  const noRun = await runVerb(home, ['agent', 'beat', 'ou-ghost', '1/6', 'read']);
   assert.notEqual(noRun.code, 0);
 });
 
@@ -251,7 +251,7 @@ test('--no-mirror: a beat from a caller that writes the progress line itself, is
     board_progress_file: progress,
   });
   const env = { CLAUDE_CODE_SESSION_ID: `${SID}-0000-4000-8000-000000000000` };
-  const started = await runCli(
+  const started = await runVerb(
     home,
     [
       'agent',
@@ -270,7 +270,7 @@ test('--no-mirror: a beat from a caller that writes the progress line itself, is
   // the caller's own echo, then its call to the CLI
   const echoed = '- 3:40 PM ou-once 3/6 code: half done';
   writeFileSync(progress, echoed + '\n');
-  const beat = await runCli(home, [
+  const beat = await runVerb(home, [
     'agent',
     'beat',
     'ou-once',
@@ -292,7 +292,7 @@ test('--no-mirror: a beat from a caller that writes the progress line itself, is
   // the ledger's start line is still the mirror's, written once
   assert.equal(readFileSync(ledger, 'utf8').trim().split('\n').length, 1);
   // a note that starts with -- is the beat's note, passed after the -- marker
-  const dashed = await runCli(home, [
+  const dashed = await runVerb(home, [
     'agent',
     'beat',
     'ou-once',
@@ -311,7 +311,7 @@ test('--no-mirror: a beat from a caller that writes the progress line itself, is
   assert.equal(lastBeat.note, '--force removed');
   assert.equal(readFileSync(progress, 'utf8').trim().split('\n').length, 1);
   // without the flag the CLI still writes the line itself
-  const plain = await runCli(home, ['agent', 'beat', 'ou-once', '5/6', 'green']);
+  const plain = await runVerb(home, ['agent', 'beat', 'ou-once', '5/6', 'green']);
   assert.equal(plain.code, 0, plain.stderr);
   assert.equal(readFileSync(progress, 'utf8').trim().split('\n').length, 2);
 });
@@ -431,13 +431,13 @@ test('the CLI: --standing on start, and a restart with no --kind or --standing k
   const home = tmp('reg-cli-standing');
   const env = { CLAUDE_CODE_SESSION_ID: `${SID}-0000-4000-8000-000000000000` };
   const listed = async () =>
-    JSON.parse((await runCli(home, ['agent', 'list', '--all', '--json'], env)).stdout) as {
+    JSON.parse((await runVerb(home, ['agent', 'list', '--all', '--json'], env)).stdout) as {
       name: string;
       kind: string;
       standing: boolean;
       state: string;
     }[];
-  await runCli(
+  await runVerb(
     home,
     ['agent', 'start', 'clerk', '--kind', 'helper', '--standing', '--task', 'card ops'],
     env,
@@ -446,11 +446,11 @@ test('the CLI: --standing on start, and a restart with no --kind or --standing k
     (await listed()).map((one) => [one.kind, one.standing]),
     [['helper', true]],
   );
-  await runCli(home, ['agent', 'finish', 'clerk'], env);
-  await runCli(home, ['agent', 'start', 'clerk', '--task', 'card ops again'], env);
+  await runVerb(home, ['agent', 'finish', 'clerk'], env);
+  await runVerb(home, ['agent', 'start', 'clerk', '--task', 'card ops again'], env);
   const [again] = await listed();
   assert.deepEqual([again.kind, again.standing, again.state], ['helper', true, 'running']);
-  const plain = await runCli(
+  const plain = await runVerb(
     home,
     ['agent', 'start', 'one-shot', '--kind', 'helper', '--task', 'x'],
     env,
@@ -458,11 +458,11 @@ test('the CLI: --standing on start, and a restart with no --kind or --standing k
   assert.equal(plain.code, 0);
   assert.equal((await listed()).find((one) => one.name === 'one-shot')?.standing, false);
   // `--standing true` sets it and `--standing false` clears it, on a restart too
-  await runCli(home, ['agent', 'finish', 'clerk'], env);
-  await runCli(home, ['agent', 'start', 'clerk', '--standing', 'false', '--task', 'x'], env);
+  await runVerb(home, ['agent', 'finish', 'clerk'], env);
+  await runVerb(home, ['agent', 'start', 'clerk', '--standing', 'false', '--task', 'x'], env);
   assert.equal((await listed()).find((one) => one.name === 'clerk')?.standing, false);
-  await runCli(home, ['agent', 'finish', 'clerk'], env);
-  await runCli(home, ['agent', 'start', 'clerk', '--standing', 'true', '--task', 'x'], env);
+  await runVerb(home, ['agent', 'finish', 'clerk'], env);
+  await runVerb(home, ['agent', 'start', 'clerk', '--standing', 'true', '--task', 'x'], env);
   assert.equal((await listed()).find((one) => one.name === 'clerk')?.standing, true);
 });
 
@@ -861,7 +861,7 @@ test('running again clears the last fixing round count', () => {
 test('agent start stores --cwd as an absolute path', async () => {
   const home = tmp('reg-cwd-cli');
   const env = { CLAUDE_CODE_SESSION_ID: `${SID}-0000-4000-8000-000000000000` };
-  const started = await runCli(
+  const started = await runVerb(
     home,
     [
       'agent',
@@ -1080,7 +1080,7 @@ test('author and critic are the kinds; builder is an accepted alias and stored a
   const backlog = new BacklogStore(home);
   // no card: a run names its branch (a card refuses --kind), and each branch is its own card
   const start = async (name: string, kind: string) =>
-    runCli(
+    runVerb(
       home,
       ['agent', 'start', name, '--kind', kind, '--branch', `${name}-branch`, '--task', 'x'],
       env,
@@ -1094,13 +1094,15 @@ test('author and critic are the kinds; builder is an accepted alias and stored a
   }
   // a critic reviews a card, and a card takes --role
   const card = backlog.add({ title: 'rv', branch: 'rv-branch' }).id;
-  const critic = await runCli(
+  const critic = await runVerb(
     home,
     ['agent', 'start', 'rv-a', '--role', 'critic', '--card', card, '--task', 'x'],
     env,
   );
   assert.equal(critic.code, 0, critic.stderr);
-  const listed = JSON.parse((await runCli(home, ['agent', 'list', '--all', '--json'], env)).stdout);
+  const listed = JSON.parse(
+    (await runVerb(home, ['agent', 'list', '--all', '--json'], env)).stdout,
+  );
   assert.deepEqual(
     listed.map((one: { name: string; kind: string }) => [one.name, one.kind]),
     [
@@ -1140,7 +1142,7 @@ test('agent start --kind storyteller and --role storyteller both store kind stor
   const backlog = new BacklogStore(home);
   const card = backlog.add({ title: 'x', branch: 'x-branch' }).id;
   // --kind storyteller names a PR or branch (a card refuses --kind); --role storyteller names the card
-  const byKind = await runCli(
+  const byKind = await runVerb(
     home,
     [
       'agent',
@@ -1156,7 +1158,7 @@ test('agent start --kind storyteller and --role storyteller both store kind stor
     env,
   );
   assert.equal(byKind.code, 0, byKind.stderr);
-  const byRole = await runCli(
+  const byRole = await runVerb(
     home,
     ['agent', 'start', 'tell-b', '--role', 'storyteller', '--card', card, '--task', 'story'],
     env,
@@ -1166,7 +1168,7 @@ test('agent start --kind storyteller and --role storyteller both store kind stor
     new AgentRegistry(home).agents().map((one) => one.kind),
     ['storyteller', 'storyteller'],
   );
-  const bare = await runCli(
+  const bare = await runVerb(
     home,
     ['agent', 'start', 'tell-c', '--kind', 'storyteller', '--task', 'story'],
     env,
@@ -1219,14 +1221,14 @@ test('the CLI: a 1,000-character task and outcome go in through a file or stdin,
     `${mark} ${'word '.repeat(size / 4)}`.slice(0, size).trim();
   const taskFile = path.join(tmp('reg-cli-long-files'), 'task.md');
   writeFileSync(taskFile, long('task', 1000) + '\n');
-  const started = await runCli(
+  const started = await runVerb(
     home,
     ['agent', 'start', 'long-one', '--kind', 'helper', '--task-file', taskFile],
     env,
   );
   assert.equal(started.code, 0, started.stderr);
   // 5,000 characters on stdin reaches the registry's own 1,000-character cap
-  const tooLong = await runCli(
+  const tooLong = await runVerb(
     home,
     ['agent', 'state', 'long-one', '--state', 'running', '--outcome', '-'],
     env,
@@ -1236,7 +1238,7 @@ test('the CLI: a 1,000-character task and outcome go in through a file or stdin,
   assert.equal(tooLong.code, 1);
   assert.match(tooLong.stderr, /the outcome is longer than 1000 characters/);
 
-  const waiting = await runCli(
+  const waiting = await runVerb(
     home,
     ['agent', 'state', 'long-one', '--state', 'waiting', '--outcome', '-'],
     env,
@@ -1246,7 +1248,7 @@ test('the CLI: a 1,000-character task and outcome go in through a file or stdin,
   assert.equal(waiting.code, 0, waiting.stderr);
   const outcomeFile = path.join(tmp('reg-cli-long-outcome'), 'outcome.md');
   writeFileSync(outcomeFile, long('done', 1000));
-  const finished = await runCli(
+  const finished = await runVerb(
     home,
     ['agent', 'finish', 'long-one', '--state', 'done', '--outcome-file', outcomeFile],
     env,

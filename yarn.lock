@@ -360,6 +360,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@once-upon-a-diff/cli@workspace:packages/server/cli"
   dependencies:
+    "@once-upon-a-diff/adapters": "workspace:*"
     "@once-upon-a-diff/board": "workspace:*"
     "@once-upon-a-diff/contracts": "workspace:*"
     "@once-upon-a-diff/core": "workspace:*"
