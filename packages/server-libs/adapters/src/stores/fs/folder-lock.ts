@@ -7,13 +7,31 @@
  *
  * A holder stalled past `staleMs` can lose its lock to another process. Its release then fails (and the release here swallows
  * that) or, since the package removes whatever folder is at the path, takes the new holder's lock with it.
+ *
+ * The holder writes its pid beside the folder, in `<lock>.who` (as the heavy lock does). When that pid is not alive the lock
+ * counts as stale after DEAD_STALE_MS, so a killed CLI blocks waiters for about 2 s, not `staleMs`. The package still does the
+ * judging and the taking (nothing new removes a lock); a lock with a live holder, or no `.who` for its folder, keeps `staleMs`.
+ * The short age is tied to the folder judged dead (its inode): if another holder has made a new folder since, the package's
+ * stat of it reads fresh, so a stalled waiter never takes a live holder's lock at 2 s. (Live holders cannot refresh the lock's
+ * mtime instead: their work is sync, so the package's update timer never runs while they hold.)
  */
-import { lstatSync, readdirSync, rmdirSync, unlinkSync } from 'node:fs';
+import {
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
+import * as fs from 'node:fs';
 import lockfile from 'proper-lockfile';
+import { pidAlive } from '../../os.ts';
 import type { LockRule } from './lock-rule.ts';
 
 const STEP_MS = 5;
+const DEAD_STALE_MS = 2_000; // a lock whose holder's pid is dead is stale at this age
 
 /** Waits a few milliseconds, blocking this thread: the callers are sync. */
 function pause(millis: number): void {
@@ -92,6 +110,68 @@ export function decideTaken(error: unknown, lock: string, rule: LockRule): Taken
   return code === 'ELOCKED' ? 'wait' : 'throw';
 }
 
+/** The pid in `<lock>.who`, for the folder there now (a `.who` older than the folder belongs to an earlier lock); 0 when none. */
+function holderOf(lock: string): number {
+  try {
+    if (statSync(lock).birthtimeMs > statSync(`${lock}.who`).mtimeMs) {
+      return 0;
+    }
+    const pid = Number(readFileSync(`${lock}.who`, 'utf8').trim());
+    return Number.isInteger(pid) && pid > 0 ? pid : 0;
+  } catch {
+    return 0; // no lock, no `.who`, or unreadable: the age rule stands
+  }
+}
+
+/** The inode of the lock folder there now when `<lock>.who` names a dead process for it, else 0 (the short stale age is for that folder only). */
+function deadHolderIno(lock: string): number {
+  const pid = holderOf(lock);
+  if (pid === 0 || pidAlive(pid)) {
+    return 0;
+  }
+  try {
+    return statSync(lock).ino;
+  } catch {
+    return 0; // gone since
+  }
+}
+
+/**
+ * The `fs` for the package when `lock` was judged dead at `ino`: a stat of the lock path that finds another folder (a new
+ * holder took it since) and an age past DEAD_STALE_MS reads as fresh, so the short age never takes a live holder's lock.
+ * (A live holder cannot refresh the mtime itself: its work is sync, so the package's update timer never runs.)
+ */
+export function fsJudging(lock: string, ino: number): Record<string, unknown> {
+  const judged = path.resolve(lock); // the package stats the resolved path, whatever form the caller gave
+  return {
+    ...fs,
+    statSync: (target: string) => {
+      const stat = fs.statSync(target);
+      if (
+        path.resolve(target) === judged &&
+        stat.ino !== ino &&
+        Date.now() - stat.mtimeMs > DEAD_STALE_MS
+      ) {
+        const fresh = new Date();
+        return Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, {
+          mtime: fresh,
+          mtimeMs: fresh.getTime(),
+        });
+      }
+      return stat;
+    },
+  };
+}
+
+/** Writes this pid's `.who` for the lock just made; a failure is not worth the lock (the age rule then stands). */
+function nameHolder(lock: string): void {
+  try {
+    writeFileSync(`${lock}.who`, `${process.pid}\n`);
+  } catch {
+    // the holder is then judged by age alone, as before
+  }
+}
+
 /**
  * Takes `<file>.lock`, waiting up to `waitMs` for a holder, and returns the release (which never throws), or null when the
  * wait ran out. Any other trouble throws at once (a folder that cannot be written is not waited for). The file need not
@@ -101,13 +181,19 @@ export function lockFolder(file: string, options: LockRule): (() => void) | null
   const until = Date.now() + options.waitMs;
   for (;;) {
     try {
+      const deadIno = deadHolderIno(`${file}.lock`);
       const release = lockfile.lockSync(file, {
         realpath: false,
-        stale: options.staleMs,
+        stale: deadIno > 0 ? DEAD_STALE_MS : options.staleMs,
+        ...(deadIno > 0 ? { fs: fsJudging(`${file}.lock`, deadIno) } : {}),
         onCompromised: () => {}, // nothing to do: the work in hand goes on, and its release lets go of nothing then
       });
+      nameHolder(`${file}.lock`);
       return () => {
         try {
+          if (holderOf(`${file}.lock`) === process.pid) {
+            unlinkSync(`${file}.lock.who`);
+          }
           release();
         } catch {
           // taken over as stale, or already gone: nothing of ours is left to remove

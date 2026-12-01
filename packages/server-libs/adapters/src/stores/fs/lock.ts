@@ -6,7 +6,7 @@
  * meanwhile: a known limit).
  *
  * The package judges a lock stale by its age alone: a lock untouched for LOCK_STALE_MS is taken, whoever made it and whether
- * or not that process is alive. A crash (SIGKILL) therefore blocks waiters for up to LOCK_STALE_MS, and a holder stalled past
+ * or not that process is alive. A crash (SIGKILL) therefore blocks waiters for up to LOCK_STALE_MS (about 2 s when the `<file>.lock.who` the holder wrote names a dead pid: folder-lock.ts), and a holder stalled past
  * it (a stopped process, a laptop asleep mid-write) can lose its lock to another process; the holder's own release then
  * fails or removes the new holder's lock (the package removes whatever is at the path), and withLock swallows that. The wait limit is above LOCK_STALE_MS, so a waiter after a crash gets the lock instead of the error.
  * A wait past the limit throws an error that names the lock, so a request or a command stops with a message instead of

@@ -8,8 +8,10 @@ import {
   mkdirSync,
   readFileSync,
   rmdirSync,
+  statSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -17,7 +19,7 @@ import lockfile from 'proper-lockfile';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { updateJson, waitSeam, withLock } from '../src/stores/fs/lock.ts';
-import { removeLeftover } from '../src/stores/fs/folder-lock.ts';
+import { fsJudging, removeLeftover } from '../src/stores/fs/folder-lock.ts';
 
 const LOCK_MODULE = JSON.stringify(path.resolve(import.meta.dirname, '../src/stores/fs/lock.ts'));
 
@@ -239,4 +241,126 @@ test('removing a leftover goes by kind: a file or link is unlinked, a filled fol
   assert.equal(removeLeftover(fresh), false);
   assert.ok(existsSync(fresh), 'an empty lock folder is left alone');
   assert.equal(removeLeftover(path.join(dir, 'gone.lock')), false);
+});
+
+/** A pid that is not alive: a child that has exited. */
+async function deadPid(): Promise<number> {
+  const child = spawn(process.execPath, ['-e', '']);
+  await new Promise((resolve) => child.on('close', resolve));
+  return child.pid as number;
+}
+
+/** A lock folder whose `.who` names `pid`, as a holder that was killed would leave it. */
+function heldBy(file: string, pid: number): string {
+  const lock = `${file}.lock`;
+  mkdirSync(lock);
+  writeFileSync(`${lock}.who`, `${pid}\n`);
+  return lock;
+}
+
+test('a lock whose .who names a dead pid is taken after about 2 s, not before', async () => {
+  const file = path.join(tmp('lock'), 'builds.json');
+  const lock = heldBy(file, await deadPid());
+  const waiter = contender(file);
+  try {
+    await settle(1000);
+    assert.ok(!existsSync(`${file}.ran`), 'not taken before 2 s');
+    await new Promise((resolve) => waiter.on('close', resolve));
+    assert.ok(existsSync(`${file}.ran`), 'taken once the lock is 2 s old');
+    assert.ok(!existsSync(lock) && !existsSync(`${lock}.who`), 'and let go, .who included');
+  } finally {
+    waiter.kill('SIGKILL');
+  }
+});
+
+test('a lock whose .who names a live process is not taken at 2 s', async () => {
+  const file = path.join(tmp('lock'), 'builds.json');
+  heldBy(file, process.pid);
+  const waiter = contender(file);
+  try {
+    await settle(3000);
+    assert.ok(!existsSync(`${file}.ran`), 'a live holder keeps its lock');
+    assert.equal(waiter.exitCode, null);
+  } finally {
+    waiter.kill('SIGKILL');
+  }
+});
+
+test("two waiters for a dead holder's lock: one at a time gets it", async () => {
+  const file = path.join(tmp('lock'), 'builds.json');
+  heldBy(file, await deadPid());
+  const script = path.join(tmp('lock-script'), 'exclusive.ts');
+  writeFileSync(
+    script,
+    `import { appendFileSync } from 'node:fs';
+import { withLock } from ${LOCK_MODULE};
+withLock(process.argv[2], () => {
+  appendFileSync(process.argv[2] + '.log', 'in\\n');
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 150);
+  appendFileSync(process.argv[2] + '.log', 'out\\n');
+});
+`,
+  );
+  const children = [1, 2, 3, 4].map(
+    () =>
+      new Promise((resolve) =>
+        spawn(process.execPath, [script, file], { stdio: 'inherit' }).on('close', resolve),
+      ),
+  );
+  assert.deepEqual(await Promise.all(children), [0, 0, 0, 0]);
+  const log = readFileSync(`${file}.log`, 'utf8').trim().split('\n');
+  assert.deepEqual(log, ['in', 'out', 'in', 'out', 'in', 'out', 'in', 'out']);
+});
+
+test("a waiter that judged a dead holder's lock does not take a newer live holder's lock, even after a long stall", async () => {
+  const file = path.join(tmp('lock'), 'builds.json');
+  const lock = heldBy(file, await deadPid());
+  const judgedIno = statSync(lock).ino; // waiter A judges the dead holder's folder, then stalls
+  rmdirSync(lock); // waiter B takes the lock: a new folder, its live pid, held for over 2 s (sync work, so no mtime refresh)
+  unlinkSync(`${lock}.who`);
+  heldBy(file, process.pid);
+  ageOf(lock, 3);
+  assert.notEqual(statSync(lock).ino, judgedIno, 'a different folder now');
+  assert.throws(
+    () =>
+      lockfile.lockSync(file, {
+        realpath: false,
+        stale: 2000,
+        fs: fsJudging(lock, judgedIno),
+        onCompromised: () => {},
+      }),
+    (err: NodeJS.ErrnoException) => err.code === 'ELOCKED',
+  );
+  assert.ok(existsSync(lock), "B's lock is still there");
+  // the same folder, past the short age, is still taken
+  const release = lockfile.lockSync(file, {
+    realpath: false,
+    stale: 2000,
+    fs: fsJudging(lock, statSync(lock).ino),
+    onCompromised: () => {},
+  });
+  release();
+});
+
+test('the judged-lock shim holds for a relative lock path too', async () => {
+  const file = path.join(tmp('lock'), 'builds.json');
+  const lock = heldBy(file, await deadPid());
+  const judgedIno = statSync(lock).ino;
+  rmdirSync(lock);
+  unlinkSync(`${lock}.who`);
+  heldBy(file, process.pid);
+  ageOf(lock, 3);
+  const relative = path.relative(process.cwd(), file);
+  assert.notEqual(relative, file);
+  assert.throws(
+    () =>
+      lockfile.lockSync(relative, {
+        realpath: false,
+        stale: 2000,
+        fs: fsJudging(path.relative(process.cwd(), lock), judgedIno),
+        onCompromised: () => {},
+      }),
+    (err: NodeJS.ErrnoException) => err.code === 'ELOCKED',
+  );
+  assert.ok(existsSync(lock), "B's lock is still there");
 });
