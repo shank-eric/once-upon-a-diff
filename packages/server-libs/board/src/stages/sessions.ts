@@ -9,7 +9,6 @@ import { prWorkKey } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
-import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { BlankSessions } from '@once-upon-a-diff/adapters/claude-sessions/blank-sessions';
@@ -64,7 +63,11 @@ export interface LiveFacts {
 }
 
 /** Reads the registry's live sessions, their statuses, branches and repos, and the registered agents. */
-export async function readLive(ctx: BuildContext, liveness: SubagentLiveness): Promise<LiveFacts> {
+export async function readLive(
+  ctx: BuildContext,
+  liveness: SubagentLiveness,
+  registry: { agents: LedgerAgent[]; editors: LedgerAgent[] },
+): Promise<LiveFacts> {
   const { settings, nowMs } = ctx;
   const status: { source: StatusSource; warning: string | null } = ctx.sourceOverride
     ? { source: ctx.sourceOverride, warning: null }
@@ -80,7 +83,7 @@ export async function readLive(ctx: BuildContext, liveness: SubagentLiveness): P
     Promise.all(live.map((session) => ctx.lookups.branchOf(session.cwd, nowMs))),
     Promise.all(live.map((session) => ctx.lookups.repoOf(session.cwd))),
   ]);
-  const { agents: registered, editors } = readAgents(ctx.home);
+  const { agents: registered, editors } = registry;
   // a self run of a session that is gone is shown stopped (self-runs.ts); an unusable registry scan changes nothing, and
   // neither does one with a file it could not use whose pid runs (its session may be that one: unknown, not gone)
   const trusted = health.folder === 'ok' && !unknown;

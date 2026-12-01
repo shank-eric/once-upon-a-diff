@@ -191,7 +191,7 @@ flowchart LR
 | 10 | `service` | the stages, in order | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
 | 11 | `service` | live sessions, their status, branches and repos | `packages/server-libs/board/src/stages/sessions.ts` (`liveRegistry`) |
 | 12 | `adapter` | **reads `~/.claude/sessions/<pid>.json`**, live pids only | `packages/server-libs/adapters/src/claude-sessions/live-sessions.ts` (`liveRegistry`) |
-| 13 | `service` | the agents, from the registry | `packages/server-libs/board/src/stages/sessions.ts` (`readAgents`) |
+| 13 | `service` | the agents, from the registry (read up front with the other inputs) | `packages/server-libs/board/src/stages/inputs.ts` (`loadInputs`) |
 | 14 | `service` | **reads `agents.jsonl`** (only what was appended since this process last read it: `events-file.ts`) and folds its events into one view per agent. (Nothing else is read: the ledger and progress files are logs the registry writes, not input.) | `packages/server-libs/state/src/records/agents/read.ts` (`foldAgentEvents`) |
 | 15 | `service` | the works: PR and local stories, pending builds, and a stored card that has a PR (asked of GitHub by its number) | `packages/server-libs/board/src/stages/index.ts` (`collectWorks`) |
 | 16 | `service` | what else is known of each session: listeners, voice, blank sessions, titles, status lines | `packages/server-libs/board/src/stages/index.ts` (`readSessionFacts`) |

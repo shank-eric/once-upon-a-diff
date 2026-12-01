@@ -3,7 +3,7 @@
  * what is working it: worktrees on its branch, sessions, its registered agent, and whether it merged (backlog-links.ts).
  */
 import { branchKey, repoKey } from '@once-upon-a-diff/terms/ids';
-import { checkoutFor, sameRepo, seenCheckouts } from '@once-upon-a-diff/foundation/repos';
+import { checkoutFor, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { repoSettings } from '@once-upon-a-diff/foundation/settings';
 import { backlogCards, cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
@@ -264,6 +264,8 @@ export interface BoardLinkFacts {
   localCheckouts: Map<string, { story: string; checkout: string }>;
   repoBySession: Map<string, string | null>;
   sessionViews: Map<string, BoardSession>;
+  /** the checkouts the board has seen (`BuildInputs.seenCheckouts`) */
+  seenCheckouts: string[];
 }
 
 /**
@@ -280,6 +282,7 @@ export async function readBacklogLinks(
     localCheckouts,
     repoBySession,
     sessionViews,
+    seenCheckouts,
   }: BoardLinkFacts,
 ): Promise<Map<string, BoardStartedLinks>> {
   const { nowMs } = ctx;
@@ -304,7 +307,7 @@ export async function readBacklogLinks(
               )
               .map((agent) => agent.task),
             seenDirs: [
-              ...seenCheckouts(ctx.home),
+              ...seenCheckouts,
               ...[...localCheckouts.values()].map((found) => found.checkout),
             ],
             dirOf,

@@ -598,6 +598,7 @@ export function placeAgents(
   }: AgentFacts,
 ): BoardCard[] {
   const { nowMs } = ctx;
+  // read here, late in the build, so a Finish clicked while the build runs is seen (not in loadInputs: a step-3 input)
   const cleared = readFinished(ctx.home);
   const added: BoardCard[] = [];
   // the first agent card of each agent card (a stored `source: agent` card, ADR-29): its other runs (a critic of the work) are views on it

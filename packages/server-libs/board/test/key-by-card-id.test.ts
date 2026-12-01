@@ -228,7 +228,7 @@ test('worktreeSection: a worktree on a stored card’s path goes on that card by
   const homes = cardHomes(new Map([[placed.key, placed]]), [mine, bystander], new Map());
   const section = worktreeSection({
     scanner,
-    home: tmp('key-worktree-home'),
+    seenCheckouts: [],
     review: watcher,
     cards: [mine, bystander],
     live: [],
@@ -272,7 +272,7 @@ test('worktreeSection: a folder two stored cards hold is the open card’s, not 
   );
   worktreeSection({
     scanner,
-    home: tmp('key-worktree-reused-home'),
+    seenCheckouts: [],
     review: watcher,
     cards: [onOld, onFresh],
     live: [],

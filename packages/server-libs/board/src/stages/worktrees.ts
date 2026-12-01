@@ -2,7 +2,7 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
-import { sameRepo, seenCheckouts } from '@once-upon-a-diff/foundation/repos';
+import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { repoKey } from '@once-upon-a-diff/terms/ids';
 import { treeShipState } from '@once-upon-a-diff/terms/shipped';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -33,7 +33,8 @@ export function dirOf(candidate: string): string | null {
 /** What the worktrees are placed against. */
 export interface WorktreeInput {
   scanner: WorktreeScanner;
-  home: string;
+  /** the checkouts the board has seen (`BuildInputs.seenCheckouts`) */
+  seenCheckouts: string[];
   review: PrWatcher;
   /** the cards a worktree may be tied to: its worktrees go on `worktrees` of the card, which changes the card given */
   cards: BoardCard[];
@@ -53,7 +54,7 @@ export interface WorktreeInput {
  */
 export function worktreeSection({
   scanner,
-  home,
+  seenCheckouts,
   review,
   cards,
   live,
@@ -68,7 +69,7 @@ export function worktreeSection({
   const seeds = [
     ...live.map((session) => session.cwd),
     ...agents.map((agent) => agent.cwd ?? ''),
-    ...seenCheckouts(home),
+    ...seenCheckouts,
   ].filter(Boolean);
   scanner.kick(seeds);
   const scan = scanner.read();

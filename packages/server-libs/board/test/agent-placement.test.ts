@@ -450,7 +450,7 @@ test('a worktree goes on the card of the agent holding it by key, not by name; a
   const cards = [onCard(other), onCard(holder)];
   worktreeSection({
     scanner,
-    home: tmp('placement-worktree-home'),
+    seenCheckouts: [],
     review,
     cards,
     live: [],

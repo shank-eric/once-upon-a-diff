@@ -30,8 +30,7 @@
  * repo's, else its parent's), with a "from <parent session>" link, only while it is running or waiting; a finished one has no
  * card. It is nested inside the card its run names (`--card`), and never by what its task says.
  */
-import { unreadAnswers } from '@once-upon-a-diff/state/queues/requests/conversation';
-import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
+import { loadInputs } from './inputs.ts';
 import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { BlankSessions } from '@once-upon-a-diff/adapters/claude-sessions/blank-sessions';
 import { listenersLane } from '../listeners/board-view.ts';
@@ -110,9 +109,16 @@ export interface BuiltBoard {
 export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<BuiltBoard> {
   const { now, nowMs, settings } = ctx;
   const clock = new StageClock();
-  const unreadById = unreadAnswers(ctx.home, new Inbox(ctx.home), nowMs);
-  clock.mark('unreadAnswers');
-  const read = await readLive(ctx, state.liveness);
+  // every file the build reads at once, before any stage (inputs.ts): the stages below take this data
+  const inputs = loadInputs(
+    ctx.home,
+    nowMs,
+    settings.worktrees ? state.scanner.read().items : [],
+    () => clock.mark('unreadAnswers'),
+  );
+  const { unreadById, trees } = inputs;
+  clock.mark('loadInputs');
+  const read = await readLive(ctx, state.liveness, inputs.registered);
   clock.mark('readLive');
   // a standing helper is no card, no running work and no owner of a backlog card: it is held out of every stage's agents
   // and has its row only (helpers.ts)
@@ -131,7 +137,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     unreadById,
     localCheckouts: collected.localCheckouts,
     localById: new Map(localStoryList.map((story) => [story.id, story])),
-    trees: settings.worktrees ? state.scanner.read().items : [],
+    trees,
   };
 
   const facts = await readSessionFacts(ctx, liveFacts, {
@@ -204,7 +210,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
       editorOf: editing.editorOf,
       homes,
       // with the scanner off its facts are not kept up, so no author waits on a merge state read from them
-      trees: settings.worktrees ? state.scanner.read().items : [],
+      trees,
     }),
   );
 
@@ -234,7 +240,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     movedCards({
       cards,
       toldHeads: collected.toldHeads,
-      trees: settings.worktrees ? state.scanner.read().items : [],
+      trees,
       movedPast: ctx.lookups.movedPast,
       agents,
       nowMs,
@@ -253,7 +259,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     editorViews: placed.editorViews,
     pin,
     repoBySession,
-    trees: settings.worktrees ? state.scanner.read().items : [],
+    trees,
   });
 
   clock.mark('markListening');
@@ -266,6 +272,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     localCheckouts: cardFacts.localCheckouts,
     repoBySession,
     sessionViews,
+    seenCheckouts: inputs.seenCheckouts,
   });
   clock.mark('readBacklogLinks');
   cards.push(
@@ -274,7 +281,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
       cards,
       backlogItems,
       links,
-      facts: { trees: settings.worktrees ? state.scanner.read().items : [] },
+      facts: { trees },
       views,
       agents,
       homes,
@@ -286,7 +293,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   const worktrees = settings.worktrees
     ? worktreeSection({
         scanner: state.scanner,
-        home: ctx.home,
+        seenCheckouts: inputs.seenCheckouts,
         review: ctx.review,
         cards,
         live,
