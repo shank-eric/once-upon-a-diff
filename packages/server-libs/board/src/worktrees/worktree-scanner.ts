@@ -1,5 +1,5 @@
 /** WorktreeScanner: the background scan that keeps the facts about every worktree on this Mac. */
-import { statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { repoOfRemote } from '@once-upon-a-diff/foundation/repos';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
@@ -252,9 +252,9 @@ export class WorktreeScanner {
     await pool([...this.mains.values()], 4, async (main) => {
       const listed = await this.git(main.path, ['worktree', 'list', '--porcelain']);
       if (listed.code !== 0) {
-        // keep what was known of this repo
+        // keep what was known of this repo, except the worktrees whose folder is gone
         for (const [key, item] of this.items) {
-          if (item.main === main.path) {
+          if (item.main === main.path && existsSync(item.path)) {
             next.set(key, item);
           }
         }

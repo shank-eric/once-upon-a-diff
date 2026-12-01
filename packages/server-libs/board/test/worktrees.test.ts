@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
@@ -459,6 +459,74 @@ test('prunable entries are reported with the command, not as worktrees', async (
   );
   assert.equal(scan.prunable.length, 1);
   assert.match(scan.prunable[0].line, /worktree prune$/);
+});
+
+test('a rescan reconciles the cache: a deleted folder and a pruned registration are gone from the scan and from worktrees.json', async () => {
+  const { rmSync } = await import('node:fs');
+  const repo = fixture();
+  const folderGone = repo.add('folder-gone');
+  const pruned = repo.add('pruned');
+  repo.add('here');
+  const home = tmp('wt-home');
+  let clock = Date.parse('2026-12-01T12:00:00Z');
+  const scanner = new WorktreeScanner({ home, dirs: () => [], now: () => clock });
+  const names = (items: WorktreeFacts[]) => items.map((item) => path.basename(item.path)).sort();
+  assert.deepEqual(names((await scanned(scanner, [repo.main])).items), [
+    'folder-gone',
+    'here',
+    'pruned',
+  ]);
+  rmSync(folderGone, { recursive: true });
+  git(repo.main, 'worktree', 'remove', '--force', pruned);
+  clock += 60 * 60 * 1000;
+  assert.deepEqual(names((await scanned(scanner, [repo.main])).items), ['here']);
+  const saved = JSON.parse(readFileSync(path.join(home, 'worktrees.json'), 'utf8'));
+  assert.deepEqual(names(saved.items), ['here']);
+  // a process that starts from the saved file and rescans reaches the same answer
+  const later = new WorktreeScanner({ home, dirs: () => [], now: () => clock });
+  assert.deepEqual(names((await scanned(later, [repo.main])).items), ['here']);
+});
+
+test('a rescan drops every cached worktree of a repo whose last linked worktree is gone', async () => {
+  const repo = fixture();
+  const only = repo.add('only');
+  const home = tmp('wt-home');
+  let clock = Date.parse('2026-12-01T12:00:00Z');
+  const scanner = new WorktreeScanner({ home, dirs: () => [], now: () => clock });
+  assert.equal((await scanned(scanner, [repo.main])).items.length, 1);
+  git(repo.main, 'worktree', 'remove', '--force', only);
+  clock += 60 * 60 * 1000;
+  assert.equal((await scanned(scanner, [repo.main])).items.length, 0);
+  const later = new WorktreeScanner({ home, dirs: () => [], now: () => clock });
+  assert.equal(later.read().items.length, 0, 'the saved file no longer lists it');
+});
+
+test('when git cannot list a repo, a rescan keeps its cached worktrees but lets go of those whose folder is gone', async () => {
+  const { rmSync } = await import('node:fs');
+  const repo = fixture();
+  const folderGone = repo.add('folder-gone');
+  repo.add('here');
+  let listing = true;
+  const run: Runner = (cmd, args, ...rest) =>
+    !listing && args.includes('worktree') && args.includes('list')
+      ? Promise.resolve({ code: 1, stdout: '', stderr: 'busy', timedOut: false })
+      : runCommand(cmd, args, ...rest);
+  let clock = Date.parse('2026-12-01T12:00:00Z');
+  const scanner = new WorktreeScanner({
+    home: tmp('wt-home'),
+    dirs: () => [],
+    run,
+    now: () => clock,
+  });
+  assert.equal((await scanned(scanner, [repo.main])).items.length, 2);
+  rmSync(folderGone, { recursive: true });
+  listing = false;
+  clock += 2 * 60 * 1000; // inside the discovery window, so the repo stays known
+  const scan = await scanned(scanner, [repo.main]);
+  assert.deepEqual(
+    scan.items.map((item) => path.basename(item.path)),
+    ['here'],
+  );
 });
 
 test('a worktree whose git dir has the hidden marker (the deploy worktree of deploy-local.sh) is left out of the scan', async () => {
