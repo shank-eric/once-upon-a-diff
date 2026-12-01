@@ -127,6 +127,9 @@ test('two owners of one name are an info line, never a warning, and the exit cod
 
 test('a named typo of a repo is a warning even when no store vouches for either owner, and is no second owner', async () => {
   const home = world();
+  writeJson(path.join(home, 'config.json'), {
+    repo_aliases: { 'shank-eric/larmor': 'naveenvasou/larmor' },
+  });
   const store = new BacklogStore(home);
   store.add({ title: 'right', repo: 'naveenvasou/larmor' });
   store.add({ title: 'wrong', repo: 'shank-eric/larmor' });

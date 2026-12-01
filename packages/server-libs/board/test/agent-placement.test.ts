@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { setRepoAliases } from '@once-upon-a-diff/terms/ids';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
@@ -257,6 +258,7 @@ test('an agent’s lane is its registered repo’s lane, else its launching sess
     )[0].lane;
   assert.equal(lane({ repo: 'acme/larmor', cwd: '/x/larmor-worktrees/y' }), 'acme/larmor');
   // Eric, 11/6: shank-eric/larmor is a typo of naveenvasou/larmor, so a run typed with it sits on the naveenvasou lane
+  setRepoAliases({ 'shank-eric/larmor': 'naveenvasou/larmor' });
   assert.equal(
     lane({ repo: 'shank-eric/larmor', cwd: '/x/larmor' }),
     'naveenvasou/larmor',

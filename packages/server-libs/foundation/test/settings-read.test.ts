@@ -4,6 +4,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { readSettings } from '../src/settings.ts';
+import { repoKey } from '@once-upon-a-diff/terms/ids';
 
 const homeWith = (config: unknown): string => {
   const home = mkdtempSync(path.join(os.tmpdir(), 'ou-read-'));
@@ -151,4 +152,11 @@ test('readSettings: allowed hosts keep valid names in lower case, and the public
     false,
   ]);
   assert.deepEqual(hosts({ allowed_hosts: [] }), [[], null, false]);
+});
+
+test('readSettings: repo_aliases from config.json are applied, and none apply without it', () => {
+  read({ repo_aliases: { 'Acme/Typo': 'acme/right' } });
+  assert.equal(repoKey('acme/typo'), 'acme/right');
+  read({});
+  assert.equal(repoKey('acme/typo'), 'acme/typo');
 });

@@ -11,14 +11,28 @@
 
 /**
  * Repo keys that are a typo of another repo, by lower-cased key, and the repo each reads as. Only the reading changes: a row
- * on disk keeps the spelling it was written with, and `once-upon doctor` still warns on it. Eric, 11/6: `shank-eric/larmor`
- * is a typo of `naveenvasou/larmor`, "let's use the naveenvasou name for now". Keep this to what he has named.
+ * on disk keeps the spelling it was written with, and `once-upon doctor` still warns on it. The pairs are the `repo_aliases`
+ * setting in config.json (an object of from to), which foundation's settings read and hand to `setRepoAliases`; with none
+ * set, no repo is aliased.
  */
-const REPO_ALIASES = new Map<string, string>([['shank-eric/larmor', 'naveenvasou/larmor']]);
+let repoAliases = new Map<string, string>();
+
+/** Sets the aliases (from to), replacing the last ones: keys are lower-cased, and an entry that is not a string pair is dropped. */
+export function setRepoAliases(aliases: unknown): void {
+  const pairs =
+    aliases && typeof aliases === 'object' && !Array.isArray(aliases)
+      ? Object.entries(aliases)
+      : [];
+  repoAliases = new Map(
+    pairs
+      .filter(([from, target]) => from && typeof target === 'string' && target)
+      .map(([from, target]) => [from.toLowerCase(), target as string]),
+  );
+}
 
 /** The repo a typo reads as (lower-case), or null when `repo` is not a named typo. */
 export const repoAlias = (repo: string | null | undefined): string | null =>
-  REPO_ALIASES.get((repo ?? '').toLowerCase()) ?? null;
+  repoAliases.get((repo ?? '').toLowerCase()) ?? null;
 
 /** The repo as the board and the cards name it: the repo it reads as when it is a named typo, else as given. */
 export const canonicalRepo = <T extends string | null | undefined>(repo: T): T =>

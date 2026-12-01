@@ -10,6 +10,7 @@ import {
   prKey,
   prKeyPrefix,
   prWorkKey,
+  setRepoAliases,
   repoListenerName,
   stateKeyForPr,
 } from '@once-upon-a-diff/terms/ids';
@@ -19,6 +20,8 @@ import { listenersLane } from '@once-upon-a-diff/board/listeners/board-view';
 import type { Listener } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
+
+setRepoAliases({ 'shank-eric/larmor': 'naveenvasou/larmor' });
 
 // Eric, 11/6: shank-eric/larmor is a typo of naveenvasou/larmor, "let's use the naveenvasou name for now". Only the reading
 // changes (ids.ts REPO_ALIASES): a card, a listener, a PR or a branch typed with the typo lands on the naveenvasou repo.
@@ -42,6 +45,7 @@ test('every repo-bearing key reads the typo as naveenvasou/larmor, and a prefix 
 test('a card typed shank-eric/larmor is in the naveenvasou/larmor lane, one lane with the cards typed right', async () => {
   const home = tmp('alias-lane');
   writeJson(path.join(home, 'config.json'), {
+    repo_aliases: { 'shank-eric/larmor': 'naveenvasou/larmor' },
     board_sessions_dir: tmp('alias-lane-sessions'),
   });
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
@@ -59,6 +63,7 @@ test('a card typed shank-eric/larmor is in the naveenvasou/larmor lane, one lane
 });
 
 test('a listener typed shank-eric/larmor is one row, naveenvasou/larmor, with its history', () => {
+  setRepoAliases({ 'shank-eric/larmor': 'naveenvasou/larmor' });
   const home = tmp('alias-listeners');
   const now = Date.parse('2026-11-06T15:00:00.000Z');
   const seen = new Date(now - 3600_000).toISOString();

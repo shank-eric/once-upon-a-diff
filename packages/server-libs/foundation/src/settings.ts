@@ -22,7 +22,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DEFAULT_PORT } from '@once-upon-a-diff/terms/bridge-port';
-import { repoKey } from '@once-upon-a-diff/terms/ids';
+import { repoKey, setRepoAliases } from '@once-upon-a-diff/terms/ids';
 import { repoName } from '@once-upon-a-diff/terms/text';
 import {
   readJson,
@@ -110,7 +110,10 @@ export function modeOfFile(file: string): string | null {
 /** A parsed config.json that is a plain object, else null (missing, empty, unparseable, an array or a scalar). */
 function readConfigObject(home: string): Partial<Config> | null {
   const cfg = readJson<unknown>(path.join(home, 'config.json'), null);
-  return cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? (cfg as Partial<Config>) : null;
+  const object =
+    cfg && typeof cfg === 'object' && !Array.isArray(cfg) ? (cfg as Partial<Config>) : null;
+  setRepoAliases(object?.repo_aliases);
+  return object;
 }
 
 /**
@@ -416,12 +419,15 @@ function readBoard(cfg: Record<string, unknown>, repos: Record<string, RepoSetti
  *                           skips_review: finished work is Ready to ship, not Ready for your review; stories: the repo's work
  *                           gets a story; deploy: "local" (its own deploy command) or "pr"; keep_branches: Clean up never
  *                           deletes its branches. All optional; a wrong type is dropped. `once-upon repo settings` prints them
+ *   repo_aliases            {"typo/repo": "right/repo"}: a repo typed the first way reads as the second everywhere
+ *                           (keys, lanes, cards); rows on disk keep their spelling. None set, none aliased
  *   extension_ids           more extension IDs the bridge answers (a store install, an older unpacked copy); the
  *                           fixed unpacked ID is always allowed
  * Read without creating config.json, so a missing file just means the defaults.
  */
 export function readSettings(home = homeDir()) {
   const cfg = readJson<Record<string, unknown>>(path.join(home, 'config.json'), {}) || {};
+  setRepoAliases(cfg.repo_aliases);
   const repos = readRepos(cfg.repos);
   return {
     displayName: trimmedText(cfg.display_name),

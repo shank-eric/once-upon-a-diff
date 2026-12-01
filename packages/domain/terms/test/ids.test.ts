@@ -17,6 +17,7 @@ import {
   repoKey,
   canonicalRepo,
   repoAlias,
+  setRepoAliases,
   repoListenerName,
   sameRepo,
   slug,
@@ -57,7 +58,7 @@ test('sameRepo ignores case and is false when either side is empty', () => {
 });
 
 test('a named typo of a repo reads as that repo, and nothing else is aliased', () => {
-  // Eric, 11/6: shank-eric/larmor is a typo of naveenvasou/larmor, for now
+  setRepoAliases({ 'shank-eric/larmor': 'naveenvasou/larmor' });
   assert.equal(repoKey('shank-eric/larmor'), 'naveenvasou/larmor');
   assert.equal(repoKey('Shank-Eric/Larmor'), 'naveenvasou/larmor');
   assert.ok(sameRepo('shank-eric/larmor', 'NaveenVasou/Larmor'));
@@ -70,6 +71,13 @@ test('a named typo of a repo reads as that repo, and nothing else is aliased', (
   assert.equal(canonicalRepo(null), null);
   assert.equal(repoAlias('shank-eric/once-upon-a-diff'), null);
   assert.ok(!sameRepo('shank-eric/larmor', 'shank-eric/other'));
+  setRepoAliases(undefined);
+  assert.equal(
+    repoKey('shank-eric/larmor'),
+    'shank-eric/larmor',
+    'with no aliases set, none apply',
+  );
+  assert.equal(repoAlias('shank-eric/larmor'), null);
 });
 
 test('prKey is the repo and number, lower-cased', () => {
