@@ -3,6 +3,8 @@
  * with the story id. It carries no token: the page's key for its story comes
  * in the link's #fragment (./page-key.ts).
  */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { html, raw } from '@once-upon-a-diff/terms/html';
 
 /**
@@ -10,25 +12,12 @@ import { html, raw } from '@once-upon-a-diff/terms/html';
  * (each beside its TypeScript, in public/). The board's own rules are board.css; a region has a sheet of its own only for what it alone draws.
  * A rule lives in exactly one sheet, so the order among the regions' sheets does not matter; ui.css and page.css come first so a region can override them.
  */
-const SHARED_SHEETS = [
-  '/assets/ui-kit/css/tokens.css',
-  '/assets/ui-kit/css/ui.css',
-  '/assets/page.css',
-];
-export const LOCAL_SHEETS = [
-  ...SHARED_SHEETS,
-  '/assets/local/local.css',
-  '/assets/local/diff/diff.css',
-  '/assets/local/ship/ship.css',
-];
-export const BOARD_SHEETS = [
-  ...SHARED_SHEETS,
-  '/assets/board/board.css',
-  '/assets/board/backlog/backlog.css',
-  '/assets/board/header/header.css',
-  '/assets/board/voice/voice.css',
-  '/assets/board/worktrees/worktrees.css',
-];
+/** The web package's assets.json: the sheets every page links (shared) and each page's own, read by package name. */
+const sheetLists = JSON.parse(
+  readFileSync(fileURLToPath(import.meta.resolve('@once-upon-a-diff/web/assets.json')), 'utf8'),
+) as { shared: string[]; local: string[]; board: string[] };
+export const LOCAL_SHEETS = [...sheetLists.shared, ...sheetLists.local];
+export const BOARD_SHEETS = [...sheetLists.shared, ...sheetLists.board];
 const links = (sheets: readonly string[]) =>
   raw(sheets.map((href) => `<link rel="stylesheet" href="${href}">`).join(''));
 

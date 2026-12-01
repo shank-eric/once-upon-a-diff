@@ -23,6 +23,7 @@
     "typescript": "5.9.3"
   },
   "exports": {
+    "./assets.json": "./assets.json",
     "./public/*": "./public/*"
   },
   "scripts": {

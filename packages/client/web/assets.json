@@ -1,0 +1,19 @@
+{
+  "shared": [
+    "/assets/ui-kit/css/tokens.css",
+    "/assets/ui-kit/css/ui.css",
+    "/assets/page.css"
+  ],
+  "local": [
+    "/assets/local/local.css",
+    "/assets/local/diff/diff.css",
+    "/assets/local/ship/ship.css"
+  ],
+  "board": [
+    "/assets/board/board.css",
+    "/assets/board/backlog/backlog.css",
+    "/assets/board/header/header.css",
+    "/assets/board/voice/voice.css",
+    "/assets/board/worktrees/worktrees.css"
+  ]
+}

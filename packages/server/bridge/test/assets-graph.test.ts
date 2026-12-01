@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assetFor, forBrowser } from '@once-upon-a-diff/server/assets';
@@ -308,4 +308,15 @@ test('a running bridge serves every file of the bridge-client package at /assets
   } finally {
     await bridge.close();
   }
+});
+
+test("each page links its web package's assets.json sheets, shared first", async () => {
+  const { boardPage, localPage } = await import('@once-upon-a-diff/server/pages');
+  const lists = JSON.parse(
+    readFileSync(fileURLToPath(import.meta.resolve('@once-upon-a-diff/web/assets.json')), 'utf8'),
+  ) as { shared: string[]; local: string[]; board: string[] };
+  const hrefs = (page: string) =>
+    [...page.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map((match) => match[1]);
+  assert.deepEqual(hrefs(boardPage()), [...lists.shared, ...lists.board]);
+  assert.deepEqual(hrefs(localPage('x', { title: 't' })), [...lists.shared, ...lists.local]);
 });
