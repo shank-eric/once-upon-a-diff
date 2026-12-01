@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { runCli, tmp, writeJson } from './helpers.ts';
+import { runVerb, tmp, writeJson } from './helpers.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 
 const SID = 'abcdef01';
@@ -18,7 +18,7 @@ function world() {
   writeFileSync(ledger, '');
   writeJson(path.join(home, 'config.json'), { board_ledger_file: ledger });
   const registry = new AgentRegistry(home, { ledger, progress: null });
-  const ack = (...args: string[]) => runCli(home, ['agent', 'ack', ...args]);
+  const ack = (...args: string[]) => runVerb(home, ['agent', 'ack', ...args]);
   const acks = () => registry.events().filter((one) => one.op === 'ack');
   return { home, ledger, registry, ack, acks };
 }
@@ -42,9 +42,9 @@ test('ack of a failed run exits 0 and writes one ack row, no ledger line, and th
   assert.equal(run.outcome, 'broke');
   assert.ok(run.acked);
   // still in the list of every run, and a finish of it is still refused
-  const all = await runCli(home, ['agent', 'list', '--all']);
+  const all = await runVerb(home, ['agent', 'list', '--all']);
   assert.match(all.stdout, /ou-broke/);
-  const refused = await runCli(home, ['agent', 'finish', 'ou-broke', '--sid', SID]);
+  const refused = await runVerb(home, ['agent', 'finish', 'ou-broke', '--sid', SID]);
   assert.notEqual(refused.code, 0);
 });
 

@@ -21,7 +21,8 @@ import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-appr
 import { clearMark, parseFiles, setMark } from '@once-upon-a-diff/state/queues/requests/working';
 import { refreshFixClaims } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { storyIdOf } from './inbox.ts';
-import { out } from '../output.ts';
+import { out, err } from '../output.ts';
+import { cwdOf } from '../run-context.ts';
 import { given } from '../options.ts';
 import { plural, shortSha } from '@once-upon-a-diff/terms/text';
 import type { FixRequest } from '@once-upon-a-diff/state/queues/requests/fixes';
@@ -135,7 +136,7 @@ async function recordedRun({
       sid,
       by: consumer,
     },
-    { warn: (line) => process.stderr.write(line + '\n') },
+    { warn: (line) => err(line + '\n'), cwd: cwdOf() },
   );
   if (found.covered) {
     return { run: found.run, said: ` Covered by run ${found.run ?? 'already on the card'}.` };

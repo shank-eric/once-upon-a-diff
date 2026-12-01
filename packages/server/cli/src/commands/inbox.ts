@@ -6,7 +6,6 @@
  * `wait` itself is core's listening service (core/src/features/listeners/wait.ts): it returns what it took or why it stopped,
  * and this prints it, line for line what the once-upon-listen skill acts on.
  */
-import { readFileSync } from 'node:fs';
 import { newId } from '@once-upon-a-diff/foundation/ids';
 import { Inbox, filterEntries } from '@once-upon-a-diff/state/queues/requests/inbox';
 import {
@@ -26,6 +25,7 @@ import { chapterKeyAt, readMeta, storyRepo } from '@once-upon-a-diff/stories/met
 import { answerRefs } from '@once-upon-a-diff/stories/validate';
 
 import { out, describe } from '../output.ts';
+import { cwdOf, readText } from '../run-context.ts';
 import { given } from '../options.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
@@ -50,7 +50,7 @@ function inbox(home: string, cfg: Config, opts: CliOpts) {
 export function storyIdOf(
   home: string,
   value: string,
-  repoHere: () => string | null = () => repoAt(process.cwd()),
+  repoHere: () => string | null = () => repoAt(cwdOf()),
 ): string {
   return new Listening(home).resolveStory(value, repoHere);
 }
@@ -69,7 +69,7 @@ async function wait(home: string, cfg: Config, opts: CliOpts) {
     noRelay: !!opts['no-relay'],
     // ONCE_UPON_WAIT_POLL (seconds) is for tests: a wait with a short --timeout then ends within it, not a whole 2 s poll later
     pollSeconds: Number(process.env.ONCE_UPON_WAIT_POLL) || undefined,
-    cwd: process.cwd(),
+    cwd: cwdOf(),
   });
   if (outcome.kind === 'timeout') {
     process.exitCode = 2;
@@ -107,7 +107,7 @@ function storyFilesOf(home: string, id: string): string[] | undefined {
 
 function answer(home: string, cfg: Config, opts: CliOpts) {
   const messages = new Inbox(home);
-  const text = opts.file ? readFileSync(opts.file as string, 'utf8') : opts.text;
+  const text = opts.file ? readText(opts.file as string) : opts.text;
   if (!opts.question || !text || text === true) {
     throw new Error('usage: once-upon answer --question ID (--text T | --file F) [--refs R]');
   }
@@ -119,7 +119,7 @@ function answer(home: string, cfg: Config, opts: CliOpts) {
   const refs =
     typeof opts.refs === 'string'
       ? answerRefs(
-          JSON.parse(readFileSync(opts.refs, 'utf8')) as unknown,
+          JSON.parse(readText(opts.refs)) as unknown,
           String(text),
           storyFilesOf(home, question.story),
         )

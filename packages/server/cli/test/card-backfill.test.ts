@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, appendFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { runCli, tmp, writeJson } from './helpers.ts';
+import { runVerb, tmp, writeJson } from './helpers.ts';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
@@ -85,7 +85,7 @@ function build() {
 }
 
 const backfill = async (home: string, ...args: string[]) => {
-  const done = await runCli(home, ['card', 'backfill', ...args]);
+  const done = await runVerb(home, ['card', 'backfill', ...args]);
   assert.equal(done.code, 0, done.stderr);
   return done.stdout.trim();
 };
@@ -239,13 +239,13 @@ test('a card id that is not a card id is skipped, not thrown on', async () => {
 
 test('the doctor line names what backfill would do', async () => {
   const { home } = build();
-  const done = await runCli(home, ['doctor', '--port', '1']);
+  const done = await runVerb(home, ['doctor', '--port', '1']);
   assert.match(
     done.stdout,
     /Stored cards: 2 ic_ ids on runs have no stored card, 3 recent cardless runs/,
   );
   assert.match(done.stdout, /once-upon card backfill/);
   await backfill(home, '--cardless');
-  const after = await runCli(home, ['doctor', '--port', '1']);
+  const after = await runVerb(home, ['doctor', '--port', '1']);
   assert.match(after.stdout, /PASS\s+Stored cards: every ic_ id on a run has a stored card/);
 });

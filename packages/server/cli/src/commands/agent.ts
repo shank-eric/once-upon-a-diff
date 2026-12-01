@@ -26,9 +26,10 @@ import {
 import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { SID_RE } from '@once-upon-a-diff/terms/patterns';
-import { out } from '../output.ts';
+import { out, err } from '../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
+import { cwdOf } from '../run-context.ts';
 
 const USAGE =
   'usage: once-upon agent start NAME [--kind author|critic|helper|research|storyteller | --role author|fixer|critic|storyteller|helper|research] [--standing] --task TEXT|--task-file PATH [--sid SID8] [--model M] [--effort E]\n' +
@@ -190,7 +191,7 @@ async function start({ home, opts, mirror, warn, sid, who, name, words }: Call) 
       repo: text(opts.repo),
       branch: text(opts.branch),
       pr: text(opts.pr),
-      cwd: path.resolve(text(opts.cwd) ?? process.cwd()),
+      cwd: path.resolve(cwdOf(), text(opts.cwd) ?? '.'),
       card: text(opts.card),
       newCard: !!opts['new-card'],
       resume: !!opts.resume,
@@ -319,7 +320,7 @@ async function agent(home: string, _cfg: Config, opts: CliOpts) {
     opts,
     registry: runRegistry(home, mirror),
     mirror,
-    warn: (line) => process.stderr.write(line + '\n'),
+    warn: (line) => err(line + '\n'),
     sid: text(opts.sid),
     run: text(opts.run),
     prefer: ownSession()?.slice(0, 8) ?? null,

@@ -360,12 +360,14 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@once-upon-a-diff/cli@workspace:packages/server/cli"
   dependencies:
+    "@once-upon-a-diff/board": "workspace:*"
     "@once-upon-a-diff/contracts": "workspace:*"
     "@once-upon-a-diff/core": "workspace:*"
     "@once-upon-a-diff/foundation": "workspace:*"
     "@once-upon-a-diff/state": "workspace:*"
     "@once-upon-a-diff/stories": "workspace:*"
     "@once-upon-a-diff/terms": "workspace:*"
+    "@once-upon-a-diff/test-kit": "workspace:*"
     "@once-upon-a-diff/usage": "workspace:*"
     "@types/node": "npm:24.19.1"
     typescript: "npm:5.9.3"

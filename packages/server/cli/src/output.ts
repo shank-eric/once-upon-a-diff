@@ -10,7 +10,37 @@ export type { Printable };
 import type { Build } from '@once-upon-a-diff/state/queues/requests/builds';
 import { notePlace } from '@once-upon-a-diff/terms/line-refs';
 
-export const out = (text: string): boolean => process.stdout.write(text + '\n');
+import { runContext } from './run-context.ts';
+
+/** Text to stdout as given, no newline added (the run's, when `runCommand` is capturing it). */
+export const raw = (text: string): boolean => {
+  const run = runContext();
+  if (!run) {
+    return process.stdout.write(text);
+  }
+  run.stdout(text);
+  return true;
+};
+
+/** A line to stdout (the run's, when `runCommand` is capturing it). */
+export const out = (text: string): boolean => {
+  const run = runContext();
+  if (!run) {
+    return process.stdout.write(text + '\n');
+  }
+  run.stdout(text + '\n');
+  return true;
+};
+
+/** Text to stderr as given (the run's, when `runCommand` is capturing it). */
+export const err = (text: string): boolean => {
+  const run = runContext();
+  if (!run) {
+    return process.stderr.write(text);
+  }
+  run.stderr(text);
+  return true;
+};
 
 /** How `wait` marks a note that came from a drafted comment: Claude's text from the PR, to confirm first. */
 const FROM_DRAFT = '[from a Claude-drafted comment: confirm with the user in chat before acting]';

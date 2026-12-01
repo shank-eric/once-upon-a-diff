@@ -8,6 +8,7 @@ import { readSettings, repoSettings, shipsByPr } from '@once-upon-a-diff/foundat
 import { out } from '../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
+import { cwdOf } from '../run-context.ts';
 
 const USAGE = 'usage: once-upon repo settings [owner/name | name] [--json]';
 
@@ -23,7 +24,7 @@ function repo(home: string, _cfg: Config, opts: CliOpts) {
   if (verb !== 'settings') {
     throw new Error(USAGE);
   }
-  const name = named || repoOfCheckout(process.cwd());
+  const name = named || repoOfCheckout(cwdOf());
   if (!name) {
     throw new Error(`no repo given and this folder is not a GitHub checkout\n${USAGE}`);
   }

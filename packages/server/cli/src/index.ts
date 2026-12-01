@@ -5,6 +5,8 @@
  */
 import { homeDir, loadConfig, readConfig } from '@once-upon-a-diff/foundation/settings';
 import { parseArgs } from './args.ts';
+import { err } from './output.ts';
+import { readText, withRunContext } from './run-context.ts';
 import { resolveLongText } from './options.ts';
 import { bridgeCommands } from './commands/bridge.ts';
 import { configCommands } from './commands/config.ts';
@@ -125,27 +127,88 @@ export function usageText() {
   ].join('\n');
 }
 
-export function main(argv: string[]): void {
-  const { command, opts } = parseArgs(argv);
-  const entry = COMMANDS.get(command as string);
-  // the usage log names a command only when the table has it (else `unknown`), and a verb only when the command lists it
-  noteCommand(homeDir(), commandLabel(command, new Set(COMMANDS.keys()), entry?.subs, opts._?.[0]));
-  if (!entry) {
-    process.stderr.write(usageText() + '\n');
-    process.exitCode = 1;
-    return;
-  }
-  const home = homeDir();
-  Promise.resolve()
-    .then(() =>
-      entry.run(
-        home,
-        entry.needsConfig ? loadConfig(home) : readConfig(home),
-        resolveLongText(opts),
-      ),
-    )
-    .catch((err: Error) => {
-      process.stderr.write(`once-upon: ${err.message}\n`);
+/** One command line: the body `main` and `runCommand` share. A failure is `once-upon: message` on stderr and exit code 1. */
+async function execute(argv: string[]): Promise<void> {
+  try {
+    const { command, opts } = parseArgs(argv);
+    const entry = COMMANDS.get(command as string);
+    // the usage log names a command only when the table has it (else `unknown`), and a verb only when the command lists it
+    noteCommand(
+      homeDir(),
+      commandLabel(command, new Set(COMMANDS.keys()), entry?.subs, opts._?.[0]),
+    );
+    if (!entry) {
+      err(usageText() + '\n');
       process.exitCode = 1;
-    });
+      return;
+    }
+    const home = homeDir();
+    await entry.run(
+      home,
+      entry.needsConfig ? loadConfig(home) : readConfig(home),
+      resolveLongText(opts, readText),
+    );
+  } catch (failure) {
+    err(`once-upon: ${(failure as Error).message}\n`);
+    process.exitCode = 1;
+  }
+}
+
+export function main(argv: string[]): void {
+  void execute(argv);
+}
+
+export interface CommandResult {
+  code: number;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs `once-upon <argv>` in this process for a test: `home` is ONCE_UPON_HOME, `env` more variables, `stdin` what `-` reads. Runs one at a time. */
+export async function runCommand(
+  argv: string[],
+  options: { home: string; env?: Record<string, string>; cwd?: string; stdin?: string },
+): Promise<CommandResult> {
+  const turn = queue.then(() => runOnce(argv, options));
+  queue = turn.then(
+    () => undefined,
+    () => undefined,
+  );
+  return turn;
+}
+
+let queue: Promise<void> = Promise.resolve();
+
+async function runOnce(
+  argv: string[],
+  options: { home: string; env?: Record<string, string>; cwd?: string; stdin?: string },
+): Promise<CommandResult> {
+  const result: CommandResult = { code: 0, stdout: '', stderr: '' };
+  const settings = { ONCE_UPON_HOME: options.home, ...options.env };
+  const keep = Object.fromEntries(Object.keys(settings).map((key) => [key, process.env[key]]));
+  const keepCode = process.exitCode;
+  Object.assign(process.env, settings);
+  process.exitCode = undefined;
+  try {
+    await withRunContext(
+      {
+        stdout: (text) => (result.stdout += text),
+        stderr: (text) => (result.stderr += text),
+        cwd: options.cwd ?? process.cwd(),
+        stdin: options.stdin,
+      },
+      () => execute(argv),
+    );
+    result.code = Number(process.exitCode ?? 0);
+  } finally {
+    for (const [key, value] of Object.entries(keep)) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+    process.exitCode = keepCode;
+  }
+  return result;
 }

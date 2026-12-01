@@ -17,7 +17,7 @@ import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { noteTiming } from '@once-upon-a-diff/stories/timings';
 import { findingsSummary, localStoryFindings } from '@once-upon-a-diff/stories/story-report';
 
-import { out } from '../output.ts';
+import { out, err } from '../output.ts';
 import { portState, serve } from '@once-upon-a-diff/core/orchestration/bridge/bridge';
 import { localPageUrl } from '@once-upon-a-diff/state/records/page-links/page-key';
 
@@ -59,17 +59,15 @@ function bindStory(home: string, id: string, agent: string | null): void {
   if (!agent) {
     const before = new Listening(home).binding(id);
     if (before && new Listening(home).unbind(id)) {
-      process.stderr.write(
-        `Story ${id}: no longer bound to ${before.agent} (it was built again without --agent)\n`,
-      );
+      err(`Story ${id}: no longer bound to ${before.agent} (it was built again without --agent)\n`);
     }
     return;
   }
   const session = ownSession();
   const previous = new Listening(home).binding(id);
   new Listening(home).bind(id, agent, session);
-  process.stderr.write(`${bindingLine(home, id, agent, session)}\n`);
-  supersedeStoryteller(home, previous, agent, (line) => process.stderr.write(`${line}\n`));
+  err(`${bindingLine(home, id, agent, session)}\n`);
+  supersedeStoryteller(home, previous, agent, (line) => err(`${line}\n`));
 }
 
 /** What a new binding says: who relays, or why nothing will. */
@@ -110,7 +108,7 @@ function bind(home: string, cfg: Config, opts: CliOpts) {
   new Listening(home).bind(id, agent, session);
   out(`${id}: ${agent}, session ${session || '(unknown)'}`);
   if (!session || !new Listening(home).sessionLive(session)) {
-    process.stderr.write(`${bindingLine(home, id, agent, session)}\n`);
+    err(`${bindingLine(home, id, agent, session)}\n`);
   }
 }
 
@@ -181,41 +179,39 @@ async function local(home: string, cfg: Config, opts: CliOpts) {
   if (rebuilt) {
     const note = afterRebuild(home, { id: made.id, stateKey: made.id, ...rebuilt });
     builds.settleStory(made.id, { note });
-    process.stderr.write(`${note}\n`);
+    err(`${note}\n`);
   }
   if (replaced) {
     const note = 'Re-told from scratch, which replaces the Update that was asked for.';
     builds.settleStory(made.id, { note });
-    process.stderr.write(`${note}\n`);
+    err(`${note}\n`);
   }
   if (updated) {
     const note = 'Added a "Since you read it" chapter for what changed since it was read.';
     builds.settleStory(made.id, { note });
-    process.stderr.write(`${note}\n`);
+    err(`${note}\n`);
   }
   bindStory(home, made.id, agent);
-  process.stderr.write(
-    `Story ${made.id}: ${made.files} files, ${made.chapters} chapters (${made.dir})\n`,
-  );
+  err(`Story ${made.id}: ${made.files} files, ${made.chapters} chapters (${made.dir})\n`);
   if (made.ambiguous.length) {
-    process.stderr.write(
+    err(
       `  ${opts.head} is the tip of ${made.ambiguous.join(', ')}, so the story has no branch (no Create pull request); name one with --head\n`,
     );
   }
   if (made.unplaced.length) {
-    process.stderr.write(
+    err(
       `  ${made.unplaced.length} files aren't in a chapter; they show in a last "Not in a chapter yet" step\n`,
     );
   }
   if (made.unknown.length) {
-    process.stderr.write(
+    err(
       `  ${made.unknown.length} chapter files aren't in the diff and are skipped: ${made.unknown.join(', ')}\n`,
     );
   }
   if (opts.chapters) {
     // the quality rules the publish does not refuse (story.mjs check lists them); the exit status is not touched
     for (const line of findingsSummary(() => localStoryFindings(made.dir))) {
-      process.stderr.write(`${line}\n`);
+      err(`${line}\n`);
     }
   }
   const port = Number(opts.port || cfg.port);
@@ -223,17 +219,17 @@ async function local(home: string, cfg: Config, opts: CliOpts) {
   const state = await portState(home, port, cfg.token);
   const taken = `Port ${port} is held by something that isn't this home's bridge (another program, or a bridge for another home). Free it, or pass --port N`;
   if (state === 'old-token') {
-    process.stderr.write(
+    err(
       `The bridge on port ${port} started before the token changed, so this link won't open. Restart it: stop the running once-upon serve, then run it again\n`,
     );
   } else if (state === 'foreign' && !opts['no-serve']) {
     throw new Error(taken);
   } else if (state === 'foreign') {
-    process.stderr.write(`${taken}\n`);
+    err(`${taken}\n`);
   } else if (state === 'free' && !opts['no-serve']) {
     await serve(home, cfg, { ...opts, port });
   } else if (state === 'free') {
-    process.stderr.write(`No bridge on port ${port}. Start one with: once-upon serve\n`);
+    err(`No bridge on port ${port}. Start one with: once-upon serve\n`);
   }
   out(printedLink(url, opts));
   if (!opts['no-open']) {
@@ -262,7 +258,7 @@ function page(home: string, cfg: Config, opts: CliOpts) {
   out(printedLink(url, opts));
   const bound = new Listening(home).activeBinding(id);
   if (bound) {
-    process.stderr.write(
+    err(
       `Built by the agent ${bound.agent}: run once-upon wait --story ${id} in the session that launched it, and its questions go to the agent\n`,
     );
   }
@@ -282,7 +278,7 @@ export function publishFolder(home: string, opts: CliOpts): string {
     dir: opts.dir as string,
     id: opts.id as string | undefined,
     allowUncovered: !!opts['allow-uncovered'],
-    onNote: (note) => process.stderr.write(`${note}\n`),
+    onNote: (note) => err(`${note}\n`),
   });
   bindStory(home, id, agent);
   return dest;

@@ -5,6 +5,7 @@
  */
 import { canonicalCasing, repoOfCheckout, typedRepoNote } from '@once-upon-a-diff/foundation/repos';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { err } from './output.ts';
 
 /** Says on stderr why `typed` looks wrong, when it does. `cwd` is the checkout the command runs for. */
 export function warnTypedRepo(home: string, typed: string | null, cwd: string): void {
@@ -16,7 +17,7 @@ export function warnTypedRepo(home: string, typed: string | null, cwd: string): 
     origin: repoOfCheckout(cwd),
   });
   if (note) {
-    process.stderr.write(`once-upon: ${note}\n`);
+    err(`once-upon: ${note}\n`);
   }
 }
 

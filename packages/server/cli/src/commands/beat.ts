@@ -10,6 +10,7 @@ import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { CliOpts, Command } from '../types.ts';
+import { err } from '../output.ts';
 
 const USAGE = 'usage: once-upon beat NAME N/M STEP [NOTE...] [--sid SID8] [--run ID]';
 
@@ -40,7 +41,7 @@ function beat(home: string, _cfg: unknown, opts: CliOpts) {
       run: text(opts.run),
       prefer: ownSession()?.slice(0, 8) ?? null,
     },
-    (line) => process.stderr.write(line + '\n'),
+    (line) => err(line + '\n'),
   );
 }
 

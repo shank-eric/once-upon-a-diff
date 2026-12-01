@@ -56,11 +56,11 @@ export interface RecordedFix {
 export async function recordFix(
   home: string,
   input: RecordFixInput,
-  options: RunIo & { now?: number } = {},
+  options: RunIo & { now?: number; cwd?: string } = {},
 ): Promise<RecordedFix> {
   const { repo, branch } = input;
   const nowMs = options.now ?? Date.now();
-  const dir = input.checkout ?? process.cwd();
+  const dir = input.checkout ?? options.cwd ?? process.cwd();
   // git is the truth for the commit: a typo must not record a wrong tip. Only a named checkout is checked (a PR story's fix has
   // none: the caller's folder is not known to hold it), and one that is gone or no repo is not checked either
   const full = input.checkout ? commitOf(dir, input.sha) : null;

@@ -8,7 +8,7 @@ import { readMeta, readStoredMeta } from '@once-upon-a-diff/stories/meta';
 import { addComment } from '@once-upon-a-diff/stories/comments';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { draftsOf } from '@once-upon-a-diff/core/features/review/drafts';
-import { out, notePlace } from '../output.ts';
+import { out, notePlace, err } from '../output.ts';
 import { bodyText } from '../options.ts';
 
 import type { DraftRow, LocalNote } from '@once-upon-a-diff/contracts/types';
@@ -71,7 +71,7 @@ async function drafts(home: string, cfg: Config, opts: CliOpts) {
     readMeta(dir),
   );
   if (error) {
-    process.stderr.write(`${error}\n`);
+    err(`${error}\n`);
   }
   if (opts.json) {
     return out(JSON.stringify(rows, null, 2));

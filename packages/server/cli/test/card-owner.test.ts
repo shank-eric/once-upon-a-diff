@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { claimAt, registerRuns, runCli, tmp, writeJson, type AgentRun } from './helpers.ts';
+import { claimAt, registerRuns, runVerb, tmp, writeJson, type AgentRun } from './helpers.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { openRunWorktreeProblems } from '@once-upon-a-diff/state/queues/backlog/worktree-check';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
@@ -218,7 +218,7 @@ test('`backlog claim` is retired: it prints a note and writes no row, and --bran
   const home = tmp('owner-cli');
   const store = new BacklogStore(home);
   const item = store.add({ title: 'Claim me', repo: 'acme/widgets' });
-  const run = (...args: string[]) => runCli(home, ['backlog', ...args]);
+  const run = (...args: string[]) => runVerb(home, ['backlog', ...args]);
   const before = readFileSync(store.file, 'utf8');
   const bare = await run('claim', item.id, '--agent', 'ou-claimer', '--sid', '54736864');
   assert.equal(bare.code, 0, bare.stderr);

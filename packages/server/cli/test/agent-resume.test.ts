@@ -7,13 +7,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { runCli, tmp } from './helpers.ts';
+import { runVerb, tmp } from './helpers.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 
 const SID = 'abcdef01';
 const env = { CLAUDE_CODE_SESSION_ID: `${SID}-1111-4222-8333-444444444444` };
-const agent = (home: string, ...args: string[]) => runCli(home, ['agent', ...args], env);
-const backlog = (home: string, ...args: string[]) => runCli(home, ['backlog', ...args], env);
+const agent = (home: string, ...args: string[]) => runVerb(home, ['agent', ...args], env);
+const backlog = (home: string, ...args: string[]) => runVerb(home, ['backlog', ...args], env);
 
 const start = async (home: string, ...args: string[]) => {
   const done = await agent(home, 'start', ...args);
@@ -208,7 +208,7 @@ test('the --resume hint shows only for a finished run of the caller’s own sess
   const home = tmp('resume-hint-session');
   await start(home, 'own-thread', '--kind', 'helper', '--task', 'one');
   assert.equal((await agent(home, 'finish', 'own-thread')).code, 0);
-  const other = await runCli(home, ['agent', 'state', 'own-thread', '--state', 'running'], {
+  const other = await runVerb(home, ['agent', 'state', 'own-thread', '--state', 'running'], {
     CLAUDE_CODE_SESSION_ID: 'ffff0000-1111-4222-8333-444444444444',
   });
   assert.notEqual(other.code, 0);

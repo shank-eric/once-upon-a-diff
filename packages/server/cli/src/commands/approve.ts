@@ -11,7 +11,7 @@ import { refreshLocal } from '@once-upon-a-diff/stories/local-diff';
 import { approveStory, clearApproval } from '@once-upon-a-diff/core/features/review/approve';
 import { finishStoryRuns } from '@once-upon-a-diff/core/features/review/approve-runs';
 import { localStory } from '@once-upon-a-diff/core/features/review/story-lists';
-import { out } from '../output.ts';
+import { out, err } from '../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
@@ -57,7 +57,7 @@ function approve(home: string, cfg: Config, opts: CliOpts) {
         home,
         { repo: storyRepo(meta), branch: meta.branch || null, id },
         meta.head_oid,
-        (line) => process.stderr.write(line + '\n'),
+        (line) => err(line + '\n'),
       )
     : 0;
   return out(

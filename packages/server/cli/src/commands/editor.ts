@@ -17,6 +17,7 @@ import { out } from '../output.ts';
 import { warnTypedRepo } from '../typed-repo.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
+import { cwdOf } from '../run-context.ts';
 
 const USAGE =
   'usage: once-upon editor start [NAME] --slots N [--task TEXT|--task-file PATH] [--repo owner/name] [--cwd DIR] [--sid SID8] [--model M] [--effort E]\n' +
@@ -41,7 +42,7 @@ function editor(home: string, _cfg: Config, opts: CliOpts) {
       throw new Error('a session id is needed (--sid SID8, or run it from a Claude session)');
     }
     const slots = text(opts.slots) as string;
-    const cwd = path.resolve(text(opts.cwd) ?? process.cwd());
+    const cwd = path.resolve(cwdOf(), text(opts.cwd) ?? '.');
     warnTypedRepo(home, text(opts.repo), cwd);
     const started = registry.start({
       name: given ?? `editor-${sid}`,

@@ -27,6 +27,7 @@ import {
   shippedAt,
   standingOf,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { cwdOf } from '../run-context.ts';
 
 const USAGE =
   'usage: once-upon backlog add ("TITLE" | --title TEXT | --title-file PATH | --title -) [--note TEXT | --note-file PATH | --note -] [--repo owner/name] [--branch NAME] [--by NAME]\n' +
@@ -181,9 +182,9 @@ function liveCardOn(call: Call, repo: string | null, branch: string | null) {
 function add(call: Call) {
   const { home, opts, words, store, who } = call;
   const title = titleOf(opts, words);
-  warnTypedRepo(home, text(opts.repo), process.cwd());
+  warnTypedRepo(home, text(opts.repo), cwdOf());
   // the checkout the command runs in names the repo unless --repo says otherwise
-  const repo = cardRepoOf(home, text(opts.repo), process.cwd()) ?? repoOfCheckout(process.cwd());
+  const repo = cardRepoOf(home, text(opts.repo), cwdOf()) ?? repoOfCheckout(cwdOf());
   const branch = text(opts.branch);
   // work and its card are one card: a card an agent made with a run open on this repo and branch is the card this add would make,
   // so it is adopted with this title and note (as `adopt` does) and no second card is written. A card whose runs are all over
@@ -305,13 +306,13 @@ function edit({ home, opts, store, who, found }: Call) {
   if (Object.values(changes).every((value) => value === null)) {
     throw new Error('change something: --title, --note, --repo or --story');
   }
-  warnTypedRepo(home, changes.repo, process.cwd());
+  warnTypedRepo(home, changes.repo, cwdOf());
   const edited = store.edit(
     item.id,
     {
       title: changes.title ?? undefined,
       note: changes.note ?? undefined,
-      repo: cardRepoOf(home, changes.repo, process.cwd()) ?? undefined,
+      repo: cardRepoOf(home, changes.repo, cwdOf()) ?? undefined,
       story: changes.story ?? undefined,
     },
     who,
@@ -325,7 +326,7 @@ function startBranch(opts: CliOpts, item: BacklogItem): string | null {
   if (typed !== null) {
     return typed;
   }
-  const current = currentBranch(process.cwd());
+  const current = currentBranch(cwdOf());
   return isFeatureBranch(current) ? current : null;
 }
 
@@ -336,13 +337,10 @@ function start({ home, opts, store, who, found }: Call) {
   if (!branch) {
     throw new Error('this checkout is not on a work branch: pass --branch NAME');
   }
-  warnTypedRepo(home, item.repo ? null : text(opts.repo), process.cwd());
+  warnTypedRepo(home, item.repo ? null : text(opts.repo), cwdOf());
   const started = store.start(item.id, {
     branch,
-    repo:
-      cardRepoOf(home, text(opts.repo), process.cwd()) ??
-      item.repo ??
-      repoOfCheckout(process.cwd()),
+    repo: cardRepoOf(home, text(opts.repo), cwdOf()) ?? item.repo ?? repoOfCheckout(cwdOf()),
     by: who,
   });
   return out(`${started.id} started on ${started.branch}: ${started.title}`);
@@ -379,10 +377,10 @@ function claim({ home, opts, store, who, found }: Call) {
     return out(`${note}\n${item.id}: ${item.title}`);
   }
   // on a card with no repo, --repo is kept by the start
-  warnTypedRepo(home, item.repo ? null : typedRepo, process.cwd());
+  warnTypedRepo(home, item.repo ? null : typedRepo, cwdOf());
   store.start(item.id, {
     branch,
-    repo: cardRepoOf(home, typedRepo, process.cwd()) ?? item.repo ?? repoOfCheckout(process.cwd()),
+    repo: cardRepoOf(home, typedRepo, cwdOf()) ?? item.repo ?? repoOfCheckout(cwdOf()),
     by: who ?? text(opts.agent) ?? 'cli',
   });
   return out(`${note}\n${item.id} started on ${branch}: ${item.title}`);
@@ -417,7 +415,7 @@ function land({ home, opts, words, store, who }: Call) {
   if (!from || !upto) {
     throw new Error('which deploy? pass --from REF --to REF (the range that went live)');
   }
-  const repo = process.cwd();
+  const repo = cwdOf();
   const registry = new AgentRegistry(home);
   const found = landItems({
     repo,

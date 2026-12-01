@@ -17,6 +17,7 @@ import { publishFolder } from './stories.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { StoryOpts, StoryRun } from '@once-upon-a-diff/stories/story-tool';
 import type { CliOpts, Command } from '../types.ts';
+import { err, raw } from '../output.ts';
 
 const VERBS = ['brief', 'build', 'check', 'publish', 'slice', 'merge'] as const;
 type Verb = (typeof VERBS)[number];
@@ -95,15 +96,15 @@ async function story(home: string, _cfg: Config, cliOpts: CliOpts): Promise<void
   const verb = cliOpts._?.[0];
   const opts = storyOptsOf(cliOpts);
   if (!isVerb(verb) || !opts) {
-    process.stderr.write(`${USAGE_LINE}\n`);
+    err(`${USAGE_LINE}\n`);
     process.exitCode = 1;
     return;
   }
   const extra: TimingExtra = {};
   let failed = false;
   const run: StoryRun = {
-    say: (line) => process.stderr.write(`${line}\n`),
-    print: (out) => process.stdout.write(out),
+    say: (line) => err(`${line}\n`),
+    print: (text) => void raw(text),
     fail: () => {
       failed = true;
       process.exitCode = 1;

@@ -22,6 +22,7 @@ import {
 } from '@once-upon-a-diff/core/features/heavy/heavy';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { err, out } from '../output.ts';
 import type { CliOpts, Command } from '../types.ts';
 
 /** The name and command words of `heavy NAME COMMAND...` or `deploy NAME COMMAND...` (`NAME -- COMMAND...` also works). */
@@ -79,13 +80,10 @@ async function heavy(home: string, _cfg: unknown, opts: CliOpts) {
   const usage = 'usage: once-upon heavy [--lane browser] NAME COMMAND...';
   const { lane, opts: rest } = lanePrefix(opts, usage);
   const { name, command } = words(rest, usage);
-  process.exitCode = await runHeavy(
-    name,
-    command,
-    (line) => process.stderr.write(line + '\n'),
-    process.env,
-    { lane, onWaited: noteHeavy(home, name, command, lane) },
-  );
+  process.exitCode = await runHeavy(name, command, (line) => err(line + '\n'), process.env, {
+    lane,
+    onWaited: noteHeavy(home, name, command, lane),
+  });
 }
 
 async function deploy(home: string, _cfg: unknown, opts: CliOpts) {
@@ -106,7 +104,7 @@ async function deploy(home: string, _cfg: unknown, opts: CliOpts) {
     priority: 'deploy',
     onWaited: noteHeavy(home, name, command),
   });
-  process.stdout.write(`${code === 0 ? 'ok' : 'failed'} ${log}\n`);
+  out(`${code === 0 ? 'ok' : 'failed'} ${log}`);
   process.exitCode = code;
 }
 

@@ -1,5 +1,5 @@
 /* Reading a command's flags the way several commands share: a text flag, and a body from a file or the flag. */
-import { readFileSync } from 'node:fs';
+import { readText } from './run-context.ts';
 import type { CliOpts } from './types.ts';
 
 /** A text flag's value, or null when it is missing, empty or bare (`--flag` alone parses as true). */
@@ -12,7 +12,7 @@ export const given = (value: unknown): string | null =>
  */
 export function bodyText(
   opts: CliOpts,
-  readFile: (file: string | 0) => string = (file) => readFileSync(file, 'utf8'),
+  readFile: (file: string | 0) => string = readText,
 ): string | null {
   const file = given(opts['body-file']);
   if (file) {
@@ -36,7 +36,7 @@ const LONG_TEXT_FLAGS = ['note', 'outcome', 'task', 'title', 'text', 'check', 'r
  */
 export function resolveLongText(
   opts: CliOpts,
-  readFile: (file: string | 0) => string = (file) => readFileSync(file, 'utf8'),
+  readFile: (file: string | 0) => string = readText,
 ): CliOpts {
   const resolved: CliOpts = { ...opts };
   let stdinFlag: string | null = null;

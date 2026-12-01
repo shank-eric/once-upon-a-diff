@@ -15,9 +15,10 @@ import { carryApproval, retellOwed } from '@once-upon-a-diff/core/features/revie
 import { stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { given } from '../options.ts';
-import { out } from '../output.ts';
+import { out, err } from '../output.ts';
 import type { DispatchRole } from '@once-upon-a-diff/core/features/runs/service';
 import type { CliOpts, Command } from '../types.ts';
+import { cwdOf } from '../run-context.ts';
 
 const DISPATCH_USAGE =
   'usage: once-upon dispatch CARD --role author|fixer|critic|storyteller|helper|writer|finisher [--check TEXT] [--task TEXT|--task-file PATH] [--name NAME] [--branch NAME]\n' +
@@ -35,7 +36,7 @@ async function dispatch(home: string, _cfg: unknown, opts: CliOpts) {
     {
       card,
       role: role as DispatchRole,
-      cwd: process.cwd(),
+      cwd: cwdOf(),
       session,
       sid: given(opts.sid),
       name: given(opts.name),
@@ -54,7 +55,7 @@ async function dispatch(home: string, _cfg: unknown, opts: CliOpts) {
       story: given(opts.story),
       failed: given(opts.failed),
     },
-    { warn: (line) => process.stderr.write(line + '\n'), mirror: 'both' },
+    { warn: (line) => err(line + '\n'), mirror: 'both' },
   );
   await sweepStatusLines(home);
   if (opts.json) {
@@ -76,7 +77,7 @@ async function dispatch(home: string, _cfg: unknown, opts: CliOpts) {
   }
   // the round's base is said on stderr: stdout is the Agent call and its brief, which the editor passes on as they are
   if (done.round) {
-    process.stderr.write(`${roundNote(done.round)}\n`);
+    err(`${roundNote(done.round)}\n`);
   }
   return out(`${callLine(done)}\n\n${done.prompt.trimEnd()}`);
 }
@@ -101,7 +102,7 @@ async function handback(home: string, _cfg: unknown, opts: CliOpts) {
       plan: !!opts.plan,
       noCommit: !!opts['no-commit'],
     },
-    { warn: (line) => process.stderr.write(line + '\n'), mirror: 'both' },
+    { warn: (line) => err(line + '\n'), mirror: 'both' },
   );
   if (!done.ended) {
     return out(`${name} ${stateWord(done.run)}`);
