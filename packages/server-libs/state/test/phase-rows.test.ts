@@ -261,12 +261,27 @@ test('an agent-made card on a branch is built once its author finished done with
   assert.equal(cardPhase(implicit, [committed, passed], NOW)?.column, 'ready');
   assert.equal(cardPhase(implicit, [committed], NOW)?.row, '5');
   assert.equal(cardPhase(implicit, [committed, openCritic], NOW)?.row, '2');
-  // no commit, no branch or a backlog-sourced open card: not built, as before
-  assert.equal(cardPhase(implicit, [done, passed], NOW)?.row, '7');
+  // no commit: not built, and an open card on a branch is Backlog, not Done; no branch: Done, as before
+  assert.equal(cardPhase(implicit, [done, passed], NOW), undefined);
   assert.equal(cardPhase({ ...implicit, branch: null }, [committed, passed], NOW)?.row, '7');
-  const listed = { ...implicit, source: 'backlog' as const };
-  assert.equal(cardPhase(listed, [committed, passed], NOW)?.row, '7');
   assert.equal(cardPhase({ ...plain, source: 'backlog' }, [committed, passed], NOW)?.row, '6');
+});
+
+test('an open card on a branch (no backlog start): no runs is Backlog; a finished committed author with an open PR is built, whoever listed it', () => {
+  const listed = { ...plain, state: 'open' as const, source: 'backlog' as const };
+  assert.equal(cardPhase(listed, [], NOW)?.column, undefined);
+  const committed = run({ state: 'done', ended: minutes(60 * 30), result: { commit: 'abc1234' } });
+  const open = { pr: 'open' as const, pushed: true };
+  const phase = cardPhase(listed, [committed, passed], NOW, { ready: open });
+  assert.equal(phase?.row, '6');
+  assert.equal(phase?.column, 'pr_open');
+  // a card with an open PR is never off the board, even with no commit recorded
+  assert.equal(
+    cardPhase(listed, [{ ...done, ended: minutes(60 * 30) }], NOW, { ready: open })?.row,
+    '6',
+  );
+  // a finished planner is no build: the open card stays in Backlog, never off the board
+  assert.equal(cardPhase(listed, [{ ...done, ended: minutes(60 * 30) }], NOW), undefined);
 });
 
 test('row 5 cases 3a-3d: a started card nobody is running, or with no critic passed, is Agent checks, never Waiting', () => {

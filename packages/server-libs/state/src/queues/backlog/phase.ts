@@ -268,7 +268,7 @@ interface PhaseFacts {
   critics: LedgerAgent[];
   latestWork: LedgerAgent | undefined;
   latestCritic: LedgerAgent | undefined;
-  /** started on a branch, or an agent's card whose author finished with a commit */
+  /** started on a branch, or an open card on a branch whose author finished with a commit */
   built: boolean;
   /** when the latest work run ended */
   when: number | null;
@@ -284,13 +284,10 @@ type PhaseVerdict = CardPhase | null | undefined | typeof NEXT_ROW;
 const isOpenRun = runIsOpen;
 
 /**
- * Whether the card is built: started on a branch, or an agent-made card (`source: agent`, never adopted or started) on a
- * branch whose author finished done with a commit. An agent's card has no `backlog start`, so its finished work stands for it.
+ * Whether the card is built: started on a branch, or an open card on a branch whose author finished done with a commit.
+ * A dispatch has no `backlog start` (ADR-25), so the finished work stands for it, whoever made the card.
  */
-function isBuilt(
-  item: Pick<BacklogItem, 'state' | 'branch'> & Partial<Pick<BacklogItem, 'source'>>,
-  runs: LedgerAgent[],
-): boolean {
+function isBuilt(item: Pick<BacklogItem, 'state' | 'branch'>, runs: LedgerAgent[]): boolean {
   if (!item.branch) {
     return false;
   }
@@ -299,7 +296,7 @@ function isBuilt(
   }
   const finishedWithCommit = (run: LedgerAgent) =>
     isWorkRun(run) && run.state === 'done' && !!run.result?.commit;
-  return item.state === 'open' && item.source === 'agent' && runs.some(finishedWithCommit);
+  return item.state === 'open' && runs.some(finishedWithCommit);
 }
 
 function phaseFacts(
@@ -426,9 +423,15 @@ function rowNoCritic({ built, latestCritic, item, when }: PhaseFacts): PhaseVerd
   return built && unchecked && !item.critic_skipped ? phaseOf('checks', '5', when) : NEXT_ROW;
 }
 
-/** Row 6: built. */
-function rowBuilt({ built, ready, skipsReview, when }: PhaseFacts): PhaseVerdict {
-  if (!built) {
+/** An open PR on the card's branch. */
+function hasOpenPr(item: Pick<BacklogItem, 'branch'>, ready: PhaseFacts['ready']): boolean {
+  return !!item.branch && ready.pr === 'open';
+}
+
+/** Row 6: built, or on a branch with an open PR. */
+function rowBuilt({ item, built, ready, skipsReview, when }: PhaseFacts): PhaseVerdict {
+  // a branch with an open PR is never retired by row 7, whatever the card's state or its run's result
+  if (!built && !hasOpenPr(item, ready)) {
     return NEXT_ROW;
   }
   const column = readyColumn(ready, skipsReview);
@@ -439,7 +442,11 @@ function rowBuilt({ built, ready, skipsReview, when }: PhaseFacts): PhaseVerdict
 }
 
 /** Row 7: no branch: Done for `board_done_hours` after the work ended. */
-function rowDone({ when, nowMs, doneHours }: PhaseFacts): PhaseVerdict {
+function rowDone({ item, when, nowMs, doneHours }: PhaseFacts): PhaseVerdict {
+  // an open card on a branch that was never built (a finished planner): its runs decide nothing, so it stays in Backlog
+  if (item.branch && item.state === 'open') {
+    return undefined;
+  }
   return tooOld(when, nowMs, doneHours) ? null : phaseOf('done', '7', when);
 }
 

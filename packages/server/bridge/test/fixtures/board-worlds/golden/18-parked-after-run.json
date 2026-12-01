@@ -128,6 +128,55 @@
             "title": "Card bl_parkfailed"
           },
           {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": {
+                "links": {
+                  "active": false,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T13:00:00.000Z",
+                    "name": "au-park-held",
+                    "outcome": "built",
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "tried": false
+              },
+              "hold": "on",
+              "id": "bl_parkheld",
+              "start_line": "once-upon backlog start bl_parkheld --branch feat/park-held",
+              "started": null
+            },
+            "branch": "feat/park-held",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_parkheld",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "on_hold": {
+              "at": "2026-10-26T15:00:00.000Z",
+              "reason": null
+            },
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T12:00:00.000Z",
+            "story": null,
+            "title": "Card bl_parkheld"
+          },
+          {
             "agents": [
               {
                 "beat": null,

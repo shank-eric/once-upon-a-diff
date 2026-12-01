@@ -2415,7 +2415,7 @@ async function record(
     at: et(9, 0),
   });
   reopen('bl_parkfailed');
-  // a hold on an open card whose run finished: it follows its run (a hold is no mark that sends it back to Backlog)
+  // a hold on an open card whose run finished: with no commit and no start it stays in Backlog, on hold (a hold is no mark; an open card on a branch is never off the board)
   add('bl_parkheld', 'feat/park-held', false);
   authorRun('au-park-held', 'bl_parkheld', 'feat/park-held', et(8, 2));
   runs.finish('au-park-held', { sid: 'ffffffff', state: 'done', outcome: 'built', at: et(9, 0) });

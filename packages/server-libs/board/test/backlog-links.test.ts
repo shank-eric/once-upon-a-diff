@@ -382,6 +382,42 @@ test('a card whose run finished with nothing to show is Done for an hour and the
   );
 });
 
+test('an open card on a branch (never started) whose author left no commit stays on the board while its PR is open, and an unbuilt one stays in Backlog', async () => {
+  const home = tmp('links-open-branch');
+  writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp('links-open-branch-sess') });
+  const store = new BacklogStore(home);
+  const item = store.add({ title: 'Add the filter', repo: 'acme/widgets', branch: 'kill-inbox' });
+  const planned = store.add({ title: 'Plan the thing', repo: 'acme/widgets', branch: 'plan-it' });
+  registerRuns(home, {
+    sid: '54736864',
+    name: 'ou-filter',
+    kind: 'author',
+    card: item.id,
+    task: 'filter',
+    started: STARTED,
+    now: { state: 'done', at: '2026-10-26T19:00:00Z', outcome: 'done' },
+  });
+  registerRuns(home, {
+    sid: '54736865',
+    name: 'plan-it',
+    kind: 'author',
+    card: planned.id,
+    task: 'plan',
+    started: STARTED,
+    now: { state: 'done', at: '2026-10-26T19:00:00Z', outcome: 'planned' },
+  });
+  const open = { number: 9, state: 'open', merged_at: null };
+  const watcher = {
+    ...noPrWatcher,
+    branchPr: () => open as never,
+    snapshot: () => snapshotSaying('kill-inbox', open),
+  };
+  const later = new Date(NOW.getTime() + 5 * 3600 * 1000);
+  const board = boardOf(home, later, watcher);
+  assert.equal((await backlogCard(board, item.id))?.column, 'pr_open', 'open PR: not retired');
+  assert.equal((await backlogCard(board, planned.id))?.column, 'backlog', 'planner only: Backlog');
+});
+
 test('a started card with no session, agent or worktree yet is a Backlog card', async () => {
   const home = tmp('links-unlinked');
   const sessions = tmp('links-sessions-u');

@@ -472,16 +472,15 @@ export function addBacklogCards({
       // a built card's PR and push facts (row 6); the PR number its latest work run typed counts once GitHub answered for it
       const latestWork = [...runs].reverse().find((run) => isWorkRun(run));
       const typedPr = latestWork?.result?.pr;
-      const ready =
-        item.state === 'started' && item.branch
-          ? readyFactsFor(
-              ctx.facts.review,
-              { repo: item.repo ?? null, branch: item.branch, typedPr },
-              trees,
-              nowMs,
-              { commit: latestWork?.result?.commit, movedPast: ctx.facts.looks.movedPast },
-            )
-          : undefined;
+      const ready = item.branch
+        ? readyFactsFor(
+            ctx.facts.review,
+            { repo: item.repo ?? null, branch: item.branch, typedPr },
+            trees,
+            nowMs,
+            { commit: latestWork?.result?.commit, movedPast: ctx.facts.looks.movedPast },
+          )
+        : undefined;
       const phase = cardPhase(item, runs, nowMs, {
         ready,
         skipsReview: !!repoSettings(ctx, item.repo).skips_review,
