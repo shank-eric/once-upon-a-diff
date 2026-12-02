@@ -162,6 +162,7 @@ export function startLocked(
   registry.append({
     ...registry.base('start', name, sid, input),
     session: clean(input.session, 'the session', 100) || null,
+    ...(input.claudePid ? { claudePid: input.claudePid } : {}),
     run,
     kind,
     standing,

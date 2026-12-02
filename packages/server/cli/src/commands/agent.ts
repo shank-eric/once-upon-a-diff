@@ -12,16 +12,18 @@ import { sweepStatusLines } from '@once-upon-a-diff/core/features/sessions/statu
 import { lastActivity, stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
+import { sessionGone } from '@once-upon-a-diff/state/records/agents/registry/sweep';
 import {
   runRegistry,
   startRun,
   liveWrites,
-  trustedLiveSids,
+  trustedLiveness,
   finishRun,
   autoFinishRun,
   openSelfRun,
   type StartedRun,
   roundNote,
+  beatingClaudePid,
 } from '@once-upon-a-diff/core/features/runs/service';
 import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { shortSha } from '@once-upon-a-diff/terms/text';
@@ -69,12 +71,13 @@ interface Call {
 
 type Verb = (call: Call) => unknown;
 
-/** `agent sweep`: runs silent for a day that owe beats are closed (registry.ts `sweep`); `agent start` does the same as it writes. */
+/** `agent sweep`: runs of a gone session and runs silent for a day that owe beats are closed (registry.ts `sweep`); `agent start` does the same as it writes. */
 async function sweep({ home, opts, registry }: Call) {
   const dry = !!opts['dry-run'];
+  const liveness = await trustedLiveness(home);
   const swept = registry.sweep({
     dryRun: dry,
-    liveSids: await trustedLiveSids(home),
+    ...liveness,
     lastWrite: await liveWrites(home, registry.agents()),
   });
   // the day-old status line files of gone sessions go here too, not on the board's read
@@ -82,7 +85,7 @@ async function sweep({ home, opts, registry }: Call) {
   const said = [
     ...swept.map(
       (one) =>
-        `${agentKey(one)} ${dry ? 'would be stopped' : 'stopped'}: silent since ${lastActivity(one)?.toISOString() ?? 'its start'}`,
+        `${agentKey(one)} ${dry ? 'would be stopped' : 'stopped'}: ${sessionGone(one, { ...liveness, agents: registry.agents() }) ? 'its session is gone' : `silent since ${lastActivity(one)?.toISOString() ?? 'its start'}`}`,
     ),
     ...(lines.length ? [`${lines.length} status line file(s) of gone sessions removed`] : []),
   ];
@@ -217,7 +220,7 @@ async function start({ home, opts, mirror, warn, sid, who, name, words }: Call) 
   return out(startText(started, line, another));
 }
 
-function state({ opts, registry, warn, name, sid, run, prefer, who }: Call) {
+async function state({ opts, registry, warn, name, sid, run, prefer, who }: Call) {
   registry.state(
     name,
     {
@@ -229,18 +232,29 @@ function state({ opts, registry, warn, name, sid, run, prefer, who }: Call) {
       run,
       prefer,
       by: who,
+      claudePid: await beatingClaudePid(ownSession()),
     },
     warn,
   );
   return out(`${name} ${text(opts.state)}`);
 }
 
-function beat({ registry, warn, name, words, sid, run, prefer, who }: Call) {
+async function beat({ registry, warn, name, words, sid, run, prefer, who }: Call) {
   const [step, label, ...note] = words;
   const [done, total] = (step ?? '').split('/');
   registry.beat(
     name,
-    { n: done, of: total, step: label, note: note.join(' '), sid, run, prefer, by: who },
+    {
+      n: done,
+      of: total,
+      step: label,
+      note: note.join(' '),
+      sid,
+      run,
+      prefer,
+      claudePid: await beatingClaudePid(ownSession()),
+      by: who,
+    },
     warn,
   );
   return out(`${name} ${step} ${label}`);
@@ -365,8 +379,8 @@ export const agentCommands: Command[] = [
       '  once-upon agent ack NAME [--sid SID8]                                            acknowledge a failed run: it stops holding its card in Waiting and no longer reads as failed (a failed run only)',
       '  once-upon agent auto-finish --transcript PATH [--session ID]                     the SubagentStop hook (extras/hooks/auto-finish-run.sh) runs it: ends the run of a subagent that stopped with it still running or fixing, as failed for an author or critic (outcome "stopped without agent finish"), else done (outcome auto-finished). Its own finish later replaces that. Always exits 0',
       '  once-upon agent end-session --session ID                                         the SessionEnd hook (extras/hooks/board-status.sh) runs it: ends every running or fixing run of that session (stopped, outcome "its session ended"), never one parked on a question, plan or review, never an editor\'s or a standing helper\'s. Always exits 0',
-      '  once-upon agent sweep [--dry-run]                                                stop runs silent for 24 hours that owe beats (running or fixing); agent start does it as it writes',
-      '                                                                                   only authors and critics; never one parked on a question, plan or review, nor a helper of any kind, a storyteller or an editor',
+      '  once-upon agent sweep [--dry-run]                                                stop runs whose Claude session is gone (any open run but a story review, an editor included; its session id and its Claude process must both be gone) and runs silent for 24 hours that owe beats (running or fixing); agent start does it as it writes',
+      '                                                                                   the quiet rule is for authors and critics only; never one parked on a question, plan or review while its session lives, nor a helper of any kind, a storyteller or an editor',
       '  once-upon agent list [--all] [--json]                                            the registered agents (open ones, or all)',
     ],
     run: agent,

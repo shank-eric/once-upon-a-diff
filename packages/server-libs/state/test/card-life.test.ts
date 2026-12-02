@@ -113,6 +113,62 @@ const LIFE: Life[] = [
   },
 ];
 
+// a question outlived by a later finished run of its kind: the closing event is another run's, not the asker's own
+LIFE.push(
+  {
+    facts: 'an author’s old question, outlived by a later author that finished done',
+    runs: [
+      run({ name: 'asked', state: 'waiting', started: minutes(120) }),
+      author({ name: 'later', started: minutes(60), ended: minutes(30) }),
+    ],
+    row: '5',
+    column: 'checks',
+  },
+  {
+    facts: 'an author’s question, with a later author still running',
+    runs: [
+      run({ name: 'asked', state: 'waiting', started: minutes(120) }),
+      run({ name: 'later', started: minutes(60) }),
+    ],
+    row: '1',
+    column: 'working',
+  },
+  {
+    facts: 'an author’s question, with only a later helper finished (not its kind)',
+    runs: [
+      run({ name: 'asked', state: 'waiting', started: minutes(120) }),
+      run({
+        name: 'help',
+        kind: 'helper',
+        state: 'done',
+        started: minutes(60),
+        ended: minutes(30),
+      }),
+    ],
+    row: '1',
+    column: 'waiting',
+  },
+  {
+    facts: 'an author’s question newer than the finished author before it',
+    runs: [
+      author({ name: 'earlier', started: minutes(120), ended: minutes(100) }),
+      run({ name: 'asked', state: 'waiting', started: minutes(60) }),
+    ],
+    row: '1',
+    column: 'waiting',
+  },
+  {
+    facts: 'a critic’s old question, outlived by a later critic that finished done',
+    runs: [
+      author({ started: minutes(180), ended: minutes(150) }),
+      critic({ name: 'asked-review', state: 'waiting', ended: null, started: minutes(120) }),
+      critic({ name: 'later-review', started: minutes(60), ended: minutes(30) }),
+    ],
+    row: '6',
+    column: 'ready',
+  },
+);
+
 for (const life of LIFE) {
   test(`card life: ${life.facts}`, () => {
     const phase = cardPhase(life.item ?? card, life.runs, NOW, {

@@ -142,6 +142,28 @@ export function agentsOnCard(item: Pick<BacklogItem, 'id'>, agents: LedgerAgent[
 }
 
 /**
+ * Whether a run is a question its card has moved past: it waits (a question, not your story review) but a later run of the same
+ * kind on the card finished `done`, so the card is not waiting on it (a critic's question is outlived by a later critic, an
+ * author's by a later author: a later helper says nothing about an author's question). The run stays open in the ledger; only
+ * the column ignores it. `runs` must be every run on the card (`runsOf`), not `agentsOnCard`'s latest per agent: the run that
+ * outlived it is usually another agent's.
+ */
+export function isSupersededRun(run: LedgerAgent, runs: LedgerAgent[]): boolean {
+  if (run.state !== 'waiting' || run.review) {
+    return false;
+  }
+  const sameClass = (other: LedgerAgent) =>
+    isWorkRun(run) ? isWorkRun(other) : other.kind === run.kind;
+  return runs.some(
+    (other) =>
+      other !== run &&
+      sameClass(other) &&
+      other.state === 'done' &&
+      startedAt(other) > startedAt(run),
+  );
+}
+
+/**
  * Whether a work run names the card: then the card is read by its runs (`cardPhase`). A card no work run names is a started
  * or pending card, not a phase: a critic, a helper or a researcher alone does not say where the card is.
  */
@@ -178,7 +200,7 @@ export interface CardPhase {
 
 /** The rows of the table `cardPhase` reads, one line each: the doc comment below and `once-upon card status` both say it from here. */
 export const PHASE_ROWS = {
-  '1': 'a work run is open: waiting (a question) is Waiting, parked on your story review is Ready, plan is Agent checks, running or fixing is Working',
+  '1': 'a work run is open: waiting (a question, unless a later work run finished done) is Waiting, parked on your story review is Ready, plan is Agent checks, running or fixing is Working',
   '1b': 'set aside after its last run: a reopen or someday newer than every run on the card (a beat included) is Backlog; a new run after it ends this',
   '2': 'a critic is open: Agent checks',
   '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried)',
@@ -337,7 +359,10 @@ const tooOld = (when: number | null, nowMs: number, hours: number) =>
 
 /** Row 1: a work run is open. */
 function rowOpenWork({ runs }: PhaseFacts): PhaseVerdict {
-  const working = runs.filter(isWorkRun).reverse().find(isOpenRun);
+  const working = runs
+    .filter(isWorkRun)
+    .reverse()
+    .find((run) => isOpenRun(run) && !isSupersededRun(run, runs));
   if (!working) {
     return NEXT_ROW;
   }
@@ -375,8 +400,11 @@ function rowParked({ item, runs, latestWork }: PhaseFacts): PhaseVerdict {
 }
 
 /** Row 2: a critic is open. */
-function rowOpenCritic({ critics, alive }: PhaseFacts): PhaseVerdict {
-  return critics.some(alive) ? phaseOf('checks', '2', null) : NEXT_ROW;
+function rowOpenCritic({ critics, runs, alive }: PhaseFacts): PhaseVerdict {
+  // a critic a later critic outlived is not shown, so its open question holds nothing
+  return critics.some((run) => alive(run) && !isSupersededRun(run, runs))
+    ? phaseOf('checks', '2', null)
+    : NEXT_ROW;
 }
 
 /** Row 3: the latest work run failed or stopped. */

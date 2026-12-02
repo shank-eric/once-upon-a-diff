@@ -42,7 +42,8 @@ import { runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { mainCheckout } from './checkout.ts';
 import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
-import { trustedLiveSids } from './live-sids.ts';
+import { owningClaudePid } from '@once-upon-a-diff/adapters/claude-sessions/claude-processes';
+import { trustedLiveness, type Liveness } from './live-sids.ts';
 import { liveWrites } from './live-writes.ts';
 import { roleKind, selfProblem } from './roles.ts';
 import { runRegistry, type MirrorMode } from './registry.ts';
@@ -58,6 +59,8 @@ export interface RunStartInput {
   sid?: string | null;
   /** the launching session's full id; the caller reads it (this never reads the environment) */
   session?: string | null;
+  /** the Claude process the run starts under; absent, the nearest `claude` ancestor of this process (the tool that runs the CLI) */
+  claudePid?: number | null;
   kind?: string | null;
   role?: string | null;
   /** absent carries over from the earlier run */
@@ -88,8 +91,8 @@ export interface RunIo {
   mirror?: MirrorMode;
   /** the PR's head branch; defaults to asking gh. The seam core's tests use */
   prHead?: (repo: string, pr: number) => Promise<string | null>;
-  /** the live sessions (first 8 of each id) the sweep ends a gone session's self run by; defaults to the registry's, and none closes nothing */
-  liveSids?: () => Promise<string[]>;
+  /** who is alive (the live sessions' first 8 and the Claude processes) the sweep ends a gone session's runs by; defaults to the registry's and the process table's, and none closes nothing */
+  liveness?: () => Promise<Liveness>;
 }
 
 export interface StartedRun {
@@ -367,13 +370,14 @@ function warnTypedRepo(run: Start): void {
 /** What the registry is asked to start. */
 function startInputOf(
   run: Start,
-  placed: { branch: string | null; pr: string | null },
+  placed: { branch: string | null; pr: string | null; claudePid: number | null },
 ): Parameters<AgentRegistry['start']>[0] {
   const { input, card } = run;
   return {
     name: run.name,
     sid: run.sid,
     session: input.session,
+    claudePid: placed.claudePid,
     kind: (run.kind ?? undefined) as AgentKind | undefined,
     standing: input.standing,
     task: input.task,
@@ -637,14 +641,15 @@ export async function startRun(
   // read before the sweep: it stamps a long-dead run's end at now, which would make the run look active just now
   const beforeSweep = registry.agents();
   registry.sweep({
-    liveSids: await (options.liveSids ?? (() => trustedLiveSids(home)))(),
+    ...(await (options.liveness ?? (() => trustedLiveness(home)))()),
     lastWrite: await liveWrites(home, beforeSweep),
   });
   const onPr = await branchOfPr(run, options);
   const { branch, pr } = onPr;
   const stamp = onPr.stamp ?? stampOfBranch(run);
   warnTypedRepo(run);
-  const startInput = startInputOf(run, { branch, pr });
+  const claudePid = input.session ? (input.claudePid ?? (await owningClaudePid())) : null;
+  const startInput = startInputOf(run, { branch, pr, claudePid });
   const plan = planCard(run, registry, startInput, branch);
   // looked up before the registry writes, so the run is not its own match; reported only once the start is accepted
   const related = relatedOf(run, beforeSweep, startInput, plan);

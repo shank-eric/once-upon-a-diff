@@ -33,7 +33,7 @@ import type {
   CardLookup,
 } from './types.ts';
 import { wouldMint, start } from './start.ts';
-import { sweep, autoFinish, endSessionRuns } from './sweep.ts';
+import { sweep, autoFinish, endSessionRuns, type SweepLiveness } from './sweep.ts';
 import { state, beat, beatOrLog, progressNote, setBranch, setCard, ack } from './state.ts';
 import { finish } from './finish.ts';
 
@@ -97,6 +97,16 @@ export class AgentRegistry {
     return agent as LedgerAgent;
   }
 
+  /** For the no-open-run error: an open run of the name that was not searched (another session's, or stale) is named by its --sid. */
+  private sidHint(name: string, searchedAll: boolean): string {
+    const elsewhere = searchedAll
+      ? this.agents().filter((one) => one.name === name && runIsOpen(one))
+      : [];
+    return elsewhere.length
+      ? ` (an open run of ${name} exists in another session or is stale: pass --sid ${elsewhere.map((one) => one.sid).join(' or --sid ')})`
+      : '';
+  }
+
   base(kind: AgentEvent['op'], name: string, sid8: string, target: Target): AgentEvent {
     return {
       op: kind,
@@ -138,7 +148,7 @@ export class AgentRegistry {
         (one) => one.name === name && one.sid === own && !runIsOpen(one),
       );
       throw new Error(
-        `no open run of ${name}${wanted ? ` for session ${wanted}` : ''}${target.run ? ` with run ${target.run}` : ''}: start it first${finished ? ` (if you were resumed to continue this work: \`agent start ${name} --resume\` keeps its card)` : ''}`,
+        `no open run of ${name}${wanted ? ` for session ${wanted}` : ''}${target.run ? ` with run ${target.run}` : ''}: start it first${finished ? ` (if you were resumed to continue this work: \`agent start ${name} --resume\` keeps its card)` : ''}${this.sidHint(name, !wanted && !target.run)}`,
       );
     }
     if (runs.length > 1 && !wanted && best.sid !== prefer) {
@@ -150,22 +160,22 @@ export class AgentRegistry {
   }
 
   /**
-   * Closes the runs that have gone quiet: open and `running` or `fixing` (they owe beats), with no event for STALE_MS, each by a
-   * `finish --state stopped --by sweep` so the ledger's last line for it closes. Never a run parked on a person (waiting, review
-   * or plan: a weekend over a question is not a dead run, and finishing it would refuse its own finish when it resumes), a
-   * helper of any kind, a storyteller, a researcher, a parent session's own run (`--self`) or an editor (an editor beats nothing while its authors work). Only authors and critics are
-   * closed (SWEPT_KINDS). A parent session's own run is the one exception to the quiet rule: it is closed `stopped` (outcome "its
-   * session ended") when `liveSids` (the first 8 of each live Claude session's id) is given, is not empty and lacks its session. An
-   * empty or absent list closes nothing: it is a scan that found nothing or could not be trusted, not proof every session left.
+   * Closes two kinds of run. First, a run whose Claude session is gone (`sessionGone`: its id is not in `liveSids`, the first 8
+   * of each live session's id, and the Claude process it started under, recorded at start, is not in `claudePids`): any open run
+   * but a story `review` (an editor, a standing helper, a question or plan run, a parent session's own run), `stopped` at now, outcome "its session ended", `--by auto-finish`, so a session that comes
+   * back and reports on it replaces the end. An empty or absent list closes nothing: it is a scan that found nothing or could not
+   * be trusted, not proof every session left. Second, the runs that have gone quiet: open and `running` or `fixing` (they owe
+   * beats), with no event for STALE_MS, each by a `finish --state stopped --by sweep` so the ledger's last line for it closes.
+   * Never a run parked on a person while its session lives (waiting, review or plan), a helper of any kind, a storyteller, a
+   * researcher, a parent session's own run or an editor; only authors and critics are closed that way (SWEPT_KINDS).
    * A run with an entry in `lastWrite` (its transcript's last write, per `quietSign`) is instead ended QUIET_MS after its last sign of
    * life, `failed` by `auto-finish` (so its own later finish replaces it); one with none keeps the STALE_MS rule above.
    * Returns the runs it closed (or, with `dryRun`, would). Only the CLI calls it, on `agent start`, `agent sweep` and `card status`: a board read never writes.
    */
   sweep(
-    options: {
+    options: SweepLiveness & {
       at?: Date;
       dryRun?: boolean;
-      liveSids?: readonly string[];
       /** The adapter's last transcript write per run (ms, keyed `sid:name`): an author or critic with an entry is judged by QUIET_MS, one without by STALE_MS. */
       lastWrite?: ReadonlyMap<string, number>;
     } = {},

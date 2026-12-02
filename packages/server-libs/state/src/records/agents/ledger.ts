@@ -43,6 +43,8 @@ export interface LedgerAgent {
   run?: string | null;
   /** the launching session's full id, when the agent was registered from a Claude session */
   session?: string | null;
+  /** the pid of the Claude process the run was started under, when it was recorded (an older run has none) */
+  claudePid?: number | null;
   kind?: AgentKind | null;
   /** registered `--standing`: held out of the cards, shown in the Helpers row */
   standing?: boolean;

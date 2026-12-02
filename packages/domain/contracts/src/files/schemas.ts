@@ -70,7 +70,7 @@ const AgentResultSchema = looseObject({
 export type AgentResult = Listed<InferOutput<typeof AgentResultSchema>>;
 
 /**
- *   {op:'start',  v, id, sid8, session, name, at, by, run, kind, role, standing, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes, slots}
+ *   {op:'start',  v, id, sid8, session, claudePid, name, at, by, run, kind, role, standing, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes, slots}
  *   {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes}
  *   {op:'beat',   ..., n, of, step, note}                 also the heartbeat: it counts as the agent's last sign of life
  *   {op:'branch', ..., run, branch}                       the open run's branch moved (a rename): `backlog branch` writes it with the card's
@@ -88,6 +88,8 @@ const AgentEventSchema = looseObject({
   name: string(),
   at: isoTime,
   session: lenient(string()),
+  /** start, state and beat: the pid of the Claude process the run was started under (a beat carries the process it comes from, so a resumed session's new process replaces the old one), which outlives the session's `/clear`s; a run with none is judged by its session id alone */
+  claudePid: lenient(number()),
   by: lenient(string()),
   run: lenient(string()),
   kind: lenient(

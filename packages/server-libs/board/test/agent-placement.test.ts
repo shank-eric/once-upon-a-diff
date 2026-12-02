@@ -1193,6 +1193,60 @@ test('an acked failed run on a backlog card is no line on it, and its chip reads
   assert.equal(chip(true), 'stopped');
 });
 
+test('a question a later run of its kind has outlived is no line on the card and does not hold it in Waiting; a critic’s is judged the same way', () => {
+  const item = { ...started('bl_aaaaaa111111', 'feat/stale') } as BacklogItem;
+  const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60000);
+  const asked = (name: string, kind: LedgerAgent['kind'], minutes: number) =>
+    registered({ name, kind, state: 'waiting', card: item.id, started: minutesAgo(minutes) });
+  const finished = (name: string, kind: LedgerAgent['kind'], minutes: number) =>
+    registered({
+      name,
+      kind,
+      state: 'done',
+      card: item.id,
+      started: minutesAgo(minutes),
+      ended: minutesAgo(1),
+    });
+  const columnFor = (agents: LedgerAgent[]) =>
+    columnOf({
+      sessions: [],
+      agents: (runViews([item], agents, NOW).get(item.id) ?? []).map((one) => ({ ...one })),
+      pr: null,
+      story: null,
+      building: false,
+    });
+  // an author's question, with a later author finished done: the question is no line, so nothing waits
+  const author = [asked('ou-asked', 'author', 120), finished('ou-later', 'author', 60)];
+  assert.deepEqual(
+    runViews([item], author, NOW)
+      .get(item.id)
+      ?.map((one) => one.name),
+    ['ou-later'],
+  );
+  assert.notEqual(columnFor(author), 'waiting');
+  // the same for a critic's question and a later critic
+  const critic = [asked('ou-ask-critic', 'critic', 120), finished('ou-critic-2', 'critic', 60)];
+  assert.deepEqual(
+    runViews([item], critic, NOW)
+      .get(item.id)
+      ?.map((one) => one.name),
+    ['ou-critic-2'],
+  );
+  // a later run of another kind says nothing about the question; one still running does not outlive it either
+  const helper = [asked('ou-asked', 'author', 120), finished('ou-help', 'helper', 60)];
+  assert.equal(columnFor(helper), 'waiting');
+  const running = [
+    asked('ou-asked', 'author', 120),
+    registered({ name: 'ou-run', card: item.id, state: 'running', started: minutesAgo(60) }),
+  ];
+  assert.equal(
+    runViews([item], running, NOW)
+      .get(item.id)
+      ?.some((one) => one.name === 'ou-asked'),
+    true,
+  );
+});
+
 test('a storyteller silent for 61 minutes leaves Working and holds no gate, one silent for 59 minutes stays', () => {
   const ago = (minutes: number) => new Date(NOW - minutes * 60000);
   const author = registered({

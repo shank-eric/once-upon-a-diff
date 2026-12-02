@@ -19,7 +19,7 @@ import {
   BACKFILL_DAYS,
   liveWrites,
   runRegistry,
-  trustedLiveSids,
+  trustedLiveness,
 } from '@once-upon-a-diff/core/features/runs/service';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -141,10 +141,10 @@ type Phase = ReturnType<typeof cardPhase>;
 
 /** What `card status` reports on: the stored card, its runs and the run-decided phase. */
 async function statusOf(home: string, id: string) {
-  // a self run whose session is gone is closed first, so the column below is the stored one (the board shows the same)
+  // a run whose session is gone is closed first, so the column below is the stored one (the board shows the same)
   const registry = runRegistry(home);
   registry.sweep({
-    liveSids: await trustedLiveSids(home),
+    ...(await trustedLiveness(home)),
     lastWrite: await liveWrites(home, registry.agents()),
   });
   const agents = registry.agents();

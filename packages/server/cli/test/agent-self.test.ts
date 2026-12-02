@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runVerb, tmp } from './helpers.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
@@ -291,20 +291,25 @@ function liveSession(dir: string, sessionId: string) {
   );
 }
 
+/**
+ * An environment whose process table has no Claude process: the run starts under no `claude` ancestor (the real one of whoever runs
+ * this test would keep it alive), so only its session id says whether it is gone.
+ */
+function noClaudeProcess() {
+  const bin = tmp('self-bin');
+  writeFileSync(path.join(bin, 'ps'), '#!/bin/sh\necho "1 0 /sbin/launchd"\n');
+  chmodSync(path.join(bin, 'ps'), 0o755);
+  return { ...env, PATH: `${bin}:${process.env.PATH}` };
+}
+
 test('a self run whose session is gone is closed as stopped by the next start, and a new session takes the card', async () => {
   const home = tmp('self-gone');
   const dir = sessionsOf(home);
   const id = startedCard(home);
-  const first = await agent(
+  const first = await runVerb(
     home,
-    'start',
-    '--self',
-    '--role',
-    'author',
-    '--card',
-    id,
-    '--task',
-    'b',
+    ['agent', 'start', '--self', '--role', 'author', '--card', id, '--task', 'b'],
+    noClaudeProcess(),
   );
   assert.equal(first.code, 0, first.stderr);
   const firstName = nameOf(first.stdout);
@@ -327,10 +332,12 @@ test('card status closes a gone session’s self run first, so it does not say W
   const home = tmp('self-gone-status');
   const dir = sessionsOf(home);
   const id = startedCard(home);
-  assert.equal(
-    (await agent(home, 'start', '--self', '--role', 'author', '--card', id, '--task', 'b')).code,
-    0,
+  const started = await runVerb(
+    home,
+    ['agent', 'start', '--self', '--role', 'author', '--card', id, '--task', 'b'],
+    noClaudeProcess(),
   );
+  assert.equal(started.code, 0, started.stderr);
   liveSession(dir, `${OTHER}-1111-4222-8333-444444444444`);
   const status = await cardCmd(home, 'status', id);
   assert.equal(status.code, 0, status.stderr);

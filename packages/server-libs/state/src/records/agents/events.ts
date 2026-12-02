@@ -149,6 +149,7 @@ function startedAgent(event: AgentEvent, when: Date, earlier: LedgerAgent[]): Le
     notes: event.notes ?? null,
     run: event.run ?? null,
     session: event.session ?? null,
+    claudePid: event.claudePid ?? null,
     kind: canonicalKind(event.kind),
     role: event.role ?? null,
     standing: event.standing === true,
@@ -211,6 +212,8 @@ function applyBeat(agent: LedgerAgent, event: AgentEvent): void {
     step: event.step ?? '',
     note: event.note ?? '',
   };
+  // a run resumed under another process is that process's from now on, so a /clear there does not end it
+  agent.claudePid = event.claudePid ?? agent.claudePid;
 }
 
 /** A rename moves the run's branch and nothing else: the run goes on, and `result` is what a finish recorded. */
@@ -229,6 +232,8 @@ function applyState(agent: LedgerAgent, event: AgentEvent, when: Date): void {
     delete agent.uncommitted;
     agent.result = null;
   }
+  // like a beat: a run that never beats (a question run answered, an editor) follows the process it is resumed under
+  agent.claudePid = event.claudePid ?? agent.claudePid;
   agent.state = state;
   agent.review = event.state === 'review';
   // running again (a plan checked, a fix begun) clears what the gate said

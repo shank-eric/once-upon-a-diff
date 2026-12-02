@@ -50,6 +50,7 @@ export function state(
     outcome: clean(input.outcome, 'the outcome') || null,
     findings: count(input.findings, 'the findings count'),
     notes: clean(input.notes, 'the notes path', 500) || null,
+    ...(input.claudePid ? { claudePid: input.claudePid } : {}),
   });
 }
 
@@ -79,6 +80,7 @@ export function beat(
     of: total,
     step: word,
     note: clean(input.note, 'the note') || '',
+    ...(input.claudePid ? { claudePid: input.claudePid } : {}),
   });
 }
 

@@ -30,7 +30,7 @@ export { moveBranch } from './move-branch.ts';
 export type { BranchMove } from './move-branch.ts';
 export { finishRun } from './finish-run.ts';
 export { runRegistry } from './registry.ts';
-export { trustedLiveSids } from './live-sids.ts';
+export { trustedLiveness, beatingClaudePid } from './live-sids.ts';
 export { liveWrites } from './live-writes.ts';
 export type { MirrorMode } from './registry.ts';
 export { ROLE_KIND, newestFirst, openSelfRun } from './roles.ts';

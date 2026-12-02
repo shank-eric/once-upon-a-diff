@@ -19,6 +19,8 @@ import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {
   agentsOnCard,
   coveringRun,
+  isSupersededRun,
+  runsOf,
   runsOnBranch,
 } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
@@ -169,7 +171,11 @@ export function runViews(
     }
     // the agents whose runs name the card
     // an acknowledged failed run is dismissed: it is no line on the card (the card's "tried" chip still names it, as stopped)
-    const found = agentsOnCard(item, agents).filter((agent) => !isAcked(agent));
+    // a question a later run of its kind has outlived is no line on the card either: it would hold the card in Waiting
+    const runs = runsOf(item, agents);
+    const found = agentsOnCard(item, agents).filter(
+      (agent) => !isAcked(agent) && !isSupersededRun(agent, runs),
+    );
     if (found.length) {
       views.set(
         item.id,

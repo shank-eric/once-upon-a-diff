@@ -5,6 +5,7 @@
  */
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { isSweptRunState } from '@once-upon-a-diff/terms/run-states';
+import { runIsOpen } from './events.ts';
 import { isCritic, lastActivity, type LedgerAgent } from './ledger.ts';
 
 /**
@@ -18,6 +19,16 @@ export const canAutoEnd = (
   !agent.standing &&
   agent.kind !== 'editor' &&
   !isSelfName(agent.name);
+
+/**
+ * Whether a run is closed when its Claude session is gone (the sweep): any open run of any kind (an editor, a standing helper, a
+ * plan or question run included) except one parked on your story review, which is the pointer to a review still waiting for you
+ * and ends only by its approval. A parent session's own run (`--self`) always ends with its session; any other run must have
+ * recorded its session, so one that was not started from a Claude session (a hand-typed `--sid`) is never judged gone.
+ */
+export const endsWithItsSession = (
+  agent: Pick<LedgerAgent, 'state' | 'name' | 'review' | 'session'>,
+): boolean => runIsOpen(agent) && (isSelfName(agent.name) || (!agent.review && !!agent.session));
 
 /**
  * How a stopped run ends. An author's or a critic's run (work that owes a commit or findings, and a run with no kind) is `failed`,

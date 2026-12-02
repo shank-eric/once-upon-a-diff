@@ -20,6 +20,8 @@ export interface StartInput extends Target {
   sid: string;
   /** the launching session's full id, when there is one */
   session?: string | null;
+  /** the pid of the Claude process the run starts under (its terminal's, which keeps it across `/clear`), when found */
+  claudePid?: number | null;
   /** optional on a restart: the id's earlier run's kind carries over */
   /** an old name (`builder`, `reviewer`) is accepted and stored as its new one */
   kind?: AgentKind | keyof typeof KIND_ALIASES;
@@ -55,6 +57,8 @@ export interface StateInput extends Target {
   outcome?: string | null;
   findings?: number | string | null;
   notes?: string | null;
+  /** the Claude process the state comes from, like a beat's: a run that never beats follows a resume by it */
+  claudePid?: number | null;
 }
 
 export interface BeatInput extends Target {
@@ -62,6 +66,8 @@ export interface BeatInput extends Target {
   of: number | string;
   step: string;
   note?: string | null;
+  /** the Claude process the beat comes from: a run resumed under a new process (`claude --resume`) follows it */
+  claudePid?: number | null;
 }
 
 export interface FinishInput extends Target {

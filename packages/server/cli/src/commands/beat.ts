@@ -7,6 +7,7 @@
  * folder-based settings, so where it runs from changes nothing. A note that starts with -- goes after a bare `--`.
  */
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
+import { beatingClaudePid } from '@once-upon-a-diff/core/features/runs/service';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { CliOpts, Command } from '../types.ts';
@@ -16,7 +17,7 @@ const USAGE = 'usage: once-upon beat NAME N/M STEP [NOTE...] [--sid SID8] [--run
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
-function beat(home: string, _cfg: unknown, opts: CliOpts) {
+async function beat(home: string, _cfg: unknown, opts: CliOpts) {
   const [name, rawStep, label, ...note] = opts._ || [];
   if (!name || !rawStep || !label) {
     throw new Error(USAGE);
@@ -40,6 +41,7 @@ function beat(home: string, _cfg: unknown, opts: CliOpts) {
       sid: text(opts.sid),
       run: text(opts.run),
       prefer: ownSession()?.slice(0, 8) ?? null,
+      claudePid: await beatingClaudePid(ownSession()),
     },
     (line) => err(line + '\n'),
   );

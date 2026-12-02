@@ -1308,3 +1308,18 @@ test('doctor: a story in review for 2 h is no silent problem; a working storytel
   registry.state('tell-a', { state: 'running', at: minute(2) });
   assert.equal(silent(2 + 120).length, 1);
 });
+
+test('finish without --sid, for a stale run (over 24 hours old) of another session, says to pass --sid and names its session', () => {
+  const registry = new AgentRegistry(tmp('reg-sid-hint'));
+  registry.start({ ...BUILD, name: 'ou-elsewhere', at: minute(0) });
+  assert.throws(
+    () => registry.finish('ou-elsewhere', { prefer: OTHER, at: minute(60 * 30) }),
+    new RegExp(`no open run of ou-elsewhere.*pass --sid ${SID}`),
+  );
+  // a name with no open run anywhere has nothing to name
+  assert.throws(
+    () => registry.finish('ou-nothing', { prefer: OTHER, at: minute(1) }),
+    (error: Error) =>
+      /no open run of ou-nothing/.test(error.message) && !/--sid/.test(error.message),
+  );
+});
