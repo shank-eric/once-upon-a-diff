@@ -10,4 +10,5 @@ export const REGION_SHEETS = [
   'fixes/fixes.css',
   'rebuild/rebuild.css',
   'reading/reading.css',
+  'shots/shots.css',
 ] as const;

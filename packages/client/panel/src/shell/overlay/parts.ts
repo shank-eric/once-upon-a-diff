@@ -18,6 +18,7 @@ import { createStatusLight } from '../../components/status-light-part.ts';
 import { createMarkup } from '../../components/markup.ts';
 import { createFreshness } from '../../rebuild/freshness-part.ts';
 import { createRebuild } from '../../rebuild/rebuild-part.ts';
+import { createShots } from '../../shots/shots-part.ts';
 import { createReading } from '../../reading/reading.ts';
 import { createMarks } from '../../rebuild/marks.ts';
 import { createDrafts } from '../../drafts/draft-comments.ts';
@@ -82,6 +83,7 @@ export function buildParts(context: PanelContext, host: PanelHost) {
   context.statusLight = createStatusLight(context);
   context.freshness = createFreshness(context);
   context.rebuild = createRebuild(context);
+  context.shots = createShots(context);
   context.reading = createReading(context);
   context.marks = createMarks(context);
   context.drafts = createDrafts(context);

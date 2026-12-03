@@ -91,6 +91,9 @@ export function mount(initial: InitialUi) {
           store.flush();
         },
       },
+      shots: {
+        load: (file) => bridge.ask(ROUTES.storyShot, { params: { ...PARAMS, name: file } }),
+      },
       drafts: {
         ...common.drafts,
         act: (chapter, index, action, key) =>

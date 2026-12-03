@@ -25,6 +25,7 @@ import type {
   ReadInfo,
   RebuildAsk,
   RebuildView,
+  ShotData,
   WorkingMark,
 } from '@once-upon-a-diff/contracts/types';
 import type { ListenOffer } from '@once-upon-a-diff/ui-kit/listen';
@@ -47,6 +48,7 @@ import type { StatusLight } from '../components/status-light/type.ts';
 import type { Markup } from '../components/markup.ts';
 import type { FreshnessPart } from '../rebuild/freshness/type.ts';
 import type { Rebuild } from '../rebuild/rebuild-part.ts';
+import type { Shots } from '../shots/shots-part.ts';
 import type { Reading } from '../reading/reading.ts';
 import type { Marks } from '../rebuild/marks.ts';
 import type { Drafts } from '../drafts/drafts/type.ts';
@@ -99,6 +101,8 @@ export interface PanelOptions {
     onChange?(view: FixesView): void;
   };
   working?(): Promise<{ marks?: WorkingMark[] } | null>;
+  /** a local story's screenshots: the PNG kept in its folder as `file`. Only the local page passes it; without it the panel draws no Screens block. */
+  shots?: { load(file: string): Promise<ShotData> };
   reloadPage?(): void;
   /** `signal` is the pulse poll's: aborted when a pulse times out or the panel is destroyed, so the host passes it to its call */
   pulse?(signal?: AbortSignal): Promise<Pulse>;
@@ -158,6 +162,7 @@ export interface PanelContext {
   statusLight: StatusLight;
   freshness: FreshnessPart;
   rebuild: Rebuild;
+  shots: Shots;
   reading: Reading;
   marks: Marks;
   drafts: Drafts;

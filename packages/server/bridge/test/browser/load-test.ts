@@ -31,6 +31,8 @@ import { fileURLToPath } from 'node:url';
 import { tmp, writeJson, TOKEN, startBridge, runCli, git } from '../helpers.ts';
 import { SCHEMES, createPixels, primerRule, type ShotOptions } from './pixels.ts';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { addShot } from '@once-upon-a-diff/stories/story-shots';
+import { pngBytes } from '@once-upon-a-diff/test-kit/png';
 import { boardPageUrl, localPageUrl } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { beat } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { Builds, type Build } from '@once-upon-a-diff/state/queues/requests/builds';
@@ -1694,6 +1696,93 @@ try {
       `no page errors on the expanded page${xerrors.length ? `: ${xerrors.join('; ')}` : ''}`,
     );
     await xpage.close();
+
+    // Screens: a chapter's screenshots under its text, on a story of its own so the shots above are of stories without them. Its two
+    // PNGs go in through addShot, as the story folder keeps them. Last, so the board's shot above has not seen this story.
+    const srepo = tmp('shots-repo');
+    git(srepo, 'init', '-q', '-b', 'feature');
+    writeFileSync(path.join(srepo, 'form.txt'), 'one\n');
+    git(srepo, 'add', '.');
+    git(srepo, 'commit', '-q', '-m', 'base');
+    const sbase = git(srepo, 'rev-parse', 'HEAD');
+    writeFileSync(path.join(srepo, 'form.txt'), 'one\ntwo\n');
+    git(srepo, 'commit', '-q', '-am', 'a second line');
+    const schapters = path.join(tmp('sch'), 'chapters.json');
+    const shotOf = (id: string, caption: string, extra = {}) => ({
+      id,
+      file: `${id}.png`,
+      caption,
+      source: 'mocks',
+      width: 480,
+      height: 300,
+      at: 'abc1234def56',
+      ...extra,
+    });
+    writeJson(schapters, {
+      title: 'Screens',
+      chapters: [
+        {
+          title: 'Chapter 1: The form',
+          narrative: '### Chapter 1: The form\n\nThe form gets [a second line](ref:line).',
+          files: ['form.txt'],
+          refs: [{ id: 'line', path: 'form.txt', start: 2, end: 2, label: 'the second line' }],
+          shots: [
+            shotOf('form-empty', 'The form before anything is typed', { refs: ['line'] }),
+            shotOf('form-filled', 'The form with two lines', { refs: ['line'] }),
+          ],
+        },
+        { title: 'Chapter 2: Nothing to see', narrative: 'No screen.', files: [], refs: [] },
+      ],
+    });
+    const shotsStory = createLocalStory({
+      home,
+      repo: srepo,
+      base: sbase,
+      head: 'HEAD',
+      chapters: schapters,
+    });
+    const shotsSource = tmp('shots-src');
+    for (const [id, tint] of [
+      ['form-empty', [235, 240, 250]],
+      ['form-filled', [70, 150, 110]],
+    ] as const) {
+      writeFileSync(path.join(shotsSource, `${id}.png`), pngBytes(480, 300, [...tint]));
+      addShot(shotsStory.dir, path.join(shotsSource, `${id}.png`), `${id}.png`);
+    }
+    const spage = await context.newPage();
+    const serrors: string[] = [];
+    spage.on('pageerror', (e) => serrors.push(e.message));
+    await spage.goto(localPageUrl(port, shotsStory.id, TOKEN));
+    await spage.waitForSelector('#ou-panel ol.ou-map li[data-n="1"]', { timeout: 5000 });
+    await spage.locator('#ou-panel ol.ou-map li[data-n="1"]').click();
+    await spage.waitForSelector('#ou-panel .ou-shots figure img', { timeout: 5000 });
+    check(
+      (await spage.locator('#ou-panel .ou-shots figure img').count()) === 2 &&
+        (await spage
+          .locator('#ou-panel .ou-shots figure img')
+          .evaluateAll((images) =>
+            images.every((image) => (image as HTMLImageElement).naturalWidth === 480),
+          )),
+      "the chapter's two screens come from the bridge and decode",
+    );
+    await pixel(spage, 'local-shots', {
+      target: (tab) => tab.locator('#ou-panel'),
+      mask: maskClocks,
+      around: async (tab) => {
+        await tab.locator('#ou-panel .ou-shots').scrollIntoViewIfNeeded();
+      },
+    });
+    await spage.locator('#ou-panel ol.ou-map li[data-n="2"]').click();
+    await spage.waitForSelector('#ou-panel .ou-body');
+    check(
+      (await spage.locator('#ou-panel .ou-shots').count()) === 0,
+      'a chapter with no shots has no Screens block',
+    );
+    check(
+      serrors.length === 0,
+      `no page errors on the screens page${serrors.length ? `: ${serrors.join('; ')}` : ''}`,
+    );
+    await spage.close();
   }
 } finally {
   await context.close();

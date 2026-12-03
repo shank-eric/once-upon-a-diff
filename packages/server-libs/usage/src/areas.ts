@@ -155,6 +155,7 @@ export const ROUTE_AREAS: Record<RouteName, Area> = {
   readNote: 'Panel',
   sinceRead: 'Local story page',
   viewed: 'Panel',
+  storyShot: 'Local story page',
   fileLines: 'Local story page',
   noteAdd: 'Local story page',
   noteUpdate: 'Local story page',

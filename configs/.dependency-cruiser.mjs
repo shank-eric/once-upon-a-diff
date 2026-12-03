@@ -79,7 +79,7 @@ const REGION_SETS = [
   {
     name: 'panel',
     root: 'packages/client/panel/src',
-    regions: ['ask', 'drafts', 'fixes', 'reading', 'rebuild'],
+    regions: ['ask', 'drafts', 'fixes', 'reading', 'rebuild', 'shots'],
     top: 'packages/client/panel/src/shell/overlay/index\\.ts',
   },
   {

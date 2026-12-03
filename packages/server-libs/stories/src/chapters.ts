@@ -9,10 +9,12 @@ import type {
   Chapter,
   ChapterFile,
   ChapterRef,
+  ChapterShot,
   DraftComment,
   SinceRange,
 } from '@once-upon-a-diff/contracts/types';
 import { toSide } from '@once-upon-a-diff/terms/line-refs';
+import { shotsField } from './story-shots.ts';
 
 /** A ref in chapters.json as the story was written (refOf normalizes it). */
 export interface PlanRef {
@@ -57,6 +59,8 @@ export interface PlanChapter {
   commit?: string | number;
   comments?: (Partial<DraftComment> & { side?: string })[];
   since?: unknown;
+  /** screens the chapter shows (a local story's): shots/<file> in the story folder (story-shots.ts) */
+  shots?: Partial<ChapterShot>[];
 }
 
 /** One comment in a chapter's `comments`. */
@@ -182,6 +186,7 @@ export function chaptersOf(plan: Plan): Chapter[] {
         ...(comment.unmapped ? { unmapped: true } : {}),
       })),
       ...(since ? { since } : {}),
+      ...shotsField(chapter.shots),
     };
   });
 }

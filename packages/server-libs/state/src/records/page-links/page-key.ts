@@ -34,6 +34,7 @@ export const viewKey = (token: string, story: string): string =>
  *  - Ask: questions
  *  - Viewed marks: viewed
  *  - Expand: lines (the text of a file of the diff at its head, so the page can show the unchanged lines around a hunk)
+ *  - Screens: shots (GET only, a chapter's screenshot from the story's own folder)
  *  - Fix before push: notes, and fixes (the notes' state, Auto-send, Send, Take back)
  *  - Rebuild: asking the listening session to re-tell the story, which writes only the story (drafts are kept)
  *  - Update: asking for a local story's "Since you read it" chapter, a request like Rebuild
@@ -57,6 +58,7 @@ const VIEW_KEY_MAY: Record<string, readonly string[]> = {
   questions: ['GET', 'POST'],
   viewed: ['POST'],
   lines: ['POST'],
+  shots: ['GET'],
   notes: ['POST'],
   fixes: ['GET', 'POST'],
   rebuild: ['POST'],

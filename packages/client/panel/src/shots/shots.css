@@ -1,0 +1,40 @@
+/* The panel's Screens block (shots/): a chapter's screenshots under its text. Linked after panel.css. */
+#ou-panel .ou-shots {
+  margin: 12px 0;
+}
+#ou-panel .ou-shot {
+  margin: 0 0 12px;
+}
+#ou-panel .ou-shot-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--ou-border);
+  border-radius: 6px;
+  background: none;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+#ou-panel .ou-shot-open img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#ou-panel .ou-shot figcaption {
+  margin: 4px 0;
+  font-size: 12px;
+}
+#ou-panel .ou-shot-shows {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+#ou-panel .ou-shot-dialog {
+  max-width: 94vw;
+  max-height: 94vh;
+  padding: 8px;
+}
+#ou-panel .ou-shot-dialog img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}

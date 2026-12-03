@@ -71,6 +71,32 @@ export interface SinceRange {
   commits: number | null;
 }
 
+/**
+ * A screenshot a local story's chapter shows beside its text (`Chapter.shots`): a PNG kept in the story's folder, shots/<file>.
+ * `source` says what the screen ran on, so a reader never takes mocked data for a live stack.
+ */
+export interface ChapterShot {
+  id: string;
+  /** the PNG's name in the story folder's shots/ (stories/src/story-shots.ts `SHOT_NAME`) */
+  file: string;
+  caption: string;
+  source: 'mocks' | 'local-stack';
+  /** the page the screen is of, on the app that was shot */
+  url?: string;
+  /** ids of the chapter's refs that this screen shows */
+  refs?: string[];
+  width: number;
+  height: number;
+  /** the head commit the screen was shot at */
+  at?: string;
+}
+
+/** What GET .../shots/:name answers: the PNG, as base64 (the page's calls carry JSON and its Authorization header cannot ride an img). */
+export interface ShotData {
+  mime: 'image/png';
+  data: string;
+}
+
 export interface Chapter {
   /** what read.json records a read under; the bridge assigns it when a chapter is published without one */
   key: string;
@@ -84,6 +110,8 @@ export interface Chapter {
   refs: ChapterRef[];
   comments: DraftComment[];
   since?: SinceRange;
+  /** screens of what the chapter's code builds, a local story's only */
+  shots?: ChapterShot[];
   /** the last chapter the bridge adds for files no chapter places */
   auto?: boolean;
   /** derived by the bridge, never in chapters.json: a published chapter with no narrative yet, which is still being written */

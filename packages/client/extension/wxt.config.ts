@@ -33,6 +33,7 @@ const LINKED_CSS = {
   'panel/fixes/fixes.css': '@once-upon-a-diff/panel/fixes/fixes.css',
   'panel/rebuild/rebuild.css': '@once-upon-a-diff/panel/rebuild/rebuild.css',
   'panel/reading/reading.css': '@once-upon-a-diff/panel/reading/reading.css',
+  'panel/shots/shots.css': '@once-upon-a-diff/panel/shots/shots.css',
   'ui-kit/tokens.css': '@once-upon-a-diff/ui-kit/css/tokens.css',
   'ui-kit/ui.css': '@once-upon-a-diff/ui-kit/css/ui.css',
   'content/components/story-tag.css': 'src/content/components/story-tag.css',

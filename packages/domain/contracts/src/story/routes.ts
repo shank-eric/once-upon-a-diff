@@ -30,6 +30,7 @@ import type {
   PrPushAnswer,
   PrView,
   SinceReadView,
+  ShotData,
   StoryData,
   ViewedAnswer,
   FileLines,
@@ -66,6 +67,12 @@ export const STORY_ROUTES = {
   readNote: story<In<'readNote'>, ReadMark>('POST', 'read', 'token+page+view'),
   sinceRead: story<undefined, SinceReadView>('GET', 'since', 'token+page+view'),
   viewed: story<In<'viewed'>, ViewedAnswer>('POST', 'viewed', 'token+page+view'),
+  storyShot: story<undefined, ShotData, { id: string; name: string }>(
+    'GET',
+    'shots',
+    'token+page+view',
+    ':name',
+  ),
   fileLines: story<In<'fileLines'>, FileLines>('POST', 'lines', 'token+page+view'),
   noteAdd: story<In<'noteAdd'>, NoteAnswer>('POST', 'notes', 'token+page+view'),
   noteUpdate: story<In<'noteUpdate'>, NoteUpdateAnswer, { id: string; note: string }>(

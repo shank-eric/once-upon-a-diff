@@ -441,6 +441,14 @@
    "token+page+view"
   ],
   [
+   "storyShot",
+   "GET",
+   "/api/stories/:id/shots/:name",
+   "shots",
+   ":name",
+   "token+page+view"
+  ],
+  [
    "fileLines",
    "POST",
    "/api/stories/:id/lines",

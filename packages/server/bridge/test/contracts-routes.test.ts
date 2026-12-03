@@ -55,7 +55,10 @@ const withKey = (bridge: TestBridge, key: string, method: string, url: string, b
   bridge.call<{ error?: string }>(method, url, body, { Authorization: `Bearer ${key}` });
 
 const urlOf = (route: AnyRoute, id: string) =>
-  route.path.replace(':id', encodeURIComponent(id)).replace(':note', 'n1');
+  route.path
+    .replace(':id', encodeURIComponent(id))
+    .replace(':note', 'n1')
+    .replace(':name', 'a.png');
 
 test('every route the bridge registers is in the table, and every table route is registered', () => {
   const registered = new Set<AnyRoute>(
@@ -146,6 +149,7 @@ const VIEW_KEY_REACH = [
   'POST questions',
   'POST viewed',
   'POST lines',
+  'GET shots',
   'POST notes',
   'GET fixes',
   'POST fixes',

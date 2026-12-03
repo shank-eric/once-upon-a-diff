@@ -87,6 +87,12 @@ function tellChapters(
   rels: string[],
 ) {
   const chapters = chaptersOf(plan);
+  // screens are a local story's: a PR story's folder has no shots/ to show them from
+  if (meta.kind !== 'local') {
+    for (const chapter of chapters) {
+      delete chapter.shots;
+    }
+  }
   // a local diff is the truth: a file that has left it (say, reverted) leaves its chapters too
   if (diff) {
     for (const chapter of chapters) {

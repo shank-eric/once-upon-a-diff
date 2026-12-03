@@ -2,7 +2,7 @@
  * What only a local story keeps on the bridge: Viewed per file (GitHub keeps it for PR stories), and Approve (POST
  * .../approve {head_sha, approved?}: ready to ship at that head, which a session hears as an `approved` event; the full
  * page key only, as it is not on the read-only key's list in ../page-key.ts), and POST .../lines {path, head_oid}: the text of
- * a file of the diff at the story's head, for the page's Expand controls. Fix-before-push notes are in ./fixes.ts,
+ * a file of the diff at the story's head, for the page's Expand controls, and GET .../shots/:name, a chapter's screenshot. Fix-before-push notes are in ./fixes.ts,
  * for PR and local stories alike.
  */
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
@@ -14,6 +14,7 @@ import { approveStory, clearApproval } from '@once-upon-a-diff/core/features/rev
 import { approvableTip } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { finishStoryRuns } from '@once-upon-a-diff/core/features/review/approve-runs';
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
+import { readShot } from '@once-upon-a-diff/stories/story-shots';
 import type { LocalStory, StoryData } from '@once-upon-a-diff/contracts/types';
 import { FileLinesRefusal, fileLinesAt, refreshLocal } from '@once-upon-a-diff/stories/local-diff';
 import type { LocalMeta, ServedStory } from '@once-upon-a-diff/stories/types';
@@ -64,6 +65,16 @@ function fileLines({ body: raw, send }: Call, story: ServedStory) {
     } as const;
     throw new HttpError(why[error.kind][0], why[error.kind][1]);
   }
+}
+
+/** GET .../shots/:name: a chapter's screenshot, as base64 JSON (the page's calls carry JSON, and its key cannot ride an img). */
+function shot({ send }: Call, story: ServedStory) {
+  localOnly(story, 'only a local story has screenshots');
+  const found = readShot(story.dir, story.sub ?? '');
+  if (!found) {
+    throw new HttpError(404, 'no such screenshot');
+  }
+  return send(200, found);
 }
 
 function approve({ app, body: raw, send }: Call, story: ServedStory) {
@@ -126,5 +137,6 @@ function approve({ app, body: raw, send }: Call, story: ServedStory) {
 export const localStoryRoutes: StoryRoute[] = [
   { route: ROUTES.viewed, handle: viewed },
   { route: ROUTES.fileLines, handle: fileLines },
+  { route: ROUTES.storyShot, handle: shot },
   { route: ROUTES.approve, handle: approve },
 ];

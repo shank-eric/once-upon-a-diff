@@ -32,6 +32,7 @@ export const SCREENS = [
   'local-story',
   'local-qa',
   'local-error',
+  'local-shots',
   'board',
   'toast',
   'story-tag',

@@ -1,7 +1,7 @@
 /*
  * The panel's body for the step on screen: what's being changed, the step
  * list, then the Overview or a chapter, with its drafted comments, its fix
- * before push notes, its files and its questions. render() works out what the
+ * before push notes, its files and its questions (a local story's chapter also its screens, shots/). render() works out what the
  * step says (the story's text, the drafted comments) and view() draws it, with the step list and the file list
  * from the parts' live data. One click handler serves what the parts that still write strings put in it (the drafts, the fixes).
  */
@@ -47,7 +47,7 @@ export function createBody(context: PanelContext) {
     return html`<${Fragment} key=${renderId}>
       <div class="ou-working">${context.working.bannerView()}</div><h2 class="ou-h">Steps</h2><ol class="ou-map">${stepList(context)}</ol>
       ${data.parts ? html`<${PartsStrip} parts=${data.parts} touched=${story.partsTouched(step)} counts=${step ? undefined : data.parts.files} />` : null}
-      ${context.freshness.sinceView(pieces.since)}<div class="ou-md">${withBoxes(nodes(pieces.story))}</div>${nodes(pieces.uncovered)}${pieces.comments()}<div class="ou-fixes">${context.fixes.view()}</div>${files.filesBox(pieces.filesTitle, pieces.filesSummary, items)}<div class="ou-rebuild-box">${context.rebuild.boxView()}</div>
+      ${context.freshness.sinceView(pieces.since)}<div class="ou-md">${withBoxes(nodes(pieces.story))}</div>${nodes(pieces.uncovered)}${context.shots.view()}${pieces.comments()}<div class="ou-fixes">${context.fixes.view()}</div>${files.filesBox(pieces.filesTitle, pieces.filesSummary, items)}<div class="ou-rebuild-box">${context.rebuild.boxView()}</div>
     </${Fragment}>`;
   }
 
@@ -64,6 +64,7 @@ export function createBody(context: PanelContext) {
     context.drafts.refresh(false);
     context.freshness.render();
     context.rebuild.render();
+    context.shots.render();
     context.working.dimPage();
     $('.ou-body')!.scrollTop = 0;
   }

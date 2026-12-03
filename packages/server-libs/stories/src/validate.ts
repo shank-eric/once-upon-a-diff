@@ -17,6 +17,7 @@ import { REF_ID, refIdsIn } from '@once-upon-a-diff/terms/line-refs';
 import { textOf } from './text-refs.ts';
 import { entryOf, refOf } from './chapters.ts';
 import { offPageComments, offPageRefs } from './pointers.ts';
+import { chapterShotProblems, storyShotProblems } from './story-shots.ts';
 import type { ChapterRef, DiffFile } from '@once-upon-a-diff/contracts/types';
 import type { Plan, PlanChapter, PlanRef } from './chapters.ts';
 
@@ -365,12 +366,17 @@ export function chapterProblems(plan: Plan, opts: PlanRefsOpts = {}): string[] {
         isKept ? goneRefIds(servedByKey.get(chapterKeyOf(chapter)), opts.diff) : new Set(),
       ),
       ...chapterCommentProblems(chapter, num, isKept, opts),
+      ...chapterShotProblems(chapter, num),
       ...(storyMapIn(String(chapter.narrative || ''))
         ? [`chapter ${num}'s narrative opens with a story map: put it in \`overview\``]
         : []),
     ];
   });
-  return [...overviewProblems(plan, opts), ...perChapter];
+  return [
+    ...overviewProblems(plan, opts),
+    ...perChapter,
+    ...storyShotProblems(plan.chapters || []),
+  ];
 }
 
 /**
