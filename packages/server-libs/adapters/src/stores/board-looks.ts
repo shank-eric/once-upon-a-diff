@@ -10,7 +10,7 @@ export interface BoardLooks {
   /** `told\0tip` -> the answer and when the pair was last asked about (for pruning) */
   moves: Record<string, { moved: boolean; seen: number }>;
   tips: Record<string, { at: number; tip: string | null }>;
-  aheads: Record<string, { at: number; count: number | null }>;
+  aheads: Record<string, { at: number; count: number | null; diverged?: true }>;
 }
 
 const file = (home: string) => path.join(home, 'board-looks.json');

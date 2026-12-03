@@ -1,0 +1,208 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [],
+            "ahead": {
+              "count": 1,
+              "diverged": true,
+              "story": "story-depapr-rewritten"
+            },
+            "branch": "feat/dep-rewritten",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ship",
+            "detail": null,
+            "focus_session": null,
+            "from_backlog": [
+              {
+                "hold": "off",
+                "id": "bl_depaprrewritten01",
+                "title": "Dependabot rewritten"
+              }
+            ],
+            "id": "branch:acme/widgets@feat/dep-rewritten",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": {
+              "approvals": 0,
+              "author": "dependabot",
+              "branch": "feat/dep-rewritten",
+              "checks": null,
+              "draft": false,
+              "merge": null,
+              "merged_at": null,
+              "mine": false,
+              "number": 51,
+              "others_at": null,
+              "required": null,
+              "review": null,
+              "review_requested": false,
+              "state": "open",
+              "title": "PR 51",
+              "unresolved": 0,
+              "url": "https://github.com/acme/widgets/pull/51",
+              "viewer_at": null
+            },
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T15:00:00Z",
+            "story": {
+              "approved_at": "2026-10-26T15:00:00Z",
+              "id": "story-depapr-rewritten",
+              "kind": "local",
+              "reviewed": true,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "PR 51"
+          },
+          {
+            "agents": [],
+            "ahead": null,
+            "branch": "feat/dep-pushed",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "pr_open",
+            "detail": null,
+            "focus_session": null,
+            "from_backlog": [
+              {
+                "hold": "off",
+                "id": "bl_depaprpushed01",
+                "title": "Dependabot pushed"
+              }
+            ],
+            "id": "branch:acme/widgets@feat/dep-pushed",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": {
+              "approvals": 0,
+              "author": "dependabot",
+              "branch": "feat/dep-pushed",
+              "checks": null,
+              "draft": false,
+              "merge": null,
+              "merged_at": null,
+              "mine": false,
+              "number": 52,
+              "others_at": null,
+              "required": null,
+              "review": null,
+              "review_requested": false,
+              "state": "open",
+              "title": "PR 52",
+              "unresolved": 0,
+              "url": "https://github.com/acme/widgets/pull/52",
+              "viewer_at": null
+            },
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": null,
+            "story": {
+              "approved_at": "2026-10-26T15:00:00Z",
+              "id": "story-depapr-pushed",
+              "kind": "local",
+              "reviewed": true,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "PR 52"
+          },
+          {
+            "agents": [],
+            "ahead": {
+              "count": 2,
+              "story": "story-depapr-ahead"
+            },
+            "branch": "feat/dep-ahead",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ship",
+            "detail": null,
+            "focus_session": null,
+            "from_backlog": [
+              {
+                "hold": "off",
+                "id": "bl_depaprahead01",
+                "title": "Dependabot ahead"
+              }
+            ],
+            "id": "branch:acme/widgets@feat/dep-ahead",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": {
+              "approvals": 0,
+              "author": "dependabot",
+              "branch": "feat/dep-ahead",
+              "checks": null,
+              "draft": false,
+              "merge": null,
+              "merged_at": null,
+              "mine": false,
+              "number": 50,
+              "others_at": null,
+              "required": null,
+              "review": null,
+              "review_requested": false,
+              "state": "open",
+              "title": "PR 50",
+              "unresolved": 0,
+              "url": "https://github.com/acme/widgets/pull/50",
+              "viewer_at": null
+            },
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T15:00:00Z",
+            "story": {
+              "approved_at": "2026-10-26T15:00:00Z",
+              "id": "story-depapr-ahead",
+              "kind": "local",
+              "reviewed": true,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "PR 50"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": "2026-10-26T19:00:00.000Z",
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": false,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

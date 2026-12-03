@@ -29,6 +29,8 @@ import type { BoardOptions } from './board/options.ts';
 /** The kept answers of the sync looks as plain data (keys as in the maps below): what a build reads (facts.ts). */
 export interface LooksSnapshot {
   aheads: Map<string, number | null>;
+  /** the keys of `aheads` whose branch was rewritten: origin's tip is not behind the head (a force-push is the way on) */
+  diverged: Set<string>;
   moves: Map<string, boolean | null>;
   lastMoved: Map<string, boolean>;
   tips: Map<string, string | null>;
@@ -58,6 +60,20 @@ export interface LooksHost {
   invalidateSoft(): void;
 }
 
+/** What aheadOf's answer means for a checkout (see the look in `aheadFor`): its count, and whether the branch was rewritten. */
+function aheadAnswer(
+  answer: number | 'diverged' | null,
+  found: { story: string | null; count?: number },
+): { count: number | null; diverged: boolean } {
+  if (answer !== 'diverged') {
+    return { count: answer, diverged: false };
+  }
+  if (found.story === null) {
+    return { count: 0, diverged: false };
+  }
+  return { count: Math.max(found.count ?? 0, 1), diverged: true };
+}
+
 /** The board's kept answers about checkouts, branches, tips and commits, looked up in the background so a build never waits on git. */
 export class KeptLooks {
   private host: LooksHost;
@@ -74,7 +90,7 @@ export class KeptLooks {
   private refreshing = new Set<string>();
 
   /** commits ahead of origin per checkout and branch, looked up in the background (kickAhead) */
-  private aheads = new Map<string, { at: number; count: number | null }>();
+  private aheads = new Map<string, { at: number; count: number | null; diverged?: true }>();
 
   /** whether a tip moved past a commit, by the pair of shas (immutable, so an answer is never stale); a null (the look failed or timed out) is asked again after BRANCH_CACHE_MS */
   private moves = new Map<string, { at: number; moved: boolean | null; asking: boolean }>();
@@ -126,6 +142,7 @@ export class KeptLooks {
       new Map([...map].map(([key, one]) => [key, pick(one)]));
     return {
       aheads: answers(this.aheads, (one) => one.count) as LooksSnapshot['aheads'],
+      diverged: new Set([...this.aheads].filter(([, one]) => one.diverged).map(([key]) => key)),
       moves: answers(this.moves, (one) => one.moved) as LooksSnapshot['moves'],
       lastMoved: new Map(this.lastMoved),
       tips: answers(this.tips, (one) => one.tip) as LooksSnapshot['tips'],
@@ -303,7 +320,9 @@ export class KeptLooks {
         looks.tips[key] = { at: one.at, tip: one.tip };
       }
       for (const [key, one] of this.aheads) {
-        looks.aheads[key] = { at: one.at, count: one.count };
+        looks.aheads[key] = one.diverged
+          ? { at: one.at, count: one.count, diverged: true }
+          : { at: one.at, count: one.count };
       }
       try {
         writeBoardLooks(this.host.home, looks);
@@ -328,17 +347,23 @@ export class KeptLooks {
     const now = Date.now();
     if (!kept || now - kept.at >= AHEAD_MS) {
       // the old answer stays until the new one arrives, and a failed look keeps it
-      this.aheads.set(key, { at: now, count: kept?.count ?? null });
+      this.aheads.set(key, { ...kept, at: now, count: kept?.count ?? null });
       this.track(
         (this.host.options.aheadOf || aheadOf)(found.checkout, branch)
           .then((answer) => {
-            // a diverged branch is an answer too: origin's tip is not behind the head, so nothing here is new to push
-            const count = answer === 'diverged' ? 0 : answer;
+            // a diverged branch is an answer too: its commits are ahead of nothing a push can fast-forward. With a local story on
+            // it (the one to approve) it counts as at least one, marked rewritten; with none there is no news to push
+            const { count, diverged } = aheadAnswer(answer, found);
             const last = this.aheads.get(key);
-            if (count !== null && last?.count !== count) {
+            const keepsDiverged = diverged || (count === null && !!last?.diverged);
+            if (count !== null && (last?.count !== count || !!last?.diverged !== diverged)) {
               this.host.invalidateSoft();
             }
-            this.aheads.set(key, { at: Date.now(), count: count ?? last?.count ?? null });
+            this.aheads.set(key, {
+              at: Date.now(),
+              count: count ?? last?.count ?? null,
+              ...(keepsDiverged && { diverged: true as const }),
+            });
             this.saveLooks();
           })
           .catch(() => undefined),
@@ -346,7 +371,12 @@ export class KeptLooks {
     }
     // the look at origin is exact once it has answered (0 included); until then the scanner's count, if the caller has one
     const count = kept?.count ?? found.count;
-    return count ? { count, story: found.story } : null;
+    if (!count) {
+      return null;
+    }
+    return kept?.diverged
+      ? { count, story: found.story, diverged: true }
+      : { count, story: found.story };
   }
 
   /**

@@ -185,8 +185,14 @@ export class LookFacts implements SyncLooks {
 
   aheadFor: SyncLooks['aheadFor'] = (found, branch) => {
     this.kicks.push({ on: 'looks', call: 'aheadFor', args: [found, branch] });
-    const count = this.data.aheads.get(`${found.checkout}\0${branch}`) ?? found.count;
-    return count ? { count, story: found.story } : null;
+    const key = `${found.checkout}\0${branch}`;
+    const count = this.data.aheads.get(key) ?? found.count;
+    if (!count) {
+      return null;
+    }
+    return this.data.diverged.has(key)
+      ? { count, story: found.story, diverged: true }
+      : { count, story: found.story };
   };
 
   movedPast: SyncLooks['movedPast'] = (checkout, told, tip, defaultBranch) => {

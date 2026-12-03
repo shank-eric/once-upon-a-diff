@@ -30,15 +30,13 @@ export interface Expansion {
   ended: boolean;
 }
 
-export type DialogName = 'pr';
+export type DialogName = 'pr' | 'push';
 
 /** What Approve and Create pull request know across reloads of the story. */
 export interface ShipState {
   dialog: DialogName | null;
   /** why the last Approve failed, shown beside the button */
   approveFailure: string;
-  /** the commit is on GitHub or the branch has a PR: nothing left to approve (sticky until the page is reloaded) */
-  hasPull: boolean;
   /** where the branch last stood on GitHub (the header's PR buttons) */
   prView: PrView | null;
 }
@@ -80,7 +78,7 @@ const initialState = (): LocalState => ({
   opened: {},
   expansion: {},
   editors: [],
-  ship: { dialog: null, approveFailure: '', hasPull: false, prView: null },
+  ship: { dialog: null, approveFailure: '', prView: null },
   pendingScroll: null,
 });
 

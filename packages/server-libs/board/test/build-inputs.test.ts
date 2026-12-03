@@ -148,6 +148,7 @@ test('review answers and kept git answers are read from copies; what a live read
   const looks = new LookFacts(
     {
       aheads: new Map([['/wt\0feat/x', 2]]),
+      diverged: new Set(),
       moves: new Map([['a\0b', true]]),
       lastMoved: new Map([['c', false]]),
       tips: new Map([['/wt\0HEAD', 'abc']]),

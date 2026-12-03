@@ -3,15 +3,17 @@
  * GitHub (GET .../pr) and what a push would send, with the title and body a session handed over (`once-upon
  * pr-draft`) to check and edit. Its own button pushes the branch when it needs it (POST .../pr, never forced),
  * then opens GitHub's compare page with the title and body filled in, where the reviewer makes the PR. Once the
- * branch has an open PR, the header's button is a link to it, with how many commits the local branch is ahead of GitHub's.
+ * branch has an open PR, the header's button is a link to it, with how many commits the local branch is ahead of GitHub's
+ * and a Push for them (push-ahead.ts), or, when history was rewritten, a chip and a force-push line to copy.
  */
 import { html as vdom } from '/assets/preact.mjs';
 import { plural } from '/assets/terms/text.ts';
+import { forceLeaseLine } from '/assets/terms/git-lines.ts';
 import { CopyButton } from '/assets/ui-kit/components/copy-button.ts';
 import { CommitList, type ActionSpec } from './action-dialog.ts';
 import { ROUTES } from '/assets/contracts/routes.ts';
 import { bridge, PARAMS } from '/assets/local/page.ts';
-import { foundPull, openDialog, takeView } from '/assets/local/actions.ts';
+import { openDialog, takeView } from '/assets/local/actions.ts';
 import { store, storyOf, type ShipState } from '/assets/local/store.ts';
 import type { LocalStoryData } from '/assets/local/page.ts';
 import type { PrView } from '/assets/types.ts';
@@ -26,6 +28,40 @@ let lastLook = 0;
 /** How many commits the local branch has that GitHub's copy lacks, when the view says it is a plain fast-forward behind. */
 function aheadCount(view: PrView) {
   return view.remote.state === 'ahead' ? view.to_push.length : 0;
+}
+
+/** The branch has an open PR and commits GitHub's copy lacks (ahead, or rewritten): something is left to push. */
+function isPushable(view: PrView) {
+  return view.remote.state === 'ahead' || view.remote.state === 'diverged';
+}
+
+/** The branch has an open PR and nothing left to push: Approve goes, the PR is the next step. */
+export function isPullDone(view: PrView | null) {
+  return !!view && !!view.pull && !isPushable(view);
+}
+
+/** The force-with-lease line for a rewritten branch, or null when the view lacks what it needs (copy only: nothing runs it). */
+function forceLineOf(view: PrView) {
+  if (view.remote.state !== 'diverged' || !view.branch || !view.head_sha || !view.remote.sha) {
+    return null;
+  }
+  return forceLeaseLine({
+    branch: view.branch,
+    expectedSha: view.remote.sha,
+    headSha: view.head_sha,
+  });
+}
+
+/** Push (a fast-forward) or, for rewritten history, a chip and the line to copy and run by hand. */
+function pushParts(view: PrView) {
+  if (view.remote.state === 'ahead') {
+    return vdom`<span class="ou-local-ahead">${plural(aheadCount(view), 'commit')} ahead</span><button type="button" class="ou-local-push-ahead" title="Push the commits GitHub's copy of this branch lacks (a fast-forward, never forced)" onClick=${() => openDialog('push')}>Push</button>`;
+  }
+  const line = forceLineOf(view);
+  const copy =
+    line &&
+    vdom`<${CopyButton} text=${line} onFailed=${() => "Couldn't copy"} attrs=${{ 'data-force-line': true }}>Copy force-push line</${CopyButton}>`;
+  return vdom`<span class="ou-local-ahead ou-local-rewritten" title="GitHub's copy has commits this checkout doesn't, or this branch was rewritten. The app never force-pushes: run the copied line yourself in this branch's checkout, after looking at git fetch and the remote's commits.">rewritten, needs force-push</span>${copy}`;
 }
 
 /** The header's button: a link to the open PR once there is one, else Create pull request (on a branch other than its base). */
@@ -43,11 +79,10 @@ export function PrButtons(props: { story: LocalStoryData; ship: ShipState }) {
   const pull = view && view.pull;
   if (pull) {
     const link = vdom`<a class="ou-local-pr-link" href=${pull.url} target="_blank" rel="noopener">Open PR #${String(pull.number)}</a>`;
-    const behind = view && aheadCount(view);
-    if (!behind) {
+    if (!view || !isPushable(view)) {
       return link;
     }
-    return vdom`<span class="ou-local-ahead">${plural(behind, 'commit')} ahead</span>${link}`;
+    return vdom`${pushParts(view)}${link}`;
   }
   return vdom`<button type="button" class="ou-local-pr" title="Push this branch if it needs it, then open GitHub's Create pull request page" onClick=${() => openDialog('pr')}>Create pull request</button>`;
 }
@@ -67,9 +102,6 @@ export async function lookForPull(force = false) {
       view.pull = hadPull; // gh not answering for a moment doesn't close a PR already seen
     }
     takeView(view);
-    if (view.pull && !hadPull) {
-      foundPull(); // Approve goes: the PR is the next step
-    }
   } catch {
     /* the bridge may be restarting; the button still works */
   }
@@ -110,6 +142,9 @@ function standing(view: PrView) {
     case 'same':
       says = vdom`<p>${branch} is on GitHub and up to date, so there's nothing to push.</p>`;
       break;
+    case 'behind':
+      says = vdom`<p class="ou-local-pr-stop">GitHub's ${branch} is ahead of this checkout. Pull it, then open this box again.</p>`;
+      break;
     case 'diverged':
       says = vdom`<p class="ou-local-pr-stop">GitHub's ${branch} has commits this checkout doesn't, so a push would be refused. Pull them, then open this box again. It never force-pushes.</p>`;
       break;
@@ -133,7 +168,7 @@ function blockerOf(view: PrView): string | null {
   if (!view.branch || !view.head_sha) {
     return view.remote.error || 'No branch to open a PR from.';
   }
-  if (view.remote.state === 'diverged' || view.remote.state === 'unreachable') {
+  if (['behind', 'diverged', 'unreachable'].includes(view.remote.state)) {
     return 'Nothing to do here until that is sorted.';
   }
   return null;

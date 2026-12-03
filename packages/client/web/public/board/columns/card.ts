@@ -198,7 +198,10 @@ function cardChips(card: BoardCard, bits: AnswerBits) {
     chips.push({ text: 'Approved, ready to ship', mark: 'ok' });
   }
   if (card.ahead) {
-    chips.push({ text: `${card.ahead.count} ahead`, mark: 'warn' });
+    chips.push({
+      text: card.ahead.diverged ? 'rewritten' : `${card.ahead.count} ahead`,
+      mark: 'warn',
+    });
   }
   if (card.outside) {
     chips.push(OUTSIDE_CHIP);

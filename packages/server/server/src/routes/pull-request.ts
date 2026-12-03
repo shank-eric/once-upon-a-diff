@@ -1,6 +1,6 @@
 /*
  * Create pull request on a local story's page (core/src/features/publishing/pull-request.ts): GET .../pr says where the branch
- * stands, and POST .../pr {action: 'push', head_sha} pushes it, only from the reviewer's click in the confirm box.
+ * stands, and POST .../pr {action: 'push', head_sha} pushes it, only from the reviewer's click in the confirm box (Create pull request, or Push for a branch whose open PR is behind it).
  * The page opens the PR itself on GitHub's compare page. On a storyless review the click is the approval, so it pushes only the head
  * the page showed, by its sha (`<sha>:refs/heads/<branch>`), and then tracks origin's branch. A branch that has moved past
  * it is refused until Review on its card re-pins the review to the new tip, and a commit made after that check still
@@ -73,7 +73,7 @@ async function push({ app, body: raw, send }: Call, story: ServedStory) {
       finishOnPull(app, story, before);
       return send(200, { output: 'Already on GitHub: nothing to push.', view: before });
     }
-    app.log(`pushing ${branch} for ${story.id}, on the page's Create pull request`);
+    app.log(`pushing ${branch} for ${story.id}, from the page's Create pull request or Push box`);
     let output: string;
     try {
       // a storyless review pushes the very commit the page showed, never whatever the branch holds by then

@@ -2,7 +2,7 @@ import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
-import { columnOf, onLocalSide, type ColumnInput } from '../src/columns.ts';
+import { columnOf, countsAhead, onLocalSide, type ColumnInput } from '../src/columns.ts';
 
 const mine = { state: 'open', mine: true } as PrInfo;
 const theirs = { state: 'open', mine: false } as PrInfo;
@@ -111,5 +111,45 @@ test('a moved story with no agent running is Agent checks (retell owed); a runni
   assert.equal(
     columnOf({ ...none, agents: [{ status: 'running', state: 'running' }] as never }),
     'working',
+  );
+});
+
+const dependabot = { state: 'open', mine: false, author: 'dependabot' } as PrInfo;
+const stub = { state: 'open', mine: false, author: null } as PrInfo;
+
+test("countsAhead: your own open PR, or someone else's with a local story on the checkout; a stub or closed PR never", () => {
+  assert.equal(countsAhead(mine, { story: null }), true);
+  assert.equal(countsAhead(dependabot, { story: 'local-x' }), true);
+  assert.equal(
+    countsAhead(dependabot, { story: null }),
+    false,
+    'no local story: no news on their PR',
+  );
+  assert.equal(
+    countsAhead(stub, { story: 'local-x' }),
+    false,
+    'a stub PR is not known to be foreign',
+  );
+  assert.equal(
+    countsAhead({ ...dependabot, state: 'merged' } as PrInfo, { story: 'local-x' }),
+    false,
+  );
+  assert.equal(countsAhead(dependabot, null), false);
+  assert.equal(countsAhead(null, { story: 'local-x' }), false);
+});
+
+test("someone else's PR with commits on top: an approved local story is Ready to ship, an unapproved one Ready", () => {
+  const approved = local({ reviewed: true, approved: true });
+  assert.equal(columnOf(input({ pr: dependabot, story: approved })), 'ship');
+  assert.equal(columnOf(input({ pr: dependabot, story: local() })), 'ready');
+  assert.equal(columnOf(input({ pr: dependabot, ahead: false, story: approved })), 'pr_open');
+});
+
+test("someone else's PR with a PR story only stays on the GitHub side while ahead is false", () => {
+  assert.equal(
+    columnOf(
+      input({ pr: dependabot, ahead: false, story: local({ local: false, reviewed: true }) }),
+    ),
+    'pr_open',
   );
 });

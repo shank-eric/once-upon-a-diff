@@ -427,6 +427,3 @@ export async function toggleApprove(approve: boolean) {
 export function takeView(view: PrView) {
   patchShip({ prView: view });
 }
-
-/** The branch has an open PR: Approve goes. */
-export const foundPull = () => patchShip({ hasPull: true });

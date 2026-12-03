@@ -2,7 +2,8 @@
  * Approve, in the page's header: "this is ready to ship at this commit". One POST .../approve with the head the page
  * shows (the bridge refuses it when the branch has moved), which marks the story reviewed and tells a listening session.
  * Approved, the header shows when and at which commit, with Unapprove. A new commit clears it on the bridge, and the
- * page's next reload of the story (its version changed) draws the button again. Not shown once the branch has a PR.
+ * page's next reload of the story (its version changed) draws the button again. Not shown once the branch has an open PR with nothing
+ * left to push; while the branch has commits GitHub's copy lacks (ahead or rewritten), Approve stays.
  * The read-only link can't approve (the full page key only), so there the button is off and says why. A storyless review
  * (no story told) has no Approve: seeing the diff and clicking Push or Create pull request is the approval.
  */
@@ -11,12 +12,13 @@ import { shortDateTime } from '/assets/terms/time.ts';
 import { shortSha } from '/assets/terms/text.ts';
 import { toggleApprove } from '/assets/local/actions.ts';
 import type { LocalStoryData } from '/assets/local/page.ts';
+import { isPullDone } from './pull-request.ts';
 import type { ShipState } from '/assets/local/store.ts';
 
 /** The header's Approve button, or the approved chip with Unapprove. */
 export function ApproveButton(props: { story: LocalStoryData; ship: ShipState }) {
   const { story, ship } = props;
-  if (ship.hasPull || story.local.storyless) {
+  if (isPullDone(ship.prView) || story.local.storyless) {
     return null;
   }
   const { approved, head_oid: head } = story.local;

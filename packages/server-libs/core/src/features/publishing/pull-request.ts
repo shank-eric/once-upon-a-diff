@@ -56,6 +56,34 @@ export function namedBase(repoPath: string, base: string | undefined): string | 
   return hasRemoteBranch(repoPath, name) ? name : null;
 }
 
+/**
+ * How a branch that is not a fast-forward of origin's tip stands: `'behind'` when this checkout's head is already in origin's
+ * history, or origin's tip isn't fetched here and this head has no commit of its own (GitHub's Update branch, a Dependabot rebase, a push from another checkout: a
+ * pull fixes it, a force would drop their commits), `'diverged'` only when both sides have commits the other lacks.
+ */
+async function behindOrDiverged(
+  repoPath: string,
+  remoteSha: string,
+  headSha: string,
+): Promise<'behind' | 'diverged'> {
+  if (await isAncestorAsync(repoPath, headSha, remoteSha)) {
+    return 'behind';
+  }
+  const known = await runGitAsync(repoPath, ['cat-file', '-e', `${remoteSha}^{commit}`]);
+  if (known.code === 0) {
+    return 'diverged';
+  }
+  // origin's tip isn't fetched: diverged only if this head has commits of its own that no origin branch here holds
+  const own = await runGitAsync(repoPath, [
+    'rev-list',
+    '--count',
+    headSha,
+    '--not',
+    '--remotes=origin',
+  ]);
+  return own.code === 0 && Number(own.stdout.trim()) > 0 ? 'diverged' : 'behind';
+}
+
 /** Where origin's copy of the branch stands against the local one, and what a push would send. */
 async function remoteOf(
   repoPath: string,
@@ -76,8 +104,11 @@ async function remoteOf(
     return { remote: { state: 'same', sha: remoteSha }, to_push: [] };
   }
   if (!(await isAncestorAsync(repoPath, remoteSha, headSha))) {
-    // not an ancestor, or a commit this checkout hasn't fetched: a plain push would be refused
-    return { remote: { state: 'diverged', sha: remoteSha }, to_push: [] };
+    // a plain push would be refused: behind (pull first) or rewritten (diverged)
+    return {
+      remote: { state: await behindOrDiverged(repoPath, remoteSha, headSha), sha: remoteSha },
+      to_push: [],
+    };
   }
   return {
     remote: { state: 'ahead', sha: remoteSha },
@@ -143,6 +174,9 @@ export function pushBlocker(view: PrView, expectedSha: unknown): string | null {
   if (expectedSha !== view.head_sha) {
     return `${view.branch} moved since the box opened. Look again before pushing.`;
   }
+  if (view.remote.state === 'behind') {
+    return `GitHub's ${view.branch} is ahead of this checkout: pull first, there is nothing here to push.`;
+  }
   if (view.remote.state === 'diverged') {
     return `GitHub's ${view.branch} has commits this checkout doesn't, so a push would be refused. Pull them first.`;
   }
@@ -202,7 +236,8 @@ export async function aheadOf(
     return 0;
   }
   if (!(await isAncestorAsync(repoPath, remoteSha, headSha))) {
-    return 'diverged';
+    // behind or unfetched is no news (a pull, not a push); only a rewrite is 'diverged'
+    return (await behindOrDiverged(repoPath, remoteSha, headSha)) === 'behind' ? 0 : 'diverged';
   }
   const counted = await runGitAsync(repoPath, ['rev-list', '--count', `${remoteSha}..${headSha}`]);
   const count = Number(counted.stdout.trim());

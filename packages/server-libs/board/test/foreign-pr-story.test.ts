@@ -27,6 +27,7 @@ async function cardWith(
   pr: Partial<PrInfo>,
   story: { approved?: boolean } = {},
   branchPrKnown = true,
+  aheadOf?: (checkout: string, branch: string) => Promise<number | 'diverged' | null>,
 ) {
   const home = tmp(`foreign-pr-${label}`);
   writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp(`foreign-pr-${label}-s`) });
@@ -82,7 +83,10 @@ async function cardWith(
   const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
     source: registrySource,
     now: () => NOW,
+    ...(aheadOf && { aheadOf }),
   });
+  await board.snapshot();
+  await new Promise((resolve) => setImmediate(resolve)); // the look at origin runs in the background
   const cards = (await board.snapshot()).lanes.flatMap((lane) => lane.cards);
   return cards.find((card) => card.story?.id === 'local-rollup' || card.backlog?.id === item.id);
 }
@@ -129,4 +133,25 @@ test("an approved local story on someone else's PR is not Ready (approval ends t
 test('a stub PR (GitHub has not said who wrote it) is not foreign: it stays on the PR side', async () => {
   const card = await cardWith('stub', { author: null, mine: false });
   assert.notEqual(card?.column, 'ready');
+});
+
+test("an approved local story on someone else's PR whose checkout has commits on top is Ready to ship; once pushed it is PR open", async () => {
+  const ahead = await cardWith('ahead', dependabot, { approved: true }, true, async () => 2);
+  assert.equal(ahead?.column, 'ship');
+  assert.equal(ahead?.ahead?.count, 2);
+  const pushed = await cardWith('pushed', dependabot, { approved: true }, true, async () => 0);
+  assert.equal(pushed?.column, 'pr_open');
+});
+
+test("someone else's PR whose branch was rewritten (diverged) is Ready to ship with the rewritten look", async () => {
+  const card = await cardWith(
+    'rewritten',
+    dependabot,
+    { approved: true },
+    true,
+    async () => 'diverged',
+  );
+  assert.equal(card?.column, 'ship');
+  assert.equal(card?.ahead?.diverged, true);
+  assert.ok((card?.ahead?.count ?? 0) >= 1);
 });

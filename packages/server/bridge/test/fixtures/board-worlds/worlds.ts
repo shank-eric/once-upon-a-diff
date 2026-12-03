@@ -3179,6 +3179,86 @@ export function scrubPids(text: string, all: number[]): string {
     );
     await record('36-foreign-pr-local-story', board);
   }
+
+  // 37. a started card on someone else's open PR (Dependabot) with a local story approved for its head, whose checkout has commits
+  // on top of their branch: 'ahead' (2 ahead) is Ready to ship; 'rewritten' (origin's tip is not behind the head: a force-push
+  // by hand) is Ready to ship with the rewritten chip; 'pushed' (0 ahead) is PR open
+  {
+    const { home } = world([]);
+    const answers: Record<string, number | 'diverged'> = {
+      'feat/dep-ahead': 2,
+      'feat/dep-rewritten': 'diverged',
+      'feat/dep-pushed': 0,
+    };
+    const branches = Object.keys(answers);
+    const head = 'c'.repeat(40);
+    const infos = branches.map((branch, index) =>
+      prInfo(50 + index, { branch, author: 'dependabot', mine: false }),
+    );
+    const events = branches.flatMap((branch, index) => {
+      const label = branch.slice('feat/dep-'.length);
+      const base = {
+        id: `bl_depapr${label}01`,
+        repo: 'acme/widgets',
+        branch,
+        by: 'cli',
+      };
+      localStory(
+        home,
+        `story-depapr-${label}`,
+        checkoutOf('widgets', branch),
+        branch,
+        { head_oid: head },
+        {
+          'review.json': {
+            mark: { at: '2026-10-26T14:00:00Z', by: 'pr', head_oid: head },
+            approval: { at: '2026-10-26T15:00:00Z', head_oid: head, base_oid: null },
+          },
+        },
+      );
+      return [
+        {
+          op: 'add',
+          ...base,
+          title: `Dependabot ${label}`,
+          note: null,
+          at: et(9, 0).toISOString(),
+        },
+        { op: 'start', ...base, at: et(9, 1).toISOString() },
+        {
+          op: 'link',
+          ...base,
+          pr: 50 + index,
+          story: `story-depapr-${label}`,
+          at: et(9, 2).toISOString(),
+        },
+      ];
+    });
+    writeFileSync(
+      path.join(home, 'backlog.jsonl'),
+      events.map((event) => JSON.stringify(event)).join('\n') + '\n',
+    );
+    const board = new Board(
+      home,
+      new StoryStore({ home }),
+      fakeWatcher(
+        infos,
+        Object.fromEntries(infos.map((info) => [`acme/widgets@${info.branch}`, info])),
+      ).watcher as never,
+      new Builds(home),
+      {
+        source: sourceSaying({}),
+        now: () => NOW,
+        repoOf,
+        aheadOf: async (_checkout: string, branch: string) => answers[branch],
+      },
+    );
+    // the first build has no ahead answer (it is looked up in the background); the answers are in by the next
+    await board.snapshot();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    board.refresh();
+    await record('37-foreign-pr-ahead-approved', board);
+  }
 }
 
 // ---- normalize paths and pids

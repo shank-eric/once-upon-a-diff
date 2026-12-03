@@ -12,7 +12,8 @@
  *             research agent still running with no card
  *   (done)    a card landed with no PR, once nothing above is in progress
  *   error     a failed agent on the card (after merged and landed: a failure on a done card is not news)
- *   ship      `isApprovedLocal`; also, with no approval needed, finished work on a pushed branch that GitHub says has no PR
+ *   ship      `isApprovedLocal` (on someone else's open PR only while the checkout has commits on top of their branch:
+ *             `countsAhead`); also, with no approval needed, finished work on a pushed branch that GitHub says has no PR
  *   back      something is on you: `isAskedOfYou`, an unopened new version of its PR story, or an unread answer to a
  *             question you asked in the story of your own PR
  *   ready     the Mac's side (`onLocalSide`): a built story you haven't reviewed with no PR yet, an agent's `[review]`
@@ -81,7 +82,7 @@ export interface ColumnInput {
   launched?: { running: number };
   /** the branch has moved past the commit the story was told over (stages/moved.ts): a card that would be Ready is in Agent checks (retell owed) */
   moved?: boolean;
-  /** your own open PR whose branch has commits origin lacks: its work is on the Mac again (see `onLocalSide`) */
+  /** an open PR whose branch has local commits origin lacks (yours, or someone else's with a local story): its work is on the Mac again (see `onLocalSide`) */
   ahead?: boolean;
 }
 
@@ -147,8 +148,8 @@ export function isLandedLocal({ story, pr }: Pick<ColumnInput, 'story' | 'pr'>):
 }
 
 /**
- * Whether the card's work is on the Mac's side: it has no PR, or it is in a later round (`isLaterRound`: its PR is yours and its
- * branch has commits not pushed yet).
+ * Whether the card's work is on the Mac's side: it has no PR, or it is in a later round (`isLaterRound`: its branch has commits not pushed
+ * yet, on your PR or on a foreign one with a local story).
  */
 export function onLocalSide({ pr, ahead }: Pick<ColumnInput, 'pr' | 'ahead'>): boolean {
   return !pr || isLaterRound({ pr }, ahead);
@@ -160,6 +161,21 @@ export function onLocalSide({ pr, ahead }: Pick<ColumnInput, 'pr' | 'ahead'>): b
  */
 export function isForeignOpenPr(pr: Pick<PrInfo, 'state' | 'author' | 'mine'> | null): boolean {
   return !!pr && pr.state === 'open' && pr.author !== null && !pr.mine;
+}
+
+/**
+ * Whether the branch's commits not on origin count for the card's column: the PR is open and is yours, or is someone else's and a
+ * local story stands on the checkout (`ahead.story`), so approving it ships the commits on top of their branch. Without a
+ * local story a foreign PR's checkout is no news (a PR story keeps the GitHub side's rules).
+ */
+export function countsAhead(
+  pr: Parameters<typeof isForeignOpenPr>[0],
+  ahead: { story: string | null } | null | undefined,
+): boolean {
+  if (!ahead || pr?.state !== 'open') {
+    return false;
+  }
+  return !!pr.mine || (isForeignOpenPr(pr) && !!ahead.story);
 }
 
 /**
@@ -236,8 +252,8 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
   // a moved story with nothing running is a retell owed: Agent checks (a running agent was Working already, above)
   const ready = moved ? 'checks' : 'ready';
   // an ahead PR is on the Mac's side through its local story only: a PR story keeps the GitHub side's rules for its own arms.
-  // Someone else's open PR does the same for a local story that is not approved (an approved one falls through to pr_open: there
-  // is nothing of yours to ship on their PR). A PR card never goes to Agent checks for a moved branch (couldBeReady needs no PR)
+  // Someone else's open PR does the same for a local story that is not approved, and for an approved one while its checkout has
+  // commits on top of their branch (countsAhead: onLocalSide); an approved one with nothing on top falls through to pr_open. A PR card never goes to Agent checks for a moved branch (couldBeReady needs no PR)
   const local =
     !pr ||
     (onLocalSide(input) && !!story?.local) ||

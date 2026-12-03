@@ -249,10 +249,10 @@ export interface PrDraft {
 
 /**
  * Where a local story's branch stands on GitHub, for the page's Create pull request button (GET .../pr):
- * missing (not pushed yet), same (GitHub has this commit), ahead (new commits to push), diverged (GitHub's copy
- * has commits this checkout doesn't, so a push would be refused) or unreachable (ls-remote failed).
+ * missing (not pushed yet), same (GitHub has this commit), ahead (new commits to push), behind (GitHub's copy
+ * has commits this checkout lacks and has none of its own: pull, never push), diverged (each side has commits the other lacks, a rewrite) or unreachable (ls-remote failed).
  */
-type PrRemoteState = 'missing' | 'same' | 'ahead' | 'diverged' | 'unreachable';
+type PrRemoteState = 'missing' | 'same' | 'ahead' | 'behind' | 'diverged' | 'unreachable';
 
 export interface PrView {
   /** owner/name, from the checkout's origin; null when origin isn't on GitHub */

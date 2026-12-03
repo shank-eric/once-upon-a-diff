@@ -417,6 +417,74 @@ describe('Create pull request on a local story', () => {
     }
   });
 
+  test('a branch with an open PR is fast-forwarded by a push, and refused when the remote has commits this checkout lacks', async () => {
+    const home = tmp('home');
+    const { repo, remote, id } = storyWithOrigin(home);
+    writeFileSync(
+      fakeGhBin.prsFile,
+      JSON.stringify([{ number: 12, url: 'https://github.com/acme/widgets/pull/12' }]),
+    );
+    const bridge = await startBridge({ home });
+    try {
+      const first = (await bridge.call<PrView>('GET', `/api/stories/${id}/pr`)).body;
+      assert.equal(
+        (
+          await bridge.call('POST', `/api/stories/${id}/pr`, {
+            action: 'push',
+            head_sha: first.head_sha,
+          })
+        ).status,
+        200,
+      );
+      // a fix round on top of the PR's head
+      writeFileSync(path.join(repo, 'one.txt'), 'a\nB\nc\nd\ne\n');
+      git(repo, 'commit', '-q', '-am', 'fix after review');
+      const ahead = (await bridge.call<PrView>('GET', `/api/stories/${id}/pr`)).body;
+      assert.equal(ahead.pull?.number, 12);
+      assert.equal(ahead.remote.state, 'ahead');
+      const pushed = await bridge.call<PrPushAnswer>('POST', `/api/stories/${id}/pr`, {
+        action: 'push',
+        head_sha: ahead.head_sha,
+      });
+      assert.equal(pushed.status, 200, pushed.text);
+      assert.equal(git(remote, 'rev-parse', 'refs/heads/feature'), ahead.head_sha);
+      assert.equal(pushed.body.view.remote.state, 'same');
+
+      // someone else's commit lands on the PR's branch, then another local commit: diverged, refused
+      const other = tmp('other');
+      execFileSync('git', ['clone', '-q', remote, other]);
+      git(other, 'checkout', '-q', 'feature');
+      writeFileSync(path.join(other, 'theirs.txt'), 'theirs\n');
+      git(other, 'add', '.');
+      git(
+        other,
+        '-c',
+        'user.email=t@example.com',
+        '-c',
+        'user.name=T',
+        'commit',
+        '-q',
+        '-m',
+        'theirs',
+      );
+      git(other, 'push', '-q', 'origin', 'feature');
+      writeFileSync(path.join(repo, 'one.txt'), 'a\nB\nc\nd\ne\nf\n');
+      git(repo, 'commit', '-q', '-am', 'another');
+      const diverged = (await bridge.call<PrView>('GET', `/api/stories/${id}/pr`)).body;
+      assert.equal(diverged.remote.state, 'diverged');
+      const refused = await bridge.call('POST', `/api/stories/${id}/pr`, {
+        action: 'push',
+        head_sha: diverged.head_sha,
+      });
+      assert.equal(refused.status, 409);
+      assert.match(refused.text, /has commits this checkout doesn't/);
+      assert.notEqual(git(remote, 'rev-parse', 'refs/heads/feature'), diverged.head_sha);
+    } finally {
+      writeFileSync(fakeGhBin.prsFile, '[]');
+      await bridge.close();
+    }
+  });
+
   test("it won't push a branch that moved since the box opened, or one GitHub has commits on", async () => {
     const home = tmp('home');
     const { repo, remote, id } = storyWithOrigin(home);
@@ -609,6 +677,40 @@ describe('Create pull request on a local story', () => {
           tracking,
           'nothing fetched',
         );
+      } finally {
+        await bridge.close();
+      }
+    });
+
+    test('a checkout that is only behind origin is behind: no news, no force, a push refused', async () => {
+      const { repo, remote, bridge, id } = await pushedStory(tmp('home'));
+      try {
+        const other = tmp('other');
+        execFileSync('git', ['clone', '-q', remote, other]);
+        git(other, 'checkout', '-q', 'feature');
+        writeFileSync(path.join(other, 'theirs.txt'), 'theirs\n');
+        git(other, 'add', '.');
+        git(
+          other,
+          '-c',
+          'user.email=t@example.com',
+          '-c',
+          'user.name=T',
+          'commit',
+          '-q',
+          '-m',
+          'theirs',
+        );
+        git(other, 'push', '-q', 'origin', 'feature');
+        assert.equal(await aheadOf(repo, 'feature'), 0, 'behind only: no news');
+        const view = (await bridge.call<PrView>('GET', `/api/stories/${id}/pr`)).body;
+        assert.equal(view.remote.state, 'behind');
+        const refused = await bridge.call('POST', `/api/stories/${id}/pr`, {
+          action: 'push',
+          head_sha: view.head_sha,
+        });
+        assert.equal(refused.status, 409);
+        assert.match(refused.text, /pull first/);
       } finally {
         await bridge.close();
       }

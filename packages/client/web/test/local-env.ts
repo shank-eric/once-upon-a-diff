@@ -90,7 +90,7 @@ export const setStory = (next: ReturnType<typeof story>) => {
   store.flush();
 };
 /** Opens a box, drawn now. */
-export const openBox = (name: 'pr') => {
+export const openBox = (name: 'pr' | 'push') => {
   openDialog(name);
   store.flush();
 };

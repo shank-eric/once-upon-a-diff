@@ -123,9 +123,10 @@ export interface BoardCard {
   } | null;
   /**
    * a work card with an open PR whose local checkout has commits origin's branch lacks (a fix made after review), and
-   * the local story of that checkout (null when the branch has none: the count then comes from the checkout alone)
+   * the local story of that checkout (null when the branch has none: the count then comes from the checkout alone).
+   * `diverged`: origin's branch is not an ancestor of the head (rewritten history), so what is ahead needs a force-push by hand.
    */
-  ahead?: { count: number; story: string | null } | null;
+  ahead?: { count: number; story: string | null; diverged?: true } | null;
   /** a session is building, rebuilding or fixing for it (a claimed request) */
   building: {
     kind: StoryRequest['kind'] | 'write';

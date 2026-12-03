@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { forceLeaseLine } from '@once-upon-a-diff/terms/git-lines';
 import {
   askedOn,
   box,
@@ -13,6 +14,12 @@ import {
   store,
   window,
 } from './local-env.ts';
+
+const copied: string[] = [];
+Object.defineProperty(globalThis.navigator, 'clipboard', {
+  configurable: true,
+  value: { writeText: async (value: string) => void copied.push(value) },
+});
 
 const { page, usage } = await import('../public/local/page.ts');
 // the bridge says the usage capture is off, so the counter's timer doesn't keep the process up
@@ -45,7 +52,7 @@ test.beforeEach(() => {
   requests.length = 0;
   reply('GET pr', pr());
   store.set({
-    ship: { dialog: null, approveFailure: '', hasPull: false, prView: null },
+    ship: { dialog: null, approveFailure: '', prView: null },
   });
 });
 test.afterEach(() => {
@@ -121,15 +128,28 @@ test('an Approve the bridge refuses says why beside the button, and the next try
   assert.doesNotMatch(one('.ou-local-top')!.textContent!, /the branch moved/);
 });
 
-test('Approve goes once the branch has a PR, and stays gone across a reload of the story', async () => {
+test('Approve goes once the branch has an open PR with nothing to push, and stays gone across a reload of the story', async () => {
+  reply('GET pr', pr({ pull: { number: 7, url: 'u' } }));
   await open();
-  store.set((state) => ({ ship: { ...state.ship, hasPull: true } }));
-  await settle();
   assert.ok(one('.ou-local-approve') === null);
   const { loadStory } = await import('../public/local/actions.ts');
   loadStory(store.get().story as never);
   await settle();
   assert.ok(one('.ou-local-approve') === null, 'a reload does not bring it back');
+});
+
+test('Approve stays on a branch whose open PR is behind it (ahead) or rewritten (diverged)', async () => {
+  for (const remote of [
+    { state: 'ahead', sha: 'f'.repeat(40) },
+    { state: 'diverged', sha: 'f'.repeat(40) },
+  ]) {
+    reply('GET pr', pr({ pull: { number: 7, url: 'u' }, remote, to_push: [commit('a1', 'one')] }));
+    store.set({ ship: { dialog: null, approveFailure: '', prView: null } });
+    await open();
+    assert.ok(one('.ou-local-approve'), remote.state);
+    app!.unmount();
+    app = null;
+  }
 });
 
 test('Create pull request shows on a branch, and opens the box', async () => {
@@ -161,7 +181,7 @@ test('the look for a PR at start turns the button into Open PR #N and takes Appr
   assert.ok(one('.ou-local-pr') === null);
 });
 
-test('a branch that is ahead of its PR shows how far, with no Push', async () => {
+test('a branch that is ahead of its PR shows how far, with a Push that opens the box', async () => {
   reply(
     'GET pr',
     pr({
@@ -172,7 +192,46 @@ test('a branch that is ahead of its PR shows how far, with no Push', async () =>
   );
   await open();
   assert.equal(one('.ou-local-ahead')!.textContent, '2 commits ahead');
+  one('.ou-local-push-ahead')!.click();
+  await settle();
+  assert.match(box()!.textContent!, /Push work/);
+  assert.match(box()!.textContent!, /Pushing sends 2 commits/);
+});
+
+test('a branch level with its PR shows no Push and no force line', async () => {
+  reply('GET pr', pr({ pull: { number: 7, url: 'u' } }));
+  await open();
   assert.ok(one('.ou-local-push-ahead') === null);
+  assert.ok(one('[data-force-line]') === null);
+  assert.ok(one('.ou-local-rewritten') === null);
+});
+
+test('a rewritten branch shows a chip and a copy-only force line, and no Push', async () => {
+  const sha = 'f'.repeat(40);
+  reply('GET pr', pr({ pull: { number: 7, url: 'u' }, remote: { state: 'diverged', sha } }));
+  await open();
+  assert.match(one('.ou-local-rewritten')!.textContent!, /rewritten, needs force-push/);
+  assert.ok(one('.ou-local-push-ahead') === null);
+  const copy = one('[data-force-line]')!;
+  assert.match(copy.textContent!, /Copy force-push line/);
+  copy.click();
+  await settle();
+  assert.deepEqual(copied, [
+    forceLeaseLine({ branch: 'work', expectedSha: sha, headSha: 'c'.repeat(40) }),
+  ]);
+  assert.equal(askedOn('POST pr').length, 0, 'nothing runs it');
+});
+
+test('a branch only behind its PR shows no force line, no rewritten chip and no Push', async () => {
+  reply(
+    'GET pr',
+    pr({ pull: { number: 7, url: 'u' }, remote: { state: 'behind', sha: 'f'.repeat(40) } }),
+  );
+  await open();
+  assert.ok(one('[data-force-line]') === null);
+  assert.ok(one('.ou-local-rewritten') === null);
+  assert.ok(one('.ou-local-push-ahead') === null);
+  assert.ok(one('.ou-local-approve') === null);
 });
 
 test('the page follows the story while the panel is closed, and stops when it is taken away', async () => {

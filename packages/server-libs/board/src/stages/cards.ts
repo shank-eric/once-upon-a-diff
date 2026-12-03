@@ -5,7 +5,7 @@ import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import { handMarkedAt, isAutoDone, isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import { requestFor } from '@once-upon-a-diff/state/queues/requests/progress';
-import { columnOf, localWaitsOnReview } from '../columns.ts';
+import { columnOf, countsAhead, localWaitsOnReview } from '../columns.ts';
 import type {
   BoardCard,
   BoardSession,
@@ -285,13 +285,13 @@ function openPrAhead(
   return aheadFor(ctx, facts, work.repo, branch);
 }
 
-/** While your own PR's branch is ahead, the local story of that branch stands for the card: it is the one to review and approve. */
+/** While the PR's branch is ahead in a way that counts (countsAhead), the local story of that branch stands for the card: it is the one to review and approve. */
 function aheadStoryOf(
   facts: CardFacts,
   ahead: BoardCard['ahead'],
   pr: PrInfo | null,
 ): InboxLocalStory | undefined {
-  return ahead?.story && pr?.mine ? facts.localById.get(ahead.story) : undefined;
+  return ahead?.story && countsAhead(pr, ahead) ? facts.localById.get(ahead.story) : undefined;
 }
 
 /** A card for a work, or null when there is nothing left to show on it (a PR closed, or merged long ago, with no session). */
@@ -411,7 +411,7 @@ function columnInputOf(
       : null,
     building: !!card.building,
     moved: !!moved,
-    ahead: !!card.ahead && card.pr?.state === 'open' && card.pr.mine,
+    ahead: countsAhead(card.pr, card.ahead),
     launched: launched && { running: launched.running.length },
   };
 }
