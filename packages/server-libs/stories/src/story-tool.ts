@@ -39,6 +39,9 @@ export interface StoryOpts {
   noBridge?: boolean;
   allowUncovered?: boolean;
   allowMissing?: boolean;
+  /** shoot: the published story folder (shots/ goes in it) and the screens file (default D/screens.json) */
+  storyDir?: string;
+  screens?: string;
 }
 
 /**

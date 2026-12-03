@@ -70,3 +70,30 @@ test('shipsByPr: true unless the repo skips review or deploys locally (no entry 
   assert.equal(shipsByPr({ deploy: 'local' }), false);
   assert.equal(shipsByPr({ skips_review: true, deploy: 'local' }), false);
 });
+
+test('repos: a screens recipe keeps its string fields and a known source; one without a start is dropped', () => {
+  const settings = readSettings(
+    homeWith({
+      repos: {
+        'acme/widgets': {
+          screens: {
+            start: 'yarn dev',
+            ready: 'http://localhost:3000/',
+            setup: 5,
+            source: 'mocks',
+            extra: 'x',
+          },
+        },
+        'acme/gadgets': { screens: { ready: 'http://localhost/' } },
+        'acme/gizmos': { screens: { start: 'x', source: 'prod' } },
+      },
+    }),
+  );
+  assert.deepEqual(repoSettings(settings, 'acme/widgets').screens, {
+    start: 'yarn dev',
+    ready: 'http://localhost:3000/',
+    source: 'mocks',
+  });
+  assert.equal(repoSettings(settings, 'acme/gadgets').screens, undefined);
+  assert.deepEqual(repoSettings(settings, 'acme/gizmos').screens, { start: 'x' });
+});

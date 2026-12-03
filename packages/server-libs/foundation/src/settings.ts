@@ -235,12 +235,40 @@ export interface RepoSettings {
   keep_branches?: boolean;
   /** the repo's deploy runs the full gate (suite, whole-repo typecheck, lint), so an author's brief defers them to it */
   deploy_gate?: boolean;
+  /** how `once-upon story shoot` serves the repo's app to shoot a chapter's screens (every field a string) */
+  screens?: ScreensSettings;
+}
+
+/** The recipe of `RepoSettings.screens`: `start` is the one required field. */
+export interface ScreensSettings {
+  start: string;
+  ready?: string;
+  setup?: string;
+  env_file?: string;
+  source?: 'mocks' | 'local-stack';
 }
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 
 const REPO_FLAGS = ['skips_review', 'stories', 'keep_branches', 'deploy_gate'] as const;
+
+/** A repo's `screens` recipe: a `start` command and the optional strings and source; null without a start. */
+function screensOf(value: unknown): ScreensSettings | null {
+  if (!isPlainObject(value) || typeof value.start !== 'string' || !value.start.trim()) {
+    return null;
+  }
+  const screens: ScreensSettings = { start: value.start };
+  for (const field of ['ready', 'setup', 'env_file'] as const) {
+    if (typeof value[field] === 'string' && value[field]) {
+      screens[field] = value[field];
+    }
+  }
+  if (value.source === 'mocks' || value.source === 'local-stack') {
+    screens.source = value.source;
+  }
+  return screens;
+}
 
 /** One repo's entry, with every field of the wrong type dropped. */
 function readRepoEntry(entry: Record<string, unknown>): RepoSettings {
@@ -252,6 +280,10 @@ function readRepoEntry(entry: Record<string, unknown>): RepoSettings {
   }
   if (entry.deploy === 'local' || entry.deploy === 'pr') {
     settings.deploy = entry.deploy;
+  }
+  const screens = screensOf(entry.screens);
+  if (screens) {
+    settings.screens = screens;
   }
   return settings;
 }

@@ -78,7 +78,7 @@ test('without a verb or a --dir it prints the usage line and exits 1, with no ti
     assert.equal(ran.code, 1, args.join(' '));
     assert.match(
       ran.stderr,
-      /^usage: once-upon story <brief\|build\|check\|publish\|slice\|merge> --dir /,
+      /^usage: once-upon story <brief\|build\|check\|publish\|slice\|merge\|shoot> --dir /,
     );
     assert.equal(ran.stdout, '');
   }

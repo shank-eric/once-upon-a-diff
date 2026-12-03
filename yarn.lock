@@ -321,6 +321,7 @@ __metadata:
     "@once-upon-a-diff/test-kit": "workspace:*"
     "@types/node": "npm:24.19.1"
     "@types/proper-lockfile": "npm:4.1.4"
+    playwright-core: "npm:1.64.0"
     proper-lockfile: "npm:4.1.2"
     typescript: "npm:5.9.3"
   languageName: unknown

@@ -12,6 +12,7 @@ import path from 'node:path';
 import { briefStory } from '@once-upon-a-diff/stories/story-brief';
 import { buildFindings, buildStory, checkStory } from '@once-upon-a-diff/stories/story-build';
 import { mergeStory, sliceStory } from '@once-upon-a-diff/stories/story-fragments';
+import { shootStory } from '@once-upon-a-diff/stories/story-shoot';
 import { noteTiming, type TimingExtra } from '@once-upon-a-diff/stories/timings';
 import { publishFolder } from './stories.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
@@ -19,10 +20,10 @@ import type { StoryOpts, StoryRun } from '@once-upon-a-diff/stories/story-tool';
 import type { CliOpts, Command } from '../types.ts';
 import { err, raw } from '../output.ts';
 
-const VERBS = ['brief', 'build', 'check', 'publish', 'slice', 'merge'] as const;
+const VERBS = ['brief', 'build', 'check', 'publish', 'slice', 'merge', 'shoot'] as const;
 type Verb = (typeof VERBS)[number];
 
-const USAGE_LINE = `usage: once-upon story <${VERBS.join('|')}> --dir <scratch-dir> [--no-bridge] [--allow-uncovered] [--agent <name>] [--chapter <key|n>] [--clear] [--final] [--diff <file> | --repo <dir> --base <ref> --head <ref>]`;
+const USAGE_LINE = `usage: once-upon story <${VERBS.join('|')}> --dir <scratch-dir> [--no-bridge] [--allow-uncovered] [--agent <name>] [--chapter <key|n>] [--clear] [--final] [--diff <file> | --repo <dir> --base <ref> --head <ref>] [--story-dir <dir>] [--screens <file>]`;
 
 /** A flag's value when it has a text one (a bare flag is `true`, which no text option takes). */
 const text = (value: CliOpts[string]): string | undefined =>
@@ -48,6 +49,8 @@ function storyOptsOf(opts: CliOpts): StoryOpts | null {
     noBridge: !!opts['no-bridge'],
     allowUncovered: !!opts['allow-uncovered'],
     allowMissing: !!opts['allow-missing'],
+    storyDir: text(opts['story-dir']),
+    screens: text(opts.screens),
   };
 }
 
@@ -88,6 +91,7 @@ const VERB_RUNS: Record<Verb, (home: string, opts: StoryOpts, run: StoryRun) => 
   publish: async (home, opts, run) => publishStory(home, opts, run),
   slice: (_home, opts, run) => sliceStory(opts, run),
   merge: (_home, opts, run) => mergeStory(opts, run),
+  shoot: shootStory,
 };
 
 const isVerb = (word: string | undefined): word is Verb => VERBS.some((verb) => verb === word);
@@ -143,6 +147,7 @@ export const storyVerbCommands: Command[] = [
       '  once-upon story publish --dir D [--agent NAME]                 publish the story as `once-upon publish` does (build does this too), and say the story id',
       "  once-upon story slice   --dir D --chapter K                    what one chapter's writer reads: map, neighbours, key points (D/points.json), numbered diff",
       '  once-upon story merge   --dir D [--clear]                      lay D/fragments/*.json (one per chapter) onto D/chapters.json; never publishes (--clear deletes them instead)',
+      "  once-upon story shoot   --dir D --repo R --story-dir S        shoot the screens D/screens.json asks for (the repo's `screens` setting serves the app) into S/shots/ and chapters.json; takes the browser lock itself, so run it plain",
       "                                                                 slice and merge read D/pr.diff, or --diff F, or a local story's --repo R --base B --head H; every verb adds its time to D/timings.jsonl",
     ],
     run: story,

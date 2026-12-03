@@ -893,3 +893,22 @@ export function originUrlFromConfig(dir: string): string | null {
     return null;
   }
 }
+
+/**
+ * Whether `files` differ between two commits (`from`, `until`) in a checkout. Any git failure (a commit that is gone, a bad sha, no files to look at)
+ * counts as changed, so a caller that skips work on "unchanged" never skips it by mistake.
+ */
+export function filesChanged(repo: string, from: string, until: string, files: string[]): boolean {
+  if (!files.length) {
+    return true;
+  }
+  try {
+    runGit(repo, ['diff', '--quiet', from, until, '--', ...files], {
+      quiet: true,
+      timeoutMs: 20000,
+    });
+    return false;
+  } catch {
+    return true;
+  }
+}
