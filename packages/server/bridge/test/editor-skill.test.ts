@@ -201,3 +201,29 @@ test('the editor skill launches the storyteller after the fixer round and labels
   assert.match(text, /chapter comment starting "Agent review:"/);
   assert.match(text, /work across more than one package/);
 });
+
+test('the screens step (SKILL.md 3e) and its docs say the shoot verb takes the browser lane itself, with only flags the verb has', () => {
+  const skill = read('skills/once-upon/SKILL.md');
+  const step = skill.slice(skill.indexOf('3e. **Screens'), skill.indexOf('4. **Tell the story,**'));
+  assert.ok(step.length > 200, 'SKILL.md has a 3e step before step 4');
+  assert.match(step, /never wrap it in `once-upon heavy`/);
+  assert.match(step, /no `page\.route`/);
+  assert.match(step, /screens-gaps\.md/);
+  assert.match(step, /Not shot:/);
+  const usage = read('packages/server/cli/src/commands/story-verbs.ts');
+  for (const flag of step
+    .match(/story shoot [^`]*/g)
+    ?.join(' ')
+    .match(/--[a-z-]+/g) ?? []) {
+    assert.ok(usage.includes(`[${flag}`) || usage.includes(`${flag} `), `the verb has ${flag}`);
+  }
+  assert.match(read('agents/once-upon-storyteller.md'), /step 3e/);
+  for (const rel of [
+    'docs/checks.md',
+    'README.md',
+    'AGENTS.md',
+    'skills/once-upon-editor/repos/_template.md',
+  ]) {
+    assert.match(read(rel), /story shoot/, rel);
+  }
+});

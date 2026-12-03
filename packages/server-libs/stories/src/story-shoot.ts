@@ -125,6 +125,13 @@ function planShoots(
   return plan;
 }
 
+/** A chapter key made a shot-name part: lower-case letters, digits and hyphens ("The loader" is "the-loader"). */
+const shotSlug = (key: string): string =>
+  key
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
 /** Shoots one screen into the story folder; the chapter's shot, or null with the reason in `gaps`. */
 async function shootOne(
   shooter: Shooter,
@@ -145,7 +152,7 @@ async function shootOne(
       gaps.push(`${says}: ${problem}`);
       return null;
     }
-    const saved = addShot(ctx.storyDir, result.file, `${key}-${screen.id}.png`);
+    const saved = addShot(ctx.storyDir, result.file, `${shotSlug(key)}-${screen.id}.png`);
     return shotOf({
       id: screen.id,
       file: saved.file,

@@ -333,11 +333,12 @@ function tellChapters({
   // every chapter has a key and its refs (validate.ts); an older story's chapters kept as they were are let through
   const ready = vetted || after;
   const assigned = readyPlan(ready, { diff, served: before });
+  const shotsKept = carryShots(ready, before);
   const refusal = gateRefusal(gateCheck(ready, diff, before), gate);
   if (refusal) {
     throw new Error(refusal);
   }
-  if (vetted || assigned.length || carried || hunked) {
+  if (vetted || assigned.length || carried || hunked || shotsKept) {
     writeJsonAtomic(chaptersFile, ready);
     writeJsonAtomic(path.resolve(chapters), ready);
   } else {
@@ -355,6 +356,27 @@ function tellChapters({
     });
   }
   return expanded;
+}
+
+/**
+ * A rebuild's plan has no `shots`, so a chapter with the key of a published one that has shots takes them over: the next
+ * `story shoot` then shoots again only a chapter whose files changed. True when a chapter took any.
+ */
+function carryShots(after: Plan, before: Plan): boolean {
+  const shotsByKey = new Map(
+    (before.chapters ?? [])
+      .filter((chapter) => chapter.key && chapter.shots?.length)
+      .map((chapter) => [chapter.key, chapter.shots]),
+  );
+  let carried = false;
+  for (const chapter of after.chapters ?? []) {
+    const shots = chapter.key && !chapter.shots ? shotsByKey.get(chapter.key) : undefined;
+    if (shots) {
+      chapter.shots = shots;
+      carried = true;
+    }
+  }
+  return carried;
 }
 
 /**

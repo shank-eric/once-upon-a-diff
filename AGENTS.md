@@ -40,6 +40,7 @@ How cards, runs, the sweep and landing work is in [ADR-25](docs/adr/adr-25-the-c
 ## Browsers
 
 - `yarn test:extension` only when the diff touches `packages/client/` or `packages/client-libs/`. It runs headless in a throwaway profile against its own bridge and a fake `gh`, never port 4823 or your GitHub login, but it reads public github.com, so it needs the network. Treat it as heavy (one at a time), through `once-upon heavy <name> yarn test:extension` (from a shell not on Node 24: `ONCE_UPON_PATH="$PATH" fnm exec --using=24 once-upon heavy ...`). Its pixel checks compare 14 screenshots strictly; a change that should alter the look rewrites the baselines with `UPDATE_SNAPSHOTS=1 yarn test:extension`: review the PNG diff. Details are in [docs/checks.md](docs/checks.md).
+- `once-upon story shoot` (a storyteller's screenshots for a local story, SKILL.md step 3e) is a browser run too but takes the browser lane of the heavy lock itself: never wrap it in `once-upon heavy`. Its recipe for this repo is `scripts/screens-app.mjs`. Details are in [docs/checks.md](docs/checks.md).
 - Claude in Chrome may be used to look at the board or a page, as long as Eric keeps control of his browser: open your own new tab and work only there, never touch his tabs, never resize or focus windows, never trigger dialogs, and close your tab when done.
 
 ## Structure

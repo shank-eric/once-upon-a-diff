@@ -100,7 +100,7 @@ const shoot = () =>
 const chapters = () =>
   JSON.parse(readFileSync(path.join(dir, 'chapters.json'), 'utf8')).chapters as {
     key: string;
-    shots?: { id: string; at?: string; source: string; width: number }[];
+    shots?: { id: string; file?: string; at?: string; source: string; width: number }[];
   }[];
 const gaps = () => readFileSync(path.join(dir, 'screens-gaps.md'), 'utf8');
 
@@ -122,6 +122,16 @@ describe('story shoot', () => {
     assert.equal(chapter.shots?.[0].width, 1280);
     assert.deepEqual(lockHeldWhileLaunching, [true]);
     assert.equal(existsSync(lockFile()), false);
+  });
+
+  it('shoots a chapter whose key has spaces and capitals, under a shot-safe file name', async () => {
+    plan([{ key: 'The loader' }]);
+    writeJson(path.join(dir, 'screens.json'), { 'The loader': screensFor('loader', 1) });
+    const result = await shoot();
+    assert.equal(result.code, 0, result.stderr);
+    assert.ok(existsSync(path.join(storyDir, 'shots/the-loader-s1.png')));
+    assert.equal(chapters()[0].shots?.[0].file, 'the-loader-s1.png');
+    assert.equal(gaps(), '');
   });
 
   it('refuses the 4th shot of a chapter', async () => {
