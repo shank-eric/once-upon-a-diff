@@ -690,3 +690,25 @@ test('a failed critic followed by a done fixer stays in Error', async () => {
   );
   assert.equal(column, 'error');
 });
+
+test('a started card whose only run is a finished plan author is not built: not Agent checks on the board', async () => {
+  const home = tmp('links-plan-only');
+  writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp('links-plan-sessions') });
+  const store = new BacklogStore(home);
+  const item = store.add({ title: 'Plan the worker', repo: 'acme/widgets' });
+  const registry = registerRuns(home, {
+    sid: '54736864',
+    name: 'worker-plan',
+    kind: 'author',
+    card: item.id,
+    task: 'plan it',
+    started: STARTED,
+  });
+  repoWithWorktree(home);
+  store.start(item.id, { branch: 'kill-inbox', repo: 'acme/widgets', by: 'worker-plan' });
+  registry.state('worker-plan', { state: 'plan', outcome: 'plan written', sid: '54736864' });
+  // the editor finishes it with no outcome: only the earlier plan state tells it was a plan
+  registry.finish('worker-plan', { at: new Date('2026-10-26T19:30:00Z') });
+  const card = await backlogCard(boardOf(home, new Date('2026-10-26T20:00:00Z')), item.id);
+  assert.equal(card?.column, 'backlog');
+});

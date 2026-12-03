@@ -315,3 +315,31 @@ test('row 5a: a card waiting for another card is Agent checks, after rows 1 to 4
   // a passed critic: built, so row 5a still holds it in Agent checks until the other card lands
   assert.equal(waits([done, passed]), '5a');
 });
+
+test('a card whose only run is a finished plan author (no commit, outcome "plan: ...") is not built: not Agent checks', () => {
+  const plan = run({ state: 'done', ended: minutes(30), outcome: 'plan: GO, cards A, B' });
+  const verdict = cardPhase(plain, [plan], NOW);
+  assert.equal(verdict, undefined);
+  // the same run on an open card with a branch says nothing either
+  assert.equal(cardPhase({ ...plain, state: 'open' }, [plan], NOW), undefined);
+  // a later author that committed builds it
+  const built = run({
+    name: 'build',
+    state: 'done',
+    ended: minutes(10),
+    outcome: 'committed',
+    result: { commit: 'abc1234def', branch: 'feat/x' },
+  });
+  assert.equal(cardPhase(plain, [plan, built], NOW)?.row, '5');
+  // an author that finished with no commit and no "plan" outcome still reads as built, as before
+  assert.equal(cardPhase(plain, [done], NOW)?.row, '5');
+});
+
+test('a plan run marked planned (no outcome) is not built; a plan-only card with an open PR is still PR open', () => {
+  const planned = run({ state: 'done', ended: minutes(30), outcome: null, planned: true });
+  assert.equal(cardPhase(plain, [planned], NOW), undefined);
+  const open = { pr: 'open' as const, pushed: true };
+  const phase = cardPhase(plain, [planned], NOW, { ready: open });
+  assert.equal(phase?.row, '6');
+  assert.equal(phase?.column, 'pr_open');
+});

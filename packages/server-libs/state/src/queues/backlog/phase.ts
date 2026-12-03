@@ -305,6 +305,20 @@ type PhaseVerdict = CardPhase | null | undefined | typeof NEXT_ROW;
 /** The open-run rule under the name the rows read as prose. */
 const isOpenRun = runIsOpen;
 
+/** A work run that finished as a plan: done with no commit and no branch it made, its last state before the finish `plan` (older rows: an outcome that says "plan"). */
+const isPlanRun = (run: LedgerAgent): boolean =>
+  run.state === 'done' &&
+  !run.result?.commit &&
+  !run.result?.branch &&
+  !run.uncommitted &&
+  (run.planned === true || /^plan\b/i.test(run.outcome ?? ''));
+
+/** Whether the card's work runs are all plans (and there is one): a plan stop is not a build. */
+const onlyPlans = (runs: LedgerAgent[]): boolean => {
+  const work = runs.filter(isWorkRun);
+  return work.length > 0 && work.every(isPlanRun);
+};
+
 /**
  * Whether the card is built: started on a branch, or an open card on a branch whose author finished done with a commit.
  * A dispatch has no `backlog start` (ADR-25), so the finished work stands for it, whoever made the card.
@@ -314,7 +328,8 @@ function isBuilt(item: Pick<BacklogItem, 'state' | 'branch'>, runs: LedgerAgent[
     return false;
   }
   if (item.state === 'started') {
-    return true;
+    // a branch a plan stop only named is not built: the run that finished is the plan, not the work
+    return !onlyPlans(runs);
   }
   const finishedWithCommit = (run: LedgerAgent) =>
     isWorkRun(run) && run.state === 'done' && !!run.result?.commit;
@@ -426,8 +441,10 @@ function rowStoryteller({ runs, alive }: PhaseFacts): PhaseVerdict {
 }
 
 /** No work run and not started on a branch: nothing to say. */
-function rowNothing({ latestWork, built }: PhaseFacts): PhaseVerdict {
-  return !latestWork && !built ? undefined : NEXT_ROW;
+function rowNothing({ latestWork, built, runs, item, ready }: PhaseFacts): PhaseVerdict {
+  // a card whose only work run is a finished plan has nothing built either: it keeps its own state, unless row 6's open PR holds it
+  const planOnly = onlyPlans(runs) && !hasOpenPr(item, ready);
+  return (!latestWork || planOnly) && !built ? undefined : NEXT_ROW;
 }
 
 /** Row 4: fixes are due. */

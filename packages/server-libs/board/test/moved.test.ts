@@ -484,3 +484,31 @@ test('a restart keeps the newest answer for a branch, not the last pair in the f
   const two = (second as unknown as { looks: { lookups: Lookups } }).looks.lookups;
   assert.equal(two.movedPast('/wt', 'a1', 'b3', 'main'), true);
 });
+
+test('the audience-prototype shape: many finished authors, a critic that passed and a story told before later commits: cardPhase from the runs alone says Ready for your review (row 6); the board adds the retell owed (pinned at the top of this file)', () => {
+  const when = (hour: number) => new Date(Date.parse('2026-11-23T12:00:00Z') + hour * 3600_000);
+  const run = (name: string, hour: number, extra: Partial<LedgerAgent> = {}): LedgerAgent => ({
+    sid: '3257531f',
+    name,
+    state: 'done',
+    model: null,
+    modelName: null,
+    task: 't',
+    started: when(hour),
+    ended: when(hour + 1),
+    outcome: 'done',
+    kind: 'author',
+    ...extra,
+  });
+  const runs = [
+    run('build-audience', 0),
+    run('review-audience', 2, { kind: 'critic', findings: 0 }),
+    run('audience-v2', 4),
+  ];
+  const item = { state: 'started' as const, repo: 'acme/widgets', branch: 'proto/audience' };
+  const nowMs = when(30).getTime();
+  // the CLI's view: the runs alone (`once-upon card status`), which cannot see that the story is behind the branch
+  const fromRuns = cardPhase(item, runs, nowMs);
+  assert.equal(fromRuns?.column, 'ready');
+  assert.equal(fromRuns?.row, '6');
+});

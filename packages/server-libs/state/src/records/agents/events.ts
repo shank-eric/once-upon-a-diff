@@ -235,6 +235,12 @@ function applyState(agent: LedgerAgent, event: AgentEvent, when: Date): void {
   // like a beat: a run that never beats (a question run answered, an editor) follows the process it is resumed under
   agent.claudePid = event.claudePid ?? agent.claudePid;
   agent.state = state;
+  // a plan stop is remembered through the finish; any other state is a new round that is not a plan
+  if (state === 'plan') {
+    agent.planned = true;
+  } else if (state !== 'done' && state !== 'failed' && state !== 'stopped') {
+    delete agent.planned;
+  }
   agent.review = event.state === 'review';
   // running again (a plan checked, a fix begun) clears what the gate said
   agent.ended = state === 'running' ? null : when;
