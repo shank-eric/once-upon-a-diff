@@ -104,6 +104,11 @@ export class BoardBuilder {
     return this.host;
   }
 
+  /** The story store the main thread reads from: none when a worker reads the stories (readStoryWire is about 76 ms of the main loop). */
+  private mainStories(host: PassHost | null): StoryStore | null {
+    return host ? null : this.deps.stories;
+  }
+
   /** The last finished build's duration and the machine's load then; null before the first build. */
   timing(): BuildTiming | null {
     return this.lastBuild;
@@ -135,12 +140,14 @@ export class BoardBuilder {
     let pass = 0;
     const stageTimes: StageTimes = [];
     let fillMs = 0;
+    const host = this.workerHost(this.useWorker(settings.board.worker));
     for (;;) {
       pass++;
       const mainClock = new StageClock();
       facts = loadFacts(
         {
           ...this.deps,
+          stories: this.mainStories(host),
           scanner: settings.board.worktrees ? this.deps.scanner : null,
           sessions,
         },
@@ -154,7 +161,8 @@ export class BoardBuilder {
           nowMs,
           settings,
           facts: passFacts,
-          host: this.workerHost(this.useWorker(settings.board.worker)),
+          host,
+          again: pass > 1,
         });
       } catch (error) {
         // the reads the pass wrote down before it failed (a failed worker pass carries its own) are still done
@@ -205,8 +213,9 @@ export class BoardBuilder {
     settings: ReturnType<typeof readSettings>;
     facts: BuildFacts;
     host: PassHost | null;
+    again: boolean;
   }): Promise<BuiltBoard> {
-    const { nowMs, settings, facts, host } = pass;
+    const { nowMs, settings, facts, host, again } = pass;
     const learn = !!this.deps.options.keeper;
     const request = {
       home: this.deps.home,
@@ -229,6 +238,7 @@ export class BoardBuilder {
     const reply = await host.run({
       ...request,
       wire: facts.wire,
+      again,
       seen: [...this.seen],
       listenerSessions: [...this.listenerSessions],
     });

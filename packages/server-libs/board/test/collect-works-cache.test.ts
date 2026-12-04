@@ -12,12 +12,18 @@ import { cachedJsonReads } from '@once-upon-a-diff/adapters/stores/fs/json-file'
 import { checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
 import { Board, noPrWatcher } from '../src/board/index.ts';
 
+/** The spies here watch this thread, so the board builds on it (`worker: false`): with the worker on, the reads and git calls happen in the worker thread. */
 function boardWithStories(count: number) {
   const home = tmp('board-works-cache');
   for (let i = 0; i < count; i++) {
     localStory(home, `local-${i}`, checkoutOf(`w${i}`, 'feat/x'), 'feat/x');
   }
-  return { home, board: new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home)) };
+  return {
+    home,
+    board: new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+      worker: false,
+    }),
+  };
 }
 
 /** Runs `body` while counting every sync git the process starts. */

@@ -65,7 +65,7 @@ export function readStoryWire(stories: StoryStore): StoryWire {
 }
 
 /** A later pass asks again for the repos that were unknown (null) on the pass before: a checkout's repo may have been learned since. */
-function refreshedStoryWire(wire: StoryWire): StoryWire {
+export function refreshedStoryWire(wire: StoryWire): StoryWire {
   const repos = new Map(wire.repos);
   for (const [checkout, repo] of repos) {
     if (repo === null) {
@@ -75,8 +75,23 @@ function refreshedStoryWire(wire: StoryWire): StoryWire {
   return { ...wire, repos };
 }
 
+/** The records of a build whose stories are read in the worker: the main thread's copy of the facts has none, and asking it is a bug. */
+const STORIES_IN_WORKER: StoryRecords = {
+  home: '',
+  list: () => {
+    throw new Error('the stories of this build are read in the worker (FactsWire.stories is null)');
+  },
+  repoOf: () => null,
+  readState: () => {
+    throw new Error('the stories of this build are read in the worker (FactsWire.stories is null)');
+  },
+};
+
 /** The records a build reads, over their plain data. */
-export function storyRecordsOf(wire: StoryWire): StoryRecords {
+export function storyRecordsOf(wire: StoryWire | null): StoryRecords {
+  if (!wire) {
+    return STORIES_IN_WORKER;
+  }
   return {
     home: wire.home,
     list: () => wire.list,
@@ -325,7 +340,8 @@ export interface BuildFacts {
 
 /** Everything a build reads of the main thread, as data that structured-clones across a thread. */
 export interface FactsWire {
-  stories: StoryWire;
+  /** null when the worker reads the stories itself (`PassRunner`): the main thread's loop does not pay for the read */
+  stories: StoryWire | null;
   review: ReviewSnapshot;
   looks: LooksSnapshot;
   git: GitSnapshot;
@@ -348,10 +364,22 @@ export function factsFromWire(wire: FactsWire): BuildFacts {
   };
 }
 
+/** The stories' wire for a pass: read now on the first pass, asked again for the unknown repos on a later one, none when the worker reads them. */
+function storiesOfBuild(
+  stories: StoryStore | null,
+  prior: BuildFacts | undefined,
+): StoryWire | null {
+  if (!stories) {
+    return null;
+  }
+  return prior?.wire.stories ? refreshedStoryWire(prior.wire.stories) : readStoryWire(stories);
+}
+
 /** Copies the main-thread state a build reads. `scanner` is read only when the worktrees section is on. */
 export function loadFacts(
   sources: {
-    stories: StoryStore;
+    /** null when the worker reads the stories */
+    stories: StoryStore | null;
     review: PrWatcher;
     looks: KeptLooks;
     scanner: WorktreeScanner | null;
@@ -367,7 +395,7 @@ export function loadFacts(
     scan = structuredClone(sources.scanner.read());
   }
   return factsFromWire({
-    stories: prior ? refreshedStoryWire(prior.wire.stories) : readStoryWire(sources.stories),
+    stories: storiesOfBuild(sources.stories, prior),
     review: sources.review.snapshot(),
     looks: sources.looks.snapshot(),
     git: sources.looks.gitSnapshot(),

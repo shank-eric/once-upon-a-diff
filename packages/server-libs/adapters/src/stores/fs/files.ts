@@ -69,6 +69,11 @@ export function copyFile(src: string, dest: string): void {
   copyFileSync(src, dest);
 }
 
+/** Whether a file or folder is there. */
+export function pathExists(target: string): boolean {
+  return existsSync(target);
+}
+
 /** A file's size in bytes, 0 when it is not there. */
 export function fileSize(file: string): number {
   try {

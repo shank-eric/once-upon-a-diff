@@ -6,17 +6,29 @@
  */
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
+import { repoOfCheckoutAsync } from '@once-upon-a-diff/foundation/repos';
+import { pathExists } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';
 import type { LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
 import type { RepoSettings } from '@once-upon-a-diff/foundation/settings';
-import { factsFromWire, type BuildFacts, type FactsWire, type Kick } from '../facts.ts';
+import { StoryStore } from '@once-upon-a-diff/stories/store';
+import {
+  factsFromWire,
+  readStoryWire,
+  refreshedStoryWire,
+  type BuildFacts,
+  type FactsWire,
+  type Kick,
+  type StoryWire,
+} from '../facts.ts';
 import type { GitMiss } from '../kept-looks.ts';
 import type { ListeningInput } from '../sessions/listening.ts';
 import { buildBoard, type BuiltBoard } from '../stages/index.ts';
 import type { SeenSession } from '../stages/sessions.ts';
-import type { StageTimes } from '../stages/clock.ts';
+import { StageClock, type StageTimes } from '../stages/clock.ts';
+import { SpawnGate } from '../spawn-gate.ts';
 import type { BuildContext } from '../stages/types.ts';
 
 /** What the main thread asks of the worker: one build pass. */
@@ -27,6 +39,8 @@ export interface PassRequest {
   settings: BuildContext['settings'];
   repos: Record<string, RepoSettings>;
   wire: FactsWire;
+  /** a later pass of the same build: the worker asks again for the repos it did not know, instead of reading the stories again */
+  again?: boolean;
   seen: [string, SeenSession][];
   listenerSessions: [string, string][];
   learn: boolean;
@@ -108,6 +122,41 @@ export class PassRunner {
 
   private liveness = new SubagentLiveness();
 
+  /** the stories the last pass read, for the next pass of the same build */
+  private stories: StoryWire | null = null;
+
+  /** starts the repo looks' git calls a few at a time, as the main thread's looks do */
+  private gate = new SpawnGate();
+
+  /**
+   * The stories of the pass: the wire's own, else read here from the home. This thread's repo cache starts empty, so a checkout
+   * whose repo the config file does not settle is asked of git here (off the main loop) before the build, as main's start-up warm did.
+   * Only a checkout whose folder is still there is asked (a gone one never answers), a few at a time through the gate; the
+   * read and the looks are marked on `clock`.
+   */
+  private async storiesOf(request: PassRequest, clock: StageClock): Promise<StoryWire> {
+    if (request.wire.stories) {
+      return request.wire.stories;
+    }
+    let wire =
+      request.again && this.stories
+        ? refreshedStoryWire(this.stories)
+        : readStoryWire(new StoryStore({ home: request.home }));
+    clock.mark('readStories');
+    const unknown = [...wire.repos]
+      .filter(([checkout, repo]) => repo === null && pathExists(checkout))
+      .map(([checkout]) => checkout);
+    if (unknown.length) {
+      await Promise.all(
+        unknown.map((checkout) => this.gate.run(() => repoOfCheckoutAsync(checkout))),
+      );
+      wire = refreshedStoryWire(wire);
+    }
+    clock.mark('repoLooks');
+    this.stories = wire;
+    return wire;
+  }
+
   async run(request: PassRequest): Promise<PassReply> {
     if (this.home !== request.home || !this.backlog || !this.builds) {
       this.home = request.home;
@@ -116,7 +165,8 @@ export class PassRunner {
     }
     // reading the settings sets what lives in this thread's modules (the repo aliases), as it did on the main thread
     readSettings(request.home);
-    const facts = factsFromWire(request.wire);
+    const clock = new StageClock();
+    const facts = factsFromWire({ ...request.wire, stories: await this.storiesOf(request, clock) });
     const listenerSessions = new Map(request.listenerSessions);
     let built: BuiltBoard;
     try {
@@ -136,7 +186,7 @@ export class PassRunner {
       data: built.data,
       listening: built.listening,
       learned: built.learned,
-      times: built.times,
+      times: [...clock.times, ...built.times],
       kicks: facts.kicks,
       misses: facts.git.misses,
       wanted: [...facts.git.wanted],
