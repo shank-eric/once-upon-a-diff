@@ -5,6 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { dom } from './panel-env.ts';
 import { fullOptions, pageWorld, story } from './panel-fixtures.ts';
 import type { PanelOptions } from '../src/host/context.ts';
@@ -36,11 +37,23 @@ const panelRoot = () =>
     '#ou-panel',
   ) as HTMLElement;
 const maybe = (selector: string) => panelRoot().querySelector(selector);
+/** Fixed ticks: only for a step after which nothing is awaited; a test that needs something drawn uses `drawn`. */
 const settle = async () => {
   for (let i = 0; i < 4; i++) {
     await tick();
   }
 };
+
+const drawn = (selector: string) => waitFor(() => maybe(selector), { label: `${selector} drawn` });
+// The wait paragraph also shows "Loading the screen…", so wait for the failure text itself.
+const failedShot = (id: string) =>
+  waitFor(
+    () =>
+      /could not be loaded/.test(
+        maybe(`figure[data-shot="${id}"] .ou-shot-wait`)?.textContent ?? '',
+      ),
+    { label: `the failed shot ${id}` },
+  );
 
 async function mount(input: StoryData, step: number, overrides: Partial<PanelOptions>) {
   const world = pageWorld(input, {});
@@ -73,6 +86,7 @@ test('a chapter with shots draws a Screens block: the picture from the fetched b
     },
   });
   try {
+    await drawn('.ou-shots figure[data-shot="form"] img');
     assert.equal(maybe('.ou-shots h3')?.textContent, 'Screens');
     const figure = maybe('.ou-shots figure[data-shot="form"]')!;
     assert.equal(figure.querySelector('figcaption')?.textContent, FORM.caption);
@@ -114,6 +128,7 @@ test('a chapter without shots draws nothing, fetches nothing, and a step with sh
       panel.overlay.go(step);
       await settle();
     }
+    await drawn('.ou-shots figure[data-shot="form"] img');
     assert.ok(maybe('.ou-shots'), 'step 1 draws the block');
     assert.deepEqual(loads, ['c1-form.png'], 'fetched once, however often the step is shown');
   } finally {
@@ -143,11 +158,8 @@ test('a shot that cannot be fetched says so, and the others still draw', async (
     },
   });
   try {
-    assert.match(
-      maybe('figure[data-shot="form"] .ou-shot-wait')!.textContent!,
-      /could not be loaded/,
-    );
-    assert.ok(maybe('figure[data-shot="two"] img'));
+    await drawn('figure[data-shot="two"] img');
+    await failedShot('form');
   } finally {
     panel.done();
   }
@@ -157,14 +169,17 @@ test('a click on the picture opens it large, and closing it goes back to the blo
   const panel = await mount(withShots([FORM]), 1, { shots: { load: async () => answer } });
   try {
     assert.equal(maybe('.ou-shot-dialog'), null);
-    fire(maybe('.ou-shot-open')!, 'click');
-    await settle();
-    const dialog = maybe('dialog.ou-shot-dialog')!;
-    assert.ok(dialog.hasAttribute('open'));
+    fire((await drawn('.ou-shot-open')) as Element, 'click');
+    const dialog = (await waitFor(
+      () => {
+        const found = maybe('dialog.ou-shot-dialog');
+        return found?.hasAttribute('open') ? found : null;
+      },
+      { label: 'the picture dialog open' },
+    )) as Element;
     assert.equal(dialog.querySelector('img')?.getAttribute('src'), 'data:image/png;base64,QUJD');
     fire(dialog, 'close');
-    await settle();
-    assert.equal(maybe('.ou-shot-dialog'), null);
+    await waitFor(() => maybe('.ou-shot-dialog') === null, { label: 'the dialog closed' });
   } finally {
     panel.done();
   }
@@ -184,14 +199,10 @@ test('a shot that failed to load is fetched again when the step is shown again',
     },
   });
   try {
-    assert.match(
-      maybe('figure[data-shot="form"] .ou-shot-wait')!.textContent!,
-      /could not be loaded/,
-    );
+    await failedShot('form');
     panel.overlay.go(2);
     panel.overlay.go(1);
-    await settle();
-    assert.ok(maybe('figure[data-shot="form"] img'));
+    await drawn('figure[data-shot="form"] img');
     assert.equal(calls, 2);
   } finally {
     panel.done();
