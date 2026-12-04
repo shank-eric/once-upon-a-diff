@@ -21,6 +21,7 @@ import { isForeignOpenPr, localWaitsOnReview } from '../columns.ts';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
 import {
+  closedAtMs,
   isDropped,
   isLanded,
   isListed,
@@ -209,6 +210,32 @@ function checkoutsOf(entries: LocalEntry[]): CollectedWorks['localCheckouts'] {
   return checkouts;
 }
 
+/** A stored card holds a local story by naming it (`card.story`) or by sharing its feature branch. */
+function isOnStoryBranch(card: BacklogItem, local: InboxLocalStory): boolean {
+  return (
+    card.story === local.id ||
+    (isFeatureBranch(local.branch) &&
+      !!card.repo &&
+      !!local.repo &&
+      sameRepo(card.repo, local.repo) &&
+      card.branch === local.branch)
+  );
+}
+
+/**
+ * A local story whose stored card was dropped (`backlog drop --into` moves its runs onto another card): every card holding it
+ * (see isOnStoryBranch) is dropped, and the story was last told before the newest drop, so it is no card of its own. A story told
+ * (or rebuilt) after the drop is new work and stays, as does a story no card holds. Local stories only: placeLocalStories keeps a
+ * PR's work.
+ */
+function isSuperseded(stored: BacklogItem[], local: InboxLocalStory): boolean {
+  const holding = stored.filter((card) => isOnStoryBranch(card, local));
+  if (holding.length === 0 || !holding.every(isDropped)) {
+    return false;
+  }
+  return Date.parse(local.built_at) <= Math.max(...holding.map(closedAtMs));
+}
+
 /** A work of its own for a local story that has no branch to share, shown while it waits for review (workCard drops it after). */
 function startStoryWork(works: Map<string, Work>, start: Start, local: InboxLocalStory): void {
   // a story of commits on a default branch, or of a commit range with no branch (one commit each, say): no
@@ -227,6 +254,21 @@ function startStoryWork(works: Map<string, Work>, start: Start, local: InboxLoca
   (works.get(key) as Work).local = local;
 }
 
+/** The work on a local story's repo and branch, if there is one. */
+function workOnBranch(
+  works: Map<string, Work>,
+  review: PrWatcher,
+  local: InboxLocalStory,
+): Work | undefined {
+  return [...works.values()].find(
+    (work) =>
+      work.repo &&
+      local.repo &&
+      sameRepo(work.repo, local.repo) &&
+      branchOfWork(review, work) === local.branch,
+  );
+}
+
 /** The newest local story of a branch goes on that branch's work, or on a branch-only work of its own. */
 function placeBranchStory(
   works: Map<string, Work>,
@@ -235,9 +277,7 @@ function placeBranchStory(
   local: InboxLocalStory,
 ): void {
   const repo = local.repo as string;
-  const there = [...works.values()].find(
-    (work) => work.repo && sameRepo(work.repo, repo) && branchOfWork(review, work) === local.branch,
-  );
+  const there = workOnBranch(works, review, local);
   if (there) {
     if (!there.story && !there.mergedAt) {
       there.local = local;
@@ -259,6 +299,23 @@ function placeBranchStory(
 }
 
 /**
+ * A superseded story starts no work of its own, but a work already on its branch, or an open PR GitHub says the branch has,
+ * keeps it: only a local story's card goes, never a PR's.
+ */
+function hidesSuperseded(
+  works: Map<string, Work>,
+  review: PrWatcher,
+  stored: BacklogItem[],
+  local: InboxLocalStory,
+): boolean {
+  return (
+    isSuperseded(stored, local) &&
+    !workOnBranch(works, review, local) &&
+    review.branchPr(local.repo as string, local.branch as string)?.state !== 'open'
+  );
+}
+
+/**
  * Local stories (a branch's story before any PR): the newest per repo and branch goes on that branch's work, or on a
  * branch-only work of its own; a PR story already on the branch is the card's story, so a local one is not.
  */
@@ -266,19 +323,21 @@ function placeLocalStories(
   works: Map<string, Work>,
   review: PrWatcher,
   start: Start,
-  stories: InboxLocalStory[],
+  { stories, stored }: { stories: InboxLocalStory[]; stored: BacklogItem[] },
 ): void {
   const newestLocal = new Map<string, InboxLocalStory>();
   for (const local of stories) {
     if (local.repo && isFeatureBranch(local.branch)) {
       const key = branchKey(local.repo, local.branch);
       newestLocal.set(key, newestLocal.get(key) ?? local);
-    } else if (local.repo) {
+    } else if (local.repo && !isSuperseded(stored, local)) {
       startStoryWork(works, start, local);
     }
   }
   for (const local of newestLocal.values()) {
-    placeBranchStory(works, review, start, local);
+    if (!hidesSuperseded(works, review, stored, local)) {
+      placeBranchStory(works, review, start, local);
+    }
   }
 }
 
@@ -465,7 +524,7 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
   review.kickLocal(localEntryList, nowMs);
   const localCheckouts = checkoutsOf(localEntryList);
   const localStoryList = localEntryList.map((entry) => entry.story);
-  placeLocalStories(works, review, start, localStoryList);
+  placeLocalStories(works, review, start, { stories: localStoryList, stored });
   const headsOf = new Map(
     localEntryList.map((entry) => [
       entry.story.id,

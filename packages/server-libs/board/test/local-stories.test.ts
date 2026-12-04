@@ -48,6 +48,9 @@ function builtLocal(
 }
 
 const DAY = 24 * 3600 * 1000;
+// a drop is stamped with the real clock: a story told a day before NOW (in the story window) predates it, one told a day from now follows it
+const toldBefore = new Date(NOW.getTime() - DAY).toISOString();
+const toldAfter = new Date(Date.now() + DAY).toISOString();
 
 const iso = (time: number) => new Date(time).toISOString();
 
@@ -794,4 +797,62 @@ test('a landed card riding a PR follows its PR: it is not Done while the PR is o
     mine.every((card) => card.column !== 'done'),
     mine.map((card) => card.column).join(),
   );
+});
+
+test('a local story whose card was dropped --into another is no card of its own, a live card on the branch keeps its story', async () => {
+  const home = tmp('board-superseded');
+  const widgets = checkoutOf('widgets', 'main');
+  const store = new BacklogStore(home);
+  const into = store.add({ title: 'Into', repo: 'acme/widgets' });
+  store.start(into.id, { branch: 'feat/into' });
+  // a card dropped into another, its story on its branch (a feature one) or named by the card (none on the branch)
+  const memo = store.add({ title: 'Memo', repo: 'acme/widgets', branch: 'fix/memo' });
+  store.drop(memo.id, 'test');
+  localStory(home, 'local-memo', widgets, 'fix/memo', { built_at: toldBefore });
+  const named = store.add({ title: 'Named', repo: 'acme/widgets', story: 'local-named' });
+  store.drop(named.id, 'test');
+  localStory(home, 'local-named', widgets, 'main', { built_at: toldBefore });
+  // a story no card holds, and a story on a branch a dropped card shared with a live one, stay
+  localStory(home, 'local-free', widgets, 'feat/free');
+  const old = store.add({ title: 'Old', repo: 'acme/widgets', branch: 'feat/reused' });
+  store.drop(old.id, 'test');
+  const live = store.add({ title: 'Live', repo: 'acme/widgets' });
+  store.start(live.id, { branch: 'feat/reused' });
+  localStory(home, 'local-reused', widgets, 'feat/reused');
+  const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+    source: registrySource,
+    now: () => NOW,
+  });
+  const cards = (await board.snapshot()).lanes.flatMap((lane) => lane.cards);
+  const stories = cards.flatMap((card) => (card.story ? [card.story.id] : [])).sort();
+  assert.deepEqual(stories, ['local-free', 'local-reused']);
+});
+
+test('a story told after its card was dropped, or with an open PR on the branch, stays on the board', async () => {
+  const home = tmp('board-superseded-new');
+  const widgets = checkoutOf('widgets', 'main');
+  const store = new BacklogStore(home);
+  // a branch name reused: the dropped card's old story goes, the story told after the drop stays with no live card
+  const reused = store.add({ title: 'Reused', repo: 'acme/widgets', branch: 'feat/again' });
+  store.drop(reused.id, 'test');
+  localStory(home, 'local-old', widgets, 'feat/again', { built_at: toldBefore });
+  const again = store.add({ title: 'Again', repo: 'acme/widgets', branch: 'feat/told-after' });
+  store.drop(again.id, 'test');
+  localStory(home, 'local-told-after', widgets, 'feat/told-after', { built_at: toldAfter });
+  // a dropped card's branch with an open PR: the PR keeps its card
+  const closed = store.add({ title: 'Closed', repo: 'acme/widgets', branch: 'feat/has-pr' });
+  store.drop(closed.id, 'test');
+  localStory(home, 'local-has-pr', checkoutOf('widgets', 'feat/has-pr'), 'feat/has-pr', {
+    built_at: toldBefore,
+  });
+  const { watcher } = fakeWatcher([prInfo(7, { branch: 'feat/has-pr' })], {
+    'acme/widgets@feat/has-pr': { number: 7, state: 'open', merged_at: null },
+  });
+  const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
+    source: registrySource,
+    now: () => NOW,
+  });
+  const cards = (await board.snapshot()).lanes.flatMap((lane) => lane.cards);
+  const stories = cards.flatMap((card) => (card.story ? [card.story.id] : [])).sort();
+  assert.deepEqual(stories, ['local-has-pr', 'local-told-after']);
 });
