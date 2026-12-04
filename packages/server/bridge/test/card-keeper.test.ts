@@ -838,3 +838,26 @@ test('a story whose card is done or dropped gets no second card', () => {
   keeper.apply(handed([learned(3)]));
   assert.equal(store.items().length, 3, 'a story with no card still gets one');
 });
+
+test('the keeper logs a branch or story two open cards share once, again only when a new one appears, and writes no card for it', () => {
+  const home = tmp('keeper-invariants');
+  const logs: string[] = [];
+  const keeper = new CardKeeper(home, (line) => logs.push(line));
+  const store = new BacklogStore(home);
+  store.add({ title: 'one', repo: REPO, branch: 'feat/shared', story: 'story-s' });
+  store.add({ title: 'two', repo: REPO, branch: 'feat/shared', story: 'story-s' });
+  keeper.apply(handed([]));
+  keeper.apply(handed([]));
+  assert.equal(logs.filter((line) => /open on acme\/widgets@feat\/shared/.test(line)).length, 1);
+  assert.equal(logs.filter((line) => /open for story story-s/.test(line)).length, 1);
+  assert.equal(store.items().length, 2, 'it reports and changes nothing');
+  store.add({ title: 'three', repo: REPO, branch: 'feat/other', story: 'story-o' });
+  store.add({ title: 'four', repo: REPO, branch: 'feat/other' });
+  keeper.apply(handed([]));
+  assert.equal(logs.filter((line) => /feat\/other/.test(line)).length, 1);
+  assert.equal(
+    logs.filter((line) => /feat\/shared/.test(line)).length,
+    1,
+    'the old one is not repeated',
+  );
+});

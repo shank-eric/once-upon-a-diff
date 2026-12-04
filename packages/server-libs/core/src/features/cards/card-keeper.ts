@@ -25,6 +25,7 @@ import type { EnsureInput } from '@once-upon-a-diff/state/queues/backlog/ensure'
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LearnedCard, LearnedCards } from './learned.ts';
 import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { cardOnlyInvariantProblems } from '@once-upon-a-diff/state/queues/backlog/invariants';
 
 /** Writes one build may attempt: after a restart every live work is new, and they are spread over the next builds. */
 export const MAX_WRITES = 40;
@@ -77,6 +78,8 @@ export class CardKeeper {
   private open = new Set<string>();
   /** the cards whose write failed, until when to leave them alone */
   private failed = new Map<string, number>();
+  /** the invariant problems last logged, so a standing one is logged once and a new one is logged when it appears */
+  private reported = new Set<string>();
 
   constructor(home: string, log: (line: string) => void) {
     this.store = new BacklogStore(home);
@@ -182,6 +185,15 @@ export class CardKeeper {
     }
   }
 
+  /** Logs each cross-card invariant (state's invariants.ts) the cards break that it has not logged yet; reports, never changes a card. */
+  private checkInvariants(items: BacklogItem[]): void {
+    const problems = cardOnlyInvariantProblems(items);
+    for (const problem of problems.filter((one) => !this.reported.has(one))) {
+      this.log(`card keeper: ${problem}`);
+    }
+    this.reported = new Set(problems);
+  }
+
   /** Writes what `learned` has that the stored cards lack. Never throws. */
   apply(learned: LearnedCards, nowMs: number = Date.now()): void {
     try {
@@ -242,6 +254,7 @@ export class CardKeeper {
           this.log(`card keeper: ${card.repo}@${card.branch}: ${(err as Error).message}`);
         }
       }
+      this.checkInvariants(items);
     } catch (err) {
       this.log(`card keeper: ${(err as Error).message}`);
     }

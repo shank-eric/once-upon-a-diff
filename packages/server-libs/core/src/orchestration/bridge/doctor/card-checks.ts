@@ -11,7 +11,23 @@ import {
   isWorktreesFolder,
   openRunWorktreeProblems,
 } from '@once-upon-a-diff/state/queues/backlog/worktree-check';
-import { seenCheckoutRepos, seenCheckouts } from '@once-upon-a-diff/foundation/repos';
+import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
+import { checkoutFor, seenCheckoutRepos, seenCheckouts } from '@once-upon-a-diff/foundation/repos';
+import {
+  commitOf,
+  defaultBranchBases,
+  defaultBranchRefOf,
+  isAncestor,
+  isCherryPicked,
+} from '@once-upon-a-diff/adapters/git';
+import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
+import {
+  closedCardRunProblems,
+  landedOpenProblems,
+  sharedBranchProblems,
+  sharedStoryProblems,
+} from '@once-upon-a-diff/state/queues/backlog/invariants';
 import { repoProblems, type RepoUse } from '../doctor-joins.ts';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { type Check, type Finding, firstFive, lookAt } from './finding.ts';
@@ -58,6 +74,77 @@ export const backlogCheck: Check = ({ home, items, agents }) => {
       {
         fix: 'Run the drop --into it names: it moves the runs onto the card you keep and drops the other. Doctor never merges',
       },
+    ),
+  ];
+};
+
+/**
+ * The facts that hold between cards, runs and the default branch (state's invariants.ts): one open card per branch and per story,
+ * no open card whose work is in the default branch, no open run on a closed card. They look at every stored card, whoever made
+ * it. Doctor only reports: what to do with a pair is the person's call.
+ */
+export const cardInvariantsCheck: Check = ({ home, agents }) => {
+  const items = new BacklogStore(home).items();
+  const tips = recordedTips(new AgentRegistry(home).events());
+  const defaults = new Map<string, string[]>();
+  const basesIn = (checkout: string): string[] => {
+    if (!defaults.has(checkout)) {
+      const found = defaultBranchRefOf(checkout);
+      defaults.set(checkout, found ? defaultBranchBases(found) : []);
+    }
+    return defaults.get(checkout)!;
+  };
+  const checkouts = new Map<string | null, string | null>();
+  const checkoutOf = (card: { repo: string | null }): string | null => {
+    if (!checkouts.has(card.repo)) {
+      checkouts.set(card.repo, checkoutFor(home, card.repo));
+    }
+    return checkouts.get(card.repo)!;
+  };
+  // the recorded tip, and (on a feature branch) the branch's tip, which an amend moves past the recorded one; a card with no tip has no checkout read
+  const tipsOf = (card: { id: string; repo: string | null; branch: string | null }): string[] => {
+    const recorded = tips.get(card.id);
+    const checkout = recorded ? checkoutOf(card) : null;
+    if (!recorded || !checkout) {
+      return [];
+    }
+    const branchTip = isFeatureBranch(card.branch) ? commitOf(checkout, card.branch) : null;
+    return [recorded, branchTip].filter((sha): sha is string => !!sha);
+  };
+  // deploy-local cherry-picks, so work has landed when the default branch has the commit or a cherry-pick of it
+  const inDefault = (card: { repo: string | null }, sha: string): boolean => {
+    const checkout = checkoutOf(card);
+    return (
+      !!checkout &&
+      basesIn(checkout).some(
+        (base) => isAncestor(checkout, sha, base) || isCherryPicked(checkout, base, sha),
+      )
+    );
+  };
+  return [
+    lookAt(
+      'One card per branch',
+      sharedBranchProblems(items),
+      'no repo’s feature branch has more than one open card',
+      {
+        fix: 'Doctor never merges: run backlog drop ID --into CARD for the one to keep, or backlog drop ID for a stray',
+      },
+    ),
+    lookAt(
+      'One card per story',
+      sharedStoryProblems(items),
+      'no story is named by more than one open card',
+    ),
+    lookAt(
+      'Landed cards',
+      landedOpenProblems(items, tipsOf, inDefault),
+      'no open card’s work is already in the default branch',
+      { fix: 'Run backlog done ID for each: a deploy closes only what its range holds' },
+    ),
+    lookAt(
+      'Closed cards’ runs',
+      closedCardRunProblems(items, agents()),
+      'no run is still going on a dropped or landed card',
     ),
   ];
 };
