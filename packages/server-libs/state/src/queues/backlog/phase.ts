@@ -202,9 +202,9 @@ export interface CardPhase {
 export const PHASE_ROWS = {
   '1': 'a work run is open: waiting (a question, unless a later work run finished done) is Waiting, parked on your story review is Ready, plan is Agent checks, running or fixing is Working',
   '1b': 'set aside after its last run: a reopen or someday newer than every run on the card (a beat included) is Backlog; a new run after it ends this',
-  '2': 'a critic is open: Agent checks',
+  '2': 'a critic is open (one parked on a question too): Agent checks',
   '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried)',
-  '3b': 'a storyteller is running: Agent checks',
+  '3b': 'a storyteller is running: Agent checks; one parked on a question of its own (not your story review) is Waiting, unless its session is dead (silent for a day): then it holds nothing',
   '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens',
   '5a': 'built, and the card waits for another card that is still open (`backlog after`): Agent checks, labeled "waits for <title>"',
   '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Agent checks (the next actor is a session: start an author, start a critic, or rerun it; you may skip the critic)',
@@ -234,7 +234,8 @@ export interface PhaseOptions {
  *                                (an open work run) and the landed arm, before the critic, failure and built rows
  *   2  a critic is open          Agent checks, in every repo (an open critic with no sign of life for STALE_MS is dead and holds nothing)
  *   3  the latest work run       failed: Error (until `agent ack` clears it or the card is set aside as someday, then as stopped); stopped: back in Backlog, tried
- *   3b a storyteller is open     running with a sign of life in the last hour: Agent checks, in every repo (a failed build is read first; a waiting one, with a question, holds nothing)
+ *   3b a storyteller is open     running with a sign of life in the last hour: Agent checks, in every repo (a failed build is read first).
+ *                                Parked on a question of its own (not your story review): Waiting, until silent for STALE_MS (a dead session's question holds nothing)
  *   4  fixes are due             the latest critic finished with findings above 0, after the latest work run
  *                                ended (and under STALE_MS ago: findings nobody fixed lapse): Agent checks until a fix run opens (row 1)
  *   5a built, waits for a card `backlog after` names that is still open: Agent checks (read before row 5; rows 1 to 4 decide first)
@@ -383,7 +384,7 @@ function rowOpenWork({ runs }: PhaseFacts): PhaseVerdict {
   }
   const when = msOf(working.ended);
   if (working.state === 'waiting') {
-    return phaseOf(working.review ? 'ready' : 'waiting', '1', when);
+    return phaseOf(holdsWaiting(working) ? 'waiting' : 'ready', '1', when);
   }
   return phaseOf(working.state === 'plan' ? 'checks' : 'working', '1', when);
 }
@@ -434,10 +435,29 @@ function rowFailed({ item, latestWork }: PhaseFacts): PhaseVerdict {
   return NEXT_ROW;
 }
 
-/** Row 3b: a storyteller is running. */
+/**
+ * Whether a run parked at `waiting` is a question for you, the one thing that holds its card in Waiting (the rows and the
+ * board both ask this): a work run's (row 1) or a storyteller's (row 3b). Not one parked on your story review (`review`:
+ * Ready, row 1), and not a critic's or a helper's, whose question reads Agent checks (rows 2 and 5: the next actor is a
+ * session). Whether the run is live or has been outlived is for the caller (`isSupersededRun`, `alive`).
+ */
+export const holdsWaiting = (run: Pick<LedgerAgent, 'kind' | 'state' | 'review'>): boolean =>
+  run.state === 'waiting' && !run.review && (isWorkRun(run) || isStoryteller(run));
+
+/**
+ * Whether a storyteller's question is over because its session is dead: it waits, but has been silent past STALE_MS, so
+ * nobody is there to answer. The card ignores it, as it does a superseded question (the run stays open in the ledger).
+ */
+export const isDeadQuestion = (run: LedgerAgent, nowMs: number): boolean =>
+  isStoryteller(run) && holdsWaiting(run) && runIsStale(run, nowMs);
+
+/** Row 3b: a storyteller is running (Agent checks) or asking a question (Waiting). */
 function rowStoryteller({ runs, alive }: PhaseFacts): PhaseVerdict {
-  const telling = runs.some((run) => isStoryteller(run) && run.state === 'running' && alive(run));
-  return telling ? phaseOf('checks', '3b', null) : NEXT_ROW;
+  const live = runs.filter((run) => isStoryteller(run) && alive(run));
+  if (live.some(holdsWaiting)) {
+    return phaseOf('waiting', '3b', null);
+  }
+  return live.some((run) => run.state === 'running') ? phaseOf('checks', '3b', null) : NEXT_ROW;
 }
 
 /** No work run and not started on a branch: nothing to say. */

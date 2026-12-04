@@ -1,7 +1,12 @@
 import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PHASE_ROWS, cardPhase } from '../src/queues/backlog/phase.ts';
+import {
+  PHASE_ROWS,
+  cardPhase,
+  holdsWaiting,
+  isDeadQuestion,
+} from '../src/queues/backlog/phase.ts';
 import type { LedgerAgent } from '../src/records/agents/ledger.ts';
 
 // cardPhase says which row of the ADR-25 table decided the column (`once-upon card status` prints it)
@@ -179,6 +184,48 @@ test('a failed work run is Error, an acknowledged or stopped one is back in Back
 test('a work run parked on your story review is Ready, a question is Waiting', () => {
   assert.equal(cardPhase(plain, [run({ state: 'waiting', review: true })], NOW)?.column, 'ready');
   assert.equal(cardPhase(plain, [run({ state: 'waiting' })], NOW)?.column, 'waiting');
+});
+
+test('only a work run’s or a storyteller’s question holds a card in Waiting: not a story review, a critic or a helper', () => {
+  assert.equal(holdsWaiting(run({ state: 'waiting' })), true);
+  assert.equal(holdsWaiting(run({ state: 'waiting', kind: 'storyteller' })), true);
+  assert.equal(holdsWaiting(run({ state: 'waiting', review: true })), false);
+  assert.equal(holdsWaiting(run({ state: 'waiting', kind: 'storyteller', review: true })), false);
+  assert.equal(holdsWaiting(run({ state: 'waiting', kind: 'critic' })), false);
+  assert.equal(holdsWaiting(run({ state: 'waiting', kind: 'helper' })), false);
+  assert.equal(holdsWaiting(run({ state: 'running' })), false);
+});
+
+test('a waiting critic or helper on a built card reads Agent checks, never Waiting (rows 2 and 5): live or dead', () => {
+  const asking = (kind: 'critic' | 'helper', silent: number) =>
+    run({ kind, name: `${kind}-x`, state: 'waiting', lastEvent: minutes(silent) });
+  const live = cardPhase(plain, [done, asking('critic', 5)], NOW);
+  assert.deepEqual([live?.column, live?.row], ['checks', '2']);
+  const helper = cardPhase(plain, [done, asking('helper', 5)], NOW);
+  assert.deepEqual([helper?.column, helper?.row], ['checks', '5']);
+  // a critic silent for over a day is dead: row 2 does not hold, and no row reads it as a question
+  const dead = cardPhase(plain, [done, asking('critic', 30 * 60)], NOW);
+  assert.notEqual(dead?.column, 'waiting');
+  assert.equal(dead?.row, '5');
+});
+
+test('a live storyteller’s question is Waiting (row 3b); a dead one’s, parked on your story review, or finished holds nothing', () => {
+  const telling = (over: Partial<LedgerAgent>) =>
+    run({ kind: 'storyteller', name: 'story-x', state: 'waiting', lastEvent: minutes(5), ...over });
+  const asked = cardPhase(plain, [done, telling({})], NOW);
+  assert.deepEqual([asked?.column, asked?.row], ['waiting', '3b']);
+  // the session died: silent for over a day, the card reads as if it were not there (built: Ready for your review)
+  const dead = cardPhase(plain, [done, telling({ lastEvent: minutes(30 * 60) })], NOW);
+  assert.notEqual(dead?.column, 'waiting');
+  assert.notEqual(dead?.row, '3b');
+  // parked on your story review, live or not, is not a question
+  const review = cardPhase(plain, [done, telling({ review: true })], NOW);
+  assert.notEqual(review?.column, 'waiting');
+  assert.notEqual(review?.row, '3b');
+  assert.equal(isDeadQuestion(telling({}), NOW), false);
+  assert.equal(isDeadQuestion(telling({ lastEvent: minutes(30 * 60) }), NOW), true);
+  assert.equal(isDeadQuestion(telling({ review: true, lastEvent: minutes(30 * 60) }), NOW), false);
+  assert.equal(isDeadQuestion(run({ lastEvent: minutes(30 * 60), state: 'waiting' }), NOW), false);
 });
 
 test('a landed card (backlog done) is Done, not Ready for your review, whatever its finished runs say', () => {

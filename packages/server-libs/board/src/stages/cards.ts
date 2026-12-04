@@ -16,6 +16,7 @@ import type {
 import { gateText, plural, shortSha } from '@once-upon-a-diff/terms/text';
 import { isShipped, shippedAtMs } from '@once-upon-a-diff/terms/shipped';
 import { isShippedPast } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { holdsWaiting } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { Moved } from './moved.ts';
 import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import { laneOf } from './lanes.ts';
@@ -419,7 +420,7 @@ function columnInputOf(
 /** What a card in Waiting says: the session's question, from when it started waiting. */
 function placeWaiting(card: BoardCard): void {
   const asking = card.sessions.find((session) => session.status === 'waiting');
-  const waitingAgent = card.agents.find((agent) => agent.state === 'waiting' && !agent.review);
+  const waitingAgent = card.agents.find(holdsWaiting);
   card.detail = asking?.detail || null;
   card.since = earliest([
     ...card.sessions.filter((one) => one.status === 'waiting').map((one) => one.since),

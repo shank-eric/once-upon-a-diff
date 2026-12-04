@@ -35,7 +35,7 @@
  */
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
-import { isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
+import { holdsWaiting, isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isLaterRound } from '@once-upon-a-diff/state/queues/backlog/round';
 import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
@@ -49,8 +49,9 @@ import type {
 } from '@once-upon-a-diff/contracts/types';
 
 export interface ColumnInput {
-  sessions: Pick<BoardSession, 'status' | 'thinking' | 'researched'>[];
+  sessions: (Pick<BoardSession, 'status' | 'thinking' | 'researched'> & { id?: string })[];
   agents: (Pick<BoardAgent, 'status' | 'state'> & {
+    sid?: string;
     kind?: BoardAgent['kind'];
     started_at?: BoardAgent['started_at'];
     stale?: boolean;
@@ -195,12 +196,23 @@ export function isApprovedLocal(input: Pick<ColumnInput, 'story' | 'pr' | 'ahead
   return !!input.story?.local && !!input.story.approved && onLocalSide(input);
 }
 
-/** A session or agent on the card is blocked on a question (an agent parked on your story review is not: that is ready). */
-function isWaiting({ sessions, agents }: Pick<ColumnInput, 'sessions' | 'agents'>): boolean {
-  return (
-    sessions.some((session) => session.status === 'waiting') ||
-    agents.some((agent) => agent.state === 'waiting' && !agent.review)
+/**
+ * A session on the card is waiting, and not on a story review its own run is parked on: that session's idle notice is the
+ * review, which is Ready (a session's runs put it on the card, `sessionHomes`; it may be one an app restart left behind).
+ */
+function isAsking(
+  session: ColumnInput['sessions'][number],
+  agents: ColumnInput['agents'],
+): boolean {
+  const onReview = agents.some(
+    (agent) => agent.review && !!agent.sid && !!session.id?.startsWith(agent.sid),
   );
+  return session.status === 'waiting' && !onReview;
+}
+
+/** A session or agent on the card is blocked on a question (`holdsWaiting`: the agents that ask you, phase rows 1 and 3b). */
+function isWaiting({ sessions, agents }: Pick<ColumnInput, 'sessions' | 'agents'>): boolean {
+  return sessions.some((session) => isAsking(session, agents)) || agents.some(holdsWaiting);
 }
 
 /** An agent on the card is at an automated gate (a plan to check, a critic running, a story being written, findings being fixed). */

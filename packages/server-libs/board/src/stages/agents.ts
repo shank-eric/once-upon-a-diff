@@ -19,6 +19,7 @@ import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {
   agentsOnCard,
   coveringRun,
+  isDeadQuestion,
   isSupersededRun,
   runsOf,
   runsOnBranch,
@@ -171,10 +172,11 @@ export function runViews(
     }
     // the agents whose runs name the card
     // an acknowledged failed run is dismissed: it is no line on the card (the card's "tried" chip still names it, as stopped)
-    // a question a later run of its kind has outlived is no line on the card either: it would hold the card in Waiting
+    // a question a later run of its kind has outlived, or a storyteller's whose session is dead, is no line on the card either:
+    // it would hold the card in Waiting
     const runs = runsOf(item, agents);
     const found = agentsOnCard(item, agents).filter(
-      (agent) => !isAcked(agent) && !isSupersededRun(agent, runs),
+      (agent) => !isAcked(agent) && !isSupersededRun(agent, runs) && !isDeadQuestion(agent, nowMs),
     );
     if (found.length) {
       views.set(

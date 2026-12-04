@@ -408,7 +408,11 @@ test('G. cardPhase: every row of the table', () => {
   assert.equal(telling(ONCE, 'storyteller', 'done'), 'ready');
   assert.equal(telling(OTHER, 'storyteller', 'done'), 'ready');
   assert.equal(telling(LARMOR, 'storyteller', 'done'), 'ship');
-  assert.equal(telling(ONCE, 'storyteller', 'waiting'), 'ready', 'a question is not Agent checks');
+  assert.equal(
+    telling(ONCE, 'storyteller', 'waiting'),
+    'waiting',
+    'a live storyteller’s question is Waiting',
+  );
   assert.equal(telling(OTHER, 'storyteller', 'quiet'), 'ready', 'a dead storyteller holds nothing');
   // a failed build is Error even with a storyteller open
   assert.equal(
