@@ -172,10 +172,13 @@ export class Board {
     await this.scanner.idle();
   }
 
-  /** Stops listening for background changes (the bridge closing): a closed board's cache is no longer dropped. */
-  close(): void {
+  /**
+   * Stops listening for background changes (the bridge closing): a closed board's cache is no longer dropped. Resolves once the
+   * worker is stopped and the looks file's writes in flight have landed.
+   */
+  async close(): Promise<void> {
     this.stopBackground();
-    this.builder.close().catch(() => undefined);
+    await Promise.all([this.builder.close().catch(() => undefined), this.looks.close()]);
   }
 
   /**

@@ -4,7 +4,7 @@
  * branches are ahead of origin.
  */
 import path from 'node:path';
-import { readJson, writeFileAtomic } from './fs/json-file.ts';
+import { readJson, writeFileAtomicAsync } from './fs/json-file.ts';
 
 export interface BoardLooks {
   /** `told\0tip` -> the answer and when the pair was last asked about (for pruning) */
@@ -54,6 +54,28 @@ export function readBoardLooks(home: string): BoardLooks {
   };
 }
 
-export function writeBoardLooks(home: string, looks: BoardLooks): void {
-  writeFileAtomic(file(home), JSON.stringify(looks));
+/**
+ * Writes the looks file without holding the caller's event loop (the flush is async) and in the order asked: each write
+ * starts only after the one before it has landed, so a later write never loses a rename race to an earlier one. A failed
+ * write is dropped (the next one writes again). `close()` resolves once every write asked for so far has landed.
+ */
+export class BoardLooksWriter {
+  private last: Promise<void> = Promise.resolve();
+
+  private readonly home: string;
+
+  constructor(home: string) {
+    this.home = home;
+  }
+
+  write(looks: BoardLooks): void {
+    const text = JSON.stringify(looks); // the looks as they are now, not as they are when the write gets its turn
+    this.last = this.last
+      .then(() => writeFileAtomicAsync(file(this.home), text))
+      .catch(() => undefined);
+  }
+
+  close(): Promise<void> {
+    return this.last;
+  }
 }

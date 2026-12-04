@@ -20,7 +20,7 @@ import {
 import { aheadOf } from '@once-upon-a-diff/core/features/publishing/pull-request';
 import { parseWorktrees } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
-import { readBoardLooks, writeBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
+import { readBoardLooks, BoardLooksWriter } from '@once-upon-a-diff/adapters/stores/board-looks';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { landingKey, movedAnswer } from './looks-rules.ts';
 import type { Lookups } from './stages/types.ts';
@@ -115,6 +115,9 @@ export class KeptLooks {
 
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /** the looks file's writes: async and in order, so the flush is off the loop; idle() and close() wait for them */
+  private writer: BoardLooksWriter;
+
   /** every background look in flight (ahead, moved-past, tip, kept-answer, repo, landing), so idle() can wait for them */
   private background = new Set<Promise<unknown>>();
 
@@ -144,6 +147,7 @@ export class KeptLooks {
     this.host = host;
     this.gate = host.gate ?? new SpawnGate();
     this.slowGate = host.slowGate ?? new SpawnGate(SLOW_CAP);
+    this.writer = new BoardLooksWriter(host.home);
     this.loadLooks();
   }
 
@@ -253,6 +257,12 @@ export class KeptLooks {
       await Promise.allSettled([...this.background]);
     }
     this.discardSave();
+    await this.writer.close();
+  }
+
+  /** Waits for the looks file's writes in flight (an armed, not yet started save is left alone, as it always was). */
+  close(): Promise<void> {
+    return this.writer.close();
   }
 
   /** Drops the pending write of the looks, unsaved. */
@@ -343,11 +353,7 @@ export class KeptLooks {
           ? { at: one.at, count: one.count, diverged: true }
           : { at: one.at, count: one.count };
       }
-      try {
-        writeBoardLooks(this.host.home, looks);
-      } catch {
-        // the next answer writes again
-      }
+      this.writer.write(looks);
     }, LOOKS_SAVE_MS);
     this.saveTimer.unref?.();
   }

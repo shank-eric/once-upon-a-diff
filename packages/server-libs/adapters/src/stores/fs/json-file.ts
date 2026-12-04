@@ -18,6 +18,7 @@ import {
   unlinkSync,
   writeSync,
 } from 'node:fs';
+import { open, rename, unlink } from 'node:fs/promises';
 
 /** The parsed file, or the fallback when it's missing or isn't JSON. */
 export function readJson<T = unknown>(file: string, fallback: T | null = null): T | null {
@@ -116,6 +117,36 @@ export function writeFileAtomic(file: string, text: string, mode?: number): void
     renameSync(temp, file);
   } catch (err) {
     discard(temp);
+    throw err;
+  }
+}
+
+/**
+ * `writeFileAtomic` off the event loop: the same temp file, mode rules, flush before the rename and cleanup on failure, but each
+ * step is an async call, so the flush (slow on a loaded disk) never stalls the caller's loop. Two calls for one file are not
+ * ordered here: a caller that needs the later one to win waits for the earlier (see BoardLooksWriter).
+ */
+export async function writeFileAtomicAsync(
+  file: string,
+  text: string,
+  mode?: number,
+): Promise<void> {
+  const temp = tempName(file);
+  const want = mode ?? modeOf(file);
+  try {
+    const handle = await open(temp, 'wx', want);
+    try {
+      await handle.writeFile(text);
+      await handle.sync();
+      if (want !== undefined) {
+        await handle.chmod(want); // the umask can narrow the mode open was given
+      }
+    } finally {
+      await handle.close();
+    }
+    await rename(temp, file);
+  } catch (err) {
+    await unlink(temp).catch(() => undefined);
     throw err;
   }
 }

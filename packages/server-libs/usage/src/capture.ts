@@ -34,6 +34,24 @@ export function onUsageFlush(hook: (stamp: boolean) => void): () => void {
   return () => flushHooks.delete(hook);
 }
 
+const exitDrains = new Set<() => Promise<void>>();
+/** Something still in flight that a SIGTERM or SIGINT waits for (the board's last looks write). Returns a way to take it back. */
+export function onUsageExit(drain: () => Promise<void>): () => void {
+  exitDrains.add(drain);
+  return () => exitDrains.delete(drain);
+}
+
+/** Resolves once every exit drain has settled, or after `capMs`, whichever comes first. Never rejects. */
+export async function drainForExit(capMs = EXIT_CAP_MS): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  const capped = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, capMs);
+  });
+  const drained = Promise.allSettled([...exitDrains].map((drain) => drain())).then(() => undefined);
+  await Promise.race([drained, capped]);
+  clearTimeout(timer);
+}
+
 export interface Capture {
   /** Takes what ran since the last take and merges it. `stamp` writes the file even when nothing changed. */
   flush(stamp?: boolean): void;
@@ -190,7 +208,8 @@ export function installUsage(argv: string[]): Capture | null {
       try {
         finish();
       } finally {
-        process.exit(143);
+        // the cap above ends the process if a drain hangs
+        void drainForExit().then(() => process.exit(143));
       }
     };
     onSignal('SIGTERM', end);

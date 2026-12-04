@@ -33,7 +33,7 @@ import { convertReviewFiles } from '@once-upon-a-diff/core/orchestration/bridge/
 import { Board, STALE_BOARD_MS } from '@once-upon-a-diff/board/board/index';
 import { boardPageUrl, localPageUrl } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { UsageCounters } from '@once-upon-a-diff/usage/counters';
-import { bridgeListening, onUsageFlush } from '@once-upon-a-diff/usage/capture';
+import { bridgeListening, onUsageExit, onUsageFlush } from '@once-upon-a-diff/usage/capture';
 import { countingEnabled } from '@once-upon-a-diff/usage/enabled';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import { wireFollow } from '@once-upon-a-diff/core/orchestration/bridge/follow-pr';
@@ -180,7 +180,7 @@ function watchLifecycle(
     retireBridge(home);
     app.usage.flush();
     unhookUsage();
-    board.close();
+    board.close().catch(() => undefined); // the looks file's last write may still land after the server is closed
   });
 }
 
@@ -224,7 +224,13 @@ export function createBridge({
     parts: { stories, inbox, builds, board, autoReview },
   });
   // a flush of the capture (a signal, a shutdown) writes the counts too
-  const unhookUsage = onUsageFlush((stamp) => app.usage.flush(stamp));
+  const unhookFlush = onUsageFlush((stamp) => app.usage.flush(stamp));
+  // a deploy's SIGTERM waits (capped) for the board's last looks write instead of ending the process mid-write
+  const unhookExit = onUsageExit(() => board.close());
+  const unhookUsage = () => {
+    unhookFlush();
+    unhookExit();
+  };
   const { allowedHostOf, checkSource, checkOrigin } = hostChecks({ home, extensionOrigins });
   const { startSession, handshake } = sessionRoutes({ token, allowedHostOf });
   const apiDeps: ApiDeps = {
