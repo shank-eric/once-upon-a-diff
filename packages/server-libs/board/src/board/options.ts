@@ -2,6 +2,7 @@
 import { branchMovedPastAsync, runGitAsync } from '@once-upon-a-diff/adapters/git';
 import { aheadOf } from '@once-upon-a-diff/core/features/publishing/pull-request';
 import type { MergedCheck } from '@once-upon-a-diff/core/features/review/merged-pr';
+import type { SpawnGate } from '../spawn-gate.ts';
 import type { Runner } from '@once-upon-a-diff/adapters/os';
 import { typeLine } from '@once-upon-a-diff/adapters/iterm';
 import type { StatusSource } from '@once-upon-a-diff/adapters/status-source';
@@ -21,6 +22,10 @@ export interface BoardOptions {
   worktreeRun?: Runner;
   /** runs `git worktree list` (tests answer with a timeout or a failure without git) */
   worktreeListRun?: typeof runGitAsync;
+  /** starts the looks' and the scan's git calls (tests give one that counts what is in flight); default a SpawnGate of SPAWN_CAP */
+  spawnGate?: SpawnGate;
+  /** starts the slow calls (an ahead look, the scan's du); default a SpawnGate of SLOW_CAP */
+  slowGate?: SpawnGate;
   /** how long `git worktree list` may run before the last good list is kept (default 3000; a test on a loaded machine gives it longer) */
   worktreeListMs?: number;
   /** how a started card's merged PR is found; with none, nothing is asked and nothing lands (createBridge passes the real one) */

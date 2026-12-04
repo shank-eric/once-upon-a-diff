@@ -137,6 +137,7 @@ export class BoardBuilder {
     let fillMs = 0;
     for (;;) {
       pass++;
+      const mainClock = new StageClock();
       facts = loadFacts(
         {
           ...this.deps,
@@ -145,6 +146,8 @@ export class BoardBuilder {
         },
         facts,
       );
+      mainClock.mark('loadFacts');
+      stageTimes.push(...mainClock.times);
       const passFacts = facts;
       try {
         built = await this.runPass({
@@ -164,7 +167,10 @@ export class BoardBuilder {
       const { misses, wanted } = passFacts.git;
       if (!misses.length || pass >= MAX_PASSES) {
         // what the build's reads would have started (asking GitHub, a git look, the scan), done here on the main thread
+        const kicksClock = new StageClock();
         applyKicks(passFacts.kicks, this.deps.review, this.deps.looks, this.deps.scanner);
+        kicksClock.mark('applyKicks');
+        stageTimes.push(...kicksClock.times);
         if (misses.length) {
           // out of passes: the board goes out as it is, and the answers are asked in the background for the next one
           this.deps.looks.fillLater(misses, wanted, nowMs);
@@ -235,12 +241,13 @@ export class BoardBuilder {
       data: reply.data,
       listening: reply.listening,
       learned: reply.learned,
-      times: reply.times,
+      // the stages ran on the worker's loop: a `_w` suffix keeps their busy time apart from the main thread's (each thread measures its own loop)
+      times: reply.times.map(([stage, spent, busy]) => [`${stage}_w`, spent, busy]),
       seen: new Map(reply.seen),
     };
   }
 
-  /** One line per build: where the time went (wall ms, and the part the event loop was busy, "busy": all code on the loop during the stage, other bridge work included, so an upper bound on what the stage blocks; the rest waited on git, gh or timers) and the loop's stall since the last build (other requests waiting). */
+  /** One line per build: where the time went (wall ms, and the part the event loop was busy, "busy": all code on the loop during the stage, other bridge work included, so an upper bound on what the stage blocks; the rest waited on git, gh or timers; a stage that ran in the worker has a `_w` suffix and its busy is the worker's own loop, not the bridge's) and the loop's stall since the last build (other requests waiting). */
   private logBuild(took: number, times: StageTimes, passes: number): void {
     const loop = takeLoopDelay();
     if (!this.deps.options.log) {

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
@@ -663,7 +664,9 @@ test('the board: a PR card whose branch has a local story shows how many commits
     !first['pr:acme/widgets#5'].ahead,
     'the look runs in the background, the snapshot does not wait',
   );
-  await new Promise((resolve) => setImmediate(resolve));
+  // the look starts on the slow gate's next turn of the loop
+  await waitFor(() => looked.length === 2, { label: 'both ahead looks' });
+  await board.idle();
   const cards = await cardsOf();
   assert.deepEqual(cards['pr:acme/widgets#5'].ahead, { count: 2, story: 'local-feat-pr' });
   assert.ok(

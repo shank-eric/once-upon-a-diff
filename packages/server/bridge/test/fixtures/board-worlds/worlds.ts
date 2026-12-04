@@ -804,7 +804,9 @@ async function record(
   );
   // The first build kicks the worktree scan (real git, in the background) and the scan drops the board's kept answer
   // whenever it lands, so how many builds the calls below make (and so how often the watcher is asked again, the
-  // `asked2` log) followed the machine's speed. Its git is held until the second build is done, then waited for.
+  // `asked2` log) followed the machine's speed. Its git is held until the second build is done, then waited for. The
+  // looks' git (real, and now started through the spawn gate) lands as late, so the first call waits for it too: its
+  // answers drop the kept board, and the next call builds again.
   let releaseScan = () => {};
   const scanHeld = new Promise<void>((resolve) => (releaseScan = resolve));
   const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
@@ -824,7 +826,10 @@ async function record(
     aheadOf: async () => 2,
   });
   await record('2-busy-mix', board, {
-    asked: async () => asked.slice(),
+    asked: async () => {
+      await (board as any).looks.idle();
+      return asked.slice();
+    },
     listenSessions: async () => {
       const out = await board.listenSessions('acme/widgets');
       releaseScan();

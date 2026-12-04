@@ -559,7 +559,7 @@ test('board-loop-stats.mjs counts each build once (stamped lines only) and skips
   const old =
     'board build 1000 ms (collectWorks 900); event loop max 400 ms, p99 400 ms since the last build; load 1.00';
   const fresh =
-    'board build 2000 ms (collectWorks 1500 (1200 busy), readLive 60 (10 busy)); event loop max 800 ms, p99 800 ms, p90 90 ms since the last build; load 1.00';
+    'board build 2000 ms (collectWorks 1500 (1200 busy), readLive 60 (10 busy), buildCards_w 400 (300 busy)); event loop max 800 ms, p99 800 ms, p90 90 ms since the last build; load 1.00';
   const quick =
     'board build 5 ms (no stage over 10 ms); event loop max 1 ms, p99 1 ms, p90 1 ms since the last build; load 1.00';
   const lines = [
@@ -580,6 +580,11 @@ test('board-loop-stats.mjs counts each build once (stamped lines only) and skips
   assert.match(run.stdout, /^builds 3$/m);
   assert.match(run.stdout, /collectWorks: 2\.4 \| 1\.2 \(1\) \| 2$/m);
   assert.match(run.stdout, /readLive: 0\.1 \| 0\.0 \(1\) \| 1$/m);
+  assert.match(
+    run.stdout,
+    /buildCards_w: 0\.4 \| 0\.3 \(1\) \| 1$/m,
+    'a worker stage (_w suffix) is its own row',
+  );
   assert.doesNotMatch(run.stdout, /over/);
   const since = await runScript(
     process.execPath,

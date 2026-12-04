@@ -37,6 +37,47 @@ test('a quick build logs one line too, with each stage wall and loop-busy time a
   );
 });
 
+test('a build line marks the stages that ran in the worker with a _w suffix and leaves the main thread ones plain', async () => {
+  const MAIN_STAGES = new Set(['sessionSources', 'loadFacts', 'applyKicks', 'fill']);
+  const stagesOf = async (worker: boolean) => {
+    const home = tmp(`board-stage-labels-${worker}`);
+    const lines: string[] = [];
+    // a status read that holds the loop 30 ms, so sessionSources is over the line's 10 ms floor
+    const slow: typeof registrySource = {
+      ...registrySource,
+      statuses: async (sessions) => {
+        const until = Date.now() + 30;
+        while (Date.now() < until) {
+          // held
+        }
+        return registrySource.statuses(sessions);
+      },
+    };
+    const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+      source: slow,
+      now: () => NOW,
+      worker,
+      log: (line) => lines.push(line),
+    });
+    await board.snapshot();
+    board.close();
+    // a stage is wall ms in the line's parentheses: `name 12 (3 busy)`
+    return [...lines[0].matchAll(/(\w+) \d+ \(\d+ busy\)/g)].map((found) => found[1]);
+  };
+  const inWorker = await stagesOf(true);
+  assert.ok(inWorker.includes('sessionSources'), 'the main thread stage is named plain');
+  for (const stage of inWorker) {
+    assert.equal(
+      MAIN_STAGES.has(stage),
+      !stage.endsWith('_w'),
+      `${stage}: only worker stages carry _w`,
+    );
+  }
+  for (const stage of await stagesOf(false)) {
+    assert.ok(!stage.endsWith('_w'), `${stage} ran on the main thread`);
+  }
+});
+
 test('the board keeps how long its last build took and the load then, and the slow-build line carries the load', async () => {
   const home = tmp('board-build-timing');
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {

@@ -28,6 +28,8 @@ import { BoardBuilder, type BuildTiming } from './build.ts';
 import { BoardCache } from './cache.ts';
 import type { BoardOptions } from './options.ts';
 import { KeptLooks } from '../kept-looks.ts';
+import { SLOW_CAP, SpawnGate, gatedRunner } from '../spawn-gate.ts';
+import { runCommand } from '@once-upon-a-diff/adapters/os';
 
 export { liveSessions, noPrWatcher };
 export type { PrWatcher };
@@ -77,7 +79,11 @@ export class Board {
     });
     const invalidate = () => this.cache.invalidate();
     const invalidateSoft = () => this.cache.invalidateSoft();
-    this.looks = new KeptLooks({ home, options, invalidate, invalidateSoft });
+    // the looks' and the scan's git calls start through one gate, so a burst of them never stalls the loop in one tick
+    const gate = options.spawnGate ?? new SpawnGate();
+    // the slow calls (an ahead look's ls-remote, the scan's du) have a small gate of their own: a quick look a build waits on never queues behind one
+    const slowGate = options.slowGate ?? new SpawnGate(SLOW_CAP);
+    this.looks = new KeptLooks({ home, options, gate, slowGate, invalidate, invalidateSoft });
     // a background look in an adapter (iTerm's tabs, Larmor's lines) that found a change: the next poll must show it
     this.stopBackground = onBackgroundChange(invalidateSoft);
     // the review watcher wrote a mark or approval (merged, head moved): Eric waits to see it, so no stale board
@@ -104,7 +110,7 @@ export class Board {
       home,
       dirs: () => readSettings(home).checkoutDirs,
       onChange: invalidateSoft,
-      run: options.worktreeRun,
+      run: gatedRunner(gate, slowGate, options.worktreeRun ?? runCommand),
     });
     this.builder = new BoardBuilder({
       home,

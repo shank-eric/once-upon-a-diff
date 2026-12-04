@@ -25,6 +25,7 @@ import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { landingKey, movedAnswer } from './looks-rules.ts';
 import type { Lookups } from './stages/types.ts';
 import type { BoardOptions } from './board/options.ts';
+import { SLOW_CAP, SpawnGate } from './spawn-gate.ts';
 
 /** The kept answers of the sync looks as plain data (keys as in the maps below): what a build reads (facts.ts). */
 export interface LooksSnapshot {
@@ -56,6 +57,10 @@ export type GitMiss =
 export interface LooksHost {
   home: string;
   options: BoardOptions;
+  /** starts the looks' git calls a few at a time, one per turn of the loop (default: a SpawnGate of its own) */
+  gate?: SpawnGate;
+  /** starts the calls that can take many seconds (the ahead look's `ls-remote`), so they never hold a slot of `gate` (default: a SpawnGate of SLOW_CAP of its own) */
+  slowGate?: SpawnGate;
   invalidate(): void;
   invalidateSoft(): void;
 }
@@ -77,6 +82,10 @@ function aheadAnswer(
 /** The board's kept answers about checkouts, branches, tips and commits, looked up in the background so a build never waits on git. */
 export class KeptLooks {
   private host: LooksHost;
+
+  private gate: SpawnGate;
+
+  private slowGate: SpawnGate;
 
   private branches = new Map<string, { at: number; branch: string | null }>();
 
@@ -133,6 +142,8 @@ export class KeptLooks {
 
   constructor(host: LooksHost) {
     this.host = host;
+    this.gate = host.gate ?? new SpawnGate();
+    this.slowGate = host.slowGate ?? new SpawnGate(SLOW_CAP);
     this.loadLooks();
   }
 
@@ -279,6 +290,14 @@ export class KeptLooks {
     return known;
   }
 
+  /** `real` (the adapter's git call) started through the gate; a test's own `injected` call spawns nothing and runs as it is. */
+  private spawned<Args extends unknown[], Answer>(
+    injected: ((...args: Args) => Promise<Answer>) | undefined,
+    real: (...args: Args) => Promise<Answer>,
+  ): (...args: Args) => Promise<Answer> {
+    return injected ?? ((...args) => this.gate.run(() => real(...args)));
+  }
+
   /** Starts from the looks the last run kept in the home (board-looks.json): moved pairs as answered, tips and aheads with their time. */
   private loadLooks(): void {
     const looks = readBoardLooks(this.host.home);
@@ -349,7 +368,9 @@ export class KeptLooks {
       // the old answer stays until the new one arrives, and a failed look keeps it
       this.aheads.set(key, { ...kept, at: now, count: kept?.count ?? null });
       this.track(
-        (this.host.options.aheadOf || aheadOf)(found.checkout, branch)
+        // the ls-remote may hang for its 20 s timeout: it waits on the slow gate, never the one the quick looks share
+        this.slowGate
+          .run(() => (this.host.options.aheadOf ?? aheadOf)(found.checkout, branch))
           .then((answer) => {
             // a diverged branch is an answer too: its commits are ahead of nothing a push can fast-forward. With a local story on
             // it (the one to approve) it counts as at least one, marked rewritten; with none there is no news to push
@@ -414,7 +435,7 @@ export class KeptLooks {
     // span unrelated commits of the default branch and read a pure rebase as moved
     const bases = defaultBranch ? [defaultBranch, `origin/${defaultBranch}`] : [];
     this.track(
-      (this.host.options.movedPast || branchMovedPastAsync)(checkout, told, tip, bases)
+      this.spawned(this.host.options.movedPast, branchMovedPastAsync)(checkout, told, tip, bases)
         .then((moved) => {
           this.moves.set(key, { at: Date.now(), moved, asking: false });
           if (moved !== null) {
@@ -448,7 +469,7 @@ export class KeptLooks {
   }
 
   private askTip(key: string, repo: string, ref: string): void {
-    const ask = this.host.options.tipOf || commitOfAsync;
+    const ask = this.spawned(this.host.options.tipOf, commitOfAsync);
     this.track(
       ask(repo, ref).then((answer) => {
         const last = this.tips.get(key);
@@ -518,7 +539,9 @@ export class KeptLooks {
     kept: { branch: string | null } | undefined,
   ): Promise<string | null> {
     // symbolic-ref also answers on a branch with no commits yet, and fails when HEAD is detached
-    const out = await runGitAsync(cwd, ['symbolic-ref', '--short', 'HEAD'], { timeout: 3000 });
+    const out = await this.gate.run(() =>
+      runGitAsync(cwd, ['symbolic-ref', '--short', 'HEAD'], { timeout: 3000 }),
+    );
     // a lookup that timed out under load keeps the last good branch; any other failure (detached, not a repo) is no branch
     let branch: string | null = null;
     if (out.code === 0 && out.stdout.trim()) {
@@ -549,10 +572,10 @@ export class KeptLooks {
   }
 
   private async lookWorktrees(cwd: string, kept: Worktree[] | undefined): Promise<Worktree[]> {
-    const out = await (this.host.options.worktreeListRun || runGitAsync)(
-      cwd,
-      ['worktree', 'list', '--porcelain'],
-      { timeout: this.host.options.worktreeListMs ?? 3000 },
+    const out = await this.gate.run(() =>
+      (this.host.options.worktreeListRun || runGitAsync)(cwd, ['worktree', 'list', '--porcelain'], {
+        timeout: this.host.options.worktreeListMs ?? 3000,
+      }),
     );
     // a list that timed out under load keeps the last good one, so a card does not lose its worktree for a few seconds;
     // any other failure (git's 128 for a deleted folder or a non-repo) is no list
@@ -605,10 +628,10 @@ export class KeptLooks {
     main: Worktree,
     branch: string,
   ): Promise<{ merged: boolean; mergedAt: number | null }> {
-    const log = await runGitAsync(
-      main.path,
-      ['reflog', 'show', '--format=%H', `refs/heads/${branch}`],
-      { timeout: 3000 },
+    const log = await this.gate.run(() =>
+      runGitAsync(main.path, ['reflog', 'show', '--format=%H', `refs/heads/${branch}`], {
+        timeout: 3000,
+      }),
     );
     const shas = log.code === 0 ? log.stdout.split('\n').filter(Boolean) : [];
     let merged = false;
@@ -618,19 +641,20 @@ export class KeptLooks {
         .filter((name) => name !== branch)
         .flatMap((name) => [`refs/heads/${name}`, `refs/remotes/origin/${name}`]);
       for (const line of [...new Set(lines)]) {
-        if (await isAncestorAsync(main.path, `refs/heads/${branch}`, line, 3000)) {
+        const inLine = await this.gate.run(() =>
+          isAncestorAsync(main.path, `refs/heads/${branch}`, line, 3000),
+        );
+        if (inLine) {
           merged = true;
           break;
         }
       }
       if (merged) {
         // when it landed: the branch tip's commit time (a fast-forward keeps its commits' own times)
-        const tip = await runGitAsync(
-          main.path,
-          ['log', '-1', '--format=%ct', `refs/heads/${branch}`],
-          {
+        const tip = await this.gate.run(() =>
+          runGitAsync(main.path, ['log', '-1', '--format=%ct', `refs/heads/${branch}`], {
             timeout: 3000,
-          },
+          }),
         );
         const seconds = tip.code === 0 ? Number(tip.stdout.trim()) : NaN;
         mergedAt = Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null;

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Summarizes the `board build` lines in bridge.log: build ms and the event loop's longest stall per build (median, p90, p99),
 // and per stage the summed wall ms and, on lines that carry it, loop-busy ms (the loop ran any code during the stage, the bridge's other work included: an upper bound on what the stage itself blocks). Read-only.
+// A stage named `name_w` ran in the board's worker thread: its busy is that thread's own loop, not the bridge's (each thread measures its own), so only the plain names say what blocks the bridge.
 // Usage: node scripts/board-loop-stats.mjs [bridge.log] [--since ISO]
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
