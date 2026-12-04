@@ -309,8 +309,8 @@ export function carryApproval(
   if (run.role !== 'fixer' || run.state !== 'done' || !run.card || !commit) {
     return null;
   }
-  // a card nobody listed (an agent's, ADR-29) is not among the listed ones: the run's own repo and branch are the card's
-  const found = new BacklogStore(home).listed().find((one) => one.id === run.card);
+  // found by id among every stored card (an agent's, ADR-29, included); a run whose card nothing stores has the run's own repo and branch
+  const found = new BacklogStore(home).items().find((one) => one.id === run.card);
   const item = found ?? { repo: run.repo, branch: run.branch, state: 'started', story: null };
   if (!item.branch || !item.repo || isDropped(item)) {
     return null;
@@ -371,7 +371,7 @@ export async function retellOwed(
   if (run.role !== 'fixer' || run.state !== 'done' || !run.card) {
     return null;
   }
-  const item = new BacklogStore(home).listed().find((one) => one.id === run.card) ?? {
+  const item = new BacklogStore(home).items().find((one) => one.id === run.card) ?? {
     repo: run.repo,
     branch: run.branch,
     state: 'started',

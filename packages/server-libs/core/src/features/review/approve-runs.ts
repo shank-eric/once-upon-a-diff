@@ -2,7 +2,7 @@
  * Approve finishes the card's story run. The storyteller parks at `[review]` (the board's "your story review") and is
  * done once you have approved the story, so approving ends every parked storyteller run of the story's card (waiting on
  * the review or a question; one still running is writing, and is left): the runs that name a backlog card that holds the story
- * (`card.story`, whatever branch the card has now) or is on the story's repo and branch, and a run whose card is not listed in the backlog (an agent's stored card) or has none, on that repo and branch
+ * (`card.story`, whatever branch the card has now) or is on the story's repo and branch, and a run whose card is not stored or has none, on that repo and branch
  * (started with `--branch` or `--pr`). Run by the page's Approve button and `once-upon approve`, after approveStory says it approved.
  * A story's open PR finishes only the storyteller its binding names (finishStoryRunsOnPr, run by the page's Create pull
  * request routes), and only when the PR was opened after that run last spoke (its park at `[review]`): a PR that was
@@ -93,7 +93,7 @@ function finishParkedStorytellers({
   );
   const onStory = (repo: string | null, branch: string | null) =>
     !!story.branch && branch === story.branch && (story.repo ? sameRepo(repo, story.repo) : !repo);
-  const items = backlog.listed();
+  const items = backlog.items();
   const known = new Set(items.map((item) => item.id));
   const cards = new Set(
     items

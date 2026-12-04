@@ -84,7 +84,7 @@ interface Call {
   words: string[];
   store: BacklogStore;
   who: string | null;
-  /** the listed card the first word names (a card an agent made is refused with the way to adopt it) */
+  /** the stored card the first word names (an agent's card included, no adopt first) */
   found(): BacklogItem;
   /** the cards agents made (ADR-29): stored, but not listed in the backlog until adopted */
   implicit(): BacklogItem[];
@@ -107,17 +107,13 @@ function callOf(home: string, opts: CliOpts, words: string[]): Call {
       .items()
       .filter((one) => one.source === 'agent' && !isListed(one) && !isDropped(one))
       .map((one) => ({ ...one, implicit: true as const }));
+  // any stored card by its id (ADR-29): a card an agent made needs no adopt first
   const found = () => {
-    const item = store.listed().find((one) => one.id === words[0]);
-    if (item) {
-      return item;
+    const item = store.items().find((one) => one.id === words[0]);
+    if (!item) {
+      throw new Error(`no backlog item ${words[0] || ''}`.trim());
     }
-    if (implicit().some((one) => one.id === words[0])) {
-      throw new Error(
-        `${words[0]} is a card an agent made (not listed in the backlog): once-upon backlog adopt ${words[0]} first`,
-      );
-    }
-    throw new Error(`no backlog item ${words[0] || ''}`.trim());
+    return item;
   };
   // a card an agent made, listed in the backlog under its own id, as `adopt` and `drop` need it
   const adoptCard = (id: string | undefined, title: string | null, note?: string | null) => {
@@ -420,7 +416,7 @@ function land({ home, opts, words, store, who }: Call) {
   const found = landItems({
     repo,
     repoName: repoOfCheckout(repo),
-    items: store.listed(),
+    items: store.items(),
     tips: recordedTips(registry.events()),
     range: { from, to: upto, picked: words },
     agents: registry.agents(),

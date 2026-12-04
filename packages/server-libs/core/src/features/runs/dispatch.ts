@@ -92,7 +92,7 @@ const runRole = (role: DispatchRole): string =>
 const localDate = (now: Date): string =>
   `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-type Item = ReturnType<BacklogStore['listed']>[number];
+type Item = ReturnType<BacklogStore['items']>[number];
 type RunStart = Parameters<typeof startRun>[1];
 
 /** A text that is there, or undefined: what the brief takes for an optional part. */
@@ -113,7 +113,7 @@ function refuseBadShape(input: DispatchInput): void {
 
 /** The card, when a run can be launched for it: one that is there and neither dropped, landed, nor (for an author) on hold. */
 function launchableCard(store: BacklogStore, input: DispatchInput): Item {
-  const item = store.listed().find((one) => one.id === input.card);
+  const item = store.items().find((one) => one.id === input.card);
   if (!item) {
     throw new Error(`no backlog item ${input.card}`);
   }

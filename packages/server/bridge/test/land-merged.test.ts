@@ -89,6 +89,20 @@ test('a started card whose branch has a merged PR lands at the merge commit, wha
   assert.deepEqual(ctx.asked, ['acme/widgets@fix-thing']);
 });
 
+test('an agent-made card nobody listed lands by its merged PR like a listed one', async () => {
+  const ctx = world(async () => merged());
+  const card = ctx.store.add({
+    title: 'made by an agent',
+    repo: 'acme/widgets',
+    branch: 'agent-work',
+    source: 'agent',
+  });
+  ctx.store.start(card.id, { branch: 'agent-work', repo: 'acme/widgets' });
+  assert.equal(await ctx.lander.kick(), 1);
+  assert.equal(ctx.item(card.id).landed_sha, MERGE);
+  assert.equal(ctx.item(card.id).source, 'agent');
+});
+
 test('a card with a branch and no author run lands the same way, in any repo', async () => {
   const ctx = world(async () => merged());
   const id = ctx.started('web-thing', 'EverFi/everfi-frontend');

@@ -78,6 +78,16 @@ test('an author starts its run on the card, writes no claim and prints a brief n
   );
 });
 
+test('a card an agent made and nobody listed is dispatched to by its id, with no adopt first', async () => {
+  const ctx = world();
+  const stored = ctx.store.add({ title: 'Agent card', repo: 'acme/widgets', source: 'agent' });
+  ctx.store.start(stored.id, { branch: 'feat-agent', repo: 'acme/widgets' });
+  const done = await ctx.dispatch({ card: stored.id });
+  assert.equal(done.name, 'feat-agent');
+  assert.equal(ctx.agents()[0].card, stored.id);
+  assert.equal(ctx.store.items().find((one) => one.id === stored.id)?.source, 'agent');
+});
+
 test('a preflight refusal writes nothing: no card, a dropped or landed card, an on hold card for an author, an unknown role, no success check', async () => {
   const ctx = world();
   await refused(ctx.dispatch({ card: 'bl_nothere1' }), /no backlog item/);

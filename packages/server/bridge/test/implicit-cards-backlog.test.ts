@@ -34,9 +34,9 @@ test('backlog list hides implicit cards; --implicit lists the live ones and --al
   assert.equal(shown.id, live.card);
   assert.equal(shown.implicit, true);
   assert.equal(shown.title, 'working on a thing');
-  const edit = await backlog(home, 'hold', live.card);
-  assert.notEqual(edit.code, 0);
-  assert.match(edit.stderr, /adopt/);
+  // an id verb finds the card without an adopt step (ADR-29)
+  const hold = await backlog(home, 'hold', live.card);
+  assert.equal(hold.code, 0, hold.stderr);
 });
 
 test('backlog adopt writes one add with the same id and the runs now name a real card', async () => {

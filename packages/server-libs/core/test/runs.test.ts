@@ -238,6 +238,15 @@ test('moveBranch writes the card first, then each open run, and says unchanged w
   assert.equal(new AgentRegistry(dir).events().length, eventsBefore, 'nothing written');
 });
 
+test('moveBranch moves a card an agent made and nobody listed', () => {
+  const dir = home('move-agent');
+  const store = new BacklogStore(dir);
+  const stored = store.add({ title: 'Agent card', repo: 'acme/widgets', source: 'agent' });
+  store.start(stored.id, { branch: 'feat/old', repo: 'acme/widgets' });
+  assert.equal(moveBranch(dir, stored.id, 'feat/new').to, 'feat/new');
+  assert.equal(store.items().find((one) => one.id === stored.id)?.branch, 'feat/new');
+});
+
 test('moveBranch refuses a missing card, a missing branch and a landed card', () => {
   const dir = home('move-refuse');
   const id = card(dir, 'feat/old');

@@ -12,7 +12,7 @@ import { movesWith, runIsLive, type AgentEvent } from '../../records/agents/even
 import { type LedgerAgent } from '../../records/agents/ledger.ts';
 import type { BacklogItem } from './types.ts';
 import { isWorkRun, namedByRuns, runsOf } from './phase.ts';
-import { isClosed, isOnHold } from './card-state.ts';
+import { isClosed, isListed, isOnHold } from './card-state.ts';
 
 /**
  * Each card's tip from the raw finish events (the folded registry keeps only a run's last result, and a rerun hides the
@@ -153,8 +153,14 @@ function shaLandedBy(repo: string, range: LandRange): (tip: string) => string | 
   };
 }
 
-/** Whether a card that did not land is still work to report: of this repo (one with no repo counts), not on hold, and named by a run or started. */
+/**
+ * Whether a card that did not land is still work to report: a card a person listed (an agent's card that did not land is not
+ * reported), of this repo (one with no repo counts), not on hold, and named by a run or started.
+ */
 function holdsWork(item: BacklogItem, repoName: string | null, agents: LedgerAgent[]): boolean {
+  if (!isListed(item)) {
+    return false;
+  }
   const mine = !item.repo || !repoName || sameRepo(item.repo, repoName);
   return mine && !isOnHold(item) && (namedByRuns(item, agents) || item.state === 'started');
 }
@@ -171,7 +177,7 @@ export interface LandItemsOptions {
 }
 
 /**
- * The cards this deploy landed, in the checkout `repo`. Pure of writes: the caller marks each landed card done. Only a
+ * The cards this deploy landed, in the checkout `repo` (every stored card, an agent's included: a finished commit in the range closes it). Pure of writes: the caller marks each landed card done. Only a
  * card of this repo is reported as open (a card with no repo counts); a card's tip that is not a commit of this repo is
  * skipped for landing.
  */
