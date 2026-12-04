@@ -12,3 +12,4 @@ test-results/
 .output/
 .wxt/
 *.pem
+extras/mods/*/tsconfig.json
