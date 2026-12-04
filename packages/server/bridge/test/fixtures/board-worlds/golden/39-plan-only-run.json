@@ -1,0 +1,101 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:25:00.000Z",
+                "gate": null,
+                "key": "<PID:28>:plan-only",
+                "kind": "author",
+                "model": null,
+                "name": "plan-only",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "<PID:28>",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "plan"
+              }
+            ],
+            "branch": "feat/plan-only",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "idle",
+            "detail": null,
+            "focus_session": "<PID:28>-aaaa-bbbb-cccc-dddddddddddd",
+            "from_backlog": [
+              {
+                "hold": "off",
+                "id": "bl_planonly001",
+                "title": "A plan stop on a branch"
+              }
+            ],
+            "id": "<PID:28>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "review": {
+              "branch": "feat/plan-only",
+              "path": "<WORK>/checkout-128"
+            },
+            "sessions": [
+              {
+                "branch": "feat/plan-only",
+                "context": null,
+                "cwd": "<WORK>/checkout-128",
+                "detail": null,
+                "focus": false,
+                "id": "<PID:28>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "idle",
+                "title": "plan-session"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "plan-session"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": null,
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": true,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

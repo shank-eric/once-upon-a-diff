@@ -19,12 +19,14 @@ const {
   storedCardsChangeNothing,
   keeperChangesNothing,
   compactionChangesNothing,
+  storedCardColumns,
 } = await import('./fixtures/board-worlds/worlds.ts');
 // the query makes a second copy of the module, built with the worker
 const workerUrl = './fixtures/board-worlds/worlds.ts?worker';
 const worker: typeof import('./fixtures/board-worlds/worlds.ts') = await import(workerUrl);
 after(finish);
 after(worker.finish);
+const { isAllowedColumnDisagreement } = await import('@once-upon-a-diff/board/columns');
 
 const modes = [
   ['', snapshots],
@@ -45,6 +47,34 @@ for (const [label, set] of modes) {
       assert.equal(text, readFileSync(file, 'utf8'), `${name}${label} differs from ${file}`);
     });
   }
+}
+
+// The two column rules agree (the assessment's move 3, S part): over every world, each card with a stored id has the column on the
+// board that `cardPhase` gives from its runs, or the pair is a row of ALLOWED_COLUMN_DISAGREEMENTS (board/src/columns.ts). The test names
+// each world and card that differs without a row. Worlds 38-42 carry the shapes of fb53b7fa, 04d14dcb and fe65a5fd on work cards, and
+// the two pairs only the board can give (ship/ready, back/pr_open): with the fix of any of those three reverted, or any row removed, it fails.
+// A stored card's own backlog card takes its column from the phase, so it agrees by construction: the floor counts work cards only.
+const WORK_CARD_FLOOR = 11;
+for (const [label, set] of [
+  ['', storedCardColumns],
+  [' in the worker', worker.storedCardColumns],
+] as const) {
+  test(`a stored card's board column is its runs' column, or in the table${label}`, async () => {
+    const pairs = await set();
+    const work = pairs.filter((one) => !one.own);
+    assert.ok(
+      work.length >= WORK_CARD_FLOOR,
+      `only ${work.length} stored cards on work cards were compared`,
+    );
+    const unexplained = pairs
+      .filter((one) => one.column !== one.phase)
+      .filter((one) => !isAllowedColumnDisagreement(one.column, one.phase))
+      .map(
+        (one) =>
+          `${one.world}: ${one.card} is in ${one.column} on ${one.on}, its runs say ${one.phase} (phase row ${one.row})`,
+      );
+    assert.deepEqual(unexplained, [], 'columns differ with no row in ALLOWED_COLUMN_DISAGREEMENTS');
+  });
 }
 
 // A bridge whose pid is 2026 (it happened: deploy 11/20) must not turn every `2026-...` timestamp into a pid token.

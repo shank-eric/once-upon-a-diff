@@ -27,6 +27,7 @@ import { voiceState } from '@once-upon-a-diff/adapters/larmor';
 import { runCommand } from '@once-upon-a-diff/adapters/os';
 import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
 import { fakeLarmorIn } from '@once-upon-a-diff/test-kit/fake-larmor';
+import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../..');
@@ -3264,6 +3265,203 @@ export function scrubPids(text: string, all: number[]): string {
     board.refresh();
     await record('37-foreign-pr-ahead-approved', board);
   }
+
+  // 38-42. work cards carrying a stored card's runs in the shapes three past board bugs broke, and the two columns only the board
+  // can give a stored card (Ready to ship, Back to you with a PR): the agreement test (`storedCardColumns`) pins the board's column
+  // against the runs' for each, and each reverted bug shows as a pair no row of ALLOWED_COLUMN_DISAGREEMENTS covers
+  const rowsFor = (id: string, branch: string, title: string) => [
+    { op: 'add', id, title, note: null, repo: 'acme/widgets', branch, at: et(9, 0).toISOString() },
+    { op: 'start', id, branch, repo: 'acme/widgets', at: et(9, 1).toISOString() },
+  ];
+  const boardFor = (home: string, infos: ReturnType<typeof prInfo>[] = []) =>
+    new Board(
+      home,
+      new StoryStore({ home }),
+      fakeWatcher(
+        infos,
+        Object.fromEntries(infos.map((info) => [`acme/widgets@${info.branch}`, info])),
+      ).watcher as never,
+      new Builds(home),
+      { source: sourceSaying({}), now: () => NOW, repoOf },
+    );
+
+  // 38. fb53b7fa: a failed author run that a later fixer run (done) superseded no longer holds the card in Error. The work card is
+  // the branch's local story, not reviewed, and its critic passed: Ready
+  {
+    const branch = 'feat/superseded';
+    const { home } = world(rowsFor('bl_supersede01', branch, 'A fix round after a failed build'));
+    localStory(home, 'story-supersede', checkoutOf('widgets', branch), branch);
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0001';
+    runs.start({
+      sid: sid8,
+      name: 'build-sup',
+      kind: 'author',
+      task: 'build',
+      card: 'bl_supersede01',
+      at: et(9, 5),
+    });
+    runs.finish('build-sup', { sid: sid8, state: 'failed', outcome: 'gave up', at: et(9, 30) });
+    runs.start({
+      sid: sid8,
+      name: 'fix-sup',
+      kind: 'author',
+      task: 'fix',
+      card: 'bl_supersede01',
+      at: et(9, 45),
+    });
+    runs.finish('fix-sup', { sid: sid8, result: { branch, commit: 'abc1234' }, at: et(10, 0) });
+    runs.start({
+      sid: sid8,
+      name: 'review-sup',
+      kind: 'critic',
+      task: 'review',
+      card: 'bl_supersede01',
+      at: et(10, 5),
+    });
+    runs.finish('review-sup', { sid: sid8, findings: 0, at: et(10, 15) });
+    await record('38-superseded-failed-author', boardFor(home));
+  }
+
+  // 39. 04d14dcb: a started card whose only work run is a finished plan is not built: the runs have no phase for it (undefined), and
+  // its branch's session is a work card of its own, idle, not Agent checks
+  {
+    const branch = 'feat/plan-only';
+    const child = liveChild();
+    const { home, sessions } = world(rowsFor('bl_planonly001', branch, 'A plan stop on a branch'));
+    registry(sessions, child, { cwd: checkoutOf('widgets', branch), name: 'plan-session' });
+    const runs = new AgentRegistry(home);
+    runs.start({
+      sid: sid(child),
+      name: 'plan-only',
+      kind: 'author',
+      task: 'plan',
+      card: 'bl_planonly001',
+      at: et(9, 5),
+    });
+    runs.state('plan-only', {
+      sid: sid(child),
+      state: 'plan',
+      outcome: 'plan written',
+      at: et(9, 20),
+    });
+    runs.finish('plan-only', { sid: sid(child), at: et(9, 25) });
+    await record('39-plan-only-run', boardFor(home));
+  }
+
+  // 40. fe65a5fd: a session left behind (waiting) on a story review its own run is parked on is waiting on that review: Ready, not
+  // Waiting
+  {
+    const branch = 'feat/left-behind';
+    const child = liveChild();
+    const checkout = checkoutOf('widgets', branch);
+    const { home, sessions } = world(
+      rowsFor('bl_leftbehind01', branch, 'A session left on its story review'),
+    );
+    localStory(home, 'story-leftbehind', checkout, branch);
+    registry(sessions, child, { cwd: checkout, name: 'left-behind' });
+    const runs = new AgentRegistry(home);
+    runs.start({
+      sid: sid(child),
+      name: 'self-lb0001',
+      kind: 'author',
+      task: 'build',
+      card: 'bl_leftbehind01',
+      at: et(9, 5),
+    });
+    runs.state('self-lb0001', {
+      sid: sid(child),
+      state: 'review',
+      outcome: 'story ready',
+      at: et(9, 40),
+    });
+    const board = new Board(
+      home,
+      new StoryStore({ home }),
+      fakeWatcher().watcher as never,
+      new Builds(home),
+      {
+        source: sourceSaying({ [sid(child)]: { status: 'waiting', detail: null } }),
+        now: () => NOW,
+        repoOf,
+      },
+    );
+    await record('40-session-left-on-review', board);
+  }
+
+  // 41. a built, checked card whose local story is approved for its head: the work card is Ready to ship, the runs say Ready
+  {
+    const branch = 'feat/ship-it';
+    const head = 'a'.repeat(40);
+    const { home } = world(rowsFor('bl_shipit000001', branch, 'Approved and not yet landed'));
+    localStory(
+      home,
+      'story-shipit',
+      checkoutOf('widgets', branch),
+      branch,
+      { head_oid: head },
+      {
+        'review.json': { approval: { at: '2026-10-26T15:00:00Z', head_oid: head, base_oid: null } },
+      },
+    );
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0002';
+    runs.start({
+      sid: sid8,
+      name: 'build-ship',
+      kind: 'author',
+      task: 'build',
+      card: 'bl_shipit000001',
+      at: et(9, 5),
+    });
+    runs.finish('build-ship', { sid: sid8, result: { branch, commit: 'abc1234' }, at: et(9, 40) });
+    runs.start({
+      sid: sid8,
+      name: 'review-ship',
+      kind: 'critic',
+      task: 'review',
+      card: 'bl_shipit000001',
+      at: et(9, 45),
+    });
+    runs.finish('review-ship', { sid: sid8, findings: 0, at: et(10, 0) });
+    await record('41-approved-ship', boardFor(home));
+  }
+
+  // 42. a built, checked card with an open PR of yours that someone wrote on since you last looked: Back to you, where the runs say
+  // PR open
+  {
+    const branch = 'feat/pr-asks';
+    const { home } = world([
+      ...rowsFor('bl_prasks000001', branch, 'A PR with a comment for you'),
+      { op: 'link', id: 'bl_prasks000001', pr: 60 },
+    ]);
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0003';
+    runs.start({
+      sid: sid8,
+      name: 'build-asks',
+      kind: 'author',
+      task: 'build',
+      card: 'bl_prasks000001',
+      at: et(9, 5),
+    });
+    runs.finish('build-asks', { sid: sid8, result: { branch, commit: 'abc1234' }, at: et(9, 40) });
+    runs.start({
+      sid: sid8,
+      name: 'review-asks',
+      kind: 'critic',
+      task: 'review',
+      card: 'bl_prasks000001',
+      at: et(9, 45),
+    });
+    runs.finish('review-asks', { sid: sid8, findings: 0, at: et(10, 0) });
+    const info = prInfo(60, {
+      branch,
+      viewer_at: '2026-10-26T13:00:00Z',
+      others_at: '2026-10-26T15:00:00Z',
+    });
+    await record('42-pr-asks-you', boardFor(home, [info]));
+  }
 }
 
 // ---- normalize paths and pids
@@ -3444,4 +3642,108 @@ export async function compactionChangesNothing(): Promise<
 export function finish() {
   children.forEach((child) => child.kill());
   rmSync(WORK, { recursive: true, force: true });
+}
+
+/**
+ * Where each stored card sits on the board and where its runs say it goes (`cardPhase`), for every world: the pairs the
+ * agreement test compares against the table of allowed differences (`ALLOWED_COLUMN_DISAGREEMENTS`, board/src/columns.ts).
+ * A stored card is on a board card when that card is its backlog card (`backlog.id`), was begun from it (`from_backlog`) or
+ * carries one of its runs (`agents[].card`); `own` marks its own backlog card, whose column is the phase itself. The phase is
+ * `cardPhases`, the board's own function, over the listed cards and the agents and sessions as the board reads them (`readLive`, with
+ * the session facts a build loads). Read from the world's files after its board is built, so the worker build is judged too.
+ */
+export async function storedCardColumns(): Promise<StoredCardColumn[]> {
+  // the module and its `?worker` copy each put their own `ps` stub first on the PATH when imported, and the last import wins: the
+  // sessions of this copy's children are known to the board (liveRegistry) only through its own stub
+  const saved = process.env.PATH;
+  process.env.PATH = `${STUBS}${path.delimiter}${saved}`;
+  try {
+    return await readStoredCardColumns();
+  } finally {
+    process.env.PATH = saved;
+  }
+}
+
+interface StoredCardColumn {
+  world: string;
+  card: string;
+  on: string;
+  own: boolean;
+  column: BoardColumn;
+  phase: BoardColumn | 'off';
+  row: string;
+}
+
+async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
+  const { cardPhases } = await src('board', 'stages/backlog.ts');
+  const { readLive } = await src('board', 'stages/sessions.ts');
+  const { loadInputs } = await src('board', 'stages/inputs.ts');
+  const { isStandingHelper } = await src('board', 'stages/helpers.ts');
+  const { loadSessionSources } = await src('board', 'sessions/session-sources.ts');
+  const { loadFacts } = await src('board', 'facts.ts');
+  const { BlankSessions } = await src('adapters', 'claude-sessions/blank-sessions.ts');
+  const { SessionTitles } = await src('adapters', 'claude-sessions/titles.ts');
+  const { isListed } = await src('state', 'queues/backlog/card-state.ts');
+  const { readSettings } = await src('foundation', 'settings.ts');
+  const out: StoredCardColumn[] = [];
+  for (const { name, board, home } of worldBoards) {
+    const built = await board.rebuild();
+    const cards = built.lanes.flatMap((lane: any) => lane.cards);
+    // the reads a build makes before its stages (board/build.ts), so the agents are the ones the board shows
+    const { deps, liveness } = board.builder;
+    const settings = readSettings(home);
+    const sessions = await loadSessionSources({
+      home,
+      nowMs: NOW.getTime(),
+      settings: settings.board,
+      git: deps.looks.lookups,
+      blank: new BlankSessions(),
+      titles: new SessionTitles(),
+      sourceOverride: deps.options.source,
+    });
+    const facts = loadFacts({
+      stories: deps.stories,
+      review: deps.review,
+      looks: deps.looks,
+      scanner: settings.board.worktrees ? deps.scanner : null,
+      sessions,
+    });
+    const ctx = {
+      home,
+      now: NOW,
+      nowMs: NOW.getTime(),
+      settings: settings.board,
+      repos: settings.repos,
+      facts,
+      builds: deps.builds,
+    };
+    const inputs = loadInputs(home, ctx.nowMs, facts.scan.read().items);
+    const live = await readLive(ctx, liveness, inputs.registered);
+    const { phases } = cardPhases({
+      ctx,
+      backlogItems: deps.backlog.items().filter(isListed),
+      agents: live.agents.filter((agent: any) => !isStandingHelper(agent)),
+      trees: inputs.trees,
+    });
+    for (const [id, phase] of phases) {
+      for (const card of cards) {
+        const carries =
+          card.backlog?.id === id ||
+          (card.from_backlog ?? []).some((one: any) => one.id === id) ||
+          (card.agents ?? []).some((one: any) => one.card === id);
+        if (carries) {
+          out.push({
+            world: name,
+            card: id,
+            on: card.id,
+            own: card.id === `backlog:${id}`,
+            column: card.column,
+            phase: phase?.column ?? 'off',
+            row: phase?.row ?? '-',
+          });
+        }
+      }
+    }
+  }
+  return out;
 }

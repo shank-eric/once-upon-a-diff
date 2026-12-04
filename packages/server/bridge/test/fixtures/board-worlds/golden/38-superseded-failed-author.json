@@ -1,0 +1,134 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:30:00.000Z",
+                "gate": null,
+                "key": "abcd0001:build-sup",
+                "kind": "author",
+                "model": null,
+                "name": "build-sup",
+                "notes": null,
+                "outcome": "gave up",
+                "review": false,
+                "sid": "abcd0001",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "failed",
+                "status": "error",
+                "summary": null,
+                "task": "build"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:00:00.000Z",
+                "gate": null,
+                "key": "abcd0001:fix-sup",
+                "kind": "author",
+                "model": null,
+                "name": "fix-sup",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0001",
+                "stale": false,
+                "started_at": "2026-10-26T13:45:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "fix"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:15:00.000Z",
+                "gate": null,
+                "key": "abcd0001:review-sup",
+                "kind": "critic",
+                "model": null,
+                "name": "review-sup",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0001",
+                "stale": false,
+                "started_at": "2026-10-26T14:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "ahead": null,
+            "branch": "feat/superseded",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ready",
+            "detail": null,
+            "focus_session": null,
+            "from_backlog": [
+              {
+                "hold": "off",
+                "id": "bl_supersede01",
+                "title": "A fix round after a failed build"
+              }
+            ],
+            "id": "branch:acme/widgets@feat/superseded",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:15:00.000Z",
+            "story": {
+              "approved_at": null,
+              "id": "story-supersede",
+              "kind": "local",
+              "reviewed": false,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "Story of story-supersede"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": null,
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": true,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

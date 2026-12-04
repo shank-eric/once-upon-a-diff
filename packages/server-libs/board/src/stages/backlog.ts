@@ -438,24 +438,28 @@ function toldAfterAdded(
   return builtMs >= Date.parse(item.added_at) ? home : undefined;
 }
 
+/** What `cardPhases` reads: the build, the listed cards, the agents as the board shows them and the worktrees. */
+export interface CardPhasesOptions {
+  ctx: Pick<BuildContext, 'nowMs' | 'settings' | 'repos' | 'facts'>;
+  /** the listed cards (`isListed`): the ones a person added */
+  backlogItems: BacklogItem[];
+  /** the registered runs after the build's own ending of gone and dead ones (`readLive`), standing helpers left out */
+  agents: LedgerAgent[];
+  trees: WorktreeFacts[];
+}
+
 /**
- * The backlog's cards: an open item is a card in Backlog, a started one is marked
- * onto the card of its branch (`from_backlog`, which changes the card given) or is a card of its own while it is worked
- * or done. Returns the new cards, to go after the others.
+ * Each card's phase from its runs (`cardPhase`), with the facts the board gives it: the PR and push facts of a built card (row 6), the
+ * repo's `skips_review`, whether the card waits on another, the Done hour. Only a card a work run names, or a started one with a wait
+ * mark (planner or helper runs only: the row `card status` reads), has an entry (null: the card is off the board); a dropped card has
+ * none. Also returns the wait marks, the second thing `backlogCards` reads. The one place that gathers these facts: the board's
+ * Backlog stage and the agreement test over the board worlds (bridge/test/board-snapshot.test.ts) both call it.
  */
-export function addBacklogCards({
-  ctx,
-  cards,
-  backlogItems,
-  links,
-  facts: { trees = [] },
-  views = new Map(),
-  agents = [],
-  homes = NO_HOMES,
-  stories = new Map(),
-}: AddBacklogCardsOptions): BoardCard[] {
+export function cardPhases({ ctx, backlogItems, agents, trees }: CardPhasesOptions): {
+  phases: Map<string, CardPhase | null>;
+  waits: Map<string, { id: string; title: string }>;
+} {
   const { nowMs } = ctx;
-  // a card that a work run names is read by its runs (cardPhase); one no run names is a started or pending card
   const phases = new Map<string, CardPhase | null>();
   const waits = new Map<string, { id: string; title: string }>();
   for (const item of backlogItems) {
@@ -465,7 +469,7 @@ export function addBacklogCards({
     }
   }
   for (const item of backlogItems) {
-    // a started card with a wait mark is read by its runs too, planner or helper only: the same row `card status` reads
+    // a card that a work run names is read by its runs; one no run names is a started or pending card
     const waitsStarted = waits.has(item.id) && isStarted(item);
     if (!isDropped(item) && (namedByRuns(item, agents) || waitsStarted)) {
       const runs = runsOf(item, agents);
@@ -492,6 +496,27 @@ export function addBacklogCards({
       }
     }
   }
+  return { phases, waits };
+}
+
+/**
+ * The backlog's cards: an open item is a card in Backlog, a started one is marked
+ * onto the card of its branch (`from_backlog`, which changes the card given) or is a card of its own while it is worked
+ * or done. Returns the new cards, to go after the others.
+ */
+export function addBacklogCards({
+  ctx,
+  cards,
+  backlogItems,
+  links,
+  facts: { trees = [] },
+  views = new Map(),
+  agents = [],
+  homes = NO_HOMES,
+  stories = new Map(),
+}: AddBacklogCardsOptions): BoardCard[] {
+  const { nowMs } = ctx;
+  const { phases, waits } = cardPhases({ ctx, backlogItems, agents, trees });
   const added = backlogCards(backlogItems, cards, nowMs, {
     links,
     views,

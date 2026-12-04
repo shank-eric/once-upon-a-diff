@@ -1,0 +1,113 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "abcd0002:build-ship",
+                "kind": "author",
+                "model": null,
+                "name": "build-ship",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0002",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:00:00.000Z",
+                "gate": null,
+                "key": "abcd0002:review-ship",
+                "kind": "critic",
+                "model": null,
+                "name": "review-ship",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0002",
+                "stale": false,
+                "started_at": "2026-10-26T13:45:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "ahead": null,
+            "branch": "feat/ship-it",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ship",
+            "detail": null,
+            "focus_session": null,
+            "from_backlog": [
+              {
+                "hold": "off",
+                "id": "bl_shipit000001",
+                "title": "Approved and not yet landed"
+              }
+            ],
+            "id": "branch:acme/widgets@feat/ship-it",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T15:00:00Z",
+            "story": {
+              "approved_at": "2026-10-26T15:00:00Z",
+              "id": "story-shipit",
+              "kind": "local",
+              "reviewed": false,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "Story of story-shipit"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": null,
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": true,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}
