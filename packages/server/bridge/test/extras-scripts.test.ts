@@ -1,10 +1,11 @@
 /** The optional extras: the status line snippet, the require-beats hook and the subagent status line, with a fresh home. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson } from './helpers.ts';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { OPEN_STATES, END_STATES } from '@once-upon-a-diff/contracts/files/agent-states';
 import { ledgerLine } from '@once-upon-a-diff/state/records/agents/events';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -49,6 +50,39 @@ test(
       input,
     );
     assert.throws(() => readFileSync(path.join(none, 'statusline/abc-123.json')));
+  },
+);
+
+// Spawns bash (a real signal to a real script run): a pure rule could not show the trap fires on SIGTERM.
+test(
+  'statusline-snippet.sh leaves no .tmp when it is killed mid-write',
+  { skip: !has('jq') },
+  async () => {
+    const home = tmp('snippet-kill');
+    const bin = path.join(home, 'bin');
+    mkdirSync(bin);
+    const marker = path.join(home, 'jq-started');
+    // a jq stand-in: the session id read works, the write hangs after a first byte until the run is killed
+    writeExecutable(
+      path.join(bin, 'jq'),
+      `case "$*" in *--argjson*) printf '{' ; : > '${marker}'; exec sleep 30 ;; esac
+exec '${execFileSync('which', ['jq'], { encoding: 'utf8' }).trim()}' "$@"`,
+    );
+    const child = spawn(path.join(ROOT, 'extras/statusline-snippet.sh'), [], {
+      env: { ...process.env, ONCE_UPON_HOME: home, PATH: `${bin}:${process.env.PATH}` },
+      stdio: ['pipe', 'ignore', 'ignore'],
+      detached: true,
+    });
+    const closed = new Promise((resolve) => child.on('close', resolve));
+    child.stdin.end(
+      JSON.stringify({ session_id: 'abc-123', context_window: { used_percentage: 42 } }),
+    );
+    await waitFor(() => existsSync(marker), { label: 'the slow jq started writing' });
+    const dir = path.join(home, 'statusline');
+    assert.equal(readdirSync(dir).filter((name) => name.endsWith('.tmp')).length, 1);
+    process.kill(-child.pid!, 'SIGTERM');
+    await closed;
+    assert.deepEqual(readdirSync(dir), []);
   },
 );
 

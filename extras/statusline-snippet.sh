@@ -11,6 +11,9 @@ sid="$(printf '%s' "$input" | jq -r '.session_id // empty' 2>/dev/null)"
 if [ -d "$home" ] && [[ "$sid" =~ ^[A-Za-z0-9-]+$ ]]; then
   mkdir -p "$home/statusline"
   tmp="$home/statusline/$sid.json.$$.tmp"
+  # A render killed mid-write (Claude Code stops a status line run when a newer render starts) must not leave the tmp file.
+  trap 'rm -f "$tmp"' EXIT
+  trap 'exit 1' TERM INT
   if printf '%s' "$input" | jq -c --argjson at "$(date +%s)" \
     '{session_id, at: $at,
       context: (.context_window.used_percentage // (
@@ -18,6 +21,7 @@ if [ -d "$home" ] && [[ "$sid" =~ ^[A-Za-z0-9-]+$ ]]; then
         then (.context_window.total_input_tokens / .context_window.context_window_size * 100) else null end)),
       rate_limits}' > "$tmp" 2>/dev/null; then
     mv "$tmp" "$home/statusline/$sid.json"
+    trap - EXIT TERM INT
   else
     rm -f "$tmp"
   fi
