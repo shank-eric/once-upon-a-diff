@@ -69,13 +69,21 @@ test('the README and AGENTS.md name the link script, beats, the heavy lock and t
   assert.match(read('scripts/link-agents.sh'), /agents\/\*\.md/);
 });
 
-test('the editor skill launches each role by its type and keeps the general-purpose fallback and the per-call effort', () => {
+test('the editor skill points at the agents skill for types and effort, and keeps the link-agents tell', () => {
   const text = readFileSync(path.join(SKILL, 'SKILL.md'), 'utf8');
-  assert.match(text, /`general-purpose`/);
-  assert.match(text, /Pass effort on every Agent call/);
+  assert.match(text, /`once-upon-agents` "Agent types, effort and checks"/);
   assert.match(text, /`scripts\/link-agents\.sh`/);
-  assert.match(text, /`once-upon-author` \(authors and fixers\)/);
   assert.match(text, /`once-upon-helper` agent \(effort medium\)/);
+  assert.doesNotMatch(text, /`lookup`|`backlog-clerk`|`research`|clerk/);
+});
+
+test('the agents skill launches each role by its type and keeps the general-purpose fallback and the per-call effort', () => {
+  const text = read('skills/once-upon-agents/SKILL.md');
+  assert.match(text, /`general-purpose`/);
+  assert.match(text, /--general/);
+  assert.match(text, /Pass effort on every Agent call/);
+  assert.match(text, /`once-upon-author` \(authors and fixers\)/);
+  assert.match(text, /Defaults: Sonnet high, critics Opus high, helpers Sonnet medium/);
   assert.doesNotMatch(text, /`lookup`|`backlog-clerk`|`research`|clerk/);
 });
 
@@ -195,11 +203,29 @@ test('the once-upon-agents skill gives a session outside the editor beats, card-
   assert.ok(read('README.md').includes('once-upon-agents'));
 });
 
-test('the editor skill launches the storyteller after the fixer round and labels judgment calls "Agent review"', () => {
+test('the editor skill launches the storyteller after the fixer round, and the agents skill carries the review flow and labels judgment calls "Agent review"', () => {
   const text = read('skills/once-upon-editor/SKILL.md');
-  assert.match(text, /storyteller does not launch with the critic: it comes after the fixer round/);
+  assert.match(
+    text,
+    /storyteller does not launch with the critic: it comes after the fixer round/i,
+  );
   assert.match(text, /chapter comment starting "Agent review:"/);
   assert.match(text, /work across more than one package/);
+  const agents = read('skills/once-upon-agents/SKILL.md');
+  assert.match(agents, /the storyteller runs after the fix round, on the final head/);
+  assert.match(agents, /chapter comment starting "Agent review:"/);
+  assert.match(agents, /agent start --self --role author --card <id>/);
+  assert.match(agents, /agent finish --self --commit <sha>/);
+  assert.match(agents, /Otherwise the card stays in Agent checks/);
+  assert.match(agents, /New work on a reviewed or approved branch is an author run/);
+  assert.match(agents, /round 2 of the same card, fixes by `dispatch <card> --role fixer`/);
+  assert.match(agents, /SendMessage is only for a one-line answer[^\n]*about 100k or less/);
+  assert.match(agents, /if the user has read some of it, file `once-upon update --story <id>`/);
+  assert.match(text, /`update` only if the user has read some of it, otherwise re-tell/);
+  assert.match(agents, /Any round that changes code[^\n]*is a fresh agent through `dispatch`/);
+  assert.match(agents, /After story approval, ship the way the repo says/);
+  assert.doesNotMatch(agents, /A repo that ships by PR/);
+  assert.doesNotMatch(agents, /when it is resumed after it handed back/);
 });
 
 test('the screens step (SKILL.md 3e) and its docs say the shoot verb takes the browser lane itself, with only flags the verb has', () => {

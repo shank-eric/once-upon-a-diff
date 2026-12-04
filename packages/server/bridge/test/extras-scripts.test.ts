@@ -53,22 +53,77 @@ test(
 );
 
 test(
-  'require-beats.sh lets a brief with `once-upon beat` or no-beats through and stops one without',
+  'require-beats.sh lets a brief with `once-upon beat` and an open run or no-beats through and stops one without a beat or a run',
   { skip: !has('python3') },
   async () => {
     const hook = path.join(ROOT, 'extras/hooks/require-beats.sh');
+    const home = tmp('require-beats-home');
+    const bin = tmp('require-beats-bin');
+    writeExecutable(path.join(bin, 'once-upon'), `exec "${process.execPath}" "${CLI_BIN}" "$@"`);
+    const env = { ONCE_UPON_HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+    const registry = new AgentRegistry(home);
+    registry.start({ name: 'x', sid: 'abcdef01', kind: 'author', task: 'x' });
+    registry.start({ name: 'old', sid: 'abcdef01', kind: 'author', task: 'x' });
+    registry.finish('old', { state: 'done' });
     const brief = (prompt: string) => JSON.stringify({ tool_input: { prompt } });
     for (const prompt of [
       'post beats with once-upon beat x 1/6',
       'run fnm exec --using=24 once-upon beat x 1/6 read',
+      'post beats with once-upon beat <tag> 1/6',
     ]) {
-      assert.equal((await runScript(hook, [], {}, brief(prompt))).code, 0, prompt);
+      assert.equal((await runScript(hook, [], env, brief(prompt))).code, 0, prompt);
     }
-    assert.equal((await runScript(hook, [], {}, brief('do it. no-beats'))).code, 0);
-    const stopped = await runScript(hook, [], {}, brief('do it'));
+    const prose =
+      'Post beats with the once-upon beat line below. fnm exec --using=24 once-upon beat x 1/3 read';
+    assert.equal(
+      (await runScript(hook, [], env, brief(prose))).code,
+      0,
+      'prose before the beat line',
+    );
+    const proseGhost = prose.replace(' x 1/3', ' ghost 1/3');
+    assert.equal(
+      (await runScript(hook, [], env, brief(proseGhost))).code,
+      2,
+      'prose then an unregistered name',
+    );
+    assert.equal((await runScript(hook, [], env, brief('do it. no-beats'))).code, 0);
+    const stopped = await runScript(hook, [], env, brief('do it'));
     assert.equal(stopped.code, 2);
     assert.match(stopped.stderr, /once-upon beat <tag> <N>\/<M>/);
-    assert.equal((await runScript(hook, [], {}, brief('use the shell script x 1/6'))).code, 2);
+    assert.equal((await runScript(hook, [], env, brief('use the shell script x 1/6'))).code, 2);
+    for (const name of ['ghost', 'old']) {
+      const unregistered = await runScript(
+        hook,
+        [],
+        env,
+        brief(`post beats with once-upon beat ${name} 1/6`),
+      );
+      assert.equal(unregistered.code, 2, name);
+      assert.match(unregistered.stderr, new RegExp(`${name} has no open run`));
+      assert.match(unregistered.stderr, /once-upon dispatch/);
+      assert.match(unregistered.stderr, /once-upon agent start/);
+    }
+    const bypass = await runScript(hook, [], env, brief('once-upon beat ghost 1/6. no-beats'));
+    assert.equal(bypass.code, 0);
+  },
+);
+
+test(
+  'require-beats.sh lets a launch through and says so on stderr when the registry cannot be read',
+  { skip: !has('python3') },
+  async () => {
+    const hook = path.join(ROOT, 'extras/hooks/require-beats.sh');
+    const bin = tmp('require-beats-broken-bin');
+    writeExecutable(path.join(bin, 'once-upon'), 'echo not json; exit 1');
+    const env = { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+    const run = await runScript(
+      hook,
+      [],
+      env,
+      JSON.stringify({ tool_input: { prompt: 'once-upon beat ghost 1/6' } }),
+    );
+    assert.equal(run.code, 0);
+    assert.match(run.stderr, /could not read the agent registry/);
   },
 );
 

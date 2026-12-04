@@ -1,12 +1,13 @@
 /** `once-upon install-hooks` prints the settings block and writes nothing; doctor's Listen hook line follows the settings. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson, runCli } from './helpers.ts';
 import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
 import {
   agentHooksText,
+  claudeMdSuggestionText,
   installHooksText,
   listenHookBlock,
   subagentRowsText,
@@ -87,6 +88,19 @@ test('install-hooks also prints how to load the subagent-rows mod, naming a real
       .join('\n')
       .includes('/x/extras/mods/subagent-rows'),
   );
+});
+
+test('install-hooks ends with an optional CLAUDE.md line naming the once-upon-agents skill, and writes nothing', async () => {
+  const claude = tmp('install-hooks-claudemd-claude');
+  const run = await runCli(tmp('install-hooks-claudemd-home'), ['install-hooks'], {
+    CLAUDE_CONFIG_DIR: claude,
+  });
+  assert.equal(run.code, 0, run.stderr);
+  assert.ok(run.stdout.includes(`${claude}/CLAUDE.md`));
+  assert.match(run.stdout, /read the once-upon-agents skill/);
+  assert.match(run.stdout, /fixing a critic finding yourself/);
+  assert.deepEqual(readdirSync(claude), []);
+  assert.ok(claudeMdSuggestionText('/c').join('\n').includes('/c/CLAUDE.md'));
 });
 
 test('a script path with a space is one shell word inside the command', () => {

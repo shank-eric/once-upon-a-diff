@@ -15,9 +15,8 @@ For a session that is not running `/once-upon-editor` (that skill runs a whole b
 4. A brief you write by hand names the agent (a short kebab-case `name`, also in the Agent call's description), registers it just before launching, runs in the background, and tells the agent to:
    - post progress beats with `fnm exec --using=24 once-upon beat <name> <N>/<M> <step> "<few words>"` (plain `once-upon beat` where the shell is on Node 24), where M is the agent's own step count and the last beat is M/M. A failing beat means Node 24 was not found: the agent tells the launching session.
    - run heavy commands through the lock (below).
-   - when it is resumed after it handed back (a SendMessage to a finished agent), register again under its own name with `once-upon agent start <name> --resume`: a new run on the same card, no `--task`; never a new name for the same thread, which makes a new card.
    - end with `once-upon handback <name> --sid <sid8> --outcome "<one line>"`, or the same with `--state waiting --outcome "<question>"` when it needs a decision. A critic finishes with `--findings N` (0 if none). An author hands back as soon as its commit is in, even while its story waits for review. `handback` records the branch tip, branch and card.
-5. The optional `require-beats.sh` PreToolUse hook (`once-upon install-hooks` prints the settings block) refuses an Agent launch whose brief has no `once-upon beat`, or `no-beats` to skip.
+5. The optional `require-beats.sh` PreToolUse hook (`once-upon install-hooks` prints the settings block) refuses an Agent launch whose brief has no `once-upon beat`, or whose beat line's agent name has no open run (register with `once-upon dispatch` or `once-upon agent start` first), or `no-beats` to skip both. It lets a launch through, saying so on stderr, when it cannot read the registry.
 
 ## Big builds plan first
 
@@ -29,4 +28,25 @@ Parallel full runs from several repos have exhausted the machine's memory, so he
 
 ## Review before a story
 
-Each branch gets a fresh reviewer (`dispatch <card> --role critic`) and, when the repo builds stories, its storyteller launched after the fixer round, on the final head. Step 5 of `/once-upon-editor` has the rest: checking each finding, the fixer round, the "Agent review:" comments on the story.
+- Each branch: the author makes one commit with a targeted check. A fresh Opus critic runs (`dispatch <card> --role critic`: read-only, `base...HEAD` plus the card's intent rather than your conclusions, never a code-review skill; findings with `file:line`, failure and confidence go to the reviews folder, `--out PATH` names the file). You check each finding against the code. A fresh fixer (`dispatch <card> --role fixer --findings-from <the checked findings file> --check ...`, `--task`: findings to skip and why) fixes the clear bugs in one round, amending the one commit. When the repo builds stories, the storyteller runs after the fix round, on the final head, so the story shows only the final code. Each judgment call you did not fix goes on the story as a chapter comment starting "Agent review:" (`once-upon comment --story <id> --chapter <N> --path <file> --line <L> --body-file <f>`, after the story is built), and say how many findings you dropped and why.
+- Every fix round is a registered run: `dispatch --role fixer`, or, when you fix it yourself, `once-upon agent start --self --role author --card <id>` before and `once-upon agent finish --self --commit <sha>` after. Otherwise the card stays in Agent checks.
+- A fixer is only for review findings or a fix the user asked for. New work on a reviewed or approved branch is an author run, and its story goes back for review. Commits on a branch the user already pushed (a PR open) are round 2 of the same card, fixes by `dispatch <card> --role fixer`: critic and storyteller dispatches take `origin/<branch>` as base (pass `--base <sha>` when the `round 2` line `dispatch` prints shows a stale ref).
+
+## Agent types, effort and checks
+
+- Launch each role as the `subagent_type` the `AGENT-CALL` line names: `once-upon-author` (authors and fixers), `once-upon-critic`, `once-upon-storyteller`, `once-upon-helper` (plan checks, read-only checks, chapter writers). A missing type launches as `general-purpose` at the same effort, never an error: pass `--general`, so the brief carries the standing rules that type lacks. Pass effort on every Agent call, the printed one. Defaults: Sonnet high, critics Opus high, helpers Sonnet medium.
+- `--check` is a failing test or repro plus the touched workspace's typecheck, never a whole-repo test, typecheck or lint unless the diff touches shared layers (the brief's gate line says): the deploy gate is the only place the full suite runs.
+
+## Hand-backs and failures
+
+- Uncommitted changes left by an author (docs work included): commit them or send a fixer. A capped author (about 100 tool calls) hands back `--state waiting` with notes: finish it (`once-upon handback <name> --outcome "capped; notes hold the rest"`) and start a fresh author from the notes.
+- The Agent launch failed after `dispatch`: `once-upon handback <name> --state failed --sid <sid8>`. A failed run holding a card: `once-upon agent ack <name>`. A renamed branch: `once-upon backlog branch <card> <new-branch>`.
+
+## Story review and the end of a card
+
+- A story parked for review with no listener running: start `once-upon wait --story <id>` in the background. A fix request goes to a fresh fixer (`fix-<branch>`) with the note's `path:line` and text, then you tell the story again: if the user has read some of it, file `once-upon update --story <id>` first and the storyteller takes the request ("Since you read it" chapter); re-tell fully only for a rebase onto a moved main with conflicts, a rework the user asks for, or a story with no reads.
+- After story approval, ship the way the repo says. `once-upon repo settings <repo> --json`: `deploy` `pr` means the card ends at approval (say in one line that it is ready for its PR). Otherwise run the deploy line from the repo's profile (the first of `~/.once-upon/editor/<repo>.md` and `skills/once-upon-editor/repos/<repo>.md`) yourself through `once-upon deploy`, never through an agent. On failure, launch one fresh read-only helper to diagnose from the log. The profile owns the deploy commands.
+
+## Fresh agent or resume
+
+- Any round that changes code (a fix, a rebase, new work on a branch) is a fresh agent through `dispatch`. A helper or research agent continuing the same investigation may be resumed, while its context is under about 100k, by registering again under its own name with `once-upon agent start <name> --resume` (a new run on the same card, no `--task`; never a new name for the same thread, which makes a new card). Otherwise SendMessage is only for a one-line answer to a running or waiting agent with a small context (about 100k or less), never to start a round.

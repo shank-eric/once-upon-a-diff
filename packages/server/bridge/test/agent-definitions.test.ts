@@ -116,13 +116,15 @@ test('no body names a person, a personal path or a private repo, and each says w
   }
 });
 
-test('the editor skill names every type that exists, and only those', () => {
-  const skill = readFileSync(path.join(ROOT, 'skills/once-upon-editor/SKILL.md'), 'utf8');
+test('the editor and agents skills name every type that exists, and only those', () => {
+  const skill = ['once-upon-editor', 'once-upon-agents']
+    .map((name) => readFileSync(path.join(ROOT, `skills/${name}/SKILL.md`), 'utf8'))
+    .join('\n');
   const named = new Set(skill.match(/once-upon-(?:author|critic|storyteller|helper)\b/g));
   assert.deepEqual([...named].sort(), EXPECTED);
   for (const name of skill.match(/`once-upon-[a-z]+`/g) ?? []) {
     const bare = name.slice(1, -1);
-    if (bare === 'once-upon-editor' || bare === 'once-upon-listen') {
+    if (['once-upon-editor', 'once-upon-listen', 'once-upon-agents'].includes(bare)) {
       continue;
     }
     assert.ok(EXPECTED.includes(bare), `${bare} exists in agents/`);
