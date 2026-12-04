@@ -1,7 +1,7 @@
 /** The PR file the gather step stores (pr.json, from `gh pr view --json`), read into our own StoredPr. */
 import path from 'node:path';
 import type { StoredPr } from '../host-types.ts';
-import { readJson } from '../stores/fs/json-file.ts';
+import { readJson, writeJsonAtomic } from '../stores/fs/json-file.ts';
 
 interface RawStoredPr {
   url?: string;
@@ -75,3 +75,30 @@ export function parseStoredPr(raw: unknown): StoredPr | null {
 /** The PR stored in `dir` (its pr.json), or null when the file is missing or not JSON. */
 export const readStoredPr = (dir: string): StoredPr | null =>
   parseStoredPr(readJson<unknown>(path.join(dir, 'pr.json'), null));
+
+/** Writes `pr` as the pr.json in `dir` (the gather step's file, in the host's words), so a story can be published over a PR it was not gathered from. */
+export function writeStoredPr(
+  dir: string,
+  pr: {
+    number: number;
+    url: string | null;
+    title: string;
+    author: string | null;
+    headBranch: string | null;
+    baseOid: string;
+    headOid: string;
+    repo: string;
+  },
+): void {
+  writeJsonAtomic(path.join(dir, 'pr.json'), {
+    number: pr.number,
+    url: pr.url,
+    title: pr.title,
+    author: pr.author ? { login: pr.author } : null,
+    headRefName: pr.headBranch,
+    baseRefOid: pr.baseOid,
+    headRefOid: pr.headOid,
+    state: 'OPEN',
+    repo: pr.repo,
+  });
+}

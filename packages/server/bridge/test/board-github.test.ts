@@ -580,6 +580,7 @@ test('the branch check keeps PRs from this repo, prefers an open one, and counts
         number: 5,
         state: 'open',
         merged_at: null,
+        head_oid: tip,
       },
     );
     // a PR from a fork with the same branch name is not this checkout's

@@ -5,6 +5,7 @@ import { readApproval, stillAt } from '@once-upon-a-diff/stories/story-state';
 import type { MarkBy } from '@once-upon-a-diff/stories/review-record';
 import { clearApproval } from '../approve.ts';
 import { carryRebasedApproval } from '../carry-approval.ts';
+import { followKeys, type FollowOutcome } from '../follow-pr.ts';
 import { lapseChangesOf } from '../lapse-changes.ts';
 import { updateReviewRecord } from '../review-record.ts';
 import { inDefaultBranch } from '../default-branch.ts';
@@ -18,6 +19,13 @@ const mergedWith = (pr: BranchPr, head: string): boolean =>
   pr.state === 'merged' && (pr.head_oid === head || !!pr.shipped?.includes(head));
 
 export class LocalStories extends BranchPrs {
+  /** Makes a local story its branch's open PR's story. Set by the bridge (orchestration/bridge/follow-pr.ts): publishing is not a review feature's to import. */
+  followPr: ((entry: LocalEntry, pr: BranchPr) => Promise<FollowOutcome>) | null = null;
+  /** the PRs (`repo#number`) a follow is running for: one at a time, the branch's newest story asking first */
+  protected followRunning = new Set<string>();
+  /** the follows that are over (`story id@number`): nothing is left to follow, so the marks below apply */
+  protected followSettled = new Set<string>();
+
   /**
    * Marks the local stories done that are: the branch has a PR on GitHub, open or merged (`pr`), or the story's head is
    * already in the default branch (`delivered`). Asked a few minutes apart per story, never waits, and leaves a story
@@ -35,6 +43,10 @@ export class LocalStories extends BranchPrs {
     if (entry.approval) {
       this.checkApproval(entry, now);
     }
+    // before the marks: a story whose branch reached its PR becomes the PR's, and must not be retired with no PR story
+    if (this.following(entry, now)) {
+      return;
+    }
     // a story you marked or unmarked by hand is left alone, but an approved one still gets the delivered check: pushing
     // it (Push on its page) is what ships it, and its card should clear then
     if (entry.marked && !entry.approval) {
@@ -45,6 +57,62 @@ export class LocalStories extends BranchPrs {
       return;
     }
     this.kickDelivered(entry, now, !!onFeature);
+  }
+
+  /**
+   * Hands a local story whose branch has an open PR to `followPr`, in the background, a few minutes apart. True until the
+   * follow is over (followed, or settled: nothing to follow), so a story that has not followed yet (it failed, the PR's
+   * head is not what it was told over, GitHub's facts are not in) is neither marked `pr` nor left to the delivered check,
+   * which would retire it with no PR story. False when there is nothing to follow, or the follow is over.
+   */
+  protected following(entry: LocalEntry, now: number): boolean {
+    const { story, repo_path: checkout } = entry;
+    if (!this.followPr || !checkout || !story.repo || !isFeatureBranch(story.branch)) {
+      return false;
+    }
+    const found = this.openPrOf(entry, checkout, now);
+    if (!found) {
+      return false;
+    }
+    const { pr, settled } = followKeys(entry, found);
+    if (this.followSettled.has(settled)) {
+      return false;
+    }
+    if (!this.followRunning.has(pr) && !this.askedLately(`follow:${settled}`, now)) {
+      this.startFollow(entry, found);
+    }
+    return true;
+  }
+
+  /** The open PR the story's branch has, once GitHub has said so this run. */
+  protected openPrOf(entry: LocalEntry, checkout: string, now: number): BranchPr | null {
+    const [repo, branch] = [entry.story.repo as string, entry.story.branch as string];
+    this.kickBranch(repo, branch, checkout, now, entry.head_oid ? [entry.head_oid] : []);
+    const found = this.loadedBranches.has(branchKey(repo, branch))
+      ? undefined
+      : this.branchPr(repo, branch);
+    return found?.state === 'open' ? found : null;
+  }
+
+  /** Runs the follow hook as a background job, and tells the board when it followed. */
+  protected startFollow(entry: LocalEntry, found: BranchPr): void {
+    const { pr, settled } = followKeys(entry, found);
+    this.followRunning.add(pr);
+    const job = (this.followPr as NonNullable<typeof this.followPr>)(entry, found)
+      .then((outcome) => {
+        if (outcome !== 'retry') {
+          this.followSettled.add(settled);
+        }
+        if (outcome === 'followed') {
+          this.onWrite?.();
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        this.followRunning.delete(pr);
+        this.running.delete(job);
+      });
+    this.running.add(job);
   }
 
   /**

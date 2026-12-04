@@ -142,7 +142,7 @@ async function onBranch(checkout: string, branch: string, oid: string): Promise<
 export const ghBranchCheck: BranchCheck = async (repo, branch, checkout, heads = []) => {
   const { open, merged } = await github.pullsOfBranch(repo, branch);
   if (open[0]) {
-    return { number: open[0].number, state: 'open', merged_at: null };
+    return { number: open[0].number, state: 'open', merged_at: null, head_oid: open[0].headSha };
   }
   for (const node of merged) {
     const oids = new Set(node.commitShas);

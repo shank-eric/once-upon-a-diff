@@ -11,6 +11,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { Board } from '../src/board/index.ts';
 import { registrySource } from '../src/sessions/sources.ts';
 import { fakeWatcher, prInfo } from './board-fixtures.ts';
+import { storyIdForPr } from '@once-upon-a-diff/terms/ids';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 
 /*
@@ -21,11 +22,12 @@ import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 
 const NOW = new Date('2026-10-26T19:00:00Z');
 const BRANCH = 'rollup-removal';
+const PR_STORY = storyIdForPr('acme/widgets', 7170);
 
 async function cardWith(
   label: string,
   pr: Partial<PrInfo>,
-  story: { approved?: boolean } = {},
+  story: { approved?: boolean; followed?: boolean } = {},
   branchPrKnown = true,
   aheadOf?: (checkout: string, branch: string) => Promise<number | 'diverged' | null>,
 ) {
@@ -65,6 +67,29 @@ async function cardWith(
       },
     },
   );
+  if (story.followed) {
+    // what a follow leaves (core's orchestration followPr): the PR's own story, reviewed by the carried manual mark
+    writeJson(path.join(home, PR_STORY, 'meta.json'), {
+      kind: 'github',
+      repo: 'acme/widgets',
+      number: 7170,
+      url: 'https://github.com/acme/widgets/pull/7170',
+      pr_title: 'Remove rollup',
+      head_oid: 'b'.repeat(40),
+    });
+    writeJson(path.join(home, PR_STORY, 'chapters.json'), {
+      title: 'Rollup removal',
+      chapters: [],
+    });
+    // the follow stamps the carried position now, so the story it publishes is not "built after you looked"
+    writeJson(path.join(home, 'state', PR_STORY, 'position.json'), {
+      step: 0,
+      at: new Date().toISOString(),
+    });
+    writeJson(path.join(home, 'state', PR_STORY, 'review.json'), {
+      mark: { at: '2026-10-26T18:30:00Z', by: 'manual' },
+    });
+  }
   const info = prInfo(7170, { branch: BRANCH, ...pr });
   // the PR is in no GitHub list (not requested from you, not yours): only the card's link and, when the watcher has asked, the
   // branch's PR reach it. A story the watcher marked `pr` is never asked about its branch, so `branchPrKnown` false is the live case
@@ -88,7 +113,12 @@ async function cardWith(
   await board.snapshot();
   await new Promise((resolve) => setImmediate(resolve)); // the look at origin runs in the background
   const cards = (await board.snapshot()).lanes.flatMap((lane) => lane.cards);
-  return cards.find((card) => card.story?.id === 'local-rollup' || card.backlog?.id === item.id);
+  return cards.find(
+    (card) =>
+      card.story?.id === 'local-rollup' ||
+      card.story?.id === PR_STORY ||
+      card.backlog?.id === item.id,
+  );
 }
 
 const dependabot = { author: 'dependabot', mine: false };
@@ -154,4 +184,18 @@ test("someone else's PR whose branch was rewritten (diverged) is Ready to ship w
   assert.equal(card?.column, 'ship');
   assert.equal(card?.ahead?.diverged, true);
   assert.ok((card?.ahead?.count ?? 0) >= 1);
+});
+
+test("a local story that followed its branch onto someone else's PR shows as the PR's story, reviewed, and no local story", async () => {
+  const card = await cardWith('followed', dependabot, { followed: true });
+  assert.equal(card?.story?.id, PR_STORY);
+  assert.equal(card?.story?.kind, 'pr');
+  assert.equal(
+    card?.column,
+    'pr_open',
+    'a reviewed story on a foreign open PR waits on the PR, as an approved local one does',
+  );
+  assert.equal(card?.story?.reviewed, true);
+  const everything = card ? [card] : [];
+  assert.ok(everything.every((one) => one.story?.id !== 'local-rollup'));
 });

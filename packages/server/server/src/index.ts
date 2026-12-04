@@ -36,6 +36,7 @@ import { UsageCounters } from '@once-upon-a-diff/usage/counters';
 import { bridgeListening, onUsageFlush } from '@once-upon-a-diff/usage/capture';
 import { countingEnabled } from '@once-upon-a-diff/usage/enabled';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
+import { wireFollow } from '@once-upon-a-diff/core/orchestration/bridge/follow-pr';
 import { CardKeeper } from '@once-upon-a-diff/core/features/cards/card-keeper';
 import { backfillCards, backfillLine } from '@once-upon-a-diff/core/features/runs/service';
 import {
@@ -205,6 +206,7 @@ export function createBridge({
   void warmRepos(stories.list().map((story) => story.repo_path)).catch(() => undefined);
   const inbox = new Inbox(home);
   const autoReview = new AutoReview(stories, checkPr, { checkBranch, checkRequested, home });
+  wireFollow(autoReview, { stories, home, info: (repo, num) => autoReview.info(repo, num), log });
   const builds = new Builds(home);
   const board = new Board(home, stories, autoReview, builds, {
     checkMerged,

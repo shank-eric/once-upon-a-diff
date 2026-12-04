@@ -474,7 +474,7 @@ test('pullsOfBranch and landingPulls keep this repo’s own PRs, the merged ones
   ]);
   await withGh(fake.gh, async () => {
     assert.deepEqual(await fake.host.pullsOfBranch('o/r', 'feature'), {
-      open: [{ number: 6 }],
+      open: [{ number: 6, headSha: 'h' }],
       merged: [
         { number: 2, mergedAt: '2024-02-01', headSha: 'b', commitShas: ['c'] },
         { number: 1, mergedAt: '2024-01-01', headSha: 'a', commitShas: [] },

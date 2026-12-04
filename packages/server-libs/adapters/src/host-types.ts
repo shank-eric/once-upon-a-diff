@@ -133,7 +133,8 @@ export interface PullPage {
 
 /** The PRs a branch has, own repo only (a fork's branch of the same name is someone else's work). */
 export interface BranchPulls {
-  open: { number: number }[];
+  /** the PR's head commit comes with it, as it is asked for anyway */
+  open: { number: number; headSha: string }[];
   /** newest merge first; `commitShas` are the PR's last commits */
   merged: { number: number; mergedAt: string | null; headSha: string; commitShas: string[] }[];
 }
@@ -211,7 +212,7 @@ export interface BranchPr {
   number: number;
   state: 'open' | 'merged';
   merged_at: string | null;
-  /** a merged PR's last commit on the branch: what a squash merge shipped, which no ancestor check can see */
+  /** the PR's last commit on the branch: for a merged one, what a squash merge shipped, which no ancestor check can see */
   head_oid?: string;
   /**
    * The asked heads (a story's head, its approved head) that the merged PR contains. GitHub can add a commit after

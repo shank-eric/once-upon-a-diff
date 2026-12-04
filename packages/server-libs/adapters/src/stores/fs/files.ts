@@ -9,6 +9,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   renameSync,
   rmSync,
@@ -16,6 +17,7 @@ import {
   truncateSync,
   writeFileSync,
 } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 /**
@@ -45,6 +47,11 @@ export function appendText(file: string, text: string, mode?: number): void {
 /** Writes a file's whole text in place (not atomically: json-file.ts has the atomic writers). */
 export function writeText(file: string, text: string, mode?: number): void {
   writeFileSync(file, text, mode === undefined ? undefined : { mode });
+}
+
+/** Makes a new folder in the system's temp area (`prefix` and a random tail) and returns its path. */
+export function makeTempDir(prefix: string): string {
+  return mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
 /** Removes a file, with no error when it is not there. */

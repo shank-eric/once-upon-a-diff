@@ -118,6 +118,16 @@ export const namesHead = (approval: Approval, headOid: string): boolean =>
 export const readApproval = (stories: StoryStateReader, id: string): Approval | null =>
   readReviewRecord(stories, id)?.approval ?? null;
 
+/** The record's approval when it is under APPROVED_DAYS old, lapsed or not (a lapsed one can still be carried), else null. */
+export function freshApprovalOf(
+  stories: StoryStateReader,
+  id: string,
+  now = Date.now(),
+): Approval | null {
+  const found = readApproval(stories, id);
+  return found && approvalFresh(found, now) ? found : null;
+}
+
 /**
  * The approval that still counts: it names the story's current head and is under APPROVED_DAYS old. `headOid` is the
  * story's head from its meta.json (kept current while a page polls the story, and by the background check).

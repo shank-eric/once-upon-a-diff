@@ -54,7 +54,9 @@ export const branchPullsCalls = ({
     }
     const { open, merged } = out.data.repository;
     return {
-      open: open.nodes.filter((node) => ownRepo(node, repo)).map(({ number }) => ({ number })),
+      open: open.nodes
+        .filter((node) => ownRepo(node, repo))
+        .map(({ number, headRefOid }) => ({ number, headSha: headRefOid })),
       merged: merged.nodes
         .filter((node) => ownRepo(node, repo))
         .sort((first, second) => (second.mergedAt || '').localeCompare(first.mergedAt || ''))
