@@ -790,9 +790,9 @@ export function authorStamp(repo: string, sha: string): string | null {
 /**
  * The commit's patch-id (`git patch-id --stable` of its diff against its parent): equal for two commits that make the
  * same change, whatever their sha. Null for a commit with no patch (an empty commit or a merge), so two of those are never
- * taken for the same change.
+ * taken for the same change. `skip` names files (paths from the repo root) left out of the diff first.
  */
-export function patchId(repo: string, sha: string): string | null {
+export function patchId(repo: string, sha: string, { skip = [] as string[] } = {}): string | null {
   const diff = runGit(repo, [
     'diff-tree',
     '--root',
@@ -801,6 +801,7 @@ export function patchId(repo: string, sha: string): string | null {
     '--no-ext-diff',
     '--end-of-options',
     sha,
+    ...(skip.length ? ['--', '.', ...skip.map((file) => `:(exclude,literal)${file}`)] : []),
   ]);
   if (!diff.trim()) {
     return null;

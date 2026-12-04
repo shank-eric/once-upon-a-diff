@@ -14,7 +14,8 @@
  * - a rebase: the approved commit is not behind the tip, and the commits from the tip's new base (its merge-base with the
  *   story's base ref: the `base` the story was told over when that is a branch or ref, else origin's default branch or
  *   main/master) to the tip, all made since the run started, are the approved commits (those between the approval's
- *   `base_oid` and its `head_oid`) one for one, in order: the same `git patch-id --stable` for each, or, when a conflict
+ *   `base_oid` and its `head_oid`) one for one, in order: the same `git patch-id --stable` for each (a lockfile both commits
+ *   modify is left out of it, as the follow's match does: `samePatch`), or, when a conflict
  *   was resolved and a patch-id differs, the same number of commits with the same subjects. A rebase that drops, adds or
  *   rewords a commit carries nothing. A branch stacked on another unlanded branch has its own commits at the top of the
  *   tip, whatever lies under them: the approved count of commits below the tip counts as the new base too.
@@ -34,9 +35,12 @@ import {
   defaultBranchRefOf,
   isAncestor,
   mergeBase,
+  diffText,
   patchId,
   revParse,
 } from '@once-upon-a-diff/adapters/git';
+import { LOCKFILES } from '@once-upon-a-diff/stories/hunk-coverage';
+import { parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
@@ -55,6 +59,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/ind
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { localEntries, type LocalEntry } from './story-lists.ts';
 import { updateReviewRecord } from './review-record.ts';
+import { isRegenerated } from './follow-pr.ts';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const SHA_RE = /^[0-9a-f]{7,40}$/i;
@@ -90,6 +95,41 @@ export const patchIdOr = (repo: string, sha: string): string | null => {
     return null;
   }
 };
+
+/** The lockfiles two commits both modify (the follow's rule, `isRegenerated`), or null when any lockfile either touches is not modified by both, or there is none. */
+function regeneratedLockfiles(repo: string, was: string, now: string): string[] | null {
+  const filesOf = (sha: string) => parseUnifiedDiff(diffText(repo, `${sha}^`, sha));
+  const [before, after] = [filesOf(was), filesOf(now)];
+  const locks = [...new Set([...before.keys(), ...after.keys()])].filter((rel) =>
+    LOCKFILES.test(rel),
+  );
+  return locks.length && locks.every((rel) => isRegenerated(before.get(rel), after.get(rel)))
+    ? locks
+    : null;
+}
+
+/**
+ * Whether two commits make the same change: the same patch-id, or the same with the lockfiles both modify left out (a
+ * rebase regenerates a lockfile; the same rule as the follow's match, features/review/follow-pr.ts, with the same residual
+ * risk: what the lockfile resolves is not compared). A lockfile one commit adds or removes, or only one touches, differs.
+ */
+function samePatch(repo: string, was: string, now: string): boolean {
+  const [wasId, nowId] = [patchIdOr(repo, was), patchIdOr(repo, now)];
+  if (wasId !== null && wasId === nowId) {
+    return true;
+  }
+  // a merge has no patch-id: it is never the same change as a lock-only commit or another merge
+  if (wasId === null || nowId === null) {
+    return false;
+  }
+  try {
+    const locks = regeneratedLockfiles(repo, was, now);
+    // a commit of nothing but a lockfile has no patch left: two of those are the same
+    return !!locks && patchId(repo, was, { skip: locks }) === patchId(repo, now, { skip: locks });
+  } catch {
+    return false;
+  }
+}
 
 /** What `rebasedOnto` reads: the repo, the new tip, the approved commits and the story's base. */
 export interface RebasedOntoOptions {
@@ -143,10 +183,7 @@ export function rebasedOnto({
     ) {
       continue;
     }
-    const samePatches = made.every((one, place) => {
-      const was = patchIdOr(repo, approved[place].sha);
-      return was !== null && was === patchIdOr(repo, one.sha);
-    });
+    const samePatches = made.every((one, place) => samePatch(repo, approved[place].sha, one.sha));
     if (
       samePatches ||
       (!patchesOnly && made.every((one, place) => one.subject === approved[place].subject))

@@ -34,7 +34,7 @@ const filesOf = (repo: string, range: Range): Map<string, DiffFile> =>
   parseUnifiedDiff(diffText(repo, range.base, range.head));
 
 /** A lockfile both ranges modify: the one change a rebase regenerates, so it is not held against the PR. */
-const isRegenerated = (told: DiffFile | undefined, pr: DiffFile | undefined): boolean =>
+export const isRegenerated = (told: DiffFile | undefined, pr: DiffFile | undefined): boolean =>
   !!told && !!pr && told.kind === 'modified' && pr.kind === 'modified' && LOCKFILES.test(told.rel);
 
 /** The `@@` header each changed line sits under, in order: what a rebase keeps and a change that moved to another function does not. */

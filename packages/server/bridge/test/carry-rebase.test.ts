@@ -13,18 +13,20 @@ import { localEntries } from '@once-upon-a-diff/core/features/review/story-lists
 // An approved story whose branch is rebased by hand keeps its approval when no patch changed.
 
 /** An approved story pinned to `feature` (two commits over `base`), with `main` at base. */
-async function approvedWorld(told?: string) {
+async function approvedWorld(
+  told?: string,
+  files = ['one.txt', 'lib/two.js', 'gone.txt'],
+  fixture = localRepo,
+) {
   const home = tmp('home');
   writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp('sessions') });
-  const { repo, base } = localRepo();
+  const { repo, base } = fixture();
   git(repo, 'remote', 'add', 'origin', 'git@github.com:acme/widgets.git');
   git(repo, 'branch', 'main', base);
   const chapters = path.join(tmp('ch'), 'chapters.json');
   writeJson(chapters, {
     title: 'Two commits',
-    chapters: [
-      { refs: [], title: 'C', narrative: 'Told.', files: ['one.txt', 'lib/two.js', 'gone.txt'] },
-    ],
+    chapters: [{ refs: [], title: 'C', narrative: 'Told.', files }],
   });
   const { id } = createLocalStory({ home, repo, base: told ?? base, head: 'feature', chapters });
   assert.equal((await runCli(home, ['approve', id])).code, 0);
@@ -204,4 +206,104 @@ test('a rebase that swaps the approved commits lapses the approval and names the
     lapsed?.lapse?.changes.map((change) => change.kind),
     ['reordered'],
   );
+});
+
+/** A repo with a yarn.lock: `feature` is one commit over `base` that edits src.txt and the lockfile. */
+function lockRepo() {
+  const { repo } = localRepo();
+  git(repo, 'checkout', '-q', '-B', 'feature', 'HEAD~2');
+  writeFileSync(path.join(repo, 'src.txt'), 'src\n');
+  writeFileSync(path.join(repo, 'yarn.lock'), 'lock one\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'base with a lock');
+  const base = git(repo, 'rev-parse', 'HEAD');
+  writeFileSync(path.join(repo, 'src.txt'), 'src\nmore\n');
+  writeFileSync(path.join(repo, 'yarn.lock'), 'lock one\nlock two\n');
+  git(repo, 'commit', '-q', '-am', 'add a dependency');
+  return { repo, base };
+}
+
+test('a rebase whose only difference is a regenerated lockfile keeps the approval', async () => {
+  const { repo, id, store, first, check } = await approvedWorld(
+    undefined,
+    ['src.txt', 'yarn.lock'],
+    lockRepo,
+  );
+  git(repo, 'rebase', '-q', 'main');
+  writeFileSync(path.join(repo, 'yarn.lock'), 'lock one\nlock regenerated\n');
+  git(repo, 'commit', '-q', '-a', '--amend', '--no-edit');
+  const tip = git(repo, 'rev-parse', 'HEAD');
+  await check();
+  const now = readApproval(store, id);
+  assert.equal(now?.head_oid, tip);
+  assert.ok(!now?.lapsed);
+  assert.equal(now?.carried?.from, first);
+});
+
+test('a rebase that regenerates the lockfile and edits source lapses the approval', async () => {
+  const { repo, id, store, check } = await approvedWorld(
+    undefined,
+    ['src.txt', 'yarn.lock'],
+    lockRepo,
+  );
+  git(repo, 'rebase', '-q', 'main');
+  writeFileSync(path.join(repo, 'yarn.lock'), 'lock one\nlock regenerated\n');
+  writeFileSync(path.join(repo, 'src.txt'), 'src\nmore\nand this\n');
+  git(repo, 'commit', '-q', '-a', '--amend', '--no-edit');
+  await check();
+  assert.equal(readApproval(store, id)?.lapsed, true);
+});
+
+test('a rebase that drops the lockfile change lapses the approval', async () => {
+  const { repo, id, store, check } = await approvedWorld(
+    undefined,
+    ['src.txt', 'yarn.lock'],
+    lockRepo,
+  );
+  git(repo, 'rebase', '-q', 'main');
+  git(repo, 'checkout', '-q', 'main', '--', 'yarn.lock');
+  git(repo, 'commit', '-q', '-a', '--amend', '--no-edit');
+  await check();
+  assert.equal(readApproval(store, id)?.lapsed, true);
+});
+
+/** A repo with a yarn.lock: `feature` is two commits over `base`, one editing src.txt and one editing only the lockfile. */
+function lockOnlyRepo() {
+  const { repo } = localRepo();
+  git(repo, 'checkout', '-q', '-B', 'feature', 'HEAD~2');
+  writeFileSync(path.join(repo, 'yarn.lock'), 'lock one\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'base with a lock');
+  const base = git(repo, 'rev-parse', 'HEAD');
+  writeFileSync(path.join(repo, 'src.txt'), 'src\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'edit src');
+  writeFileSync(path.join(repo, 'yarn.lock'), 'lock one\nlock two\n');
+  git(repo, 'commit', '-q', '-am', 'lock only');
+  return { repo, base };
+}
+
+test('a merge of main in place of a lock-only commit lapses the approval', async () => {
+  const { repo, id, store, check } = await approvedWorld(
+    undefined,
+    ['src.txt', 'yarn.lock'],
+    lockOnlyRepo,
+  );
+  const [src] = git(repo, 'rev-list', '--reverse', 'main..feature').split('\n');
+  // main moves again, changing the lockfile and adding a file
+  git(repo, 'checkout', '-q', 'main');
+  writeFileSync(path.join(repo, 'yarn.lock'), 'lock one\nlock main\n');
+  writeFileSync(path.join(repo, 'evil.txt'), 'evil\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'main changes the lock');
+  // the branch is rebuilt by hand: the src commit, then a merge of main holding an unreviewed file
+  git(repo, 'checkout', '-q', 'feature');
+  git(repo, 'reset', '-q', '--hard', 'main~1');
+  git(repo, 'cherry-pick', src);
+  git(repo, 'merge', '-q', '--no-ff', '--no-commit', 'main');
+  writeFileSync(path.join(repo, 'sneaky.txt'), 'sneaky\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'merge main');
+  await check();
+  assert.equal(readApproval(store, id)?.lapsed, true);
 });
