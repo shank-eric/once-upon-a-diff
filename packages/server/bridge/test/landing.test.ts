@@ -173,7 +173,7 @@ test('a finish with no --card takes its run’s start card; a finish with no com
   assert.equal(lab.land(lab.store, lab.base, tip).landed[0].item.id, item.id);
 });
 
-test('a batch pick whose patch changed lands through the picked sha; an empty commit never matches an empty one', () => {
+test('a batch pick whose context changed lands as the same change, and through the picked sha; an empty commit never matches an empty one', () => {
   const lab = world();
   const item = lab.store.add({ title: 'Build p', repo: 'acme/widgets' });
   // the branch's change sits next to a line that main changes: the pick still applies, with different context
@@ -185,7 +185,11 @@ test('a batch pick whose patch changed lands through the picked sha; an empty co
   git(lab.repo, 'cherry-pick', tip);
   const picked = git(lab.repo, 'rev-parse', 'HEAD');
   const byPatch = lab.land(lab.store, lab.base, picked);
-  assert.equal(byPatch.landed.length, 0, 'the context changed, so the patch-id differs');
+  assert.equal(
+    byPatch.landed[0]?.sha,
+    picked,
+    'the context is not compared: the same change lands',
+  );
   const viaPicked = lab.land(lab.store, lab.base, picked, [tip]);
   assert.equal(viaPicked.landed[0].item.id, item.id);
   assert.equal(viaPicked.landed[0].sha, picked, 'the commit that went live, not the branch commit');
@@ -568,4 +572,146 @@ test('a run that will not finish does not stop the card landing', async () => {
   assert.equal(lab.store.items().find((one) => one.id === item.id)?.landed_sha, tip);
   assert.match(real.stderr, /could not finish ou-tell-a/);
   assert.match(real.stderr, /could not finish ou-tell-b/);
+});
+
+/** a card with a branch and a recorded tip that an amend then replaced: the branch is at the amended commit */
+function amended(lab: ReturnType<typeof world>, repo = 'acme/widgets') {
+  const item = lab.store.add({ title: 'Build amend', repo });
+  lab.store.start(item.id, { branch: 'feat/amend', repo });
+  lab.branch('feat/amend');
+  const tip = lab.edit(3, 'first try');
+  lab.run('ou-amend', item.id, tip);
+  lab.edit(4, 'amended'); // the hand-back named `tip`; this is what the branch holds now
+  git(lab.repo, 'reset', '-q', '--soft', 'HEAD~2');
+  git(lab.repo, 'commit', '-q', '-m', 'amended work');
+  const now = git(lab.repo, 'rev-parse', 'HEAD');
+  return { item, tip, now };
+}
+
+test('a branch amended after handback --commit lands at the amended tip, read from git at deploy', () => {
+  const lab = world();
+  const { item, tip, now } = amended(lab);
+  assert.notEqual(now, tip);
+  const found = lab.land(lab.store, lab.base, now);
+  assert.deepEqual(
+    found.landed.map((one) => [one.item.id, one.sha]),
+    [[item.id, now]],
+  );
+});
+
+test('an amended branch whose tip is not in the deploy stays open, naming the recorded tip', () => {
+  const lab = world();
+  const { item } = amended(lab);
+  lab.branch('main');
+  const other = lab.edit(20, 'other change');
+  const found = lab.land(lab.store, lab.base, other);
+  assert.deepEqual(found.landed, []);
+  assert.equal(found.open[0].item.id, item.id);
+  assert.match(found.open[0].why, /not in this deploy/);
+});
+
+test('the branch fallback needs the card’s repo and a recorded tip', () => {
+  const other = world();
+  const elsewhere = amended(other, 'acme/other');
+  assert.deepEqual(other.land(other.store, other.base, elsewhere.now).landed, []);
+  const lab = world();
+  const item = lab.store.add({ title: 'No hand-back', repo: 'acme/widgets' });
+  lab.store.start(item.id, { branch: 'feat/none', repo: 'acme/widgets' });
+  lab.branch('feat/none');
+  const head = lab.edit(3, 'work with no recorded tip');
+  assert.deepEqual(lab.land(lab.store, lab.base, head).landed, []);
+});
+
+test('a card stacked on another, its branch reset onto the other card’s commit, does not land when that commit deploys', () => {
+  const lab = world();
+  const below = lab.store.add({ title: 'Build A', repo: 'acme/widgets' });
+  lab.store.start(below.id, { branch: 'feat/a', repo: 'acme/widgets' });
+  lab.branch('feat/a');
+  const aTip = lab.edit(3, 'a change');
+  lab.run('ou-a', below.id, aTip);
+  const above = lab.store.add({ title: 'Build B', repo: 'acme/widgets' });
+  lab.store.start(above.id, { branch: 'feat/b', repo: 'acme/widgets' });
+  lab.branch('feat/b');
+  const bTip = lab.edit(5, 'b change');
+  lab.run('ou-b', above.id, bTip);
+  lab.branch('feat/b', aTip); // restarted on the card below, before its next commit
+  const found = lab.land(lab.store, lab.base, aTip);
+  assert.deepEqual(
+    found.landed.map((one) => one.item.id),
+    [below.id],
+  );
+});
+
+test('a branch that went back to an ancestor of the recorded tip is not an amend', () => {
+  const lab = world();
+  const item = lab.store.add({ title: 'Build back', repo: 'acme/widgets' });
+  lab.store.start(item.id, { branch: 'feat/back', repo: 'acme/widgets' });
+  lab.branch('feat/back');
+  const first = lab.edit(3, 'first');
+  const tip = lab.edit(4, 'second');
+  lab.run('ou-back', item.id, tip);
+  lab.branch('feat/back', first);
+  assert.deepEqual(lab.land(lab.store, lab.base, first).landed, []);
+});
+
+test('the branch fallback needs the recorded tip to be a commit of this repo, repo set or not', () => {
+  const lab = world();
+  const item = lab.store.add({ title: 'No repo' });
+  lab.store.start(item.id, { branch: 'feat/foreign' });
+  lab.branch('feat/foreign');
+  const head = lab.edit(3, 'a commit here');
+  lab.run('ou-foreign', item.id, 'deadbeefdeadbeef');
+  assert.deepEqual(lab.land(lab.store, lab.base, head).landed, []);
+});
+
+test('two lock-only commits are not the same change for landing: only the sha or a pick closes the card', () => {
+  const lab = world();
+  writeFileSync(path.join(lab.repo, 'yarn.lock'), 'lock v1\n');
+  git(lab.repo, 'add', '.');
+  git(lab.repo, 'commit', '-q', '-m', 'lockfile');
+  const from = git(lab.repo, 'rev-parse', 'HEAD');
+  const lockOnly = (name: string, lock: string) => {
+    lab.branch(name, from);
+    writeFileSync(path.join(lab.repo, 'yarn.lock'), lock);
+    git(lab.repo, 'commit', '-q', '-am', `lock ${name}`);
+    return git(lab.repo, 'rev-parse', 'HEAD');
+  };
+  const one = lab.store.add({ title: 'Build lock one', repo: 'acme/widgets' });
+  const two = lab.store.add({ title: 'Build lock two', repo: 'acme/widgets' });
+  const [tipOne, tipTwo] = [lockOnly('feat/l1', 'lock v2\n'), lockOnly('feat/l2', 'lock v3\n')];
+  lab.run('ou-l1', one.id, tipOne);
+  lab.run('ou-l2', two.id, tipTwo);
+  const live = lockOnly('live', 'lock v4\n');
+  assert.deepEqual(lab.land(lab.store, from, live).landed, []);
+  const sha = lab.land(lab.store, from, tipOne);
+  assert.deepEqual(
+    sha.landed.map((found) => found.item.id),
+    [one.id],
+  );
+  assert.deepEqual(
+    lab.land(lab.store, from, live, [tipTwo]).landed.map((found) => found.item.id),
+    [two.id],
+  );
+});
+
+test('a rebase that regenerated the lockfile lands by the same change', () => {
+  const lab = world();
+  writeFileSync(path.join(lab.repo, 'yarn.lock'), 'lock v1\n');
+  git(lab.repo, 'add', '.');
+  git(lab.repo, 'commit', '-q', '-m', 'lockfile');
+  const from = git(lab.repo, 'rev-parse', 'HEAD');
+  const item = lab.store.add({ title: 'Build lock', repo: 'acme/widgets' });
+  const make = (name: string, lock: string) => {
+    lab.branch(name, from);
+    writeFileSync(path.join(lab.repo, 'yarn.lock'), lock);
+    return lab.edit(3, 'lock change');
+  };
+  const tip = make('feat/lock', 'lock v2\n');
+  lab.run('ou-lock', item.id, tip);
+  const regenerated = make('live', 'lock v3 after the rebase\n');
+  const found = lab.land(lab.store, from, regenerated);
+  assert.deepEqual(
+    found.landed.map((one) => one.sha),
+    [regenerated],
+  );
 });

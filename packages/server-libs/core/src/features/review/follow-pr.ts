@@ -1,5 +1,6 @@
 /**
- * Does a branch's PR carry what a local story was told over? Compared by what each file's change says (diff.ts
+ * Does a branch's PR carry what a local story was told over? The rule is stories/src/same-change.ts (the same one carry and
+ * landing use). Compared by what each file's change says (diff.ts
  * `contentHash`: the +/- lines, not the commit ids or where the hunks sit) and by where in the file each change sits by name
  * (the `@@` header, the function git says the hunk is in), so a branch rebased onto a moved base, with new commit ids, still
  * matches, but the same line landing in another function after a conflict resolved otherwise does not. The line numbers are
@@ -10,18 +11,12 @@
  * lockfile still reads as unviewed: that is the safeguard.
  */
 import { commitOf, diffText } from '@once-upon-a-diff/adapters/git';
-import { LOCKFILES } from '@once-upon-a-diff/stories/hunk-coverage';
-import { contentHash, parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
+import { parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
+import { sameChange, type Range } from '@once-upon-a-diff/stories/same-change';
 import type { Plan, PlanRef } from '@once-upon-a-diff/stories/chapters';
 import type { LocalEntry } from './story-lists.ts';
 import type { BranchPr } from './github-checks.ts';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
-
-/** The commits a diff is between (base is the merge-base). */
-export interface Range {
-  base: string;
-  head: string;
-}
 
 /**
  * `same`: the PR's head is the story's head. `rebased`: other commits, the same change in every file (a modified lockfile
@@ -30,26 +25,10 @@ export interface Range {
  */
 export type PrMatch = 'same' | 'rebased' | 'differs' | null;
 
+export type { Range };
+
 const filesOf = (repo: string, range: Range): Map<string, DiffFile> =>
   parseUnifiedDiff(diffText(repo, range.base, range.head));
-
-/** A lockfile both ranges modify: the one change a rebase regenerates, so it is not held against the PR. */
-export const isRegenerated = (told: DiffFile | undefined, pr: DiffFile | undefined): boolean =>
-  !!told && !!pr && told.kind === 'modified' && pr.kind === 'modified' && LOCKFILES.test(told.rel);
-
-/** The `@@` header each changed line sits under, in order: what a rebase keeps and a change that moved to another function does not. */
-const placesOf = (file: DiffFile): string[] =>
-  file.hunks.flatMap((hunk) =>
-    hunk.lines.filter((line) => /^[+-]/.test(line)).map(() => hunk.header),
-  );
-
-const samePlaces = (told: DiffFile, pr: DiffFile): boolean =>
-  placesOf(told).join('\n') === placesOf(pr).join('\n');
-
-/** Whether the PR's change to a file is the one the story was told over (told or pr is undefined for a file only one side touches). */
-const sameChange = (told: DiffFile | undefined, pr: DiffFile | undefined): boolean =>
-  (!!told && !!pr && contentHash(told) === contentHash(pr) && samePlaces(told, pr)) ||
-  isRegenerated(told, pr);
 
 /** How a branch's PR (its merge-base with the story's base, and head) relates to the range the story was told over. */
 export function prMatchOf(repo: string, told: Range, pr: Range): PrMatch {
@@ -59,11 +38,7 @@ export function prMatchOf(repo: string, told: Range, pr: Range): PrMatch {
   if (![told.base, told.head, pr.base, pr.head].every((oid) => commitOf(repo, oid))) {
     return null;
   }
-  const [before, after] = [filesOf(repo, told), filesOf(repo, pr)];
-  const rels = new Set([...before.keys(), ...after.keys()]);
-  return [...rels].every((rel) => sameChange(before.get(rel), after.get(rel)))
-    ? 'rebased'
-    : 'differs';
+  return sameChange(repo, told, pr) ? 'rebased' : 'differs';
 }
 
 /** One changed line of a file's diff: its text and where it stands on each side (the line it is or would be). */

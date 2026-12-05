@@ -73,6 +73,50 @@ test('a rebase that also rewords a commit still carries (the patch is the same)'
   assert.equal(readApproval(store, id)?.head_oid, tip);
 });
 
+/** A repo with one commit on `feature` over `base`: it changes line 10 of src.txt, which sits under the function header on line 1. */
+function functionRepo() {
+  const repo = tmp('repo');
+  git(repo, 'init', '-q', '-b', 'feature');
+  const lines = ['fnA', ...Array.from({ length: 11 }, (_, i) => `  pad ${i + 2}`)];
+  writeFileSync(path.join(repo, 'src.txt'), lines.join('\n') + '\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'base');
+  const base = git(repo, 'rev-parse', 'HEAD');
+  lines[9] = '  changed 10';
+  writeFileSync(path.join(repo, 'src.txt'), lines.join('\n') + '\n');
+  git(repo, 'commit', '-q', '-am', 'change ten');
+  return { repo, base };
+}
+
+/** main edits line `line` of src.txt to `text`, then `feature` is rebased onto it */
+function mainEditsThenRebase(repo: string, line: number, text: string) {
+  git(repo, 'checkout', '-q', 'main');
+  const file = path.join(repo, 'src.txt');
+  const all = readFileSync(file, 'utf8').split('\n');
+  all.splice(line - 1, 0, ...(text ? [text] : []));
+  writeFileSync(file, all.join('\n'));
+  git(repo, 'commit', '-q', '-am', 'main edits src');
+  git(repo, 'checkout', '-q', 'feature');
+  git(repo, 'rebase', '-q', 'main');
+}
+
+test('a rebase that only changes the @@ function name lapses the approval', async () => {
+  const { repo, id, store, check } = await approvedWorld(undefined, ['src.txt'], functionRepo);
+  mainEditsThenRebase(repo, 6, 'fnB'); // a new function line between fnA and the hunk
+  await check();
+  assert.equal(readApproval(store, id)?.lapsed, true);
+});
+
+test('a rebase that only changes a context line carries the approval', async () => {
+  const { repo, id, store, check } = await approvedWorld(undefined, ['src.txt'], functionRepo);
+  mainEditsThenRebase(repo, 8, '  new context'); // inserted inside the hunk's context, same function
+  const tip = git(repo, 'rev-parse', 'HEAD');
+  await check();
+  const now = readApproval(store, id);
+  assert.equal(now?.head_oid, tip);
+  assert.ok(!now?.lapsed);
+});
+
 test('a rebase that edits a commit’s patch lapses the approval', async () => {
   const { repo, id, store, first, check } = await approvedWorld();
   git(repo, 'rebase', '-q', 'main');
