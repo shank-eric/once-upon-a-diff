@@ -150,17 +150,19 @@ export class Board {
   /**
    * Resolves once the build and the background looks in flight are in (a build adds looks as its stages reach them, and a look
    * can start another, so it loops), the worktree scan included: a test that is done with its board waits here so no git
-   * child or timer outlives it. Past `capMs` it gives the looks up and returns, so a teardown never hangs.
+   * child or timer outlives it. Past `capMs` it gives the looks up and returns, so a teardown never hangs. Returns whether
+   * it drained (true) or gave up at the cap (false): a caller that records the board must not accept a cap.
    */
-  async idle(capMs = IDLE_CAP_MS): Promise<void> {
+  async idle(capMs = IDLE_CAP_MS): Promise<boolean> {
     let timer: NodeJS.Timeout | undefined;
-    const capped = new Promise<void>((resolve) => {
-      timer = setTimeout(resolve, capMs);
+    const capped = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), capMs);
     });
     // a look that never answers (a scan of a big checkout folder under load) must not hang the teardown: past the cap the looks are abandoned
-    await Promise.race([this.drain(), capped]);
+    const drained = await Promise.race([this.drain().then(() => true), capped]);
     clearTimeout(timer);
     this.looks.discardSave();
+    return drained;
   }
 
   private async drain(): Promise<void> {

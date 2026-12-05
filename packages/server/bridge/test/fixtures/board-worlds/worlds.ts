@@ -24,8 +24,8 @@ import os from 'node:os';
 import { dirOf } from '../../../../../../configs/layers.mjs';
 import { fileURLToPath } from 'node:url';
 import { voiceState } from '@once-upon-a-diff/adapters/larmor';
-import { runCommand } from '@once-upon-a-diff/adapters/os';
 import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
+import { settled } from './settled.ts';
 import { fakeLarmorIn } from '@once-upon-a-diff/test-kit/fake-larmor';
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
 import path from 'node:path';
@@ -438,6 +438,9 @@ function fakeWatcher(
   return { watcher, asked };
 }
 
+/** The asks without repeats, in first-asked order: how many rebuilds the settle loop made must not show in a golden. */
+const distinct = (asks: string[]) => [...new Set(asks)];
+
 const results: Record<string, unknown> = {};
 /** commits whose sha shows in a golden: made at run time, so normalized like the pids */
 const shasSeen: string[] = [];
@@ -451,11 +454,14 @@ async function record(
   name: string,
   board: any,
   extras: Record<string, () => Promise<unknown>> = {},
+  { settle = true }: { settle?: boolean } = {},
 ) {
   // the board joins a run to its card by the stored card: store the ones the world's runs name, as `card backfill` does
   backfillCards(board.home);
   worldBoards.push({ name, board, home: board.home });
-  const out: Record<string, unknown> = { board: await board.snapshot() };
+  const out: Record<string, unknown> = {
+    board: settle ? await settled(board) : await board.snapshot(),
+  };
   for (const [key, fn] of Object.entries(extras)) {
     try {
       out[key] = await fn();
@@ -803,18 +809,7 @@ async function record(
     },
     [{ repo: 'acme/widgets', number: 19 }],
   );
-  // The first build kicks the worktree scan (real git, in the background) and the scan drops the board's kept answer
-  // whenever it lands, so how many builds the calls below make (and so how often the watcher is asked again, the
-  // `asked2` log) followed the machine's speed. Its git is held until the second build is done, then waited for. The
-  // looks' git (real, and now started through the spawn gate) lands as late, so the first call waits for it too: its
-  // answers drop the kept board, and the next call builds again.
-  let releaseScan = () => {};
-  const scanHeld = new Promise<void>((resolve) => (releaseScan = resolve));
   const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
-    worktreeRun: async (cmd: string, args: string[], timeoutMs: number) => {
-      await scanHeld;
-      return runCommand(cmd, args, timeoutMs);
-    },
     source: sourceSaying({
       [sid(onBranch)]: { status: 'waiting', detail: 'asked you a question' },
       [sid(loose)]: { status: 'working', detail: 'compiling' },
@@ -826,21 +821,15 @@ async function record(
     repoOf,
     aheadOf: async () => 2,
   });
+  // The board is the settled one (`record` rebuilds until the looks and the scan are done), so no look or scan is held to pin an
+  // earlier build, and the asked logs list each ask once, sorted (the looks ask in whatever order git answers).
   await record('2-busy-mix', board, {
-    asked: async () => {
-      await (board as any).looks.idle();
-      return asked.slice();
-    },
-    listenSessions: async () => {
-      const out = await board.listenSessions('acme/widgets');
-      releaseScan();
-      await (board as any).scanner.idle();
-      return out;
-    },
+    asked: async () => distinct(asked).sort(),
+    listenSessions: () => board.listenSessions('acme/widgets'),
     storyListen: () => board.storyListenSessions('local-y'),
   });
   // a second snapshot a moment later: the kept answer and `since`
-  (results['2-busy-mix'] as Record<string, unknown>).asked2 = asked.slice();
+  (results['2-busy-mix'] as Record<string, unknown>).asked2 = distinct(asked).sort();
 }
 
 // ---- 3. listeners (repo and story), a voice session, agents on the voice session
@@ -1033,7 +1022,7 @@ async function record(
     repoOf,
   });
   await record('3-listeners-voice', board, {
-    asked: async () => asked.slice(),
+    asked: async () => distinct(asked),
     listenWidgets: () => board.listenSessions('acme/widgets'),
     listenGadgets: () => board.listenSessions('acme/gadgets'),
     storyListen: () => board.storyListenSessions('local-w'),
@@ -1260,11 +1249,11 @@ async function record(
   await (board as any).scanner.idle();
   board.refresh();
   await record('4-backlog-worktrees', board, {
-    asked: async () => asked.slice(),
+    asked: async () => distinct(asked),
   });
   await (board as any).scanner.idle();
   board.refresh();
-  results['4b-backlog-worktrees-again'] = { board: await board.snapshot(), asked: asked.slice() };
+  results['4b-backlog-worktrees-again'] = { board: await board.snapshot(), asked: distinct(asked) };
 }
 
 // ---- 5. the card owns its runs (ADR-25): a fix round restarted with no --card, a critic that typed the wrong repo, a

@@ -5,13 +5,6 @@
     "kickLocal ",
     "kickBranch acme/widgets@kill-inbox <WORK>/links-repo-21/widgets-worktrees/kill-inbox",
     "kickBranch acme/widgets@in-use <WORK>/links-repo-21/widgets-worktrees/in-use",
-    "kickBranch acme/widgets@kill-inbox <WORK>/links-repo-21/widgets-worktrees/kill-inbox",
-    "kick ",
-    "kickRequested",
-    "kickLocal ",
-    "kickBranch acme/widgets@kill-inbox <WORK>/links-repo-21/widgets-worktrees/kill-inbox",
-    "kickBranch acme/widgets@in-use <WORK>/links-repo-21/widgets-worktrees/in-use",
-    "kickBranch acme/widgets@kill-inbox <WORK>/links-repo-21/widgets-worktrees/kill-inbox",
     "kickBranch acme/widgets@dep-bump <WORK>/links-repo-21/widgets-worktrees/dep-bump"
   ],
   "board": {

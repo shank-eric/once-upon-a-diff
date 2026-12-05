@@ -615,12 +615,12 @@
     "voice_start": null,
     "warning": null,
     "worktrees": {
-      "at": null,
+      "at": "2026-10-26T19:00:00.000Z",
       "items": [],
       "on_cards": 0,
       "prunable": [],
       "removable": 0,
-      "scanning": true,
+      "scanning": false,
       "size_kb": "<kb>",
       "total": 0
     }
