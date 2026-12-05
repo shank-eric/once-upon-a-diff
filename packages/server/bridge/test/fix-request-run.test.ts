@@ -182,7 +182,7 @@ describe('fixed --sha records the fix as a run on the branch’s card', () => {
     assert.doesNotMatch(lapsed.stdout, /approval carried/);
     assert.match(lapsed.stdout, /Recorded as a fixer run/);
   });
-  test('an amend of a one-commit branch keeps the approval even though the patch changed (carry takes the same count and subject)', async () => {
+  test('an amend of a one-commit branch does not carry the approval when the patch changed (same base, same subject)', async () => {
     const fixture = scene({ squash: true });
     assert.equal((await fixture.cli('approve', fixture.story)).code, 0);
     const first = git(fixture.repo, 'rev-parse', 'HEAD');
@@ -192,10 +192,10 @@ describe('fixed --sha records the fix as a run on the branch’s card', () => {
     const amended = git(fixture.repo, 'rev-parse', 'HEAD');
     const done = await fixture.cli('fixed', '--request', fixture.request, '--sha', amended);
     assert.equal(done.code, 0, done.stderr);
-    assert.match(done.stdout, /approval carried/);
-    const carried = readApproval(new StoryStore({ home: fixture.home }), fixture.story);
-    assert.equal(carried?.head_oid, amended);
-    assert.equal(carried?.carried?.from, first);
+    assert.doesNotMatch(done.stdout, /approval carried/);
+    const approval = readApproval(new StoryStore({ home: fixture.home }), fixture.story);
+    assert.equal(approval?.head_oid, first);
+    assert.notEqual(amended, first);
   });
 
   test('an old ic_ card that `card backfill` stored takes the fixer run, and no second card is made', async () => {

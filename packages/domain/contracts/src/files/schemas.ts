@@ -70,7 +70,7 @@ const AgentResultSchema = looseObject({
 export type AgentResult = Listed<InferOutput<typeof AgentResultSchema>>;
 
 /**
- *   {op:'start',  v, id, sid8, session, claudePid, name, at, by, run, kind, role, standing, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes, slots}
+ *   {op:'start',  v, id, sid8, session, claudePid, name, at, by, run, kind, role, standing, deploy_fix, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes, slots}
  *   {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes}
  *   {op:'beat',   ..., n, of, step, note}                 also the heartbeat: it counts as the agent's last sign of life
  *   {op:'branch', ..., run, branch}                       the open run's branch moved (a rename): `backlog branch` writes it with the card's
@@ -99,6 +99,8 @@ const AgentEventSchema = looseObject({
   role: lenient(picklist(AGENT_ROLES)),
   /** a long-lived agent reached by SendMessage, never finished between requests: the board's Helpers row, no card */
   standing: lenient(boolean()),
+  /** start only: a fixer run that fixes a failed deploy (`--deploy-fix`): its code-changing amend keeps the card's approval */
+  deploy_fix: lenient(boolean()),
   task: lenient(string()),
   model: lenient(string()),
   effort: lenient(string()),

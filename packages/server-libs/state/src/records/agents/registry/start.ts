@@ -166,6 +166,7 @@ export function startLocked(
     run,
     kind,
     standing,
+    ...(input.deployFix ? { deploy_fix: true } : {}),
     task,
     model: clean(input.model, 'the model', 60) || null,
     effort: clean(input.effort, 'the effort', 30) || null,

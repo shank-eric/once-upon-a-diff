@@ -53,6 +53,8 @@ export interface DispatchInput {
   /** a critic's findings file */
   out?: string | null;
   fanOut?: boolean;
+  /** a fixer fixing a failed deploy: its code-changing amend keeps the card's approval */
+  deployFix?: boolean;
   /** launch as general-purpose (the lean type is not installed, or the profile wants it): the brief carries the type's standing rules */
   general?: boolean;
   dir?: string | null;
@@ -276,6 +278,7 @@ function startOf(input: DispatchInput, launching: Launching): RunStart {
     branch: item.branch ? null : branch,
     notes: launching.notes,
     by: text(input.by),
+    ...(input.deployFix && input.role === 'fixer' ? { deployFix: true } : {}),
   };
 }
 

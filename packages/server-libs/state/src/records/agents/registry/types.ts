@@ -27,6 +27,8 @@ export interface StartInput extends Target {
   kind?: AgentKind | keyof typeof KIND_ALIASES;
   /** a standing agent (the backlog clerk): left out, it keeps the earlier run's value; false clears it */
   standing?: boolean;
+  /** a fixer run fixing a failed deploy: recorded as `deploy_fix` on the start row */
+  deployFix?: boolean;
   task: string;
   model?: string | null;
   effort?: string | null;

@@ -16,7 +16,8 @@
  *   main/master) to the tip, all made since the run started, are the approved commits (those between the approval's
  *   `base_oid` and its `head_oid`) one for one, in order: the same change for each (stories/src/same-change.ts, the follow's and
  *   landing's rule too: a lockfile both commits modify is not compared), or, when a conflict
- *   was resolved and a patch-id differs, the same number of commits with the same subjects. A rebase that drops, adds or
+ *   was resolved and a patch-id differs, the same number of commits with the same subjects, but only when the base moved
+ *   (the new base is not the approval's `base_oid`) in the run's own rebase (it started at the approved commit or past it): an amend in place on the same base that changes the code carries nothing, except for a `deploy_fix` run, which a failed deploy's fix amends and keeps its approval. A rebase that drops, adds or
  *   rewords a commit carries nothing. A branch stacked on another unlanded branch has its own commits at the top of the
  *   tip, whatever lies under them: the approved count of commits below the tip counts as the new base too.
  * A fix carries only while the approval is unspent: once the approved commit is on origin (`origin/<branch>`, the push of
@@ -102,6 +103,8 @@ export interface RebasedOntoOptions {
   since: number;
   patchesOnly?: boolean;
   tipFallback?: boolean;
+  /** The approval's base: commits sitting on it (an amend in place, the base not moved) match by patch only. */
+  unmovedBase?: string | null;
 }
 
 /**
@@ -118,6 +121,7 @@ export function rebasedOnto({
   since,
   patchesOnly = false,
   tipFallback = true,
+  unmovedBase,
 }: RebasedOntoOptions): string | null {
   // the story's base ref and main/master first; then wherever the branch's own commits sit, so a branch stacked on
   // another unlanded branch (its merge-base with main is that branch's commits further down) carries too
@@ -150,7 +154,9 @@ export function rebasedOnto({
     );
     if (
       samePatches ||
-      (!patchesOnly && made.every((one, place) => one.subject === approved[place].subject))
+      (!patchesOnly &&
+        base !== unmovedBase &&
+        made.every((one, place) => one.subject === approved[place].subject))
     ) {
       return base;
     }
@@ -263,6 +269,10 @@ export function carryRebasedApproval(
   }
 }
 
+/** Whether the run began with the branch at the approved commit or past it (an unknown start counts): a rebase the run made itself starts there. */
+const startedOnApproved = (repo: string, run: LedgerAgent, approved: string): boolean =>
+  !run.tip || run.deployFix === true || isAncestor(repo, approved, run.tip);
+
 /** Carries the approval of the finished fixer run's story to its commit; returns where from and to, and `via: 'rebase'` for a rebase, or null when nothing carried. */
 export function carryApproval(
   home: string,
@@ -312,7 +322,17 @@ export function carryApproval(
     const approved = approval.base_oid
       ? commitLog(entry.repo_path, [`${approval.base_oid}..${approval.head_oid}`])
       : [];
-    rebasedBase = rebasedOnto({ repo: entry.repo_path, tip, approved, told, since });
+    rebasedBase = rebasedOnto({
+      repo: entry.repo_path,
+      tip,
+      approved,
+      told,
+      since,
+      // a deploy fix keeps the approval through an amend that changed the code: the subjects are enough for it
+      unmovedBase: run.deployFix ? null : approval.base_oid,
+      // the base moved before the run (a hand rebase that lapsed the approval) is not the fixer's rebase: same patches only
+      patchesOnly: !startedOnApproved(entry.repo_path, run, approval.head_oid),
+    });
     if (!rebasedBase) {
       return null;
     }

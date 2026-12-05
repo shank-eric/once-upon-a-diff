@@ -48,6 +48,8 @@ export interface LedgerAgent {
   kind?: AgentKind | null;
   /** registered `--standing`: held out of the cards, shown in the Helpers row */
   standing?: boolean;
+  /** registered `--deploy-fix`: a fixer run fixing a failed deploy, whose amend keeps the approval */
+  deployFix?: boolean;
   repo?: string | null;
   branch?: string | null;
   /** the registered branch's tip when the run started (null when the branch did not exist yet), to tell at finish whether it moved */

@@ -34,7 +34,7 @@ import type { CliOpts, Command } from '../types.ts';
 import { cwdOf } from '../run-context.ts';
 
 const USAGE =
-  'usage: once-upon agent start NAME [--kind author|critic|helper|research|storyteller | --role author|fixer|critic|storyteller|helper|research] [--standing] --task TEXT|--task-file PATH [--sid SID8] [--model M] [--effort E]\n' +
+  'usage: once-upon agent start NAME [--kind author|critic|helper|research|storyteller | --role author|fixer|critic|storyteller|helper|research] [--standing] [--deploy-fix] --task TEXT|--task-file PATH [--sid SID8] [--model M] [--effort E]\n' +
   '                             [--repo owner/name] [--branch NAME] [--pr N (its head branch, read through gh)] [--cwd DIR] [--card ID | --new-card] [--notes PATH]\n' +
   '                             [--resume  another pass of this session’s finished run of NAME: same card, a new run, no --task; refused on a landed or dropped card and with --self]\n' +
   '                             [--replaces NAME  the earlier run of this session this one retries: once this one finishes done, that one, if it failed, leaves the board]\n' +
@@ -188,6 +188,7 @@ async function start({ home, opts, mirror, warn, sid, who, name, words }: Call) 
       role: text(opts.role),
       // absent carries over from the earlier run; `--standing` or `--standing true` sets it, `--standing false` clears it
       standing: opts.standing === undefined ? undefined : opts.standing !== 'false',
+      ...(opts['deploy-fix'] ? { deployFix: true } : {}),
       task: text(opts.task) ?? words.join(' '),
       model: text(opts.model),
       effort: text(opts.effort),

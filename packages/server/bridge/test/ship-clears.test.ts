@@ -409,6 +409,98 @@ test('a fixer’s rebase with a conflict resolved in the commit carries the appr
   assert.equal(carried?.carried?.via, 'rebase');
 });
 
+test('a fixer’s amend in place on the same base with a code change and the same subject carries nothing', async () => {
+  const { id, card, store, cli, startRun, head, repo } = rebaseWorld();
+  assert.equal((await cli('approve', id)).code, 0);
+  const first = head();
+  await nextSecond();
+  assert.equal((await startRun('amend-it', 'fixer')).code, 0);
+  writeFileSync(path.join(repo, 'a.txt'), 'one\n2\n3\n4\n5\n6\nseven\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '--amend', '-m', 'edit the top');
+  const second = head();
+  assert.notEqual(first, second);
+  const done = await cli(...finishArgs('amend-it', second, card));
+  assert.doesNotMatch(done.stdout, /carried/);
+  assert.equal(readApproval(store, id)?.head_oid, first);
+});
+
+test('a deploy fix’s amend in place with a code change and the same subject carries the approval; a plain fixer’s does not', async () => {
+  const { id, card, store, cli, repo, head } = rebaseWorld();
+  assert.equal((await cli('approve', id)).code, 0);
+  const first = head();
+  await nextSecond();
+  const amend = (text: string) => {
+    writeFileSync(path.join(repo, 'a.txt'), text);
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-q', '--amend', '-m', 'edit the top');
+    return head();
+  };
+  const startDeployFix = (name: string) =>
+    cli(
+      'agent',
+      'start',
+      name,
+      '--role',
+      'fixer',
+      '--deploy-fix',
+      '--card',
+      card,
+      '--task',
+      't',
+      '--sid',
+      SID,
+    );
+  assert.equal((await startDeployFix('deploy-fix-it')).code, 0);
+  const second = amend('one\n2\n3\n4\n5\n6\nseven\n');
+  const done = await cli(...finishArgs('deploy-fix-it', second, card));
+  assert.match(done.stdout, /approval carried .*rebase/, done.stderr);
+  assert.equal(readApproval(store, id)?.head_oid, second);
+  assert.notEqual(first, second);
+});
+
+test('a plain fixer’s code-changing amend after a hand rebase lapsed the approval carries nothing', async () => {
+  const { id, card, store, cli, moveMain, head, repo } = rebaseWorld();
+  assert.equal((await cli('approve', id)).code, 0);
+  const first = head();
+  moveMain('a.txt', 'uno\n2\n3\n4\n5\n6\n');
+  assert.throws(() => git(repo, 'rebase', 'main'));
+  writeFileSync(path.join(repo, 'a.txt'), 'one\n2\n3\n4\n5\n6\nseven\n');
+  git(repo, 'add', '.');
+  git(repo, '-c', 'core.editor=true', 'rebase', '--continue');
+  const now = Date.now();
+  const review = new AutoReview(store, async () => ({ merged: false, why: null }), { cacheMs: 0 });
+  review.kickLocal(localEntries(store, { now }), now);
+  await review.idle();
+  assert.equal(readApproval(store, id)?.lapsed, true);
+  await nextSecond();
+  // started from the checkout, so the run records the branch tip it began at (the hand-rebased commit)
+  const started = await cli(
+    'agent',
+    'start',
+    'amend-it',
+    '--role',
+    'fixer',
+    '--card',
+    card,
+    '--cwd',
+    repo,
+    '--task',
+    't',
+    '--sid',
+    SID,
+  );
+  assert.equal(started.code, 0, started.stderr);
+  writeFileSync(path.join(repo, 'a.txt'), 'one\n2\n3\n4\n5\n6\neight\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '--amend', '-m', 'edit the top');
+  const amended = head();
+  assert.notEqual(first, amended);
+  const done = await cli(...finishArgs('amend-it', amended, card));
+  assert.doesNotMatch(done.stdout, /carried/);
+  assert.equal(readApproval(store, id)?.head_oid, first);
+});
+
 test('a rebase by a run that is not a fixer carries nothing', async () => {
   const { id, card, store, cli, startRun, moveMain, head, repo } = rebaseWorld();
   assert.equal((await cli('approve', id)).code, 0);

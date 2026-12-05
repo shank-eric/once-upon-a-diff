@@ -65,6 +65,8 @@ export interface RunStartInput {
   role?: string | null;
   /** absent carries over from the earlier run */
   standing?: boolean;
+  /** a fixer run fixing a failed deploy: its start row records `deploy_fix` */
+  deployFix?: boolean;
   task: string;
   model?: string | null;
   effort?: string | null;
@@ -380,6 +382,7 @@ function startInputOf(
     claudePid: placed.claudePid,
     kind: (run.kind ?? undefined) as AgentKind | undefined,
     standing: input.standing,
+    ...(input.deployFix ? { deployFix: true } : {}),
     task: input.task,
     model: text(input.model),
     effort: text(input.effort),

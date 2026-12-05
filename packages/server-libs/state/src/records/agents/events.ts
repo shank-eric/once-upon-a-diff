@@ -153,6 +153,7 @@ function startedAgent(event: AgentEvent, when: Date, earlier: LedgerAgent[]): Le
     kind: canonicalKind(event.kind),
     role: event.role ?? null,
     standing: event.standing === true,
+    ...(event.deploy_fix === true ? { deployFix: true } : {}),
     repo: event.repo ?? null,
     branch: event.branch ?? null,
     tip: event.tip ?? null,
