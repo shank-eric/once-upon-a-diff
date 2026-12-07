@@ -342,7 +342,7 @@ function ownRun(call: Call, first: string | undefined, rest: string[]): Call {
   const open = openSelfRun(call.registry.agents(), mine, call.run);
   if (!open) {
     throw new Error(
-      'no open self run for this session: start one with once-upon agent start --self --role author|research|helper',
+      'no open self run for this session: start one with once-upon agent start --self --role author|fixer|research|helper',
     );
   }
   return {

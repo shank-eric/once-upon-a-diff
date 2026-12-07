@@ -26,8 +26,8 @@ export function roleKind(role: string | null, kind: string | null): string | nul
   return (role ? ROLE_KIND[role] : kind) ?? null;
 }
 
-/** The roles a parent session's own run (`agent start --self`) takes: a fixer, a critic or a storyteller is a subagent's. */
-export const SELF_ROLES = ['author', 'research', 'helper'];
+/** The roles a parent session’s own run (`agent start --self`) takes: a critic or a storyteller is a subagent’s. A `fixer` is the session fixing or rebasing a card itself: its run carries the approval. */
+export const SELF_ROLES = ['author', 'fixer', 'research', 'helper'];
 
 /** The flags `--self` takes none of: it registers this session as itself, with a name of its own. */
 const SELF_REFUSES: Array<[string, (input: SelfFlags) => boolean]> = [
@@ -58,7 +58,7 @@ export function selfProblem(input: SelfFlags): string | null {
     return '--self needs a Claude session (CLAUDE_CODE_SESSION_ID is not set)';
   }
   if (!input.role || !SELF_ROLES.includes(input.role)) {
-    return '--self is the session’s own work: pass --role author, research or helper (a fixer, a critic and a storyteller are subagents’ roles)';
+    return '--self is the session’s own work: pass --role author, fixer, research or helper (a critic and a storyteller are subagents’ roles)';
   }
   return null;
 }

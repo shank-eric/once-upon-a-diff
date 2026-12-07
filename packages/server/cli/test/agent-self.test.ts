@@ -185,9 +185,9 @@ test('--self refusals each name their cause and write nothing', async () => {
     [['start', '--self', '--kind', 'author', '--card', id, '--task', 't'], /--self .*--kind/],
     [
       ['start', '--self', '--role', 'critic', '--card', id, '--task', 't'],
-      /--role author, research or helper/,
+      /--role author, fixer, research or helper/,
     ],
-    [['start', '--self', '--card', id, '--task', 't'], /--role author, research or helper/],
+    [['start', '--self', '--card', id, '--task', 't'], /--role author, fixer, research or helper/],
     [
       ['start', 'self-ab12cd', '--role', 'author', '--card', id, '--task', 't'],
       /register it with agent start --self/,

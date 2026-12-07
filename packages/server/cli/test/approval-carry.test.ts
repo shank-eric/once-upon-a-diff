@@ -8,6 +8,7 @@ import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { runVerb, tmp, writeJson } from './helpers.ts';
 
 const commitFile = (repo: string, file: string, text: string, message: string) => {
@@ -177,4 +178,41 @@ test('a lapsed approval is carried by hand and its lapse is cleared', async () =
   assert.equal(carried?.head_oid, tip);
   assert.equal(carried?.lapsed, undefined);
   assert.equal(carried?.lapse, undefined);
+});
+
+/** A session's own run on the story's card (`agent start --self`), a rebase, then `finish --self --commit`: what the approval becomes. */
+async function selfRebase(role: string) {
+  const { home, repo, id, stories, first } = await approved('main');
+  const store = new BacklogStore(home);
+  const card = store.add({ title: 'A job', repo: 'acme/widgets' });
+  store.start(card.id, { branch: 'feature', repo: 'acme/widgets' });
+  const env = { CLAUDE_CODE_SESSION_ID: 'abcdef01-1111-4222-8333-444444444444' };
+  const started = await runVerb(
+    home,
+    ['agent', 'start', '--self', '--role', role, '--card', card.id, '--task', 't'],
+    env,
+  );
+  assert.equal(started.code, 0, started.stderr);
+  git(repo, 'checkout', '-q', 'main');
+  const moved = commitFile(repo, 'other.txt', 'other\n', 'main moves');
+  const tip = redo(repo, moved);
+  const done = await runVerb(
+    home,
+    ['agent', 'finish', '--self', '--state', 'done', '--commit', tip],
+    env,
+  );
+  assert.equal(done.code, 0, done.stderr);
+  return { approval: readApproval(stories, id), first, tip };
+}
+
+test('a --self fixer run that records a rebase carries the approval, as a dispatched fixer run does', async () => {
+  const { approval, first, tip } = await selfRebase('fixer');
+  assert.equal(approval?.head_oid, tip);
+  assert.equal(approval?.carried?.via, 'rebase');
+  assert.equal(approval?.carried?.from, first);
+});
+
+test('a --self author run that records a rebase carries nothing', async () => {
+  const { approval, first } = await selfRebase('author');
+  assert.equal(approval?.head_oid, first);
 });

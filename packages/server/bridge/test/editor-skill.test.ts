@@ -214,7 +214,7 @@ test('the editor skill launches the storyteller after the fixer round, and the a
   const agents = read('skills/once-upon-agents/SKILL.md');
   assert.match(agents, /the storyteller runs after the fix round, on the final head/);
   assert.match(agents, /chapter comment starting "Agent review:"/);
-  assert.match(agents, /agent start --self --role author --card <id>/);
+  assert.match(agents, /agent start --self --role fixer --card <id>/);
   assert.match(agents, /agent finish --self --commit <sha>/);
   assert.match(agents, /Otherwise the card stays in Agent checks/);
   assert.match(agents, /New work on a reviewed or approved branch is an author run/);
