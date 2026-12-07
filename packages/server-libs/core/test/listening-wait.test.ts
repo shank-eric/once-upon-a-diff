@@ -1,11 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { mkdirSync, rmSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isLockRace, waitSeam } from '@once-upon-a-diff/adapters/stores/fs/lock';
-import '@once-upon-a-diff/test-kit/env';
+import { CLAUDE_DIR } from '@once-upon-a-diff/test-kit/env';
+
+// a test run inside a Claude session must not wait as that session
+delete process.env.CLAUDE_CODE_SESSION_ID;
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { githubStory } from '@once-upon-a-diff/test-kit/stories';
+import { wasStopped } from '@once-upon-a-diff/state/records/listeners/listeners';
+import { forgetSessions } from '@once-upon-a-diff/state/records/listeners/binding';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import {
   markQuestions,
@@ -327,5 +334,170 @@ test('a wait whose deadline passes during inbox lock races still ends on time', 
     assert.ok(Date.now() - started < 3000);
   } finally {
     waitSeam.limitMs = was;
+  }
+});
+
+/** A Claude process stand-in: registered under the session id with the given pid; returns the entry's file. */
+function registerSession(
+  session: string,
+  pid = process.pid,
+  extra: Record<string, unknown> = {},
+): string {
+  forgetSessions();
+  const dir = path.join(CLAUDE_DIR, 'sessions');
+  mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${pid}.json`);
+  writeJson(file, { pid, sessionId: session, status: 'idle', ...extra });
+  return file;
+}
+
+test('a wait whose Claude process ended stops with that reason and logs it, --keep or not', async () => {
+  for (const flags of [{ repo: 'acme/widgets' }, { story: STORY, keep: true }, {}]) {
+    const home = tmp('home');
+    githubStory(path.join(home, STORY));
+    const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
+    registerSession('sess-gone', child.pid);
+    process.env.CLAUDE_CODE_SESSION_ID = 'sess-gone';
+    const waiting = new Listening(home).wait({
+      ...flags,
+      cwd: home,
+      pollSeconds: 0.05,
+      sessionFromPid: child.pid,
+    });
+    const exited = once(child, 'exit');
+    child.kill();
+    await exited;
+    const outcome = await waiting;
+    delete process.env.CLAUDE_CODE_SESSION_ID;
+    assert.equal(outcome.kind, 'stopped');
+    assert.equal(outcome.kind === 'stopped' ? outcome.reason : '', 'its Claude session ended');
+    assert.match(
+      readFileSync(path.join(home, 'listeners.log'), 'utf8'),
+      /its Claude session ended/,
+    );
+    if (outcome.kind === 'stopped') {
+      assert.deepEqual(outcome.scope, { session: 'sess-gone' });
+      assert.doesNotMatch(
+        stoppedLines(outcome.scope, outcome.reason).join('\n'),
+        /no longer in review/,
+      );
+      assert.equal('story' in stoppedEvent(outcome.scope, outcome.reason), false);
+    }
+    assert.equal(wasStopped(home, `story-${STORY}`), false);
+  }
+});
+
+test('a wait keeps waiting when the entry is rewritten under another id, torn, or absent', async () => {
+  const rewrites: Record<string, (file: string) => void> = {
+    '/clear: the id changes, the pid lives': (file) =>
+      writeJson(file, { pid: process.pid, sessionId: 'sess-new', status: 'idle' }),
+    'a torn read': (file) => writeFileSync(file, '{"pid":'),
+    'no entry file': (file) => rmSync(file),
+  };
+  for (const rewrite of Object.values(rewrites)) {
+    const home = tmp('home');
+    const file = registerSession('sess-live');
+    process.env.CLAUDE_CODE_SESSION_ID = 'sess-live';
+    const waiting = new Listening(home).wait({
+      repo: 'acme/widgets',
+      cwd: home,
+      pollSeconds: 0.05,
+      timeout: '1',
+      sessionFromPid: process.pid,
+    });
+    rewrite(file);
+    forgetSessions();
+    const outcome = await waiting;
+    delete process.env.CLAUDE_CODE_SESSION_ID;
+    assert.deepEqual(outcome, { kind: 'timeout' });
+  }
+});
+
+test('a wait with no session, or with no registry entry among its ancestors, keeps waiting', async () => {
+  for (const session of ['sess-unknown', undefined]) {
+    const home = tmp('home');
+    registerSession('sess-other', 999999);
+    if (session) {
+      process.env.CLAUDE_CODE_SESSION_ID = session;
+    }
+    const outcome = await new Listening(home).wait({
+      repo: 'acme/widgets',
+      cwd: home,
+      pollSeconds: 0.05,
+      timeout: '1',
+      sessionFromPid: process.pid,
+    });
+    delete process.env.CLAUDE_CODE_SESSION_ID;
+    assert.deepEqual(outcome, { kind: 'timeout' });
+  }
+});
+
+const HOUR_MS = 60 * 60000;
+
+/** A wait on a registered session with a 60 s idle window, ending by --timeout 1 unless the idle stop comes first. */
+async function waitOnSession(extra: Record<string, unknown>, rewrite?: (file: string) => void) {
+  const home = tmp('home');
+  const file = registerSession('sess-idle', process.pid, extra);
+  process.env.CLAUDE_CODE_SESSION_ID = 'sess-idle';
+  const waiting = new Listening(home).wait({
+    story: STORY,
+    keep: true,
+    cwd: home,
+    pollSeconds: 0.05,
+    timeout: '1',
+    sessionIdleMs: 60000,
+    sessionFromPid: process.pid,
+  });
+  rewrite?.(file);
+  const outcome = await waiting;
+  delete process.env.CLAUDE_CODE_SESSION_ID;
+  return { outcome, home };
+}
+
+test('a wait stops, and logs it, once its session sat idle for the window', async () => {
+  const { outcome, home } = await waitOnSession({ statusUpdatedAt: Date.now() - 120000 });
+  assert.equal(outcome.kind, 'stopped');
+  assert.equal(
+    outcome.kind === 'stopped' ? outcome.reason : '',
+    'its Claude session was idle for 1 minute',
+  );
+  assert.deepEqual(outcome.kind === 'stopped' ? outcome.scope : null, { session: 'sess-idle' });
+  assert.match(readFileSync(path.join(home, 'listeners.log'), 'utf8'), /session was idle for/);
+  assert.equal(wasStopped(home, `story-${STORY}`), false);
+});
+
+test('a wait stops once its session sat in "shell" or "idle" for the window', async () => {
+  for (const status of ['shell', 'idle']) {
+    const { outcome } = await waitOnSession({ status, statusUpdatedAt: Date.now() - 2 * HOUR_MS });
+    assert.equal(outcome.kind, 'stopped');
+    assert.equal(
+      outcome.kind === 'stopped' ? outcome.reason : '',
+      'its Claude session was idle for 1 minute',
+    );
+  }
+});
+
+test('a wait keeps waiting while the session is young, busy, waiting on a prompt, torn, or cleared', async () => {
+  const old = Date.now() - 2 * HOUR_MS;
+  const cases: [Record<string, unknown>, ((file: string) => void) | undefined][] = [
+    [{ statusUpdatedAt: Date.now() }, undefined],
+    [{ status: 'busy', statusUpdatedAt: old }, undefined],
+    [{ status: 'waiting', statusUpdatedAt: old }, undefined],
+    [{}, undefined],
+    [{ statusUpdatedAt: old }, (file) => writeFileSync(file, '{"pid":')],
+    [
+      { statusUpdatedAt: old },
+      (file) =>
+        writeJson(file, {
+          pid: process.pid,
+          sessionId: 'sess-new',
+          status: 'idle',
+          statusUpdatedAt: Date.now(),
+        }),
+    ],
+  ];
+  for (const [extra, rewrite] of cases) {
+    const { outcome } = await waitOnSession(extra, rewrite);
+    assert.deepEqual(outcome, { kind: 'timeout' });
   }
 });

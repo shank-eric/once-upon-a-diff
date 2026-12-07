@@ -137,6 +137,21 @@ export function startOf(pid: number): string | null {
   }
 }
 
+/** The pid's parent pid as `ps` says it, or null when ps can't say (no such process, pid 1 has none that counts). */
+export function parentPidOf(pid: number): number | null {
+  try {
+    const out = execFileSync('ps', ['-o', 'ppid=', '-p', String(pid)], {
+      encoding: 'utf8',
+      timeout: 2000,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const parent = Number.parseInt(out.trim());
+    return Number.isInteger(parent) && parent > 0 ? parent : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Is cmd runnable as typed (a path that exists, or a name on PATH)? */
 export function onPath(cmd: string | null | undefined): boolean {
   if (!cmd) {

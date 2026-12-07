@@ -13,14 +13,11 @@
  * go to the repo's listener as for any story. A session that relays keeps its binding fresh (touchBinding), so a long
  * session's binding doesn't expire under it.
  */
-import { existsSync, readdirSync } from 'node:fs';
-import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { readSettings, stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
-import { collapse } from '@once-upon-a-diff/terms/text';
 import { BINDING_FRESH_MS } from '@once-upon-a-diff/terms/liveness';
-import { startOf, pidAlive } from '@once-upon-a-diff/adapters/os';
+import { sessionProcess } from '@once-upon-a-diff/adapters/claude-sessions/registry-process';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 
 export interface Binding {
@@ -80,18 +77,6 @@ export function clearBinding(home: string, story: string): boolean {
   return had;
 }
 
-/** Is the registry file's process the one that wrote it? Its pid is running, and (when ps can say) started when procStart says. */
-function sameProcess(pid: number, procStart: unknown): boolean {
-  if (!pidAlive(pid)) {
-    return false;
-  }
-  if (typeof procStart !== 'string' || !procStart) {
-    return true;
-  }
-  const start = startOf(pid);
-  return !start || start === collapse(procStart); // a reused pid started at another time
-}
-
 /** What was last found for a session, kept briefly: a panel pulses every few seconds and each asks. */
 const SESSION_CACHE_MS = 2000;
 const found = new Map<string, { at: number; live: boolean }>();
@@ -105,30 +90,12 @@ export const forgetSessions = (): void => found.clear();
  * can be reused).
  */
 export function sessionLive(home: string, session: string, now = Date.now()): boolean {
-  const dir = readSettings(home).board.sessionsDir;
-  const key = `${dir}\0${session}`;
+  const key = `${readSettings(home).board.sessionsDir}\0${session}`;
   const cached = found.get(key);
   if (cached && now - cached.at < SESSION_CACHE_MS) {
     return cached.live;
   }
-  let live = false;
-  if (existsSync(dir)) {
-    for (const name of readdirSync(dir).filter((file) => /^\d+\.json$/.test(file))) {
-      // a half-written entry reads as null
-      const entry = readJson<{ sessionId?: unknown; pid?: unknown; procStart?: unknown }>(
-        path.join(dir, name),
-      );
-      if (
-        entry &&
-        entry.sessionId === session &&
-        Number.isInteger(entry.pid) &&
-        sameProcess(entry.pid as number, entry.procStart)
-      ) {
-        live = true;
-        break;
-      }
-    }
-  }
+  const live = sessionProcess(readSettings(home).board.sessionsDir, session) !== null;
   found.set(key, { at: now, live });
   return live;
 }

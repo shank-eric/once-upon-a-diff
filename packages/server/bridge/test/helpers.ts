@@ -136,10 +136,12 @@ export const runCli = (
   input?: string,
 ): Promise<{ code: number | string | null | undefined; stdout: string; stderr: string }> =>
   new Promise((resolve) => {
+    // a run inside a Claude session must not be that session: a wait would stop when its registry entry is missing
+    const { CLAUDE_CODE_SESSION_ID: _inherited, ...inherited } = process.env;
     const child = execFile(
       process.execPath,
       [BIN, ...args],
-      { env: { ...process.env, ...FAST_CLI_ENV, ONCE_UPON_HOME: home, ...env }, cwd },
+      { env: { ...inherited, ...FAST_CLI_ENV, ONCE_UPON_HOME: home, ...env }, cwd },
       (err, stdout, stderr) => resolve({ code: err ? err.code : 0, stdout, stderr }),
     );
     // `input` is the run's stdin (a flag that reads `-`); the run's argv stays short, as long text must

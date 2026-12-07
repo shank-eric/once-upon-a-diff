@@ -85,7 +85,7 @@ export function relayBlock(agent: string, message: string, fallback: string): st
 }
 
 /** What was stopped: a story's wait or a repo's. */
-export type StopScope = { story: string } | { repo: string };
+export type StopScope = { story: string } | { repo: string } | { session: string };
 
 /** The notice printed when a wait stopped itself: the listener says so and doesn't start it again. */
 export function stoppedLines(scope: StopScope, reason: string): string[] {
@@ -94,6 +94,9 @@ export function stoppedLines(scope: StopScope, reason: string): string[] {
       `Stopped listening for ${scope.repo}: ${reason}.`,
       "Don't start this wait again. Start listening (the panel, the PR pages or the board) starts a repo listener again.",
     ];
+  }
+  if ('session' in scope) {
+    return [`Stopped listening: ${reason}.`, "Don't start this wait again."];
   }
   return [
     `Stopped listening for ${scope.story}: ${reason}.`,

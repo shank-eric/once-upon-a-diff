@@ -7,7 +7,10 @@
  * (queues/requests/builds.ts). Fix requests (fix_request in the type) are routed the same way too, from the queue in
  * queues/requests/fixes.ts. A story's wait keeps waiting while the story exists, however long no page shows it, and stops itself only
  * when the story is deleted (auto-stop.ts), unless --no-auto-stop or --keep. A repo's wait stops once none of its stories has
- * been shown, or when the board's Stop listening asks; --keep (a listener started by hand) skips only the idle stop, so the board's Stop listening still ends it, which --no-auto-stop does not.
+ * been shown, or when the board's Stop listening asks; --keep (a listener started by hand) skips only the idle stop, so the
+ * board's Stop listening still ends it, which --no-auto-stop does not. Any wait with a Claude session also stops once that
+ * session's Claude process has ended, or the session has been idle for an hour by Claude Code's registry entry (two looks in
+ * a row, even with --keep or --no-auto-stop).
  *
  * The order inside one pass is the contract the once-upon-listen skill leans on: what was handed over wins over a due timeout,
  * a due timeout over a story's stop, and that over the repo's.
@@ -37,7 +40,14 @@ import { fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { ownSession, type Binding } from '@once-upon-a-diff/state/records/listeners/binding';
 import { beat, listeners, wasStopped } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { logStop, repoIdleMsOf, repoStopReason, stopReason, stopRequested } from './auto-stop.ts';
+import {
+  logStop,
+  repoIdleMsOf,
+  repoStopReason,
+  sessionWatch,
+  stopReason,
+  stopRequested,
+} from './auto-stop.ts';
 import { noteRelayed, relayEntryMessage, relayFallback, relaysOf } from './relay.ts';
 import type { Relayable } from './relay.ts';
 import { handOverLines, relayBlock, type Printable, type StopScope } from './hand-over.ts';
@@ -60,6 +70,10 @@ export interface WaitOptions {
   noRelay?: boolean;
   /** seconds between looks at the inbox when nothing has changed (default 2); tests shorten it so a short --timeout ends at once */
   pollSeconds?: number;
+  /** ms a session may sit idle before the wait stops (default an hour); tests only */
+  sessionIdleMs?: number;
+  /** the pid the search for the wait's Claude process starts from (default its parent); tests only */
+  sessionFromPid?: number;
   cwd: string;
 }
 
@@ -418,6 +432,10 @@ export async function wait(home: string, opts: WaitOptions): Promise<WaitOutcome
   // build requests come from builds.json (queued ones, claimed as they're handed over), so none are missed or given twice
   const builds = takesBuilds ? new Builds(home) : null;
   let lastLook: string | null = null;
+  const sessionEnded = sessionWatch(home, owner, {
+    idleMs: opts.sessionIdleMs,
+    fromPid: opts.sessionFromPid,
+  });
   let lockRaces = 0;
   try {
     for (;;) {
@@ -483,6 +501,17 @@ export async function wait(home: string, opts: WaitOptions): Promise<WaitOutcome
       if (Date.now() > deadline) {
         clearInterval(heartbeat);
         return { kind: 'timeout' };
+      }
+      // the session's Claude process is gone or long idle: nobody is left to hear it, whatever --keep or --no-auto-stop say
+      const sessionOver = sessionEnded?.() ?? null;
+      if (sessionOver) {
+        clearInterval(heartbeat);
+        logStop(home, `${consumer} stopped listening: ${sessionOver.reason}`);
+        return {
+          kind: 'stopped',
+          scope: { session: sessionOver.session },
+          reason: sessionOver.reason,
+        };
       }
       // the stop must hold on two looks in a row: Approve writes the story's record before it appends the `approved` line,
       // so a look between the two sees an approval whose line the next look hands over instead
