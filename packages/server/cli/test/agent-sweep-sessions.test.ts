@@ -10,7 +10,9 @@ import assert from 'node:assert/strict';
 import { chmodSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runVerb, tmp } from './helpers.ts';
+import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { endSessionRuns } from '@once-upon-a-diff/state/records/agents/registry/sweep';
 
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600 * 1000);
 const GONE = 'aaaa0001-1111-4222-8333-444444444444';
@@ -110,6 +112,39 @@ test('sweep stops every open run of a gone session at now, whatever its kind or 
   assert.match(swept.stdout, /aaaa0001:ed-gone stopped: its session is gone/);
   const again = await verb(['agent', 'sweep']);
   assert.match(again.stdout, /Nothing to sweep/);
+});
+
+test('a stopped author whose branch holds a commit above its start tip and main keeps it on the run; one with none records nothing', async () => {
+  const { verb, run, registry } = world();
+  const fixture = worktreeFixture();
+  git(fixture.main, 'checkout', '-q', '--detach');
+  const dir = fixture.add('feat-x');
+  run('auth-made', GONE, { kind: 'author', branch: 'feat-x', cwd: fixture.main });
+  fixture.commit(dir, 'work');
+  run('auth-idle', GONE, { kind: 'author', branch: 'feat-y', cwd: fixture.main });
+  const swept = await verb(['agent', 'sweep']);
+  assert.equal(swept.code, 0, swept.stderr);
+  const made = registry.agents().find((one) => one.name === 'auth-made');
+  assert.deepEqual(
+    [made?.state, made?.result],
+    ['stopped', { commit: git(dir, 'rev-parse', 'HEAD').trim(), branch: 'feat-x' }],
+  );
+  assert.equal(registry.agents().find((one) => one.name === 'auth-idle')?.result ?? null, null);
+});
+
+test('end-session stops an author whose branch is above base and records that commit on the run', () => {
+  const { run, registry } = world();
+  const fixture = worktreeFixture();
+  git(fixture.main, 'checkout', '-q', '--detach');
+  const dir = fixture.add('feat-z');
+  run('auth-end', LIVE, { kind: 'author', branch: 'feat-z', cwd: fixture.main });
+  fixture.commit(dir, 'work');
+  endSessionRuns(registry, sid8(LIVE));
+  const ended = registry.agents().find((one) => one.name === 'auth-end');
+  assert.deepEqual(
+    [ended?.state, ended?.result],
+    ['stopped', { commit: git(dir, 'rev-parse', 'HEAD').trim(), branch: 'feat-z' }],
+  );
 });
 
 test('--dry-run says what it would stop and writes nothing', async () => {

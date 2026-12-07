@@ -9,6 +9,7 @@
  * Pure: the board gathers the facts.
  */
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
+import { isEndState } from '@once-upon-a-diff/contracts/files/agent-states';
 import { sameRepo } from '@once-upon-a-diff/terms/ids';
 import { isSilentPast } from '@once-upon-a-diff/terms/run-windows';
 import {
@@ -205,7 +206,7 @@ export const PHASE_ROWS = {
   '1': 'a work run is open: waiting (a question, unless a later work run finished done) is Waiting, parked on your story review is Ready, plan is Agent checks, running or fixing is Working',
   '1b': 'set aside after its last run: a reopen or someday newer than every run on the card (a beat included) is Backlog; a new run after it ends this',
   '2': 'a critic is open (one parked on a question too): Agent checks',
-  '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried)',
+  '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried), unless the card is built on a commit a run recorded (then an acked or stopped run reads rows 4 to 6)',
   '3b': 'a storyteller is running: Agent checks; one parked on a question of its own (not your story review) is Waiting, unless its session is dead (silent for a day): then it holds nothing',
   '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens',
   '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Agent checks (the next actor is a session: start an author, start a critic, or rerun it; you may skip the critic), even when the card waits for another card',
@@ -235,7 +236,8 @@ export interface PhaseOptions {
  *                                whatever its runs or story say, until a run, a beat or a rebuilt story comes after the park. Read after row 1
  *                                (an open work run) and the landed arm, before the critic, failure and built rows
  *   2  a critic is open          Agent checks, in every repo (an open critic with no sign of life for STALE_MS is dead and holds nothing)
- *   3  the latest work run       failed: Error (until `agent ack` clears it or the card is set aside as someday, then as stopped); stopped: back in Backlog, tried
+ *   3  the latest work run       failed: Error (until `agent ack` clears it or the card is set aside as someday, then as stopped); stopped: back in Backlog, tried.
+ *                                A built card (a run recorded a commit on it) is never sent back: acked or stopped, it reads on at rows 4 to 6
  *   3b a storyteller is open     running with a sign of life in the last hour: Agent checks, in every repo (a failed build is read first).
  *                                Parked on a question of its own (not your story review): Waiting, until silent for STALE_MS (a dead session's question holds nothing)
  *   4  fixes are due             the latest critic finished with findings above 0, after the latest work run
@@ -334,10 +336,12 @@ function isBuilt(item: Pick<BacklogItem, 'state' | 'branch'>, runs: LedgerAgent[
     // a branch a plan stop only named is not built: the run that finished is the plan, not the work
     return !onlyPlans(runs);
   }
-  const finishedWithCommit = (run: LedgerAgent) =>
-    isWorkRun(run) && run.state === 'done' && !!run.result?.commit;
-  return item.state === 'open' && runs.some(finishedWithCommit);
+  return item.state === 'open' && runs.some(madeCommit);
 }
+
+/** A work run that ended (done, failed or stopped) with a commit recorded on it: a hand-back's, or the sweep's for a run it ended. */
+const madeCommit = (run: LedgerAgent): boolean =>
+  isWorkRun(run) && isEndState(run.state) && !!run.result?.commit;
 
 function phaseFacts(
   item: PhaseFacts['item'],
@@ -427,16 +431,36 @@ function rowOpenCritic({ critics, runs, alive }: PhaseFacts): PhaseVerdict {
     : NEXT_ROW;
 }
 
+/**
+ * Whether the work after a critic's findings was never finished: a done work run since the critic ended would have been the
+ * fix. A failed or stopped fix round is not, so the findings are still due.
+ */
+const fixesStillDue = ({ latestCritic, runs }: PhaseFacts): boolean =>
+  latestCritic?.state === 'done' &&
+  (latestCritic.findings ?? 0) > 0 &&
+  !runs.some(
+    (run) =>
+      isWorkRun(run) &&
+      run.state === 'done' &&
+      (msOf(run.ended) ?? 0) > (msOf(latestCritic.ended) ?? 0),
+  );
+
 /** Row 3: the latest work run failed or stopped. */
-function rowFailed({ item, latestWork }: PhaseFacts): PhaseVerdict {
+function rowFailed(facts: PhaseFacts): PhaseVerdict {
+  const { item, latestWork, built, runs } = facts;
   // a card you set aside (someday) after its failure is dealt with: it goes back to Backlog, as an acked one does
   if (latestWork?.state === 'failed' && !isAcked(latestWork) && !isSomeday(item)) {
     return phaseOf('error', '3', msOf(latestWork.ended));
   }
-  if (latestWork && (latestWork.state === 'failed' || latestWork.state === 'stopped')) {
-    return phaseOf('backlog', '3', msOf(latestWork.ended), true);
+  if (!latestWork || (latestWork.state !== 'failed' && latestWork.state !== 'stopped')) {
+    return NEXT_ROW;
   }
-  return NEXT_ROW;
+  // an acknowledged or stopped run does not demote work that was built: the card goes on to rows 5 and 6 (or 4, when the
+  // fix round that failed left findings due). Built needs a commit on a run (an earlier hand-back or the sweep's record)
+  if (built && !isSomeday(item) && runs.some(madeCommit)) {
+    return fixesStillDue(facts) ? phaseOf('checks', '4', msOf(latestWork.ended)) : NEXT_ROW;
+  }
+  return phaseOf('backlog', '3', msOf(latestWork.ended), true);
 }
 
 /**

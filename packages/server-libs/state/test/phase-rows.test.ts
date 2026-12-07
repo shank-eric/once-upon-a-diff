@@ -164,7 +164,7 @@ test('a landed card is not built: no critic holds it, and it reads Done (row 7)'
   assert.equal(cardPhase({ ...landed, critic_skipped: true }, [done], NOW)?.row, '7');
 });
 
-test('a failed work run is Error, an acknowledged or stopped one is back in Backlog, tried', () => {
+test('a failed work run is Error, an acknowledged or stopped one is back in Backlog, tried, with no commit on the card', () => {
   const failed = run({ state: 'failed', ended: minutes(5) });
   assert.deepEqual(cardPhase(plain, [failed], NOW), {
     column: 'error',
@@ -179,6 +179,50 @@ test('a failed work run is Error, an acknowledged or stopped one is back in Back
     const phase = cardPhase(plain, [{ ...failed, ...over }], NOW);
     assert.deepEqual([phase?.column, phase?.tried, phase?.row], ['backlog', true, '3']);
   }
+});
+
+test('an acknowledged or stopped run on a built card keeps it built: a commit on the run, or an earlier done run with one', () => {
+  const made = { commit: 'a'.repeat(40), branch: 'feat/x' };
+  const earlier = run({ name: 'first', state: 'done', ended: minutes(40), result: made });
+  const failed = run({ state: 'failed', ended: minutes(5), started: minutes(50) });
+  const over = [{ state: 'failed' as const, acked: minutes(1) }, { state: 'stopped' as const }];
+  for (const one of over) {
+    // the sweep recorded the commit on the run itself
+    const own = cardPhase(plain, [{ ...failed, ...one, result: made }], NOW);
+    assert.deepEqual([own?.column, own?.row], ['checks', '5']);
+    // an earlier hand-back holds it
+    const after = cardPhase(plain, [earlier, { ...failed, ...one }], NOW);
+    assert.deepEqual([after?.column, after?.row], ['checks', '5']);
+    // a critic passed: Ready for review
+    const checked = cardPhase(plain, [earlier, passed, { ...failed, ...one }], NOW);
+    assert.deepEqual([checked?.column, checked?.row], ['ready', '6']);
+    // someday still sets it aside
+    const parked = cardPhase({ ...plain, someday: true }, [earlier, { ...failed, ...one }], NOW);
+    assert.deepEqual([parked?.column, parked?.tried], ['backlog', true]);
+  }
+  // unacknowledged stays Error
+  assert.equal(cardPhase(plain, [earlier, failed], NOW)?.column, 'error');
+});
+
+test('a failed fix round after a critic with findings keeps the findings due, never Ready', () => {
+  const made = { commit: 'a'.repeat(40), branch: 'feat/x' };
+  const first = run({
+    name: 'first',
+    state: 'done',
+    started: minutes(90),
+    ended: minutes(60),
+    result: made,
+  });
+  const found = run({
+    kind: 'critic',
+    name: 'review',
+    state: 'done',
+    ended: minutes(40),
+    findings: 2,
+  });
+  const fix = run({ name: 'fix', state: 'stopped', started: minutes(30), ended: minutes(10) });
+  const phase = cardPhase(plain, [first, found, fix], NOW);
+  assert.deepEqual([phase?.column, phase?.row], ['checks', '4']);
 });
 
 test('a work run parked on your story review is Ready, a question is Waiting', () => {

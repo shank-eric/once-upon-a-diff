@@ -44,7 +44,7 @@ const USAGE =
   '       once-upon agent beat NAME N/M STEP [NOTE...] [--sid SID8] [--no-mirror]\n' +
   '       once-upon agent finish NAME [--state done|failed|stopped] [--outcome TEXT|--outcome-file PATH] [--commit SHA] [--pr N] [--branch NAME] [--card ID] [--findings N] [--notes PATH] [--sid SID8] [--run ID]\n' +
   '                              with none of --commit, --pr, --branch and --card, a registered branch that moved since the start is recorded as the result\n' +
-  '       once-upon agent ack NAME [--sid SID8]   acknowledge a failed run: it stops holding its card in Waiting (a failed run only)\n' +
+  '       once-upon agent ack NAME [--sid SID8]   acknowledge a failed run: it stops holding its card in Error; a card built on a recorded commit stays built (rows 5/6), any other goes back to Backlog, tried (a failed run only)\n' +
   "       once-upon agent auto-finish --transcript PATH [--session ID]   the SubagentStop hook's verb: ends the run of a subagent that stopped with it still running (always exits 0)\n" +
   "       once-upon agent end-session --session ID   the SessionEnd hook's verb: ends the session's open runs but an editor's (always exits 0)\n" +
   '       once-upon agent sweep [--dry-run]\n' +
@@ -377,7 +377,7 @@ export const agentCommands: Command[] = [
       '  once-upon agent state NAME --state running|waiting|review|plan|fixing            move it: a plan to check, a question, parked on a story review, fixing findings',
       '  once-upon agent beat NAME N/M STEP [NOTE...]                                     a progress beat, and a sign of life',
       '  once-upon agent finish NAME [--state done|failed|stopped] [--outcome TEXT]       it is over: --commit, --pr, --branch and --card say what it made',
-      '  once-upon agent ack NAME [--sid SID8]                                            acknowledge a failed run: it stops holding its card in Waiting and no longer reads as failed (a failed run only)',
+      '  once-upon agent ack NAME [--sid SID8]                                            acknowledge a failed run: it stops holding its card in Error and no longer reads as failed; a card built on a recorded commit stays built, any other goes back to Backlog, tried (a failed run only)',
       '  once-upon agent auto-finish --transcript PATH [--session ID]                     the SubagentStop hook (extras/hooks/auto-finish-run.sh) runs it: ends the run of a subagent that stopped with it still running or fixing, as failed for an author or critic (outcome "stopped without agent finish"), else done (outcome auto-finished). Its own finish later replaces that. Always exits 0',
       '  once-upon agent end-session --session ID                                         the SessionEnd hook (extras/hooks/board-status.sh) runs it: ends every running or fixing run of that session (stopped, outcome "its session ended"), never one parked on a question, plan or review, never an editor\'s or a standing helper\'s. Always exits 0',
       '  once-upon agent sweep [--dry-run]                                                stop runs whose Claude session is gone (any open run but a story review, an editor included; its session id and its Claude process must both be gone) and runs silent for 24 hours that owe beats (running or fixing); agent start does it as it writes',

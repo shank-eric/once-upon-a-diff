@@ -2,7 +2,15 @@
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { isSweptRunState } from '@once-upon-a-diff/terms/run-states';
 import { lastActivity } from '../ledger.ts';
-import { canAutoEnd, endOfStopped, endsWithItsSession, quietSign } from '../auto-end.ts';
+import {
+  canAutoEnd,
+  endOfStopped,
+  endsWithItsSession,
+  finishedItsBeats,
+  quietSign,
+} from '../auto-end.ts';
+import type { AgentResult } from '../agent-types.ts';
+import { madeAboveBase } from '../made.ts';
 import { livenessKey } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import { STALE_MS, QUIET_MS } from '../events.ts';
 import type { LedgerAgent } from '../ledger.ts';
@@ -133,6 +141,23 @@ function sweepOne(
   return !!options.dryRun || sweepEnd(registry, agent, transcript, now);
 }
 
+/**
+ * The commit an author's branch holds above its start tip and main, for a run the sweep stops or fails (finish records one itself
+ * only for a `done` author): the card keeps its work built, so an ack or a stop never sends it back to Backlog. Nothing for any
+ * other kind.
+ */
+function keptCommit(agent: LedgerAgent): { result?: AgentResult } {
+  const made = agent.kind === 'author' ? madeAboveBase(agent) : null;
+  return made ? { result: made } : {};
+}
+
+/** How a quiet author ends (`endOfStopped`), with the commit its branch gained recorded on the run, whether it ended failed or done. */
+function endedByQuiet(agent: LedgerAgent) {
+  const kept = keptCommit(agent);
+  const end = endOfStopped(agent, !!kept.result && finishedItsBeats(agent));
+  return { ...end, ...kept };
+}
+
 /** Closes one swept run: false when another writer closed it first (the run is over either way). */
 export function sweepEnd(
   registry: RegistryCore,
@@ -150,9 +175,10 @@ export function sweepEnd(
             outcome: 'no sign of life for 24 hours',
             by: 'sweep',
             at: now,
+            ...keptCommit(agent),
           }
         : {
-            ...endOfStopped(agent),
+            ...endedByQuiet(agent),
             // auto-finish, not sweep: the run's own later finish replaces it, so a live run judged dead is never locked out
             by: 'auto-finish',
             at: new Date(transcript + QUIET_MS),
@@ -174,6 +200,7 @@ function endSessionGone(registry: RegistryCore, agent: LedgerAgent, now: Date): 
       outcome: 'its session ended',
       by: 'auto-finish',
       at: now,
+      ...keptCommit(agent),
     });
     return true;
   } catch {
@@ -194,13 +221,11 @@ export function autoFinish(registry: RegistryCore, sid: string, name: string): L
   if (!agent?.run || !canAutoEnd(agent)) {
     return null;
   }
-  const end = endOfStopped(agent);
   try {
     return finish(registry, name, {
       sid,
       run: agent.run,
-      state: end.state,
-      outcome: end.outcome,
+      ...endedByQuiet(agent),
       by: 'auto-finish',
     });
   } catch {
@@ -240,6 +265,7 @@ export function endSessionRuns(
         outcome: 'its session ended',
         by: 'auto-finish',
         at: now,
+        ...keptCommit(agent),
       });
       ended.push(agent);
     } catch {

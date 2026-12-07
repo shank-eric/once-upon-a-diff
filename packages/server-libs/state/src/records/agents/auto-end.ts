@@ -30,14 +30,26 @@ export const endsWithItsSession = (
   agent: Pick<LedgerAgent, 'state' | 'name' | 'review' | 'session'>,
 ): boolean => runIsOpen(agent) && (isSelfName(agent.name) || (!agent.review && !!agent.session));
 
+/** Whether a run's last beat said it was through (N/N): its hand-back, not its work, is what is missing. */
+export const finishedItsBeats = (agent: Partial<Pick<LedgerAgent, 'beat'>>): boolean =>
+  !!agent.beat && agent.beat.n > 0 && agent.beat.n === agent.beat.of;
+
 /**
  * How a stopped run ends. An author's or a critic's run (work that owes a commit or findings, and a run with no kind) is `failed`,
  * so its card shows a failure and not a Done it never reported; any other kind (a helper, a researcher, a storyteller) is `done`.
+ * One exception: an author whose last beat was N/N and whose branch holds a commit above its start tip and main (`madeBranch`,
+ * the caller's git read) did its work and missed only the hand-back: `done`, and the finish records that commit.
  */
-export function endOfStopped(agent: Partial<Pick<LedgerAgent, 'kind'>>): {
+export function endOfStopped(
+  agent: Partial<Pick<LedgerAgent, 'kind' | 'beat'>>,
+  madeBranch = false,
+): {
   state: 'failed' | 'done';
   outcome: string;
 } {
+  if (agent.kind === 'author' && madeBranch && finishedItsBeats(agent)) {
+    return { state: 'done', outcome: 'auto-finished: last beat N/N, branch moved' };
+  }
   // a run with no kind counts as work too (same rule as isWorkRun in queues/backlog/phase.ts)
   const owesWork = !agent.kind || agent.kind === 'author' || isCritic(agent);
   return owesWork

@@ -60,3 +60,22 @@ test('a card that did not land is open work only when a person listed it, not wh
     [listed.id],
   );
 });
+
+test('recordedTips: a later stopped or failed commit does not replace a done one, and stands alone when the card has no done commit', () => {
+  const { store, registry } = world();
+  const card = store.add({ title: 'a', source: 'agent' });
+  const only = store.add({ title: 'b', source: 'agent' });
+  const runs: [string, string, string, 'done' | 'failed' | 'stopped'][] = [
+    ['tp-a1', card.id, 'aaa1111', 'done'],
+    ['tp-a2', card.id, 'bbb2222', 'stopped'],
+    ['tp-a3', card.id, 'ccc3333', 'failed'],
+    ['tp-b1', only.id, 'ddd4444', 'stopped'],
+  ];
+  for (const [name, id, commit, state] of runs) {
+    registry.start({ name, sid: SID, kind: 'author', task: 'build', card: id });
+    registry.finish(name, { sid: SID, state, result: { commit } });
+  }
+  const tips = recordedTips(registry.events());
+  assert.equal(tips.get(card.id), 'aaa1111');
+  assert.equal(tips.get(only.id), 'ddd4444');
+});

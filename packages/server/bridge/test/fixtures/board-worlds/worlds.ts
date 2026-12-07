@@ -3508,6 +3508,40 @@ export function scrubPids(text: string, all: number[]): string {
     });
     await record('43-waiting-built', boardFor(home));
   }
+
+  // a failed or stopped author with a commit recorded on its run (the sweep's record) keeps its card built once acked (row 5);
+  // unacked, the failed run is still Error; a failed run with no commit, acked, is back in Backlog, tried
+  for (const [name, state, acked, commit] of [
+    ['44-acked-built', 'failed', true, true],
+    ['45-stopped-built', 'stopped', false, true],
+    ['46-failed-built-unacked', 'failed', false, true],
+    ['47-acked-nothing-built', 'failed', true, false],
+  ] as const) {
+    const branch = `feat/${name}`;
+    const id = `bl_${name.replace(/\D/g, '')}sweepkeep`.padEnd(19, '0').slice(0, 19);
+    const { home } = world(rowsFor(id, branch, `Sweep keeps built: ${name}`));
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0004';
+    runs.start({
+      sid: sid8,
+      name,
+      kind: 'author',
+      task: 'build',
+      card: id,
+      at: et(9, 5),
+    });
+    runs.finish(name, {
+      sid: sid8,
+      state,
+      outcome: 'stopped without agent finish',
+      ...(commit ? { result: { commit: 'abc1234', branch } } : {}),
+      at: et(9, 40),
+    });
+    if (acked) {
+      runs.ack(name, { sid: sid8, at: et(9, 50) });
+    }
+    await record(name, boardFor(home));
+  }
 }
 
 // ---- normalize paths and pids

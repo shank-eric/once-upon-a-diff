@@ -10,6 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runVerb, tmp, writeJson } from './helpers.ts';
 import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
+import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 
 const SID = 'abcdef01';
@@ -284,17 +285,81 @@ test('a resumed agent that registers a new run and stops again is auto-finished 
   assert.equal(run('ou-run')?.outcome, 'by hand 2');
 });
 
-test('a failed auto-finish records no commit, as any failed run: the author did not report one', async () => {
-  const { registry, subagent, stop, run } = world();
+/** A registered author on a worktree branch that has made a commit since it started, with `beats` as its last beat. */
+function madeWorld(
+  beats: [number, number] | null,
+  extra: Partial<Parameters<AgentRegistry['start']>[0]> = {},
+) {
+  const fixtureWorld = world();
   const fixture = worktreeFixture();
   git(fixture.main, 'checkout', '-q', '--detach');
   const dir = fixture.add('feat-x');
-  start(registry, 'ou-run', { branch: 'feat-x', cwd: fixture.main });
-  assert.ok(run('ou-run')?.tip, 'the branch existed at the start');
+  start(fixtureWorld.registry, 'ou-run', { branch: 'feat-x', cwd: fixture.main, ...extra });
+  assert.ok(fixtureWorld.run('ou-run')?.tip, 'the branch existed at the start');
+  if (beats) {
+    fixtureWorld.registry.beat('ou-run', {
+      sid: SID,
+      n: beats[0],
+      of: beats[1],
+      step: 'done',
+      note: 'x',
+    });
+  }
+  return {
+    ...fixtureWorld,
+    fixture,
+    dir,
+    stopRun: () => fixtureWorld.stop(fixtureWorld.subagent({ description: 'ou-run: x' })),
+  };
+}
+
+test('an author whose last beat was N/N and whose branch moved is auto-finished done with the branch tip, and the card lands by it', async () => {
+  const { dir, fixture, stopRun, run, registry } = madeWorld([5, 5], {
+    card: 'bl_aaaaaaaaaaaaaaaa',
+  });
   fixture.commit(dir, 'work');
-  const out = await stop(subagent({ description: 'ou-run: x' }));
+  const out = await stopRun();
   assert.equal(out.code, 0, out.stderr);
-  assert.equal(run('ou-run')?.result ?? null, null);
+  const tip = git(dir, 'rev-parse', 'HEAD').trim();
+  assert.equal(run('ou-run')?.state, 'done');
+  assert.deepEqual(run('ou-run')?.result, { commit: tip, branch: 'feat-x' });
+  assert.equal(
+    registry
+      .events()
+      .filter((one) => one.op === 'finish')
+      .at(-1)?.by,
+    'auto-finish',
+  );
+  assert.equal(
+    recordedTips(registry.events()).get('bl_aaaaaaaaaaaaaaaa'),
+    tip,
+    'landing reads the commit',
+  );
+});
+
+test('N/N with the branch at its start tip, a beat short of N/N, a critic and a kind-less run stay failed', async () => {
+  const idle = madeWorld([5, 5]);
+  await idle.stopRun();
+  assert.equal(idle.run('ou-run')?.state, 'failed', 'no move');
+  const partial = madeWorld([3, 5]);
+  partial.fixture.commit(partial.dir, 'work');
+  await partial.stopRun();
+  assert.equal(partial.run('ou-run')?.state, 'failed', 'beat 3/5');
+  const critic = madeWorld([5, 5], { kind: 'critic' });
+  critic.fixture.commit(critic.dir, 'work');
+  await critic.stopRun();
+  assert.equal(critic.run('ou-run')?.state, 'failed', 'a critic');
+  assert.equal(critic.run('ou-run')?.result ?? null, null, 'a critic never takes a commit');
+});
+
+test('an auto-finish that fails an author whose branch moved records the commit on the run, so an ack keeps its card built', async () => {
+  const { registry, dir, fixture, stopRun, run } = madeWorld([3, 5]);
+  fixture.commit(dir, 'work');
+  await stopRun();
+  const tip = git(dir, 'rev-parse', 'HEAD').trim();
+  assert.equal(run('ou-run')?.state, 'failed');
+  assert.deepEqual(run('ou-run')?.result, { commit: tip, branch: 'feat-x' });
+  assert.ok(registry.ack('ou-run', { sid: SID }).acked);
 });
 
 test('an auto-finished run with no kind is failed, not done, as any author', async () => {

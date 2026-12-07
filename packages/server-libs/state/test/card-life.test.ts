@@ -118,6 +118,18 @@ const LIFE: Life[] = [
     row: '3',
     column: 'backlog',
   },
+  {
+    facts: 'the author stopped (its session ended) with its commit recorded by the sweep',
+    runs: [
+      run({
+        state: 'stopped',
+        ended: minutes(1),
+        result: { commit: 'a'.repeat(40), branch: 'feat/x' },
+      }),
+    ],
+    row: '5',
+    column: 'checks',
+  },
 ];
 
 // a question outlived by a later finished run of its kind: the closing event is another run's, not the asker's own
