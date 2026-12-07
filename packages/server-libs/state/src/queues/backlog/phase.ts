@@ -196,6 +196,8 @@ export interface CardPhase {
   row: PhaseRow;
   /** row 6 only: Working because the branch moved past the run's commit, with no run behind the tip (the card says "changed outside a run") */
   outside?: { tip: string; path: string };
+  /** row 1 parked on your story review only: no critic has passed or been skipped, so an agent still has checking to do (never On hold) */
+  criticOwed?: true;
 }
 
 /** The rows of the table `cardPhase` reads, one line each: the doc comment below and `once-upon card status` both say it from here. */
@@ -206,8 +208,8 @@ export const PHASE_ROWS = {
   '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried)',
   '3b': 'a storyteller is running: Agent checks; one parked on a question of its own (not your story review) is Waiting, unless its session is dead (silent for a day): then it holds nothing',
   '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens',
-  '5a': 'built, and the card waits for another card that is still open (`backlog after`): Agent checks, labeled "waits for <title>"',
-  '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Agent checks (the next actor is a session: start an author, start a critic, or rerun it; you may skip the critic)',
+  '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Agent checks (the next actor is a session: start an author, start a critic, or rerun it; you may skip the critic), even when the card waits for another card',
+  '5a': 'built and checked (a critic passed, or the critic is skipped), and the card waits for another card that is still open (`backlog after`): On hold, labeled "waits for <title>"; it moves on by itself when that card lands',
   '6': 'built, with a branch: an open PR is PR open; pushed with no PR is Ready to ship; else Ready for your review, or Working when the board sees the branch moved past the commit its run finished at (a repo whose settings say skips_review: Ready to ship)',
   '7': 'no branch, or landed (`backlog done`): Done for the Done hour after the work ended or landed, then off the board',
 } as const;
@@ -238,11 +240,11 @@ export interface PhaseOptions {
  *                                Parked on a question of its own (not your story review): Waiting, until silent for STALE_MS (a dead session's question holds nothing)
  *   4  fixes are due             the latest critic finished with findings above 0, after the latest work run
  *                                ended (and under STALE_MS ago: findings nobody fixed lapse): Agent checks until a fix run opens (row 1)
- *   5a built, waits for a card `backlog after` names that is still open: Agent checks (read before row 5; rows 1 to 4 decide first)
  *   5  built, no critic passed   (built: started on a branch, or an agent-made card on a branch whose author finished done with a commit)
  *                                no critic yet, or the latest failed, was stopped or died, and the card's critic is not skipped
- *                                (`backlog skip-critic`): Agent checks (the next actor is a session; Waiting is only for Eric's questions). A card that
- *                                is not built (landed, or no branch) never waits here: it is row 7
+ *                                (`backlog skip-critic`): Agent checks (the next actor is a session; Waiting is only for Eric's questions), also when it
+ *                                waits for another card. A card that is not built (landed, or no branch) never waits here: it is row 7
+ *   5a built and checked, waits for a card `backlog after` names that is still open: On hold (read after row 5; rows 1 to 4 decide first)
  *   6  built                     With a branch: an open PR is PR open; pushed with no PR is Ready to ship (ready.ts); else Ready for
  *                                your review. A repo whose settings say skips_review (`skipsReview`): Ready to ship. Facts not known
  *                                yet keep Ready for your review
@@ -374,7 +376,8 @@ const tooOld = (when: number | null, nowMs: number, hours: number) =>
   when !== null && isShippedPast(when, nowMs, hours);
 
 /** Row 1: a work run is open. */
-function rowOpenWork({ runs }: PhaseFacts): PhaseVerdict {
+function rowOpenWork(facts: PhaseFacts): PhaseVerdict {
+  const { runs } = facts;
   const working = runs
     .filter(isWorkRun)
     .reverse()
@@ -384,7 +387,8 @@ function rowOpenWork({ runs }: PhaseFacts): PhaseVerdict {
   }
   const when = msOf(working.ended);
   if (working.state === 'waiting') {
-    return phaseOf(holdsWaiting(working) ? 'waiting' : 'ready', '1', when);
+    const parked = phaseOf(holdsWaiting(working) ? 'waiting' : 'ready', '1', when);
+    return isCriticOwed(facts) ? { ...parked, criticOwed: true } : parked;
   }
   return phaseOf(working.state === 'plan' ? 'checks' : 'working', '1', when);
 }
@@ -477,15 +481,20 @@ function rowFixesDue({ latestCritic, when, nowMs }: PhaseFacts): PhaseVerdict {
   return due ? phaseOf('checks', '4', msOf(latestCritic.ended)) : NEXT_ROW;
 }
 
-/** Row 5a: built, and waiting for another card. */
-function rowWaitsFor({ built, waits, when }: PhaseFacts): PhaseVerdict {
-  return built && waits ? phaseOf('checks', '5a', when) : NEXT_ROW;
+/** Whether a built card's critic is owed: none has passed (none yet, or the latest failed, stopped or died) and none is skipped. */
+function isCriticOwed({ latestCritic, item }: Pick<PhaseFacts, 'latestCritic' | 'item'>): boolean {
+  const unchecked = !latestCritic || latestCritic.state !== 'done';
+  return unchecked && !item.critic_skipped;
 }
 
 /** Row 5: built, and no critic has passed. */
-function rowNoCritic({ built, latestCritic, item, when }: PhaseFacts): PhaseVerdict {
-  const unchecked = !latestCritic || latestCritic.state !== 'done';
-  return built && unchecked && !item.critic_skipped ? phaseOf('checks', '5', when) : NEXT_ROW;
+function rowNoCritic(facts: PhaseFacts): PhaseVerdict {
+  return facts.built && isCriticOwed(facts) ? phaseOf('checks', '5', facts.when) : NEXT_ROW;
+}
+
+/** Row 5a: built and checked, and waiting for another card: no agent has work left, so it is On hold. */
+function rowWaitsFor({ built, waits, when }: PhaseFacts): PhaseVerdict {
+  return built && waits ? phaseOf('hold', '5a', when) : NEXT_ROW;
 }
 
 /** An open PR on the card's branch. */
@@ -525,8 +534,8 @@ const PHASE_RULES: ((facts: PhaseFacts) => PhaseVerdict)[] = [
   rowStoryteller,
   rowNothing,
   rowFixesDue,
-  rowWaitsFor,
   rowNoCritic,
+  rowWaitsFor,
   rowBuilt,
   rowDone,
 ];

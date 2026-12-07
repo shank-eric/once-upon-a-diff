@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
+import type { CardPhase } from '../src/queues/backlog/phase.ts';
 import { backlogCards, mergeIntoWork } from '../src/queues/backlog/backlog/index.ts';
 
 const card = (over: object = {}) =>
@@ -58,21 +59,38 @@ test('a wait mark moves an idle work card a started item rides on to Agent check
   const items = [{ ...base, ...started, added_at: '2026-01-01T00:00:00Z' }] as never as Parameters<
     typeof backlogCards
   >[0];
-  const run = (column: string, wait?: typeof waits) => {
+  const phase = (row: string, column: string) =>
+    ({ row, column, when: null, tried: false }) as never as CardPhase;
+  const run = (column: string, wait?: typeof waits, placed?: CardPhase) => {
     const work = card({ column, detail: null });
     backlogCards(items, [], 0, {
       links: new Map(),
       views: new Map(),
-      phases: new Map(),
+      phases: new Map(placed ? [['bl_1', placed]] : []),
       homeOf: () => work,
       waits: new Map(wait ? [['bl_1', wait]] : []),
     });
-    return work as never as { column: string; detail: string | null };
+    return work as never as { column: string; detail: string | null; story_ready?: true };
   };
   const idle = run('ready', waits);
   assert.equal(idle.column, 'checks');
   assert.equal(idle.detail, 'waits for the other card');
   assert.equal(run('ready').column, 'ready', 'no mark, no move');
+  // built and checked (row 5a) is On hold and leaves it when the base lands (no wait mark: the card is where its own runs put it)
+  const checked = run('ready', waits, phase('5a', 'hold'));
+  assert.equal(checked.column, 'hold');
+  assert.equal(checked.detail, 'waits for the other card');
+  assert.equal(run('ready', undefined, phase('6', 'ready')).column, 'ready', 'the base landed');
+  // a story parked for your review (row 1) with the base open is On hold, with the story-ready tag
+  const parked = run('ready', waits, phase('1', 'ready'));
+  // a parked story that still owes its critic is an agent's work: Agent checks, not On hold
+  const owed = { ...phase('1', 'ready'), criticOwed: true } as never as CardPhase;
+  assert.equal(run('ready', waits, owed).column, 'checks');
+  assert.equal(parked.column, 'hold');
+  assert.equal(parked.story_ready, true);
+  assert.equal(checked.story_ready, undefined);
+  // a critic still owed (row 5) is an agent's work: it stays in Agent checks
+  assert.equal(run('ready', waits, phase('5', 'checks')).column, 'checks');
   for (const column of ['working', 'waiting', 'error', 'done']) {
     assert.equal(run(column, waits).column, column);
   }

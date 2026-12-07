@@ -184,7 +184,7 @@
             "build": null,
             "building": null,
             "can_focus": false,
-            "column": "backlog",
+            "column": "hold",
             "detail": null,
             "focus_session": null,
             "id": "backlog:bl_heldold",

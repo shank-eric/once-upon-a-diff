@@ -148,6 +148,22 @@ function onHoldMark(
   return { on_hold: { reason: item.hold_reason ?? null, at: item.hold_at ?? null } };
 }
 
+/** The column a held card sits in: On hold, with its reason (`onHoldMark`). */
+const HOLD_COLUMN: BoardCard['column'] = 'hold';
+
+/**
+ * Whether a card whose item waits for another card is On hold, and whether its story is ready to read: built and checked (phase row 5a),
+ * or parked on your story review (row 1, Ready) with the base still open. A card with a critic owed (also one parked on its story), a run or an error is not (an agent has work).
+ */
+function holdsForBase(phase: CardPhase | null | undefined): { story: boolean } | null {
+  if (phase?.row === '5a') {
+    return { story: false };
+  }
+  return phase?.row === '1' && phase.column === 'ready' && !phase.criticOwed
+    ? { story: true }
+    : null;
+}
+
 /** What the Hold / Release button needs of an item: on hold, or one `backlog hold` takes (a closed card has none). */
 function holdState(item: Pick<BacklogItem, 'state' | 'landed_at' | 'hold'>): {
   hold?: 'on' | 'off';
@@ -171,7 +187,12 @@ function backlogCardOf(
   phases: Map<string, CardPhase | null>,
 ): BoardCard {
   const { original, derived, link, views, waits } = facts;
-  const { column, since, tried, outside } = place;
+  const { since, tried, outside } = place;
+  // the runs' own place decided already (a card the merge or a landing moved to Backlog or Done keeps it)
+  const phased = place.column !== 'backlog' && place.column !== 'done';
+  const forBase = waits && phased ? holdsForBase(phases.get(item.id)) : null;
+  const marked = onHoldMark(item, views);
+  const column = marked.on_hold || forBase ? HOLD_COLUMN : place.column;
   return {
     id: `backlog:${item.id}`,
     kind: 'backlog',
@@ -187,7 +208,8 @@ function backlogCardOf(
     building: null,
     sessions: [],
     // a started card no work run names keeps its other runs (a critic, a helper) in view; a card sent back or parked shows none
-    agents: column === 'backlog' && (item.state !== 'started' || phases.has(item.id)) ? [] : views,
+    agents:
+      place.column === 'backlog' && (item.state !== 'started' || phases.has(item.id)) ? [] : views,
     parent: null,
     focus_session: null,
     can_focus: false,
@@ -198,7 +220,8 @@ function backlogCardOf(
           outside: { sha: outside.tip, branch: item.branch, repo: item.repo, path: outside.path },
         }
       : {}),
-    ...onHoldMark(item, views),
+    ...marked,
+    ...(forBase?.story && !marked.on_hold ? { story_ready: true as const } : {}),
     backlog: {
       id: item.id,
       added_by: item.added_by,
@@ -249,14 +272,17 @@ function mergedIntoWorkCard(
   homeOf: (item: BacklogItem) => BoardCard | undefined,
   ownHomeOf: (item: BacklogItem) => BoardCard | undefined,
   views: BoardAgent[],
-  waits?: { id: string; title: string },
+  waiting?: { waits?: { id: string; title: string }; phase?: CardPhase | null },
 ): boolean {
   const work = ridesOnWork(item) ? homeOf(item) : ownHomeOf(item);
   if (work) {
     mergeIntoWork(work, item, views);
-    Object.assign(work, onHoldMark(item, work.agents));
-    if (waits) {
-      placeWaitingWork(work, waits);
+    const marked = onHoldMark(item, work.agents);
+    Object.assign(work, marked);
+    if (marked.on_hold) {
+      work.column = HOLD_COLUMN;
+    } else if (waiting?.waits) {
+      placeWaitingWork(work, waiting.waits, waiting.phase);
     }
   }
   return !!work;
@@ -265,11 +291,23 @@ function mergedIntoWorkCard(
 /** Columns a work card is in because nothing is running on it and nothing is asked of you on GitHub: the wait mark moves it to Agent checks (a run, a question, an error or a landing decides first). */
 const IDLE_WORK_COLUMNS: BoardCard['column'][] = ['ready', 'ship', 'pr_open', 'idle', 'research'];
 
-/** A work card whose item waits for another card (`backlog after`): Agent checks, labeled "waits for <title>". */
-function placeWaitingWork(work: BoardCard, waits: { id: string; title: string }): void {
-  if (IDLE_WORK_COLUMNS.includes(work.column)) {
-    work.column = 'checks';
-    work.detail = `waits for ${waits.title}`;
+/**
+ * A work card whose item waits for another card (`backlog after`), labeled "waits for <title>": On hold when its runs leave nothing to an
+ * agent (`holdsForBase`), else Agent checks (a critic is owed, or a run's phase says so; with no phase, as before).
+ */
+function placeWaitingWork(
+  work: BoardCard,
+  waits: { id: string; title: string },
+  phase: CardPhase | null | undefined,
+): void {
+  if (!IDLE_WORK_COLUMNS.includes(work.column)) {
+    return;
+  }
+  const forBase = holdsForBase(phase);
+  work.column = forBase ? HOLD_COLUMN : 'checks';
+  work.detail = `waits for ${waits.title}`;
+  if (forBase?.story) {
+    work.story_ready = true;
   }
 }
 
@@ -324,7 +362,12 @@ export function backlogCards(
     const derived = isOpenState(original) && isLanded(original);
     const item: BacklogItem = derived ? { ...original, state: 'started' } : original;
     const itemViews = views.get(item.id) ?? [];
-    if (mergedIntoWorkCard(item, homeOf, ownHomeOf, itemViews, waits.get(item.id))) {
+    if (
+      mergedIntoWorkCard(item, homeOf, ownHomeOf, itemViews, {
+        waits: waits.get(item.id),
+        phase: phases.get(item.id),
+      })
+    ) {
       continue;
     }
     const byRuns = placeByRuns(item, link, phases);

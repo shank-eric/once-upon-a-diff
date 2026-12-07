@@ -285,7 +285,7 @@
             "build": null,
             "building": null,
             "can_focus": false,
-            "column": "checks",
+            "column": "hold",
             "detail": null,
             "focus_session": null,
             "id": "backlog:bl_waitsc0001",
@@ -451,6 +451,247 @@
             "since": "2026-10-26T17:30:00.000Z",
             "story": null,
             "title": "Built, other card landed"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:30:00.000Z",
+                "gate": null,
+                "key": "33445566:auth-g",
+                "kind": "author",
+                "model": null,
+                "name": "auth-g",
+                "notes": null,
+                "outcome": "story ready",
+                "review": true,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "waiting",
+                "status": "waiting",
+                "summary": null,
+                "task": "auth-g task"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T18:10:00.000Z",
+                "gate": null,
+                "key": "33445566:crit-g",
+                "kind": "critic",
+                "model": null,
+                "name": "crit-g",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T18:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_waitsg0001",
+              "start_line": "once-upon backlog start bl_waitsg0001 --branch feat/w-g",
+              "started": {
+                "at": "2026-10-26T12:00:00.000Z",
+                "branch": "feat/w-g",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:30:00.000Z",
+                    "name": "auth-g",
+                    "outcome": "story ready",
+                    "state": "waiting"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              },
+              "waits_for": {
+                "id": "bl_waitsd0001",
+                "title": "The open card that is a very long title to wait for"
+              }
+            },
+            "branch": "feat/w-g",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "hold",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitsg0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:30:00.000Z",
+            "story": null,
+            "story_ready": true,
+            "title": "Story parked, waits for an open card"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:30:00.000Z",
+                "gate": null,
+                "key": "33445566:auth-i",
+                "kind": "author",
+                "model": null,
+                "name": "auth-i",
+                "notes": null,
+                "outcome": "story ready",
+                "review": true,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "waiting",
+                "status": "waiting",
+                "summary": null,
+                "task": "auth-i task"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_waitsi0001",
+              "start_line": "once-upon backlog start bl_waitsi0001 --branch feat/w-i",
+              "started": {
+                "at": "2026-10-26T12:00:00.000Z",
+                "branch": "feat/w-i",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:30:00.000Z",
+                    "name": "auth-i",
+                    "outcome": "story ready",
+                    "state": "waiting"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              },
+              "waits_for": {
+                "id": "bl_waitsd0001",
+                "title": "The open card that is a very long title to wait for"
+              }
+            },
+            "branch": "feat/w-i",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ready",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitsi0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:30:00.000Z",
+            "story": null,
+            "title": "Story parked, critic owed, waits for an open card"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:30:00.000Z",
+                "gate": null,
+                "key": "33445566:auth-h",
+                "kind": "author",
+                "model": null,
+                "name": "auth-h",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "33445566",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "auth-h task"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_waitsh0001",
+              "start_line": "once-upon backlog start bl_waitsh0001 --branch feat/w-h",
+              "started": {
+                "at": "2026-10-26T12:00:00.000Z",
+                "branch": "feat/w-h",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:30:00.000Z",
+                    "name": "auth-h",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              },
+              "waits_for": {
+                "id": "bl_waitsd0001",
+                "title": "The open card that is a very long title to wait for"
+              }
+            },
+            "branch": "feat/w-h",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_waitsh0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:30:00.000Z",
+            "story": null,
+            "title": "Built, critic owed, waits for an open card"
           }
         ],
         "key": "acme/widgets",

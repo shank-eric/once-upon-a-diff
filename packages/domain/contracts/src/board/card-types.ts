@@ -6,12 +6,13 @@
 import type { StoryRequest } from '../panel/types.ts';
 import type { BoardAgent, BoardBeat, BoardStatus, BoardSubagents } from './agent-types.ts';
 
-/** The board's columns, in the order the work moves through them: `thinking`, `research` and `error` show only when a card is in them, and idle cards are a lane of their own. */
+/** The board's columns, in the order the work moves through them: `thinking`, `checks`, `hold`, `research` and `error` show only when a card is in them, and idle cards are a lane of their own. */
 export type BoardColumn =
   | 'backlog'
   | 'thinking'
   | 'working'
   | 'checks'
+  | 'hold'
   | 'waiting'
   | 'research'
   | 'ready'
@@ -184,14 +185,16 @@ export interface BoardCard {
      * only tried it (failed, stopped, or finished long ago) so the card is back in Backlog
      */
     agent?: { links: BoardStartedLinks; tried: boolean } | null;
-    /** the open card this one waits for (`backlog after`): it shows "waits for <title>", and a built one is in Agent checks, never Waiting */
+    /** the open card this one waits for (`backlog after`): it shows "waits for <title>", and a built and checked one is On hold, never Waiting */
     waits_for?: { id: string; title: string };
   } | null;
   /**
-   * on hold (`backlog hold`): a paused card the On hold section lists, out of the columns. Set only when no run on the card is
+   * on hold by hand (`backlog hold`): a paused card the On hold column lists, with its reason and when. Set only when no run on the card is
    * live (a held card with a live run stays in its column until the run ends). Its work, stories and runs still count.
    */
   on_hold?: { reason: string | null; at: string | null };
+  /** a card in On hold for the card it waits for (`backlog after`) whose story is parked for your review: the story is ready to read, the card cannot ship yet */
+  story_ready?: true;
   /** the card this local story's work card began as landed (`backlog done`), and when: the story is Done, then off the board */
   landed?: { card: string; at: string };
   /** backlog items this work card began as: the work's story and column carry on from here */

@@ -30,6 +30,7 @@
   --ou-board-working: #cc6d00;  /* iTerm's working orange, darkened to hold 3:1 on white */
   --ou-board-waiting: #5f87ff;  /* iTerm's waiting blue */
   --ou-board-checks: #1b7c83;   /* a teal no other column uses */
+  --ou-board-hold: #7a6f8c;   /* a muted slate-violet: paused, not owed to anyone */
   --ou-board-research: #57606a; /* a blue-gray, between Backlog's and Idle's grays and Waiting's blue */
   --ou-board-ready: #b08800;    /* GitHub's attention yellow */
   --ou-board-open: #1f883d;     /* GitHub's open-PR green */
@@ -42,6 +43,7 @@
     --ou-board-backlog: #8b949e;
     --ou-board-working: #ff9500;
     --ou-board-checks: #39c5cf;
+    --ou-board-hold: #a99fbd;
     --ou-board-research: #8b9fb5;
     --ou-board-ready: #d29922;
     --ou-board-open: #3fb950;
@@ -102,6 +104,7 @@
 .ou-board-c-backlog { --ou-board-color: var(--ou-board-backlog); }
 .ou-board-c-working { --ou-board-color: var(--ou-board-working); }
 .ou-board-c-checks { --ou-board-color: var(--ou-board-checks); }
+.ou-board-c-hold { --ou-board-color: var(--ou-board-hold); }
 .ou-board-c-waiting { --ou-board-color: var(--ou-board-waiting); }
 .ou-board-c-thinking, .ou-board-c-research { --ou-board-color: var(--ou-board-research); }
 .ou-board-c-ready { --ou-board-color: var(--ou-board-ready); }
@@ -138,6 +141,7 @@ button.ou-board-blank-chip:hover { border-color: var(--ou-fg-muted); }
   .ou-board-c-ready { order: 3; }
   .ou-board-c-ship { order: 4; }
   .ou-board-c-checks { order: 5; }
+  .ou-board-c-hold { order: 5; }
   .ou-board-c-thinking { order: 6; }
   .ou-board-c-working { order: 7; }
   .ou-board-c-research { order: 8; }

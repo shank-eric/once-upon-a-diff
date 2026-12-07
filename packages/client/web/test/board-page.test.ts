@@ -1264,71 +1264,72 @@ test('a someday card is out of the Backlog lanes and its count, in a Someday sec
   await pollNow();
 });
 
-test('an on hold card (any column) is out of the columns and their counts, in an On hold section closed until opened, with its reason', async () => {
+test('an on hold card is in the On hold column with its reason, in no other column, and counted in the summary', async () => {
   requests.length = 0;
   const held = card({
     id: 'w-held',
     title: 'Paused work',
+    column: 'hold',
     on_hold: { reason: 'waiting on the vendor', at: '2026-11-24T10:00:00Z' },
   });
-  const heldBacklog = backlog('bl_held');
+  const heldBacklog = { ...backlog('bl_held'), column: 'hold' as const };
   heldBacklog.on_hold = { reason: null, at: null };
-  const before = $('.ou-local-top-main .ou-local-muted')?.textContent as string;
   answer = () => withCards(held, heldBacklog);
   await pollNow();
-  assert.equal(
-    $('[data-card="w-held"]'),
-    null,
-    'not in the Working column, and the section is closed',
-  );
-  assert.equal(cardOf('bl_held'), null, 'nor in the Backlog column');
-  assert.equal(
-    $('.ou-local-top-main .ou-local-muted')?.textContent,
-    before,
-    'the summary counts neither',
-  );
-  const toggle = $('[data-on-hold-toggle]');
-  assert.match(toggle?.textContent as string, /On hold\s+2/);
-  assert.equal(toggle?.getAttribute('aria-expanded'), 'false');
-  await click(toggle);
-  const section = $('[data-on-hold]') as HTMLElement;
-  assert.ok(section.contains($('[data-card="w-held"]')), 'the open section lists the work card');
-  assert.ok(section.contains(cardOf('bl_held')), 'and the backlog card');
-  assert.match(section.textContent as string, /on hold: waiting on the vendor/);
+  const column = $('.ou-board-c-hold') as HTMLElement;
+  assert.ok(column.contains($('[data-card="w-held"]')), 'the work card is in On hold');
+  assert.ok(column.contains(cardOf('bl_held')), 'and the backlog card');
+  assert.match(column.textContent as string, /on hold: waiting on the vendor/);
+  assert.match($('.ou-local-top-main .ou-local-muted')?.textContent as string, /2 on hold/);
+  assert.equal($('[data-on-hold]'), null, 'the section is gone: it is a column now');
   assert.equal($('[data-someday]'), null, 'it is not the Someday section');
-  await click($('[data-on-hold-toggle]'));
   answer = () => board();
   await pollNow();
-  assert.equal($('[data-on-hold]'), null, 'released: no section');
+  assert.equal($('.ou-board-c-hold'), null, 'released: no column');
 });
 
-test('a card that is someday and on hold, and a held idle card, each show once, in On hold', async () => {
-  const both = backlog('bl_both');
-  (both.backlog as { someday?: true }).someday = true;
-  both.on_hold = { reason: null, at: null };
-  const heldIdle = card({
-    id: 'idle-held',
-    kind: 'session',
-    title: 'Held resting session',
-    column: 'idle',
-    on_hold: { reason: null, at: null },
+test('a card waiting on its base is in On hold with what it waits for; one with a story ready says so', async () => {
+  const waiting = card({
+    id: 'w-base',
+    title: 'Stacked work',
+    kind: 'work',
+    column: 'hold',
+    detail: 'waits for the base card',
   });
-  answer = () => withCards(both, heldIdle);
+  const parked = card({
+    id: 'w-story',
+    title: 'Story parked',
+    column: 'hold',
+    story_ready: true,
+    story: {
+      id: 'st-held',
+      kind: 'local',
+      url: null,
+      reviewed: false,
+      unread: false,
+      unread_answers: 0,
+      approved_at: null,
+    },
+  });
+  const heldBacklog = {
+    ...backlog('bl_held'),
+    column: 'hold' as const,
+    story_ready: true as const,
+  };
+  answer = () => withCards(waiting, parked, heldBacklog);
   await pollNow();
-  assert.equal(
-    $('[data-someday-toggle]'),
-    null,
-    'no Someday section: the held card is not listed there',
+  const column = $('.ou-board-c-hold') as HTMLElement;
+  assert.match(column.textContent as string, /waits for the base card/);
+  assert.match(column.textContent as string, /story ready to read/);
+  assert.ok(
+    $('[data-card="w-story"] .ou-board-open'),
+    'an On hold card keeps its Open story button',
   );
-  assert.equal($('.ou-board-idle-row [data-card="idle-held"]'), null, 'nor in the Idle strip');
-  assert.match($('[data-on-hold-toggle]')?.textContent as string, /On hold\s+2/);
-  await click($('[data-on-hold-toggle]'));
-  const section = $('[data-on-hold]') as HTMLElement;
-  assert.equal(all('[data-backlog-card="bl_both"]').length, 1, 'the someday + held card, once');
-  assert.ok(section.contains(cardOf('bl_both')));
-  assert.equal(all('[data-card="idle-held"]').length, 1, 'the held idle card, once');
-  assert.ok(section.contains($('[data-card="idle-held"]')));
-  await click($('[data-on-hold-toggle]'));
+  assert.match(
+    ($('[data-card="backlog:bl_held"]') as HTMLElement).textContent as string,
+    /story ready to read/,
+    'a backlog card shows the tag too',
+  );
   answer = () => board();
   await pollNow();
 });

@@ -18,7 +18,7 @@ export interface AnswerBits {
 export const approvedToShip = (card: Pick<BoardCard, 'column' | 'story'>): boolean =>
   !!card.story?.approved_at && card.column === 'ship';
 
-export function answerBits(card: Pick<BoardCard, 'column' | 'story'>): AnswerBits {
+export function answerBits(card: Pick<BoardCard, 'column' | 'story' | 'story_ready'>): AnswerBits {
   const story = card.story;
   const answers = story?.unread_answers ?? 0;
   const approved = approvedToShip(card);
@@ -30,7 +30,12 @@ export function answerBits(card: Pick<BoardCard, 'column' | 'story'>): AnswerBit
       answers > 0
         ? `Claude answered ${plural ? 'a question' : `${answers} questions`} you asked in the story. Open the story to read ${plural ? 'it' : 'them'}.`
         : null,
-    openable: card.column === 'ready' || card.column === 'error' || approved || answers > 0,
+    openable:
+      card.column === 'ready' ||
+      card.column === 'error' ||
+      !!card.story_ready ||
+      approved ||
+      answers > 0,
     hash: answers > 0 ? '#ou-ask' : '',
   };
 }

@@ -66,7 +66,7 @@ test('every branch of cardPhase names its row', () => {
       ),
     ],
     ['5', cardPhase(plain, [done], NOW)],
-    ['5a', cardPhase(plain, [done], NOW, { skipsReview: false, waits: true })],
+    ['5a', cardPhase(plain, [done, passed], NOW, { skipsReview: false, waits: true })],
     ['6', cardPhase(plain, [done, passed], NOW)],
     ['7', cardPhase({ ...plain, branch: null }, [run({ state: 'done', ended: minutes(30) })], NOW)],
   ];
@@ -184,6 +184,11 @@ test('a failed work run is Error, an acknowledged or stopped one is back in Back
 test('a work run parked on your story review is Ready, a question is Waiting', () => {
   assert.equal(cardPhase(plain, [run({ state: 'waiting', review: true })], NOW)?.column, 'ready');
   assert.equal(cardPhase(plain, [run({ state: 'waiting' })], NOW)?.column, 'waiting');
+  // no critic has passed: the phase says so, and the board keeps it out of On hold
+  assert.equal(cardPhase(plain, [run({ state: 'waiting', review: true })], NOW)?.criticOwed, true);
+  const passed = run({ kind: 'critic', name: 'review', state: 'done', ended: minutes(20) });
+  const parked = run({ state: 'waiting', review: true });
+  assert.equal(cardPhase(plain, [parked, passed], NOW)?.criticOwed, undefined);
 });
 
 test('only a work run’s or a storyteller’s question holds a card in Waiting: not a story review, a critic or a helper', () => {
@@ -350,17 +355,35 @@ test('row 5 cases 3a-3d: a started card nobody is running, or with no critic pas
   assert.equal(cardPhase(plain, [done, failed], NOW)?.column, 'checks');
 });
 
-test('row 5a: a card waiting for another card is Agent checks, after rows 1 to 4 and before row 5', () => {
-  const waits = (runs: ReturnType<typeof run>[]) =>
-    cardPhase(plain, runs, NOW, { skipsReview: false, waits: true })?.row;
-  assert.equal(waits([done]), '5a');
-  assert.equal(waits([]), '5a');
-  assert.equal(waits([run({ state: 'waiting' })]), '1');
-  assert.equal(waits([run({})]), '1');
-  assert.equal(waits([run({ state: 'failed', ended: minutes(5) })]), '3');
-  assert.equal(waits([done, run({ kind: 'critic', name: 'review' })]), '2');
-  // a passed critic: built, so row 5a still holds it in Agent checks until the other card lands
-  assert.equal(waits([done, passed]), '5a');
+test('row 5a: a built and checked card waiting for another card is On hold; a critic owed keeps it in Agent checks (row 5)', () => {
+  const waits = (runs: ReturnType<typeof run>[], item = plain) =>
+    cardPhase(item, runs, NOW, { skipsReview: false, waits: true });
+  // a critic is owed: an agent has work, so row 5 (Agent checks) reads before the wait
+  assert.equal(waits([done])?.row, '5');
+  assert.equal(waits([done])?.column, 'checks');
+  assert.equal(waits([])?.row, '5');
+  assert.equal(waits([run({ state: 'waiting' })])?.row, '1');
+  assert.equal(waits([run({})])?.row, '1');
+  assert.equal(waits([run({ state: 'failed', ended: minutes(5) })])?.row, '3');
+  assert.equal(waits([done, run({ kind: 'critic', name: 'review' })])?.row, '2');
+  // findings owed stay Agent checks (row 4)
+  const found = run({
+    kind: 'critic',
+    name: 'review',
+    state: 'done',
+    ended: minutes(20),
+    findings: 2,
+  });
+  assert.equal(waits([run({ state: 'done', ended: minutes(30) }), found])?.row, '4');
+  // a passed critic, or a skipped one: nothing for an agent, On hold until the other card lands
+  assert.equal(waits([done, passed])?.row, '5a');
+  assert.equal(waits([done, passed])?.column, 'hold');
+  assert.equal(waits([done], { ...plain, critic_skipped: true } as typeof plain)?.row, '5a');
+  // the base landed (waits false): the card goes on to row 6
+  assert.equal(
+    cardPhase(plain, [done, passed], NOW, { skipsReview: false, waits: false })?.row,
+    '6',
+  );
 });
 
 test('a card whose only run is a finished plan author (no commit, outcome "plan: ...") is not built: not Agent checks', () => {

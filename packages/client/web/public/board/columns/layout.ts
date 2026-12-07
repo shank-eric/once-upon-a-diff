@@ -3,7 +3,7 @@ import type { BoardCard, BoardColumn, BoardData } from '/assets/types.ts';
 
 /**
  * The columns in the order the work moves through them, from Backlog (kept for later) to Done, in two groups: what is still on this Mac and what is on GitHub.
- * Thinking, Research and Error appear only when a card is in them; idle cards are a lane along the bottom.
+ * Thinking, Agent checks, On hold, Research and Error appear only when a card is in them; idle cards are a lane along the bottom.
  */
 export const COLUMNS: {
   id: BoardColumn;
@@ -15,6 +15,7 @@ export const COLUMNS: {
   { id: 'thinking', label: 'Thinking', group: 'local', always: false },
   { id: 'working', label: 'Working', group: 'local', always: true },
   { id: 'checks', label: 'Agent checks', group: 'local', always: false },
+  { id: 'hold', label: 'On hold', group: 'local', always: false },
   { id: 'waiting', label: 'Waiting', group: 'local', always: true },
   { id: 'research', label: 'Research', group: 'local', always: false },
   { id: 'ready', label: 'Ready for your review', group: 'local', always: true },
@@ -44,12 +45,8 @@ function isWarm(card: BoardCard, now: number): boolean {
   return rested.length > 0 && now - Math.max(...rested) < WARM_MS;
 }
 
-/** A card on hold (`backlog hold`): out of every column and its count, listed in the On hold section. The server leaves the mark off a card with a live run. */
-const isOnHold = (card: BoardCard) => !!card.on_hold;
-
-/** A Backlog card in the Someday section: out of the Backlog column's lanes and count (the section lists it). On hold wins: a held card is listed once, under On hold. */
-const isSomeday = (card: BoardCard) =>
-  card.column === 'backlog' && !!card.backlog?.someday && !isOnHold(card);
+/** A Backlog card in the Someday section: out of the Backlog column's lanes and count (the section lists it). A held card is in On hold, not Backlog. */
+const isSomeday = (card: BoardCard) => card.column === 'backlog' && !!card.backlog?.someday;
 
 /** Someone else's PR with nothing on you and no session of yours on it: the ball is in its author's court. */
 const isOnAuthor = (card: BoardCard) =>
@@ -62,24 +59,21 @@ const isOnAuthor = (card: BoardCard) =>
  */
 export function arrange(data: BoardData, hideOnAuthor: boolean, now: number) {
   const shown = (card: BoardCard) => !(hideOnAuthor && isOnAuthor(card));
-  const inColumns = (card: BoardCard) => shown(card) && !isSomeday(card) && !isOnHold(card);
+  const inColumns = (card: BoardCard) => shown(card) && !isSomeday(card);
   const all = data.lanes.flatMap((lane) => lane.cards);
   const cards = all.filter(shown);
   const columns = COLUMNS.filter(
     (column) => column.always || cards.some((card) => card.column === column.id),
   );
   const count = (id: BoardColumn) =>
-    cards.filter((card) => card.column === id && !isSomeday(card) && !isOnHold(card)).length;
+    cards.filter((card) => card.column === id && !isSomeday(card)).length;
   const someday = data.lanes
     .map((lane) => ({ name: lane.name, cards: lane.cards.filter(isSomeday) }))
-    .filter((group) => group.cards.length);
-  const onHold = data.lanes
-    .map((lane) => ({ name: lane.name, cards: lane.cards.filter(isOnHold) }))
     .filter((group) => group.cards.length);
   const idle = data.lanes
     .flatMap((lane) =>
       lane.cards
-        .filter((card) => card.column === 'idle' && !isOnHold(card))
+        .filter((card) => card.column === 'idle')
         .map((card) => ({ lane: lane.name, card })),
     )
     .sort(
@@ -93,8 +87,6 @@ export function arrange(data: BoardData, hideOnAuthor: boolean, now: number) {
     count,
     someday,
     somedayCount: someday.reduce((sum, group) => sum + group.cards.length, 0),
-    onHold,
-    onHoldCount: onHold.reduce((sum, group) => sum + group.cards.length, 0),
     onAuthorCount: all.filter(isOnAuthor).length,
     // a column lists its cards by lane, the lane's label right above its cards (so the two are never far apart)
     lanesOf: (column: BoardColumn) =>

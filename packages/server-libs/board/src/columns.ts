@@ -7,6 +7,8 @@
  *   waiting   `isWaiting`
  *   checks    `hasGate`: the launching session is the next actor, not you. Above working, because the session is busy
  *             exactly while it checks the plan or fixes the findings, and a running critic is a running agent
+ *   hold      not decided here: the backlog stage (state/queues/backlog/backlog/cards.ts) puts a card on hold by hand, or waiting on a
+ *             `backlog after` card, there after the columns are set (an agent has no work on it, and you cannot ship it yet)
  *   working   `isWorking`
  *   thinking  a busy session with no work card to sit in (its `thinking` flag, set where the sessions are placed), or a
  *             research agent still running with no card
@@ -392,6 +394,11 @@ export const ALLOWED_COLUMN_DISAGREEMENTS: readonly ColumnDisagreement[] = [
     board: 'idle',
     phase: 'off',
     why: 'the card left the board after its Done hour (phase null); a session or branch card still on its work stays, as a card of its own',
+  },
+  {
+    board: 'hold',
+    phase: 'ready',
+    why: 'a card parked on your story review (Ready by its runs) whose `backlog after` card is still open is On hold with the story-ready tag: the story is yours to read, the card cannot ship yet',
   },
   {
     board: 'ready',

@@ -84,6 +84,7 @@ test('an on hold started card shows an on_hold mark on its work card; a live run
   const quiet = work();
   backlogCards(backlog.items(), [quiet], NOW);
   assert.equal(quiet.on_hold?.reason, 'paused');
+  assert.equal(quiet.column, 'hold', 'a held card is in the On hold column with its reason');
   const busy = work();
   const live = { key: 'a:author', name: 'author', state: 'running' } as never;
   backlogCards(backlog.items(), [busy], NOW, {
@@ -91,6 +92,7 @@ test('an on hold started card shows an on_hold mark on its work card; a live run
     views: new Map([[item.id, [live]]]),
   });
   assert.equal(busy.on_hold, undefined, 'a live run keeps the card in its column');
+  assert.notEqual(busy.column, 'hold');
   const over = work();
   const done = { key: 'a:author', name: 'author', state: 'done' } as never;
   backlogCards(backlog.items(), [over], NOW, {
@@ -104,4 +106,11 @@ test('an on hold started card shows an on_hold mark on its work card; a live run
   open.hold(plain.id, true);
   const [own] = backlogCards(open.items(), [], NOW);
   assert.deepEqual(own.on_hold, { reason: null, at: open.items()[0].hold_at });
+  assert.equal(own.column, 'hold');
+  open.hold(plain.id, false);
+  assert.equal(
+    backlogCards(open.items(), [], NOW)[0].column,
+    'backlog',
+    'unheld: back where it was',
+  );
 });

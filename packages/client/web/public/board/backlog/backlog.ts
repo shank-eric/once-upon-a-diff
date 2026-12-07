@@ -155,6 +155,7 @@ export function BacklogCard(props: { card: BoardCard; now: number; api: Api; dnd
     ${editing && item && html`<${EditForm} card=${card} id=${item.id} api=${api} close=${() => setEditing(false)} />`}
     ${card.on_hold && html`<div class="ou-board-detail ou-board-note" data-on-hold-note>${card.on_hold.reason ? `on hold: ${card.on_hold.reason}` : 'on hold'}</div>`}
     ${card.detail && html`<div class="ou-board-detail ou-board-note" title=${card.detail}>${card.detail}</div>`}
+    ${card.story_ready && html`<div class="ou-board-detail ou-board-note" data-story-ready>story ready to read</div>`}
     ${item?.started && html`<${Chips} items=${startedChips(item.started)} />`}
     ${item?.agent && !item.started && html`<${Chips} items=${agentOnlyChips(item.agent)} />`}
     ${item?.waits_for && html`<${Chips} items=${[waitsChip(item.waits_for)]} />`}

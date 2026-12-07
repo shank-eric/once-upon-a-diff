@@ -14,7 +14,7 @@
             "build": null,
             "building": null,
             "can_focus": false,
-            "column": "pr_open",
+            "column": "hold",
             "detail": null,
             "focus_session": null,
             "from_backlog": [

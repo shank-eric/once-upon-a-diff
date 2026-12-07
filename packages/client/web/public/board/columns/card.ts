@@ -228,6 +228,13 @@ function cardNotes(card: BoardCard, bits: AnswerBits, now: number): string[] {
   if (card.on_hold) {
     notes.push(card.on_hold.reason ? `on hold: ${card.on_hold.reason}` : 'on hold');
   }
+  // a work card On hold for its base: its detail names the card it waits for ("waits for <title>"); a backlog card shows the chip
+  if (card.kind === 'work' && card.column === 'hold' && !card.on_hold && card.detail) {
+    notes.push(card.detail);
+  }
+  if (card.story_ready) {
+    notes.push('story ready to read');
+  }
   if (card.from_backlog?.length) {
     notes.push(`from backlog: ${card.from_backlog.map((item) => item.title).join(', ')}`);
   }

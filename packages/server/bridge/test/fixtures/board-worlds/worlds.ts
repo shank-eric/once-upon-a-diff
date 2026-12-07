@@ -2866,7 +2866,8 @@ export function scrubPids(text: string, all: number[]): string {
 
   // 29. a card that waits for another card (`backlog after`): Waiting is only for you. A started card whose only run is a finished planner
   // and that waits for an open card is Agent checks (as `card status` says; unmarked it stays in Backlog, tried). An author with no
-  // critic yet is Agent checks (row 5); a built card marked as waiting for an open card is Agent checks with the chip; an open card with the mark
+  // critic yet is Agent checks (row 5), also when it waits (a critic is owed); a built and checked card marked as waiting for an open card
+  // is On hold with the chip, and so is one whose author is parked on its story review (Ready by its runs); an open card with the mark
   // stays in Backlog; the mark on a card whose other card landed is inert, so that card reads as its runs say (Ready)
   {
     const card = (
@@ -2901,6 +2902,15 @@ export function scrubPids(text: string, all: number[]): string {
       ]),
       { op: 'add', id: 'bl_waitsf0001', title: 'Landed card', repo: 'acme/widgets' },
       { op: 'done', id: 'bl_waitsf0001', by: 'cli' },
+      ...card('bl_waitsg0001', 'Story parked, waits for an open card', 'feat/w-g', [
+        { op: 'after', id: 'bl_waitsg0001', other: 'bl_waitsd0001' },
+      ]),
+      ...card('bl_waitsi0001', 'Story parked, critic owed, waits for an open card', 'feat/w-i', [
+        { op: 'after', id: 'bl_waitsi0001', other: 'bl_waitsd0001' },
+      ]),
+      ...card('bl_waitsh0001', 'Built, critic owed, waits for an open card', 'feat/w-h', [
+        { op: 'after', id: 'bl_waitsh0001', other: 'bl_waitsd0001' },
+      ]),
     ]);
     const runs = new AgentRegistry(home);
     const wsid = '33445566';
@@ -2923,6 +2933,27 @@ export function scrubPids(text: string, all: number[]): string {
     passed('crit-c', 'bl_waitsc0001');
     finished('auth-e', 'bl_waitse0001', 'author', et(13, 30));
     passed('crit-e', 'bl_waitse0001');
+    finished('auth-h', 'bl_waitsh0001', 'author', et(13, 30));
+    runs.start({
+      sid: wsid,
+      name: 'auth-g',
+      kind: 'author',
+      task: 'auth-g task',
+      card: 'bl_waitsg0001',
+      at: et(13, 0),
+    });
+    runs.state('auth-g', { sid: wsid, state: 'review', outcome: 'story ready', at: et(13, 30) });
+    passed('crit-g', 'bl_waitsg0001');
+    // parked on its story review with no critic passed: an agent still has checking to do, so it keeps the column its runs give (Ready), never On hold
+    runs.start({
+      sid: wsid,
+      name: 'auth-i',
+      kind: 'author',
+      task: 'auth-i task',
+      card: 'bl_waitsi0001',
+      at: et(13, 0),
+    });
+    runs.state('auth-i', { sid: wsid, state: 'review', outcome: 'story ready', at: et(13, 30) });
     await record('29-waits-for-card', boardOf(home, fakeWatcher([], {}).watcher));
   }
 

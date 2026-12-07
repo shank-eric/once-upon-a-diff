@@ -45,6 +45,7 @@ const COLUMN_LABELS: Record<string, string> = {
   backlog: 'Backlog',
   working: 'Working',
   checks: 'Agent checks',
+  hold: 'On hold',
   waiting: 'Waiting',
   ready: 'Ready for your review',
   ship: 'Ready to ship',

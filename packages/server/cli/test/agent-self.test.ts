@@ -126,6 +126,25 @@ test('finish --self --commit puts the card in Agent checks, then Ready for your 
   assert.notEqual(missing.code, 0);
 });
 
+test('card status names On hold for a built and checked card whose base card is still open', async () => {
+  const home = tmp('self-onhold');
+  const base = startedCard(home, 'feat/base');
+  const id = startedCard(home, 'feat/x');
+  new BacklogStore(home).after(id, base);
+  assert.equal(
+    (await agent(home, 'start', '--self', '--role', 'author', '--card', id, '--task', 'b')).code,
+    0,
+  );
+  assert.equal(
+    (await agent(home, 'finish', '--self', '--state', 'done', '--commit', 'abc1234def')).code,
+    0,
+  );
+  assert.equal((await runVerb(home, ['backlog', 'skip-critic', id], env)).code, 0);
+  const status = await cardCmd(home, 'status', id);
+  assert.match(status.stdout, /column: On hold/);
+  assert.match(status.stdout, /rule: 5a /);
+});
+
 test("every repo's built card waits in Waiting (rule 5) until a critic has passed or the skip is recorded", async () => {
   const home = tmp('self-hold');
   const id = startedCard(home, 'feat/x', 'shank-eric/once-upon-a-diff');
