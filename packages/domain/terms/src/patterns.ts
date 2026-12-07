@@ -32,5 +32,8 @@ export const SID_RE = /^[0-9a-f]{8}$/;
 /** An agent's, lane's or run's name as the ledger and the backlog take one: letters, digits, `_`, `.` and `-`. */
 export const AGENT_NAME_RE = /^[\w.-]{1,100}$/;
 
+/** The longest a run's name may be for the agent-side verbs (beat, handback, state), which log it as their `by`. Dispatch trims to it. */
+export const RUN_NAME_MAX = 40;
+
 /** The branch a backlog card or a ledger line records: letters, digits, `.`, `_`, `-` and `/`, at most 200. Tighter than BRANCH_RE. */
 export const CARD_BRANCH_RE = /^[A-Za-z0-9._/-]{1,200}$/;

@@ -6,6 +6,7 @@
  * `relatedRuns` finds the earlier ones so `agent start` can say how to make it one card.
  * Pure: it reads the runs and cards it is given and writes nothing.
  */
+import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { lastActivity, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -52,7 +53,7 @@ const branchesAgree = (first: string | null, second: string | null): boolean =>
 
 /** The run made this card itself (its name is the card's `by`, as `makeCard` stores it), so it started with no --card. */
 const madeCard = (agent: LedgerAgent, item: Item): boolean =>
-  item.added_by === agent.name.slice(0, 40);
+  item.added_by === agent.name.slice(0, RUN_NAME_MAX);
 
 /** The run is another no-card run of this session, on a card it made and nobody adopted. */
 const isEarlierNoCardRun = (agent: LedgerAgent, query: RelatedQuery, item?: Item): item is Item =>

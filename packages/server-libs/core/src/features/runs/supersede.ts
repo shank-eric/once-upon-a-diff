@@ -6,6 +6,7 @@
  * is not the previous binding's are left alone. The binding records the session that owns its agent, so a run of the
  * same name in another session (a name reused on another story) is left alone too.
  */
+import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { runRegistry } from './registry.ts';
 
 /**
@@ -40,7 +41,7 @@ export function supersedeStoryteller(
           run: old.run,
           state: 'done',
           outcome: `superseded by ${newAgent}`,
-          by: newAgent.slice(0, 40),
+          by: newAgent.slice(0, RUN_NAME_MAX),
         },
         warn,
       );

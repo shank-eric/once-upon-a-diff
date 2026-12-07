@@ -12,6 +12,8 @@ import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { readSettings, repoSettings, shipsByPr } from '@once-upon-a-diff/foundation/settings';
 import { checkoutFor, checkoutRoot, remoteNamed } from '@once-upon-a-diff/foundation/repos';
 import { remoteUrl } from '@once-upon-a-diff/adapters/git';
+import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { LAUNCH, agentCall, renderBrief, type Shape } from './briefs.ts';
 import { defaultBranch, flat, mainCheckout, workPaths } from './checkout.ts';
@@ -174,21 +176,43 @@ function shapeOf(input: DispatchInput): Shape {
   return input.fromNotes ? 'build' : 'author';
 }
 
-/** The run's name: the branch's, with the prefix its shape gives it. */
+const HASH_LEN = 5;
+
+/** `name` as is when it fits RUN_NAME_MAX; else cut, ending in a short hash of the whole name so two long names never meet (a kept `tail` stays last when it fits). */
+export function fitRunName(name: string, tail = ''): string {
+  if (name.length <= RUN_NAME_MAX) {
+    return name;
+  }
+  const hash = createHash('sha1').update(name).digest('hex').slice(0, HASH_LEN);
+  const keepTail = name.endsWith(tail) && tail.length + HASH_LEN + 2 <= RUN_NAME_MAX ? tail : '';
+  const body = name.slice(0, name.length - keepTail.length);
+  const room = RUN_NAME_MAX - keepTail.length - HASH_LEN - 1;
+  return `${body.slice(0, room).replace(/-+$/, '')}-${hash}${keepTail}`;
+}
+
+/** A run name from its prefix, branch and suffix, fitted to RUN_NAME_MAX. */
+export function runNameOf(prefix: string, branch: string, suffix = ''): string {
+  return fitRunName(`${prefix}${flat(branch)}${suffix}`, suffix);
+}
+
+/** The run's name: the branch's, with the prefix and suffix its shape gives it; a given --name is fitted too. */
 function nameOf(input: DispatchInput, shape: Shape, branch: string): string {
-  const flatBranch = flat(branch);
-  const names: Record<Shape, string> = {
-    author: flatBranch,
-    plan: flatBranch,
-    build: `${flatBranch}-build`,
-    fixer: `fix-${flatBranch}`,
-    critic: `review-${flatBranch}`,
-    storyteller: `story-${flatBranch}`,
-    helper: `check-${flatBranch}`,
-    writer: `fw-${flatBranch}-${text(input.key) ?? 'x'}`,
-    finisher: `finish-${flatBranch}`,
+  const given = text(input.name);
+  if (given) {
+    return fitRunName(given);
+  }
+  const parts: Record<Shape, { prefix: string; suffix: string }> = {
+    author: { prefix: '', suffix: '' },
+    plan: { prefix: '', suffix: '' },
+    build: { prefix: '', suffix: '-build' },
+    fixer: { prefix: 'fix-', suffix: '' },
+    critic: { prefix: 'review-', suffix: '' },
+    storyteller: { prefix: 'story-', suffix: '' },
+    helper: { prefix: 'check-', suffix: '' },
+    writer: { prefix: 'fw-', suffix: `-${text(input.key) ?? 'x'}` },
+    finisher: { prefix: 'finish-', suffix: '' },
   };
-  return text(input.name) ?? names[shape];
+  return runNameOf(parts[shape].prefix, branch, parts[shape].suffix);
 }
 
 /** The brief's facts that a launch settles: the card's, the paths, and the names. */

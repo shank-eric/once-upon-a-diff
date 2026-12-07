@@ -9,6 +9,7 @@
  * locks and no lock spans both: if the stamp fails after the run is written, the error says so and names
  * `once-upon backlog branch`, which is idempotent and repairs it.
  */
+import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import {
   REPO_RE,
   canonicalCasing,
@@ -464,7 +465,7 @@ function makeCard(
     branch,
     worktree: worktreeOn(run.input.cwd, branch),
     session: sessionOk ? run.input.session : null,
-    by: run.name.slice(0, 40),
+    by: run.name.slice(0, RUN_NAME_MAX),
     joinBranch: !!joinable,
   });
   return made.joined
@@ -659,7 +660,10 @@ export async function startRun(
   const started = registryStart(run, registry, startInput, plan, branch);
   // the join's writes, now that the start is accepted: what the card lacked
   if (plan.join?.link) {
-    run.store.link(plan.join.joined.card, { ...plan.join.link, by: run.name.slice(0, 40) });
+    run.store.link(plan.join.joined.card, {
+      ...plan.join.link,
+      by: run.name.slice(0, RUN_NAME_MAX),
+    });
   }
   const onCard = teachCard(run, started, stamp, { branch, repo: startInput.repo ?? null });
   if (stamp) {

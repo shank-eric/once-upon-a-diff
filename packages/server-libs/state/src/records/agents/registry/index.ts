@@ -4,7 +4,7 @@
  * progress file, appends the matching line to it, so those files stay readable logs for people and scripts, written by
  * the CLI and not typed by hand. The board never reads them back. A mirror that fails never fails the write.
  */
-import { SID_RE } from '@once-upon-a-diff/terms/patterns';
+import { RUN_NAME_MAX, SID_RE } from '@once-upon-a-diff/terms/patterns';
 import { agentId } from '@once-upon-a-diff/terms/ids';
 import { appendAgentEvent } from '@once-upon-a-diff/adapters/stores/agents-file';
 import { agentEventsIn } from '../events-file.ts';
@@ -114,7 +114,7 @@ export class AgentRegistry {
       sid8,
       name,
       at: (target.at ?? new Date()).toISOString(),
-      by: clean(target.by, 'the name', 40) || 'cli',
+      by: clean(target.by, 'the name', RUN_NAME_MAX) || 'cli',
     };
   }
 

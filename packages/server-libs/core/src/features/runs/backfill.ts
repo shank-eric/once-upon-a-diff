@@ -13,6 +13,7 @@
  * A card is found and made under the backlog file's lock (`store.add` throws on a stored id, so the check and the add are one step).
  * Dry run: the same counts, nothing written.
  */
+import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
 import { createHash } from 'node:crypto';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
@@ -66,7 +67,7 @@ function addFor(id: string, runs: LedgerAgent[]): AddInput {
     branch,
     session,
     source: 'agent',
-    by: first.name.slice(0, 40),
+    by: first.name.slice(0, RUN_NAME_MAX),
     ...(first.started && first.started.getTime() <= Date.now()
       ? { at: first.started.toISOString() }
       : {}),

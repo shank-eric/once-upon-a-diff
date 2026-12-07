@@ -2,6 +2,7 @@
 import {
   BACKLOG_ID_RE,
   CARD_BRANCH_RE,
+  RUN_NAME_MAX,
   SESSION_RE,
   STORY_ID_RE,
 } from '@once-upon-a-diff/terms/patterns';
@@ -45,7 +46,7 @@ import type {
 
 const TITLE_MAX = 200;
 const NOTE_MAX = BACKLOG_NOTE_MAX; // long enough for a plan or a repro: the CLI takes one from a file or stdin
-const BY_MAX = 40;
+const BY_MAX = RUN_NAME_MAX;
 
 const cardSource = (value: string): CardSource => {
   if (!(CARD_SOURCES as readonly string[]).includes(value)) {

@@ -8,6 +8,7 @@
  * finished one whose commit is it): that run is the answer. The caller carries an approval with `carryApproval` on the finished
  * run, as `agent finish` does (core's features never import each other).
  */
+import { runNameOf } from './dispatch.ts';
 import { commitOf, commitTime, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { BACKLOG_NOTE_MAX } from '@once-upon-a-diff/terms/text';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
@@ -20,7 +21,6 @@ import {
 } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { implicitTitle } from '@once-upon-a-diff/state/records/agents/implicit';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import { flat } from './checkout.ts';
 import { finishRun } from './finish-run.ts';
 import { runRegistry } from './registry.ts';
 import { startRun, type RunIo } from './start-run.ts';
@@ -106,7 +106,7 @@ export async function recordFix(
       'no session to record the fix under: run it from a Claude session (CLAUDE_CODE_SESSION_ID), or pass --sid SID8',
     );
   }
-  const name = `fix-${flat(branch)}`.slice(0, 60);
+  const name = runNameOf('fix-', branch);
   // backdated to the work's start so `carryApproval` counts a commit made after it; never before the card's last work run began
   const began = Date.parse(input.since ?? '') || (commitTime(dir, sha)?.getTime() ?? nowMs);
   const startedAt = new Date(
