@@ -404,34 +404,69 @@ export function loadFacts(
   });
 }
 
-/** Does on the main thread what the build's reads would have started, in the order they were made. */
-export function applyKicks(
-  kicks: Kick[],
-  review: PrWatcher,
-  looks: KeptLooks,
-  scanner: Pick<WorktreeScanner, 'kick'>,
-): void {
+/** How long kicks start in one go before the rest wait for the next turn of the loop. */
+const KICK_SLICE_MS = 10;
+
+/** What `applyKicks` starts kicks on, and `closed` (the board closing) that stops the drain before its next kick. */
+export type KickTargets = {
+  review: PrWatcher;
+  looks: KeptLooks;
+  scanner: Pick<WorktreeScanner, 'kick'>;
+  closed?: () => boolean;
+};
+
+/** What a drain did: kicks started, the main-thread time they took across all slices, and the errors kicks threw. */
+export type KickDrain = { started: number; busyMs: number; errors: unknown[] };
+
+/**
+ * Starts on the main thread what the build's reads would have started, in the order they were made. A kick forks a git or
+ * gh child (`child_process` forks on the loop, 100 ms or more each under load), so starting dozens in one tick held the
+ * whole bridge: after `KICK_SLICE_MS` of starting, the rest wait for the loop's next turn. The caller does not wait for
+ * the returned drain (it tracks it); a few quick kicks all start before it returns. A kick that throws is recorded in
+ * the result and the rest still start; a closed board starts no more.
+ */
+export async function applyKicks(kicks: Kick[], targets: KickTargets): Promise<KickDrain> {
+  const { closed } = targets;
+  const drain: KickDrain = { started: 0, busyMs: 0, errors: [] };
   const seen = new Set<string>();
+  let sliceStart = performance.now();
   for (const kick of kicks) {
-    if (kick.on === 'review') {
-      (review[kick.call] as (...args: unknown[]) => void)(...kick.args);
-      continue;
+    if (performance.now() - sliceStart >= KICK_SLICE_MS) {
+      drain.busyMs += performance.now() - sliceStart;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      sliceStart = performance.now();
+    }
+    if (closed?.()) {
+      break;
     }
     // a look or scan asked twice in one build is one
     const key = `${kick.on}\0${kick.call}\0${JSON.stringify(kick.args)}`;
-    if (seen.has(key)) {
+    if (kick.on !== 'review' && seen.has(key)) {
       continue;
     }
     seen.add(key);
-    if (kick.on === 'scanner') {
-      scanner.kick(...kick.args);
-    } else {
-      // tracked, so `idle()` waits for the look (the repo's lookup waits on a timer and a git child before its own tracking)
-      looks.track(
-        Promise.resolve(
-          (looks.lookups[kick.call] as (...args: unknown[]) => unknown)(...kick.args),
-        ).catch(() => undefined),
-      );
+    try {
+      startKick(kick, targets);
+      drain.started += 1;
+    } catch (error) {
+      drain.errors.push(error);
     }
+  }
+  drain.busyMs += performance.now() - sliceStart;
+  return drain;
+}
+
+function startKick(kick: Kick, { review, looks, scanner }: KickTargets): void {
+  if (kick.on === 'review') {
+    (review[kick.call] as (...args: unknown[]) => void)(...kick.args);
+  } else if (kick.on === 'scanner') {
+    scanner.kick(...kick.args);
+  } else {
+    // tracked, so `idle()` waits for the look (the repo's lookup waits on a timer and a git child before its own tracking)
+    looks.track(
+      Promise.resolve(
+        (looks.lookups[kick.call] as (...args: unknown[]) => unknown)(...kick.args),
+      ).catch(() => undefined),
+    );
   }
 }

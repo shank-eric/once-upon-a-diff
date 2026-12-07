@@ -17,7 +17,7 @@ import { BUILD_LIMIT_MS } from './constants.ts';
 import { PassFailed, runStages } from './pass.ts';
 import { PassHost } from './worker-host.ts';
 import { StageClock, type StageTimes } from '../stages/clock.ts';
-import { applyKicks, loadFacts, type BuildFacts } from '../facts.ts';
+import { applyKicks, loadFacts, type BuildFacts, type Kick } from '../facts.ts';
 import { loadSessionSources } from '../sessions/session-sources.ts';
 import { takeLoopDelay } from '../loop-delay.ts';
 import type { BoardOptions } from './options.ts';
@@ -78,12 +78,16 @@ export class BoardBuilder {
   /** the worker thread the passes run in (started on the first pass, when the worker is on) */
   private host: PassHost | null = null;
 
+  /** Set by `close()`: a drain still running stops before its next kick. */
+  private closed = false;
+
   constructor(deps: BuildDeps) {
     this.deps = deps;
   }
 
   /** Stops the worker thread, if one was started (the board closing). */
   async close(): Promise<void> {
+    this.closed = true;
     await this.host?.close();
   }
 
@@ -167,7 +171,7 @@ export class BoardBuilder {
       } catch (error) {
         // the reads the pass wrote down before it failed (a failed worker pass carries its own) are still done
         const kicks = [...passFacts.kicks, ...(error instanceof PassFailed ? error.kicks : [])];
-        applyKicks(kicks, this.deps.review, this.deps.looks, this.deps.scanner);
+        this.startKicks(kicks);
         throw error;
       }
       stageTimes.push(...built.times);
@@ -175,10 +179,7 @@ export class BoardBuilder {
       const { misses, wanted } = passFacts.git;
       if (!misses.length || pass >= MAX_PASSES) {
         // what the build's reads would have started (asking GitHub, a git look, the scan), done here on the main thread
-        const kicksClock = new StageClock();
-        applyKicks(passFacts.kicks, this.deps.review, this.deps.looks, this.deps.scanner);
-        kicksClock.mark('applyKicks');
-        stageTimes.push(...kicksClock.times);
+        this.startKicks(passFacts.kicks);
         if (misses.length) {
           // out of passes: the board goes out as it is, and the answers are asked in the background for the next one
           this.deps.looks.fillLater(misses, wanted, nowMs);
@@ -205,6 +206,33 @@ export class BoardBuilder {
       /* the keeper logs its own failures */
     }
     return built.data;
+  }
+
+  /**
+   * Starts the kicks without waiting for them (as many as fit in a 10 ms slice per loop turn); `idle()` still waits for the
+   * drain. When it settles it logs the kicks' total main-thread time across slices (what the build's applyKicks stage used
+   * to show) and any kick that threw; a closed builder starts no more.
+   */
+  private startKicks(kicks: Kick[]): void {
+    const { review, looks, scanner, options } = this.deps;
+    const targets = { review, looks, scanner, closed: () => this.closed };
+    const drained = applyKicks(kicks, targets).then(
+      ({ started, busyMs, errors }) => {
+        // like the build line's stages, only over the 10 ms floor
+        if (busyMs >= 10) {
+          options.log?.(
+            `board kicks: applyKicks ${Math.round(busyMs)} ms busy, ${started} started`,
+          );
+        }
+        for (const error of errors) {
+          options.log?.(
+            `board kick failed: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+      },
+      () => undefined,
+    );
+    looks.track(drained);
   }
 
   /** One pass of the stages: in the worker thread when there is a host (the reads it wrote down come back and join the facts' own), else here. */

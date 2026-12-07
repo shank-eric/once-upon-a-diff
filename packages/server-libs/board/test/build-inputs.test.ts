@@ -213,7 +213,7 @@ test('review answers and kept git answers are read from copies; what a live read
       repoOf: (...args: unknown[]) => asked.push(`repoOf ${args[0]}`),
     },
   } as unknown as KeptLooks;
-  applyKicks(kicks, watcher, keptMore, kicked);
+  await applyKicks(kicks, { review: watcher, looks: keptMore, scanner: kicked });
   assert.deepEqual(scanKicks, ['/seed'], 'the scan is started after the build');
   assert.ok(
     tracked.length >= asked.length && asked.length > 0,

@@ -46,15 +46,15 @@ test('a build that throws leaves what the board remembers (sessions seen, the li
   let failing = false;
   const watcher: PrWatcher = {
     ...noPrWatcher,
-    kickInfo: () => {
-      if (failing) {
-        throw new Error('GitHub watcher broke');
-      }
-    },
   };
   const source: StatusSource = {
     name: 'registry',
-    statuses: async () => new Map(),
+    statuses: async () => {
+      if (failing) {
+        throw new Error('status source broke');
+      }
+      return new Map();
+    },
   };
   let clock = NOW;
   const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
@@ -73,7 +73,7 @@ test('a build that throws leaves what the board remembers (sessions seen, the li
 
   failing = true;
   clock = new Date(NOW.getTime() + 60000); // past the kept answer
-  await assert.rejects(board.snapshot(), /GitHub watcher broke/);
+  await assert.rejects(board.snapshot(), /status source broke/);
   assert.deepEqual(
     [...kept().seen.entries()],
     seenBefore,
