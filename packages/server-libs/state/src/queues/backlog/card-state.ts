@@ -98,6 +98,43 @@ export function waitsOn<T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at'
   return other && !isClosed(other) ? other : null;
 }
 
+/**
+ * The ids of the open cards that are released for review: each one's own sign (`signaled`: the board's or `card status`'s reading of an
+ * approval at its head, Ready to ship, or an approving PR review) counts only when the card itself is not held for a base of its own
+ * that is still unreleased, so a stack frees one step at a time. Landed and dropped cards are no part of it (`waitsOn` sees them).
+ */
+export function releasedBases<
+  T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at' | 'waits_for'>,
+>(items: T[], signaled: ReadonlySet<string>): Set<string> {
+  const released = new Set<string>();
+  const releasedAt = (item: T, seen: Set<string>): boolean => {
+    if (isClosed(item) || !signaled.has(item.id) || seen.has(item.id)) {
+      return false;
+    }
+    const base = waitsOn(item, items);
+    return !base || releasedAt(base, new Set(seen).add(item.id));
+  };
+  for (const item of items) {
+    if (releasedAt(item, new Set())) {
+      released.add(item.id);
+    }
+  }
+  return released;
+}
+
+/**
+ * The card this one is held for (`backlog after`): `waitsOn`, unless that card is released for review (`releasedBases`), which frees this
+ * one to be reviewed and approved while it still cannot ship until that card lands.
+ */
+export function holdsFor<T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at'>>(
+  item: Pick<BacklogItem, 'waits_for'>,
+  items: T[],
+  released: ReadonlySet<string>,
+): T | null {
+  const other = waitsOn(item, items);
+  return other && !released.has(other.id) ? other : null;
+}
+
 /** When a closed card closed (drop time, else landing time), in ms; NaN when it has neither. */
 export const closedAtMs = (item: Pick<BacklogItem, 'dropped_at' | 'landed_at'>): number =>
   Date.parse(item.dropped_at ?? item.landed_at ?? '');

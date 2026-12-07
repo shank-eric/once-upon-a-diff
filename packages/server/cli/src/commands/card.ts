@@ -32,8 +32,12 @@ import {
   displayStateOf,
   isOnHold,
   isSomeday,
+  holdsFor,
   waitsOn,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { StoryStore } from '@once-upon-a-diff/stories/store';
+import { localStories } from '@once-upon-a-diff/core/features/review/story-lists';
+import { isStoryOfCard, releasedForReview } from '@once-upon-a-diff/core/features/cards/released';
 
 const USAGE =
   'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card backfill [--dry-run] [--days N] [--cardless]';
@@ -140,6 +144,22 @@ function backfill(home: string, opts: CliOpts) {
 
 type Phase = ReturnType<typeof cardPhase>;
 
+/**
+ * The ids of the open cards released for review, as far as the files say (`releasedForReview`, core: the reading the board shares): a
+ * card whose branch has a local story approved for its head, or whose run-decided phase is Ready to ship (a repo that skips review). An
+ * approving PR review needs GitHub, which is not read here, so a base released only that way still reads as holding in `card status`.
+ */
+function releasedFromFiles(home: string, items: BacklogItem[], agents: LedgerAgent[]): Set<string> {
+  const approved = localStories(new StoryStore({ home })).filter((story) => story.approved_at);
+  return releasedForReview(items, {
+    approvedStory: (item) => approved.some((story) => isStoryOfCard(story, item)),
+    readyToShip: (item) =>
+      cardPhase(item, runsOf(item, agents), Date.now(), {
+        skipsReview: !!repoSettings(readSettings(home), item.repo).skips_review,
+      })?.column === 'ship',
+  });
+}
+
 /** What `card status` reports on: the stored card, its runs and the run-decided phase. */
 async function statusOf(home: string, id: string) {
   // a run whose session is gone is closed first, so the column below is the stored one (the board shows the same)
@@ -161,18 +181,31 @@ async function statusOf(home: string, id: string) {
   const runs = runsOf(item, agents);
   const archivedRuns = runsOf(item, archivedAgents(home));
   if (archivedItem) {
-    return { item, stored, runs, archivedRuns, archivedCard: true, phase: undefined };
+    return {
+      item,
+      stored,
+      runs,
+      archivedRuns,
+      archivedCard: true,
+      phase: undefined,
+      shipsAfter: undefined,
+    };
   }
   const skipsReview = !!repoSettings(readSettings(home), item.repo).skips_review;
+  const items = store.items();
+  const waitsFor = waitsOn(item, items);
+  // only a card that waits needs the stories read
+  const held = waitsFor ? holdsFor(item, items, releasedFromFiles(home, items, agents)) : null;
   return {
     item,
     stored,
     runs,
     archivedRuns,
     archivedCard: false,
+    shipsAfter: waitsFor && !held ? waitsFor.title : undefined,
     phase: cardPhase(item, runs, Date.now(), {
       skipsReview,
-      waits: !!waitsOn(item, store.items()),
+      waits: !!held,
     }),
   };
 }
@@ -190,7 +223,15 @@ function runJson(run: LedgerAgent) {
   };
 }
 
-function statusJson({ item, stored, runs, archivedRuns, archivedCard, phase }: Status): string {
+function statusJson({
+  item,
+  stored,
+  runs,
+  archivedRuns,
+  archivedCard,
+  phase,
+  shipsAfter,
+}: Status): string {
   return JSON.stringify(
     {
       id: item.id,
@@ -210,6 +251,7 @@ function statusJson({ item, stored, runs, archivedRuns, archivedCard, phase }: S
       row: phase?.row ?? null,
       rule: phase ? PHASE_ROWS[phase.row] : null,
       tried: phase?.tried ?? false,
+      ships_after: shipsAfter ?? null,
       archivedCard,
       runs: runs.map(runJson),
       archivedRuns: archivedRuns.map(runJson),
@@ -265,7 +307,7 @@ function runLine(home: string, run: LedgerAgent): string {
 
 function statusText(
   home: string,
-  { item, stored, runs, archivedRuns, archivedCard, phase }: Status,
+  { item, stored, runs, archivedRuns, archivedCard, phase, shipsAfter }: Status,
 ): string {
   return [
     `${item.id}  ${item.title}`,
@@ -280,6 +322,16 @@ function statusText(
       : []),
     ...archivedRuns.map((run) => runLine(home, run)),
     ...(archivedCard ? [] : columnLines(phase)),
+    ...(phase?.row === '5a'
+      ? [
+          'held for its base: an approving PR review on the base is not read here (the board shows it)',
+        ]
+      : []),
+    ...(shipsAfter
+      ? [
+          `released for review: ships after "${shipsAfter}" lands (its base is approved; only shipping waits)`,
+        ]
+      : []),
     TIME_NOTE,
   ].join('\n');
 }

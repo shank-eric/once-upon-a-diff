@@ -1,0 +1,218 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "abcd0044:build-sb",
+                "kind": "author",
+                "model": null,
+                "name": "build-sb",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0044",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:00:00.000Z",
+                "gate": null,
+                "key": "abcd0044:review-sb",
+                "kind": "critic",
+                "model": null,
+                "name": "review-sb",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0044",
+                "stale": false,
+                "started_at": "2026-10-26T13:45:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_afskipbase01",
+              "start_line": "once-upon backlog start bl_afskipbase01 --branch feat/af-sb",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/af-sb",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T13:40:00.000Z",
+                    "name": "build-sb",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/af-sb",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ship",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_afskipbase01",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:40:00.000Z",
+            "story": null,
+            "title": "Base in Ready to ship, a skips_review repo"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "abcd0044:build-sc",
+                "kind": "author",
+                "model": null,
+                "name": "build-sc",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0044",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:00:00.000Z",
+                "gate": null,
+                "key": "abcd0044:review-sc",
+                "kind": "critic",
+                "model": null,
+                "name": "review-sc",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0044",
+                "stale": false,
+                "started_at": "2026-10-26T13:45:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_afskipchild1",
+              "start_line": "once-upon backlog start bl_afskipchild1 --branch feat/af-sc",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/af-sc",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T13:40:00.000Z",
+                    "name": "build-sc",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              },
+              "waits_for": {
+                "id": "bl_afskipbase01",
+                "released": true,
+                "title": "Base in Ready to ship, a skips_review repo"
+              }
+            },
+            "branch": "feat/af-sc",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ship",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_afskipchild1",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:40:00.000Z",
+            "story": null,
+            "title": "Child of the Ready to ship base"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": "2026-10-26T19:00:00.000Z",
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": false,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

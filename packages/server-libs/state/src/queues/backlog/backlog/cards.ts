@@ -151,6 +151,9 @@ function onHoldMark(
 /** The column a held card sits in: On hold, with its reason (`onHoldMark`). */
 const HOLD_COLUMN: BoardCard['column'] = 'hold';
 
+/** The card an item waits for (`backlog after`); `released` when that card is released for review, so this one is not held and only shipping waits. */
+export type CardWait = NonNullable<NonNullable<BoardCard['backlog']>['waits_for']>;
+
 /**
  * Whether a card whose item waits for another card is On hold, and whether its story is ready to read: built and checked (phase row 5a),
  * or parked on your story review (row 1, Ready) with the base still open. A card with a critic owed (also one parked on its story), a run or an error is not (an agent has work).
@@ -181,7 +184,7 @@ function backlogCardOf(
     derived: boolean;
     link: BoardStartedLinks | undefined;
     views: BoardAgent[];
-    waits?: { id: string; title: string };
+    waits?: CardWait;
   },
   place: Placement,
   phases: Map<string, CardPhase | null>,
@@ -190,7 +193,7 @@ function backlogCardOf(
   const { since, tried, outside } = place;
   // the runs' own place decided already (a card the merge or a landing moved to Backlog or Done keeps it)
   const phased = place.column !== 'backlog' && place.column !== 'done';
-  const forBase = waits && phased ? holdsForBase(phases.get(item.id)) : null;
+  const forBase = waits && !waits.released && phased ? holdsForBase(phases.get(item.id)) : null;
   const marked = onHoldMark(item, views);
   const column = marked.on_hold || forBase ? HOLD_COLUMN : place.column;
   return {
@@ -272,7 +275,7 @@ function mergedIntoWorkCard(
   homeOf: (item: BacklogItem) => BoardCard | undefined,
   ownHomeOf: (item: BacklogItem) => BoardCard | undefined,
   views: BoardAgent[],
-  waiting?: { waits?: { id: string; title: string }; phase?: CardPhase | null },
+  waiting?: { waits?: CardWait; phase?: CardPhase | null },
 ): boolean {
   const work = ridesOnWork(item) ? homeOf(item) : ownHomeOf(item);
   if (work) {
@@ -297,10 +300,15 @@ const IDLE_WORK_COLUMNS: BoardCard['column'][] = ['ready', 'ship', 'pr_open', 'i
  */
 function placeWaitingWork(
   work: BoardCard,
-  waits: { id: string; title: string },
+  waits: CardWait,
   phase: CardPhase | null | undefined,
 ): void {
   if (!IDLE_WORK_COLUMNS.includes(work.column)) {
+    return;
+  }
+  if (waits.released) {
+    // released for review: the column is the card's own (Ready for review, or Ready to ship once approved); only shipping waits
+    work.detail = `ships after ${waits.title}`;
     return;
   }
   const forBase = holdsForBase(phase);
@@ -319,7 +327,7 @@ export interface BacklogCardsOptions {
   homeOf?: (item: BacklogItem) => BoardCard | undefined;
   /** the work card an item that does not ride on work (an open card) is the card of, by id (the board's homes): it rides there too */
   ownHomeOf?: (item: BacklogItem) => BoardCard | undefined;
-  waits?: Map<string, { id: string; title: string }>;
+  waits?: Map<string, CardWait>;
   doneHours?: number;
 }
 

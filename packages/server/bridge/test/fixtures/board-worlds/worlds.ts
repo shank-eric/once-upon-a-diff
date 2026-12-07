@@ -3542,6 +3542,131 @@ export function scrubPids(text: string, all: number[]): string {
     }
     await record(name, boardFor(home));
   }
+
+  // 44. `backlog after` with an approved base (12/7): a base approved for its head (local story), or with an approving PR review, frees its
+  // children to be reviewed and approved, and only shipping waits ("ships after <base>"): a built, checked child is Ready for review (no
+  // detail on a backlog card, the chip says it); one with its own approved story is Ready to ship; a base not approved still holds its
+  // child On hold; and a child of a child (not itself released) is held, the stack frees one step at a time
+  {
+    const approval = (head: string) => ({
+      'review.json': { approval: { at: '2026-10-26T15:00:00Z', head_oid: head, base_oid: null } },
+    });
+    const head = 'a'.repeat(40);
+    const { home } = world([
+      ...rowsFor('bl_afbasea00001', 'feat/af-a', 'Base approved at its head'),
+      ...rowsFor('bl_afchildr0001', 'feat/af-c1', 'Child of the approved base'),
+      { op: 'after', id: 'bl_afchildr0001', other: 'bl_afbasea00001' },
+      ...rowsFor('bl_afchilds0001', 'feat/af-c3', 'Child of the approved base, itself approved'),
+      { op: 'after', id: 'bl_afchilds0001', other: 'bl_afbasea00001' },
+      ...rowsFor('bl_afbaseb00001', 'feat/af-b', 'Base not approved'),
+      ...rowsFor('bl_afchildh0001', 'feat/af-c2', 'Child of the base not approved'),
+      { op: 'after', id: 'bl_afchildh0001', other: 'bl_afbaseb00001' },
+      ...rowsFor('bl_afbasee00001', 'feat/af-e', 'Base with an approving PR review'),
+      { op: 'link', id: 'bl_afbasee00001', pr: 61 },
+      ...rowsFor('bl_afchilde0001', 'feat/af-ce', 'Child of the PR-approved base'),
+      { op: 'after', id: 'bl_afchilde0001', other: 'bl_afbasee00001' },
+      ...rowsFor('bl_afgrand00001', 'feat/af-g', 'Child of a child, whose base is not released'),
+      { op: 'after', id: 'bl_afgrand00001', other: 'bl_afchildh0001' },
+    ]);
+    localStory(
+      home,
+      'story-afa',
+      checkoutOf('widgets', 'feat/af-a'),
+      'feat/af-a',
+      { head_oid: head },
+      approval(head),
+    );
+    localStory(
+      home,
+      'story-afc3',
+      checkoutOf('widgets', 'feat/af-c3'),
+      'feat/af-c3',
+      { head_oid: head },
+      approval(head),
+    );
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0043';
+    for (const [id, name, branch] of [
+      ['bl_afbasea00001', 'a', 'feat/af-a'],
+      ['bl_afchildr0001', 'c1', 'feat/af-c1'],
+      ['bl_afchilds0001', 'c3', 'feat/af-c3'],
+      ['bl_afbaseb00001', 'b', 'feat/af-b'],
+      ['bl_afchildh0001', 'c2', 'feat/af-c2'],
+      ['bl_afbasee00001', 'e', 'feat/af-e'],
+      ['bl_afchilde0001', 'ce', 'feat/af-ce'],
+      ['bl_afgrand00001', 'g', 'feat/af-g'],
+    ]) {
+      runs.start({
+        sid: sid8,
+        name: `build-${name}`,
+        kind: 'author',
+        task: 'build',
+        card: id,
+        at: et(9, 5),
+      });
+      runs.finish(`build-${name}`, {
+        sid: sid8,
+        result: { branch, commit: 'abc1234' },
+        at: et(9, 40),
+      });
+      runs.start({
+        sid: sid8,
+        name: `review-${name}`,
+        kind: 'critic',
+        task: 'review',
+        card: id,
+        at: et(9, 45),
+      });
+      runs.finish(`review-${name}`, { sid: sid8, findings: 0, at: et(10, 0) });
+    }
+    const info = prInfo(61, { branch: 'feat/af-e', review: 'approved', approvals: 1 });
+    await record('48-after-approved-base', boardFor(home, [info]));
+  }
+
+  // 44. `backlog after` with a base that is only a backlog card in Ready to ship (no story, no PR: the repo skips review): it has no
+  // card of its own to read, so its Ready to ship comes from its phase, and that frees its child (the child of a base not in Ready
+  // to ship is not in this world: world 43 holds it)
+  {
+    const { home, sessions } = world([
+      ...rowsFor('bl_afskipbase01', 'feat/af-sb', 'Base in Ready to ship, a skips_review repo'),
+      ...rowsFor('bl_afskipchild1', 'feat/af-sc', 'Child of the Ready to ship base'),
+      { op: 'after', id: 'bl_afskipchild1', other: 'bl_afskipbase01' },
+    ]);
+    writeJson(path.join(home, 'config.json'), {
+      board_sessions_dir: sessions,
+      repos: { widgets: { skips_review: true } },
+    });
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0044';
+    for (const [id, name, branch] of [
+      ['bl_afskipbase01', 'sb', 'feat/af-sb'],
+      ['bl_afskipchild1', 'sc', 'feat/af-sc'],
+    ]) {
+      runs.start({
+        sid: sid8,
+        name: `build-${name}`,
+        kind: 'author',
+        task: 'build',
+        card: id,
+        at: et(9, 5),
+      });
+      runs.finish(`build-${name}`, {
+        sid: sid8,
+        result: { branch, commit: 'abc1234' },
+        at: et(9, 40),
+      });
+      runs.start({
+        sid: sid8,
+        name: `review-${name}`,
+        kind: 'critic',
+        task: 'review',
+        card: id,
+        at: et(9, 45),
+      });
+      runs.finish(`review-${name}`, { sid: sid8, findings: 0, at: et(10, 0) });
+    }
+    await record('49-after-ship-base', boardFor(home));
+  }
 }
 
 // ---- normalize paths and pids
@@ -3755,7 +3880,7 @@ interface StoredCardColumn {
 }
 
 async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
-  const { cardPhases } = await src('board', 'stages/backlog.ts');
+  const { cardPhasesReleased } = await src('board', 'stages/backlog.ts');
   const { readLive } = await src('board', 'stages/sessions.ts');
   const { loadInputs } = await src('board', 'stages/inputs.ts');
   const { isStandingHelper } = await src('board', 'stages/helpers.ts');
@@ -3764,6 +3889,7 @@ async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
   const { BlankSessions } = await src('adapters', 'claude-sessions/blank-sessions.ts');
   const { SessionTitles } = await src('adapters', 'claude-sessions/titles.ts');
   const { isListed } = await src('state', 'queues/backlog/card-state.ts');
+  const { cardOnBranch } = await src('state', 'queues/backlog/backlog/index.ts');
   const { readSettings } = await src('foundation', 'settings.ts');
   const out: StoredCardColumn[] = [];
   for (const { name, board, home } of worldBoards) {
@@ -3799,9 +3925,11 @@ async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
     };
     const inputs = loadInputs(home, ctx.nowMs, facts.scan.read().items);
     const live = await readLive(ctx, liveness, inputs.registered);
-    const { phases } = cardPhases({
+    const backlogItems = deps.backlog.items().filter(isListed);
+    const { phases } = cardPhasesReleased({
       ctx,
-      backlogItems: deps.backlog.items().filter(isListed),
+      backlogItems,
+      homeCard: (item: any) => cardOnBranch(item, cards),
       agents: live.agents.filter((agent: any) => !isStandingHelper(agent)),
       trees: inputs.trees,
     });

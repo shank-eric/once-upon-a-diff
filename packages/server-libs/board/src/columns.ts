@@ -398,7 +398,7 @@ export const ALLOWED_COLUMN_DISAGREEMENTS: readonly ColumnDisagreement[] = [
   {
     board: 'hold',
     phase: 'ready',
-    why: 'a card parked on your story review (Ready by its runs) whose `backlog after` card is still open is On hold with the story-ready tag: the story is yours to read, the card cannot ship yet',
+    why: 'a card parked on your story review (Ready by its runs) whose `backlog after` card is still open and not approved is On hold with the story-ready tag: the story is yours to read; once that card is approved the card is not held (and then reads Ready or Ready to ship), and only shipping waits',
   },
   {
     board: 'ready',

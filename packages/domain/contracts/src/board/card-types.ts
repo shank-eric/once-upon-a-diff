@@ -185,8 +185,12 @@ export interface BoardCard {
      * only tried it (failed, stopped, or finished long ago) so the card is back in Backlog
      */
     agent?: { links: BoardStartedLinks; tried: boolean } | null;
-    /** the open card this one waits for (`backlog after`): it shows "waits for <title>", and a built and checked one is On hold, never Waiting */
-    waits_for?: { id: string; title: string };
+    /**
+     * the open card this one waits for (`backlog after`): it shows "waits for <title>", and a built and checked one is On hold, never Waiting.
+     * `released`: that card is approved (its story at its head, Ready to ship, or an approving PR review), so this one is free to review and
+     * approve and the chip reads "ships after <title>": only shipping waits for it to land
+     */
+    waits_for?: { id: string; title: string; released?: true };
   } | null;
   /**
    * on hold by hand (`backlog hold`): a paused card the On hold column lists, with its reason and when. Set only when no run on the card is

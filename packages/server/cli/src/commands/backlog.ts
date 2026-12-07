@@ -8,7 +8,11 @@ import { repoOfCheckout, currentBranch, sameRepo } from '@once-upon-a-diff/found
 import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { dropRunsProblem, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { moveBranch } from '@once-upon-a-diff/core/features/runs/service';
-import { landItems, recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
+import {
+  landItems,
+  recordedTips,
+  shipBlockedBy,
+} from '@once-upon-a-diff/state/queues/backlog/landing';
 import { liveCardIds } from '@once-upon-a-diff/state/queues/backlog/implicit';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { out } from '../output.ts';
@@ -41,6 +45,7 @@ const USAGE =
   '       once-upon backlog move ID --before ID | --top | --bottom\n' +
   '       once-upon backlog done ID [--sha SHA] [--by NAME]\n' +
   '       once-upon backlog land [PICKED_SHA...] --from REF --to REF [--by NAME] [--dry-run]\n' +
+  '       once-upon backlog ship-check SHA... --from REF\n' +
   '       once-upon backlog hold ID [--reason TEXT | --reason-file PATH] [--off]\n' +
   '       once-upon backlog unhold ID\n' +
   '       once-upon backlog skip-critic ID [--off]\n' +
@@ -436,6 +441,41 @@ function land({ home, opts, words, store, who }: Call) {
   }
 }
 
+/**
+ * `ship-check`: what deploy-local.sh asks before its gates: SHA... in the order they would ship on top of --from. It refuses (an error, one line
+ * per commit) a commit whose card waits (`backlog after`) for a base that has not landed and is not an earlier commit of the batch. A
+ * commit no card matches is allowed.
+ */
+function shipCheck({ home, opts, words, store }: Call) {
+  const from = text(opts.from);
+  if (!from || !words.length) {
+    throw new Error(
+      'which batch? once-upon backlog ship-check SHA... --from REF (the commits in shipping order)',
+    );
+  }
+  const repo = cwdOf();
+  const blocked = shipBlockedBy({
+    repo,
+    repoName: repoOfCheckout(repo),
+    items: store.items(),
+    tips: recordedTips(new AgentRegistry(home).events()),
+    agents: [],
+    shas: words,
+    base: from,
+  });
+  if (blocked.length) {
+    throw new Error(
+      blocked
+        .map(
+          ({ sha, card, base }) =>
+            `${sha} (${card.id} ${card.title}) ships after ${base.id} "${base.title}": ship it first, or put its commit before this one in the batch`,
+        )
+        .join('\n'),
+    );
+  }
+  return out(`ship-check: ${words.length} commit(s) may ship`);
+}
+
 function hold({ opts, store, who, found }: Call) {
   const held = store.hold(found().id, !opts.off, who, text(opts.reason));
   return out(
@@ -472,7 +512,7 @@ function after({ opts, store, who, found, words }: Call) {
   }
   const waiting = store.after(item.id, other, who);
   return out(
-    `${waiting.id} waits for ${waiting.waits_for}: it shows in Agent checks, never Waiting, until that card lands or is dropped (a reopened card re-arms it)`,
+    `${waiting.id} waits for ${waiting.waits_for}: it shows Agent checks or On hold, never Waiting, until that card is approved (then it is free to review and approve, and ships after that card lands) or is dropped (a reopened card re-arms it)`,
   );
 }
 
@@ -585,6 +625,7 @@ const VERBS: Record<string, Verb> = {
   move,
   done,
   land,
+  'ship-check': shipCheck,
   hold,
   unhold,
   'skip-critic': skipCritic,
@@ -618,6 +659,7 @@ export const backlogCommands: Command[] = [
       'move',
       'done',
       'land',
+      'ship-check',
       'hold',
       'unhold',
       'skip-critic',
@@ -633,10 +675,11 @@ export const backlogCommands: Command[] = [
       '  once-upon backlog dump [--json] [ID...]                                          every card as the fold computes it (standing, listed, closed, shipped time), those of agents too; or just those named',
       '  once-upon backlog done ID [--sha SHA]                                            the work landed: the card goes to Done for an hour',
       '  once-upon backlog land [PICKED_SHA...] --from REF --to REF [--dry-run]           a deploy: mark done the cards whose recorded commit (agent finish --commit) is in the range (a repo with no deploy lands by merged PR: the bridge does it)',
+      '  once-upon backlog ship-check SHA... --from REF                                   before a deploy: refuse a commit whose card waits (backlog after) for a base that has not landed and is not an earlier commit of the batch',
       '  once-upon backlog adopt ID [--title TEXT]                                        an implicit card (a run that did not start in the backlog; list --implicit shows them) becomes a backlog card with the same id',
       '  once-upon backlog hold ID [--reason TEXT] [--off] | unhold ID                    put the card on hold: paused, out of the board columns in a collapsed On hold section, its work still counts; no author starts on it until it is released',
       '  once-upon backlog skip-critic ID [--off]                                         the card needs no critic: built with none passing it is Ready for your review, not Waiting',
-      '  once-upon backlog after ID OTHER-ID | ID --off                                   the card waits for another card: Agent checks, labeled "waits for <title>", never Waiting; clears itself when that card lands or is dropped',
+      '  once-upon backlog after ID OTHER-ID | ID --off                                   the card waits for another card: Agent checks or On hold, labeled "waits for <title>", never Waiting; free to review once that card is approved, ships after it lands; clears itself when that card lands or is dropped',
       '  once-upon backlog someday ID [--off]                                             maybe someday: out of the main list into a collapsed Someday section (list --someday shows it)',
       '  once-upon backlog move ID --before ID | --top | --bottom                        reorder: new items go to the bottom',
       "  once-upon backlog start ID [--branch NAME]                                       work began: the card moves onto that branch's work card",

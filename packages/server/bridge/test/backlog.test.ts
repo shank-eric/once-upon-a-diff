@@ -21,7 +21,12 @@ import {
   startLine,
 } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { cardPhase } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { shippedHours, waitsOn } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import {
+  holdsFor,
+  releasedBases,
+  shippedHours,
+  waitsOn,
+} from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
@@ -1215,6 +1220,45 @@ test('after: a card waits for another open card until it lands or is dropped; se
   store.after(second.id, first.id);
   store.drop(first.id);
   assert.equal(waiting(), null, 'a dropped card clears the wait');
+});
+
+test('holdsFor: an approved (released) base frees the card, an unreleased open one holds it; waitsOn still sees the open base; a stack frees one step at a time', () => {
+  const store = new BacklogStore(tmp('backlog-holds-for'));
+  const [base, mid, top] = ['Base', 'Mid', 'Top'].map((title) =>
+    store.add({ title, repo: 'acme/widgets' }),
+  );
+  store.after(mid.id, base.id);
+  store.after(top.id, mid.id);
+  const items = () => store.items();
+  const cardOf = (id: string) => items().find((item) => item.id === id) as BacklogItem;
+  const none = new Set<string>();
+  assert.equal(holdsFor(cardOf(mid.id), items(), none)?.id, base.id, 'an unapproved base holds');
+  const released = releasedBases(items(), new Set([base.id]));
+  assert.deepEqual([...released], [base.id]);
+  assert.equal(
+    holdsFor(cardOf(mid.id), items(), released),
+    null,
+    'an approved base frees its child',
+  );
+  assert.equal(
+    waitsOn(cardOf(mid.id), items())?.id,
+    base.id,
+    'but the child still ships after it lands',
+  );
+  assert.equal(
+    holdsFor(cardOf(top.id), items(), released)?.id,
+    mid.id,
+    'the grandchild is held: mid is not approved',
+  );
+  // mid carries a sign of release, but is itself held for the unreleased base: it releases nothing
+  assert.equal(releasedBases(items(), new Set([mid.id])).size, 0);
+  assert.deepEqual(
+    [...releasedBases(items(), new Set([base.id, mid.id]))].sort(),
+    [base.id, mid.id].sort(),
+  );
+  store.done(base.id, { sha: 'abc1234' });
+  assert.equal(holdsFor(cardOf(mid.id), items(), none), null, 'a landed base holds nothing');
+  assert.equal(releasedBases(items(), new Set([base.id])).size, 0, 'a landed card is not counted');
 });
 
 test('after refuses a cycle of any length, not only two cards', () => {

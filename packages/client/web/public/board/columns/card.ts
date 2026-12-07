@@ -239,6 +239,10 @@ function cardNotes(card: BoardCard, bits: AnswerBits, now: number): string[] {
   if (card.kind === 'work' && card.column === 'hold' && !card.on_hold && card.detail) {
     notes.push(card.detail);
   }
+  // a work card released for review but not shippable: its detail says "ships after <title>" (backlog cards carry it as a chip)
+  if (card.kind === 'work' && card.column !== 'hold' && card.detail?.startsWith('ships after ')) {
+    notes.push(card.detail);
+  }
   if (card.story_ready) {
     notes.push('story ready to read');
   }

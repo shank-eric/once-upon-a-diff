@@ -14,7 +14,7 @@ import { movesWith, runIsLive, type AgentEvent } from '../../records/agents/even
 import { type LedgerAgent } from '../../records/agents/ledger.ts';
 import type { BacklogItem } from './types.ts';
 import { isWorkRun, namedByRuns, runsOf } from './phase.ts';
-import { isClosed, isListed, isOnHold } from './card-state.ts';
+import { isClosed, isListed, isOnHold, waitsOn } from './card-state.ts';
 
 /**
  * Each card's tip from the raw finish events (the folded registry keeps only a run's last result, and a rerun hides the
@@ -262,4 +262,56 @@ export function landItems({
     }
   }
   return result;
+}
+
+/** One commit of a batch about to ship, in order, with the ids of the cards it carries (the cards `landItems` matches to it). */
+export interface ShipStep {
+  sha: string;
+  cards: string[];
+}
+
+/** A commit that cannot ship yet: its card waits (`backlog after`) for a base that is neither landed nor shipping earlier in the batch. */
+export interface ShipBlock {
+  sha: string;
+  card: BacklogItem;
+  base: BacklogItem;
+}
+
+/**
+ * The commits of a batch that must not ship: one whose card waits for an open base (`waitsOn`: not landed, not dropped) that no earlier
+ * commit of the batch carries. A base later in the batch does not count, and a commit no card matches is allowed. Pure: the caller matches
+ * commits to cards (`shipBlockedBy`).
+ */
+export function blockedShips(items: BacklogItem[], steps: ShipStep[]): ShipBlock[] {
+  const shipping = new Set<string>();
+  const blocked: ShipBlock[] = [];
+  for (const { sha, cards } of steps) {
+    for (const card of items.filter((item) => cards.includes(item.id))) {
+      const base = waitsOn(card, items);
+      if (base && !shipping.has(base.id)) {
+        blocked.push({ sha, card, base });
+      }
+    }
+    for (const id of cards) {
+      shipping.add(id);
+    }
+  }
+  return blocked;
+}
+
+/**
+ * The commits of a batch (in order) that cannot ship yet, matching each commit to its cards with `landItems` (the match `backlog land`
+ * makes: the recorded tip as the commit, a picked sha, or the same change), taking each commit alone as a one-commit deploy (the range `sha^..sha`, so the same-change and author-stamp paths work).
+ */
+export function shipBlockedBy(
+  options: Omit<LandItemsOptions, 'range'> & { shas: string[]; base: string },
+): ShipBlock[] {
+  const { shas, base, ...rest } = options;
+  const steps = shas.map((sha) => ({
+    sha,
+    cards: landItems({ ...rest, range: { from: `${sha}^`, to: sha, picked: [sha] } }).landed.map(
+      ({ item }) => item.id,
+    ),
+  }));
+  return blockedShips(rest.items, steps);
 }

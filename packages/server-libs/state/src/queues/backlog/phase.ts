@@ -210,7 +210,7 @@ export const PHASE_ROWS = {
   '3b': 'a storyteller is running: Agent checks; one parked on a question of its own (not your story review) is Waiting, unless its session is dead (silent for a day): then it holds nothing',
   '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens',
   '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Agent checks (the next actor is a session: start an author, start a critic, or rerun it; you may skip the critic), even when the card waits for another card',
-  '5a': 'built and checked (a critic passed, or the critic is skipped), and the card waits for another card that is still open (`backlog after`): On hold, labeled "waits for <title>"; it moves on by itself when that card lands',
+  '5a': 'built and checked (a critic passed, or the critic is skipped), and the card is held for another card that is still open and not released for review, i.e. not approved (`backlog after`): On hold, labeled "waits for <title>"; it moves on by itself when that card is approved (then only shipping waits) or lands',
   '6': 'built, with a branch: an open PR is PR open; pushed with no PR is Ready to ship; else Ready for your review, or Working when the board sees the branch moved past the commit its run finished at (a repo whose settings say skips_review: Ready to ship)',
   '7': 'no branch, or landed (`backlog done`): Done for the Done hour after the work ended or landed, then off the board',
 } as const;
@@ -246,7 +246,7 @@ export interface PhaseOptions {
  *                                no critic yet, or the latest failed, was stopped or died, and the card's critic is not skipped
  *                                (`backlog skip-critic`): Agent checks (the next actor is a session; Waiting is only for Eric's questions), also when it
  *                                waits for another card. A card that is not built (landed, or no branch) never waits here: it is row 7
- *   5a built and checked, waits for a card `backlog after` names that is still open: On hold (read after row 5; rows 1 to 4 decide first)
+ *   5a built and checked, held for a card `backlog after` names that is still open and not released for review (approved: `holdsFor`): On hold (read after row 5; rows 1 to 4 decide first)
  *   6  built                     With a branch: an open PR is PR open; pushed with no PR is Ready to ship (ready.ts); else Ready for
  *                                your review. A repo whose settings say skips_review (`skipsReview`): Ready to ship. Facts not known
  *                                yet keep Ready for your review

@@ -326,6 +326,15 @@ go_live() {
   NOW="$(TZ=America/New_York date '+%-I:%M %p ET, %-m/%-d')"
 }
 
+# Refuse a commit whose card waits (`backlog after`) for a base that has not landed and is not earlier in this deploy. The rule is
+# `once-upon backlog ship-check` (state/src/queues/backlog/landing.ts); a commit no card matches is allowed. Runs before the gates.
+# Usage: ship_check FROM SHA... (the commits in shipping order, on top of FROM)
+ship_check() {
+  local from="$1"
+  shift
+  (cd "$(bridge_dir)" && node bin/once-upon.mjs backlog ship-check "$@" --from "$from" </dev/null) || die "a card in this deploy waits for a base that has not landed (backlog after): ship the base first, or put its commit before it in the batch"
+}
+
 if [ "$BATCH" != 1 ]; then
   # Fast-forward mode
   [ ${#ARGS[@]} -eq 1 ] || usage
@@ -334,6 +343,9 @@ if [ "$BATCH" != 1 ]; then
   git -C "$MAIN" merge-base --is-ancestor "$PREV" "$TIP" || die "$TARGET ($(git -C "$MAIN" rev-parse --short "$TIP")) does not descend from the live HEAD $PREVS. Rebase it onto $PREVS, or use --batch."
   [ "$TIP" != "$PREV" ] || die "$TARGET is already live at $PREVS"
   check_main_clean
+  FF_SHAS=()
+  while read -r c; do FF_SHAS+=("$c"); done < <(git -C "$MAIN" rev-list --reverse "$PREV..$TIP")
+  ship_check "$PREV" "${FF_SHAS[@]}"
   echo
   echo "Plan"
   echo "  target     $(git -C "$MAIN" rev-parse --short "$TIP")  ($(git -C "$MAIN" log -1 --format=%s "$TIP"))"
@@ -367,6 +379,7 @@ for s in "${SHAS[@]}"; do
 done
 SHAS=("${RESOLVED[@]}")
 KEY="$BASE ${SHAS[*]}"
+ship_check "$BASE" "${SHAS[@]}"
 
 stamp_of() {
   local dir

@@ -3,9 +3,14 @@
  * what is working it: worktrees on its branch, sessions, its registered agent, and whether it merged (backlog-links.ts).
  */
 import { branchKey, repoKey } from '@once-upon-a-diff/terms/ids';
+import { releasedForReview } from '@once-upon-a-diff/core/features/cards/released';
 import { checkoutFor, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { repoSettings } from '@once-upon-a-diff/foundation/settings';
-import { backlogCards, cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import {
+  backlogCards,
+  cardOnBranch,
+  type CardWait,
+} from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { agentKey, sameAgentView } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {
@@ -446,6 +451,26 @@ export interface CardPhasesOptions {
   /** the registered runs after the build's own ending of gone and dead ones (`readLive`), standing helpers left out */
   agents: LedgerAgent[];
   trees: WorktreeFacts[];
+  /** the open cards released for review (`releasedBases`): their children are not held, and cannot ship until they land */
+  released?: ReadonlySet<string>;
+}
+
+/**
+ * The ids of the open backlog cards released for review (`releasedForReview`, core: the reading `card status` shares): the card each
+ * rides on says so (its local story approved at its head, Ready to ship, or an approving PR review), or its own phase is Ready to
+ * ship (`phases`: a backlog-only base has no card to ask before `backlogCards`).
+ */
+export function releasedIds(
+  items: BacklogItem[],
+  homeOf: (item: BacklogItem) => BoardCard | undefined,
+  phases: ReadonlyMap<string, CardPhase | null> = new Map(),
+): Set<string> {
+  return releasedForReview(items, {
+    approvedStory: (item) => !!homeOf(item)?.story?.approved_at,
+    readyToShip: (item) =>
+      homeOf(item)?.column === 'ship' || phases.get(item.id)?.column === 'ship',
+    prApproved: (item) => homeOf(item)?.pr?.review === 'approved',
+  });
 }
 
 /**
@@ -455,17 +480,27 @@ export interface CardPhasesOptions {
  * none. Also returns the wait marks, the second thing `backlogCards` reads. The one place that gathers these facts: the board's
  * Backlog stage and the agreement test over the board worlds (bridge/test/board-snapshot.test.ts) both call it.
  */
-export function cardPhases({ ctx, backlogItems, agents, trees }: CardPhasesOptions): {
+export function cardPhases({
+  ctx,
+  backlogItems,
+  agents,
+  trees,
+  released = new Set(),
+}: CardPhasesOptions): {
   phases: Map<string, CardPhase | null>;
-  waits: Map<string, { id: string; title: string }>;
+  waits: Map<string, CardWait>;
 } {
   const { nowMs } = ctx;
   const phases = new Map<string, CardPhase | null>();
-  const waits = new Map<string, { id: string; title: string }>();
+  const waits = new Map<string, CardWait>();
   for (const item of backlogItems) {
     const other = waitsOn(item, backlogItems);
     if (other && !isDropped(item)) {
-      waits.set(item.id, { id: other.id, title: other.title });
+      waits.set(item.id, {
+        id: other.id,
+        title: other.title,
+        ...(released.has(other.id) ? { released: true as const } : {}),
+      });
     }
   }
   for (const item of backlogItems) {
@@ -488,7 +523,7 @@ export function cardPhases({ ctx, backlogItems, agents, trees }: CardPhasesOptio
       const phase = cardPhase(item, runs, nowMs, {
         ready,
         skipsReview: !!repoSettings(ctx, item.repo).skips_review,
-        waits: waits.has(item.id),
+        waits: !!waits.get(item.id) && !waits.get(item.id)?.released,
         doneHours: ctx.settings.doneHours,
       });
       if (phase !== undefined) {
@@ -497,6 +532,22 @@ export function cardPhases({ ctx, backlogItems, agents, trees }: CardPhasesOptio
     }
   }
   return { phases, waits };
+}
+
+/**
+ * `cardPhases` with the releases read (`releasedIds`): the phases once with the cards released by their home card, then again with
+ * the children freed by a base whose own phase is Ready to ship. The board's Backlog stage and the agreement test both call it.
+ */
+export function cardPhasesReleased({
+  homeCard,
+  ...options
+}: Omit<CardPhasesOptions, 'released'> & {
+  homeCard: (item: BacklogItem) => BoardCard | undefined;
+}): ReturnType<typeof cardPhases> {
+  const byCards = releasedIds(options.backlogItems, homeCard);
+  const first = cardPhases({ ...options, released: byCards });
+  const released = releasedIds(options.backlogItems, homeCard, first.phases);
+  return released.size === byCards.size ? first : cardPhases({ ...options, released });
 }
 
 /**
@@ -516,7 +567,13 @@ export function addBacklogCards({
   stories = new Map(),
 }: AddBacklogCardsOptions): BoardCard[] {
   const { nowMs } = ctx;
-  const { phases, waits } = cardPhases({ ctx, backlogItems, agents, trees });
+  const { phases, waits } = cardPhasesReleased({
+    ctx,
+    backlogItems,
+    agents,
+    trees,
+    homeCard: (item) => homeOf(homes, item.id, item, cards),
+  });
   const added = backlogCards(backlogItems, cards, nowMs, {
     links,
     views,
