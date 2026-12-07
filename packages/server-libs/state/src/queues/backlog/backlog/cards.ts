@@ -282,10 +282,18 @@ function mergedIntoWorkCard(
     mergeIntoWork(work, item, views);
     const marked = onHoldMark(item, work.agents);
     Object.assign(work, marked);
-    if (marked.on_hold) {
-      work.column = HOLD_COLUMN;
-    } else if (waiting?.waits) {
-      placeWaitingWork(work, waiting.waits, waiting.phase);
+    const placed = placedColumn({
+      column: work.column,
+      held: !!marked.on_hold,
+      waits: waiting?.waits,
+      phase: waiting?.phase,
+    });
+    work.column = placed.column;
+    if (placed.detail) {
+      work.detail = placed.detail;
+    }
+    if (placed.story_ready) {
+      work.story_ready = true;
     }
   }
   return !!work;
@@ -295,28 +303,34 @@ function mergedIntoWorkCard(
 const IDLE_WORK_COLUMNS: BoardCard['column'][] = ['ready', 'ship', 'pr_open', 'idle', 'research'];
 
 /**
- * A work card whose item waits for another card (`backlog after`), labeled "waits for <title>": On hold when its runs leave nothing to an
- * agent (`holdsForBase`), else Agent checks (a critic is owed, or a run's phase says so; with no phase, as before).
+ * The column a work card ends in once its own column (`column`: from its runs, story, PR and sessions) meets the marks on its item: a hold
+ * mark with no run live (`held`, `onHoldMark`) is On hold; an item that waits for another card (`backlog after`) in an idle column is labeled
+ * "waits for <title>", On hold when its runs leave nothing to an agent (`holdsForBase`), else Agent checks (a critic is owed, or a run's phase
+ * says so; with no phase, as before), or keeps its column with "ships after <title>" once the base is released for review (only shipping waits).
+ * The one rule the board's work cards and `once-upon card status` share.
  */
-function placeWaitingWork(
-  work: BoardCard,
-  waits: CardWait,
-  phase: CardPhase | null | undefined,
-): void {
-  if (!IDLE_WORK_COLUMNS.includes(work.column)) {
-    return;
+export function placedColumn(input: {
+  column: BoardCard['column'];
+  held: boolean;
+  waits?: CardWait;
+  phase?: CardPhase | null;
+}): { column: BoardCard['column']; detail?: string; story_ready?: true } {
+  const { column, held, waits, phase } = input;
+  if (held) {
+    return { column: HOLD_COLUMN };
+  }
+  if (!waits || !IDLE_WORK_COLUMNS.includes(column)) {
+    return { column };
   }
   if (waits.released) {
-    // released for review: the column is the card's own (Ready for review, or Ready to ship once approved); only shipping waits
-    work.detail = `ships after ${waits.title}`;
-    return;
+    return { column, detail: `ships after ${waits.title}` };
   }
   const forBase = holdsForBase(phase);
-  work.column = forBase ? HOLD_COLUMN : 'checks';
-  work.detail = `waits for ${waits.title}`;
-  if (forBase?.story) {
-    work.story_ready = true;
-  }
+  return {
+    column: forBase ? HOLD_COLUMN : 'checks',
+    detail: `waits for ${waits.title}`,
+    ...(forBase?.story ? { story_ready: true as const } : {}),
+  };
 }
 
 /** What `backlogCards` may be told beyond the items, cards and time: what is known of each card's links, agents and phase. */

@@ -369,8 +369,6 @@ export interface ColumnDisagreement {
   /** the column `cardPhase` gives the card from its runs: `off` when it returns null (the card is off the board) */
   phase: BoardColumn | 'off';
   why: string;
-  /** a difference nobody has explained yet: allowed so the agreement test passes, reported on the card that added the table, to be settled or fixed */
-  unresolved?: true;
 }
 
 /**
@@ -396,15 +394,9 @@ export const ALLOWED_COLUMN_DISAGREEMENTS: readonly ColumnDisagreement[] = [
     why: 'the card left the board after its Done hour (phase null); a session or branch card still on its work stays, as a card of its own',
   },
   {
-    board: 'hold',
-    phase: 'ready',
-    why: 'a card parked on your story review (Ready by its runs) whose `backlog after` card is still open and not approved is On hold with the story-ready tag: the story is yours to read; once that card is approved the card is not held (and then reads Ready or Ready to ship), and only shipping waits',
-  },
-  {
     board: 'ready',
     phase: 'checks',
-    why: 'UNRESOLVED: a built card with a local story you have not reviewed is Ready on its work card, while its runs owe a critic (phase row 5: Agent checks); a card with no story is in Agent checks',
-    unresolved: true,
+    why: 'a built card with a local story you have not reviewed is Ready for your review whatever its critic owes (world 11): the story is yours to read; only a `backlog after` wait moves it to Agent checks, and a card with no story is in Agent checks',
   },
 ];
 

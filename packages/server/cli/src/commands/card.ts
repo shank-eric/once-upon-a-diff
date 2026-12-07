@@ -12,7 +12,21 @@ import { prHeadBranch } from '@once-upon-a-diff/foundation/gh';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
 import { archivedAgents } from '@once-upon-a-diff/state/records/agents/archive';
-import { PHASE_ROWS, cardPhase, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
+import {
+  COLUMN_LABELS,
+  PHASE_ROWS,
+  cardPhase,
+  runsOf,
+  type CardPhase,
+} from '@once-upon-a-diff/state/queues/backlog/phase';
+import { placedColumn } from '@once-upon-a-diff/state/queues/backlog/backlog/cards';
+import { isOpenRunState } from '@once-upon-a-diff/terms/run-states';
+import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
+import {
+  readyFactsFromFiles,
+  type FileReadyFacts,
+} from '@once-upon-a-diff/core/features/cards/ready-facts';
+import type { BoardColumn, InboxLocalStory } from '@once-upon-a-diff/contracts/types';
 import {
   backfillCards,
   backfillLine,
@@ -31,6 +45,7 @@ import type { CliOpts, Command } from '../types.ts';
 import {
   displayStateOf,
   isOnHold,
+  isOpenState,
   isSomeday,
   holdsFor,
   waitsOn,
@@ -44,20 +59,8 @@ const USAGE =
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
-/** The column names the board shows for the columns a run can decide. */
-const COLUMN_LABELS: Record<string, string> = {
-  backlog: 'Backlog',
-  working: 'Working',
-  checks: 'Agent checks',
-  hold: 'On hold',
-  waiting: 'Waiting',
-  ready: 'Ready for your review',
-  ship: 'Ready to ship',
-  done: 'Done',
-};
-
 const TIME_NOTE =
-  'The board may move it further by its PR, its story review and its sessions (columns.ts): the page has the final column.';
+  'Not read here, so the page may still differ: a PR asking something of you (Back to you), your sessions, an Error from a session, and a branch that moved past the reviewed commit (Working).';
 
 /** `--pr N`: a PR number, or none. */
 function typedPrNumber(opts: CliOpts): number | null {
@@ -149,10 +152,15 @@ type Phase = ReturnType<typeof cardPhase>;
  * card whose branch has a local story approved for its head, or whose run-decided phase is Ready to ship (a repo that skips review). An
  * approving PR review needs GitHub, which is not read here, so a base released only that way still reads as holding in `card status`.
  */
-function releasedFromFiles(home: string, items: BacklogItem[], agents: LedgerAgent[]): Set<string> {
-  const approved = localStories(new StoryStore({ home })).filter((story) => story.approved_at);
+function releasedFromFiles(
+  home: string,
+  items: BacklogItem[],
+  agents: LedgerAgent[],
+  stories: InboxLocalStory[],
+): Set<string> {
   return releasedForReview(items, {
-    approvedStory: (item) => approved.some((story) => isStoryOfCard(story, item)),
+    approvedStory: (item) =>
+      stories.some((story) => story.approved_at && isStoryOfCard(story, item)),
     readyToShip: (item) =>
       cardPhase(item, runsOf(item, agents), Date.now(), {
         skipsReview: !!repoSettings(readSettings(home), item.repo).skips_review,
@@ -189,13 +197,24 @@ async function statusOf(home: string, id: string) {
       archivedCard: true,
       phase: undefined,
       shipsAfter: undefined,
+      ready: undefined,
+      board: undefined,
     };
   }
   const skipsReview = !!repoSettings(readSettings(home), item.repo).skips_review;
   const items = store.items();
+  const stories = localStories(new StoryStore({ home }));
   const waitsFor = waitsOn(item, items);
-  // only a card that waits needs the stories read
-  const held = waitsFor ? holdsFor(item, items, releasedFromFiles(home, items, agents)) : null;
+  // only a card that waits needs the released set
+  const held = waitsFor
+    ? holdsFor(item, items, releasedFromFiles(home, items, agents, stories))
+    : null;
+  const ready = readyFactsFromFiles(home, item, runs);
+  const phase = cardPhase(item, runs, Date.now(), {
+    skipsReview,
+    waits: !!held,
+    ready: ready.facts,
+  });
   return {
     item,
     stored,
@@ -203,12 +222,62 @@ async function statusOf(home: string, id: string) {
     archivedRuns,
     archivedCard: false,
     shipsAfter: waitsFor && !held ? waitsFor.title : undefined,
-    phase: cardPhase(item, runs, Date.now(), {
-      skipsReview,
-      waits: !!held,
+    phase,
+    ready,
+    board: boardColumnOf({
+      item,
+      runs,
+      phase,
+      ready,
+      stories: stories.filter((story) => isStoryOfCard(story, item)),
+      waits: waitsFor
+        ? { id: waitsFor.id, title: waitsFor.title, ...(held ? {} : { released: true as const }) }
+        : undefined,
     }),
   };
 }
+
+/** The columns a local story moves a work card between: it is Ready, or Ready to ship once approved, whatever the critic still owes. */
+const STORY_COLUMNS: BoardColumn[] = ['checks', 'ready', 'ship'];
+
+/**
+ * The column the board shows: the runs' (`cardPhase`), then what the board's `columnOf` adds that the files hold (the card's local story: unreviewed
+ * is Ready, approved is Ready to ship, unless a PR is open), then `placedColumn` for a hold and a wait, the rule the board's work cards use.
+ */
+function boardColumnOf(input: {
+  item: BacklogItem;
+  runs: LedgerAgent[];
+  phase: CardPhase | null | undefined;
+  ready: FileReadyFacts;
+  stories: InboxLocalStory[];
+  waits: Parameters<typeof placedColumn>[0]['waits'];
+}): ReturnType<typeof placedColumn> | null {
+  const { item, runs, phase, ready, stories, waits } = input;
+  if (phase === null || (phase === undefined && !isOpenState(item))) {
+    // off the board, or a started or dropped card with no run: its column comes from the work card it rides on, or it has none
+    return null;
+  }
+  if (ready.merged) {
+    return { column: 'done' };
+  }
+  let column: BoardColumn = phase?.column ?? 'backlog';
+  if (STORY_COLUMNS.includes(column) && ready.facts.pr !== 'open') {
+    if (stories.some((story) => story.approved_at)) {
+      column = 'ship';
+    } else if (stories.some((story) => !isReviewedStory(story))) {
+      column = 'ready';
+    }
+  }
+  const held = isOnHold(item) && !runs.some((run) => isOpenRunState(run.state));
+  // a built card (row 5, or 5a held for its base) has nothing running on it: an idle work card, which a wait moves to Agent checks or On hold and labels
+  const idle = waits && isIdleRow(phase, column);
+  const placed = placedColumn({ column: idle ? 'idle' : column, held, waits, phase });
+  return idle && placed.column === 'idle' ? { ...placed, column } : placed;
+}
+
+/** A card nothing runs on that waits for a base's review: row 5 (critic owed) or row 5a (held for its base). */
+const isIdleRow = (phase: Phase, column: BoardColumn): boolean =>
+  (phase?.row === '5' && column === 'checks') || (phase?.row === '5a' && column === 'hold');
 
 type Status = Awaited<ReturnType<typeof statusOf>>;
 
@@ -231,6 +300,8 @@ function statusJson({
   archivedCard,
   phase,
   shipsAfter,
+  ready,
+  board,
 }: Status): string {
   return JSON.stringify(
     {
@@ -248,6 +319,18 @@ function statusJson({
       story: stored?.story ?? null,
       session: stored?.session ?? null,
       column: phase?.column ?? null,
+      board_column: board?.column ?? null,
+      column_label: board ? COLUMN_LABELS[board.column] : null,
+      board_detail: board?.detail ?? null,
+      ready: ready
+        ? {
+            pr: ready.facts.pr,
+            pr_number: ready.prNumber,
+            pushed: ready.facts.pushed,
+            unpushed: ready.unpushed,
+            answered_at: ready.answeredAt ? new Date(ready.answeredAt).toISOString() : null,
+          }
+        : null,
       row: phase?.row ?? null,
       rule: phase ? PHASE_ROWS[phase.row] : null,
       tried: phase?.tried ?? false,
@@ -285,17 +368,61 @@ function recordLines(stored: BacklogItem | undefined): string[] {
   return [`record: source ${stored.source}${facts.join('')}`];
 }
 
-/** The column the runs decide, and the rule row that decided it. */
-function columnLines(phase: Phase): string[] {
-  if (phase === undefined) {
-    return ['column: Backlog (no run decides it: the card keeps its own state)'];
+/** What the files say of the card's PR and push, with how old GitHub's answer is: the facts the Ready columns turn on. */
+function readyLines(ready: FileReadyFacts | undefined): string[] {
+  if (!ready) {
+    return [];
   }
-  if (phase === null) {
+  const { facts, prNumber, answeredAt, unpushed, merged } = ready;
+  const pr = {
+    open: `PR #${prNumber ?? '?'} is open`,
+    none: 'GitHub said no PR',
+    unknown: 'no PR answer from GitHub yet (unknown)',
+  }[facts.pr];
+  const prText = merged ? `PR #${prNumber ?? '?'} is merged` : pr;
+  let push = 'unpushed commits not known';
+  if (unpushed !== null) {
+    push = unpushed === 0 ? 'pushed' : `${unpushed} unpushed`;
+  }
+  const age = answeredAt ? `, GitHub answered ${formatAge(answeredAt)} ago` : '';
+  return [
+    `facts: ${prText}${age}; ${push} (github-answers.json and git, as of the bridge's last answer)`,
+  ];
+}
+
+const formatAge = (answered: number): string => {
+  const minutes = Math.max(0, Math.round((Date.now() - answered) / 60000));
+  return minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
+};
+
+/** The column the board shows, the rule row that decided the runs' part, and the reason for a hold or a wait. */
+function columnLines(phase: Phase, board: Status['board'], item: BacklogItem): string[] {
+  if (phase === undefined && !board) {
+    return [
+      'column: not known from the files (no run decides it: a dropped card is on no column, and a started one is shown on the work card it rides on)',
+    ];
+  }
+  if (phase === null || !board) {
     return ['column: off the board (past its Done hour)'];
   }
-  const column = COLUMN_LABELS[phase.column] ?? phase.column;
+  const label = COLUMN_LABELS[board.column];
+  const why = [
+    board.detail,
+    board.column === 'hold' &&
+      isOnHold(item) &&
+      `held${item.hold_reason ? `: ${item.hold_reason}` : ''}`,
+  ].filter(Boolean);
+  const lines = [
+    `column: ${label} (the board's)${why.length ? `: ${why.join('; ')}` : ''}${phase?.tried ? ' (tried: sent back by a failed or stopped run)' : ''}`,
+  ];
+  if (!phase) {
+    return [...lines, 'rule: no run decides it: the card keeps its own state'];
+  }
+  if (phase.column !== board.column) {
+    lines.push(`runs say: ${COLUMN_LABELS[phase.column]}`);
+  }
   return [
-    `column: ${column}${phase.tried ? ' (tried: sent back by a failed or stopped run)' : ''}`,
+    ...lines,
     `rule: ${phase.row} ${PHASE_ROWS[phase.row]} (state/src/queues/backlog/phase.ts, ADR-25)`,
   ];
 }
@@ -307,7 +434,7 @@ function runLine(home: string, run: LedgerAgent): string {
 
 function statusText(
   home: string,
-  { item, stored, runs, archivedRuns, archivedCard, phase, shipsAfter }: Status,
+  { item, stored, runs, archivedRuns, archivedCard, phase, shipsAfter, ready, board }: Status,
 ): string {
   return [
     `${item.id}  ${item.title}`,
@@ -321,7 +448,8 @@ function statusText(
       ? ['archived runs (once-upon compact moved them out of agents.jsonl):']
       : []),
     ...archivedRuns.map((run) => runLine(home, run)),
-    ...(archivedCard ? [] : columnLines(phase)),
+    ...(archivedCard ? [] : columnLines(phase, board, item)),
+    ...readyLines(ready),
     ...(phase?.row === '5a'
       ? [
           'held for its base: an approving PR review on the base is not read here (the board shows it)',

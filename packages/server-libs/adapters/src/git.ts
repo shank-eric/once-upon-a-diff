@@ -109,6 +109,24 @@ export async function gitPush(repo: string, args: string[]): Promise<string> {
 export const revParse = (repo: string, ref: string): string =>
   runGit(repo, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`]).trim();
 
+/**
+ * How many commits a branch has that no remote ref holds (the worktree scanner's "unpushed", run from any checkout of the repo), or null
+ * when git cannot say (no such folder or branch).
+ */
+export function unpushedCount(dir: string, branch: string): number | null {
+  try {
+    const count = Number.parseInt(
+      runGit(dir, ['rev-list', '--count', `refs/heads/${branch}`, '--not', '--remotes', '--'], {
+        quiet: true,
+        timeoutMs: 10000,
+      }),
+    );
+    return Number.isFinite(count) ? count : null;
+  } catch {
+    return null;
+  }
+}
+
 /** `git worktree list --porcelain` run in a folder (throws when it is no git folder): the worktrees of the repo it belongs to. */
 export const worktreeList = (dir: string): string =>
   runGit(dir, ['worktree', 'list', '--porcelain'], { quiet: true, timeoutMs: 10000 });

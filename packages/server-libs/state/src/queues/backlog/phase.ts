@@ -188,6 +188,24 @@ export function carriedKeys(items: BacklogItem[], agents: LedgerAgent[]): Set<st
   );
 }
 
+/** The name the board shows for each column (the web's columns/layout.ts keeps the same labels, pinned by a test); Idle is a lane with no heading, so it is named for status only. */
+export const COLUMN_LABELS: Record<BoardColumn, string> = {
+  backlog: 'Backlog',
+  thinking: 'Thinking',
+  working: 'Working',
+  checks: 'Agent checks',
+  hold: 'On hold',
+  waiting: 'Waiting',
+  research: 'Research',
+  ready: 'Ready for your review',
+  ship: 'Ready to ship',
+  error: 'Error',
+  pr_open: 'PR open',
+  back: 'Back to you',
+  done: 'Done',
+  idle: 'Idle',
+};
+
 /** Where a card with runs goes. `when` is the latest time that decided it (for the card's "since"); `tried` marks a card sent back to Backlog. */
 export interface CardPhase {
   column: BoardColumn;

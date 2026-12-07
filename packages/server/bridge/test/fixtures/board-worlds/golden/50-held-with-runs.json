@@ -1,0 +1,353 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "abcd0045:build-s",
+                "kind": "author",
+                "model": null,
+                "name": "build-s",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0045",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              }
+            ],
+            "ahead": null,
+            "branch": "feat/hld-s",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "hold",
+            "detail": null,
+            "focus_session": null,
+            "from_backlog": [
+              {
+                "hold": "on",
+                "id": "bl_hldstory0001",
+                "title": "Held, local story unreviewed"
+              }
+            ],
+            "id": "branch:acme/widgets@feat/hld-s",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "on_hold": {
+              "at": "2026-10-26T16:00:00.000Z",
+              "reason": "not before Friday"
+            },
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:10:00.000Z",
+            "story": {
+              "approved_at": null,
+              "id": "story-hlds",
+              "kind": "local",
+              "reviewed": false,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "Story of story-hlds"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "abcd0045:build-p",
+                "kind": "author",
+                "model": null,
+                "name": "build-p",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0045",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:00:00.000Z",
+                "gate": null,
+                "key": "abcd0045:review-p",
+                "kind": "critic",
+                "model": null,
+                "name": "review-p",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0045",
+                "stale": false,
+                "started_at": "2026-10-26T13:45:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "on",
+              "id": "bl_hldpassed001",
+              "start_line": "once-upon backlog start bl_hldpassed001 --branch feat/hld-p",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/hld-p",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T13:40:00.000Z",
+                    "name": "build-p",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/hld-p",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "hold",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_hldpassed001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "on_hold": {
+              "at": "2026-10-26T16:00:00.000Z",
+              "reason": "waiting on the vendor"
+            },
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:40:00.000Z",
+            "story": null,
+            "title": "Held, critic passed"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "abcd0045:build-o",
+                "kind": "author",
+                "model": null,
+                "name": "build-o",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0045",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "on",
+              "id": "bl_hldowed00001",
+              "start_line": "once-upon backlog start bl_hldowed00001 --branch feat/hld-o",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/hld-o",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T13:40:00.000Z",
+                    "name": "build-o",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/hld-o",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "hold",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_hldowed00001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "on_hold": {
+              "at": "2026-10-26T16:00:00.000Z",
+              "reason": null
+            },
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:40:00.000Z",
+            "story": null,
+            "title": "Held, critic owed"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "abcd0045:build-f",
+                "kind": "author",
+                "model": null,
+                "name": "build-f",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0045",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:00:00.000Z",
+                "gate": null,
+                "key": "abcd0045:review-f",
+                "kind": "critic",
+                "model": null,
+                "name": "review-f",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0045",
+                "stale": false,
+                "started_at": "2026-10-26T13:45:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_hldfree00001",
+              "start_line": "once-upon backlog start bl_hldfree00001 --branch feat/hld-f",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/hld-f",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T13:40:00.000Z",
+                    "name": "build-f",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/hld-f",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ready",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_hldfree00001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:40:00.000Z",
+            "story": null,
+            "title": "Not held, critic passed"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": "2026-10-26T19:00:00.000Z",
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": false,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

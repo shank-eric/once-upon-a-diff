@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
+import { tmp } from '@once-upon-a-diff/test-kit/files';
 import {
   branchMovedPastAsync,
   branchNameAsync,
@@ -13,6 +14,7 @@ import {
   isAncestorAsync,
   parseCommitLog,
   remoteBranchSha,
+  unpushedCount,
 } from '../src/git.ts';
 
 test('parseCommitLog reads sha, commit time and subject', () => {
@@ -113,4 +115,20 @@ test('branchMovedPastAsync: a commit on top and an amend moved; the same tip, a 
   // git cannot say: a commit that is not there, or no base to compare with
   assert.equal(await branchMovedPastAsync(repo, '0'.repeat(40), rebased, bases), null);
   assert.equal(await branchMovedPastAsync(repo, told, rebased, []), null);
+});
+
+test('unpushedCount counts the branch commits no remote ref holds, and is null when git cannot say', () => {
+  const { repo } = localRepo();
+  assert.equal(unpushedCount(repo, 'feature'), 3);
+  const remote = tmp('remote');
+  git(remote, 'init', '-q', '--bare');
+  git(repo, 'remote', 'add', 'origin', remote);
+  git(repo, 'push', '-q', 'origin', 'feature');
+  assert.equal(unpushedCount(repo, 'feature'), 0);
+  writeFileSync(path.join(repo, 'more.txt'), 'x\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'one more');
+  assert.equal(unpushedCount(repo, 'feature'), 1);
+  assert.equal(unpushedCount(repo, 'no-such-branch'), null);
+  assert.equal(unpushedCount(path.join(repo, 'gone'), 'feature'), null);
 });
