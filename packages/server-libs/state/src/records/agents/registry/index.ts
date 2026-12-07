@@ -34,11 +34,11 @@ import type {
 } from './types.ts';
 import { wouldMint, start } from './start.ts';
 import { sweep, autoFinish, endSessionRuns, type SweepLiveness } from './sweep.ts';
-import { state, beat, beatOrLog, progressNote, setBranch, setCard, ack } from './state.ts';
+import { state, beat, beatOrLog, progressNote, setBranch, setCard, ack, left } from './state.ts';
 import { finish } from './finish.ts';
 
 /** The events that are no ledger line: a beat goes to the progress file, and a branch or card move or an ack tells nothing a run did. */
-const NOT_LEDGER_LINES: ReadonlySet<string> = new Set(['beat', 'branch', 'card', 'ack']);
+const NOT_LEDGER_LINES: ReadonlySet<string> = new Set(['beat', 'branch', 'card', 'ack', 'left']);
 
 export class AgentRegistry {
   declare file: string;
@@ -273,6 +273,15 @@ export class AgentRegistry {
    */
   ack(name: string, input: Target = {}): { run: LedgerAgent; acked: boolean } {
     return ack(this, name, input);
+  }
+
+  /**
+   * Marks a done critic's findings as left for the reader (`agent left`): the editor put them on the story as 'Agent review:'
+   * comments instead of fixing them, so the card stops waiting in Agent checks. The latest critic run of `sid:name`; one that is
+   * not a done critic with findings is refused. Returns the run, and whether this call marked it.
+   */
+  left(name: string, input: Target = {}): { run: LedgerAgent; marked: boolean } {
+    return left(this, name, input);
   }
 
   /** Ends the run. Finishing a run that is already over is refused: a fix round is a new run (`agent start`). */

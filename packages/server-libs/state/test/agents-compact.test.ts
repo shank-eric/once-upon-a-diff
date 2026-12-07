@@ -317,3 +317,18 @@ test('with a fold cutoff, a run that finished after it keeps every beat, and one
     ['start', 'beat', 'beat', 'finish'],
   );
 });
+
+test('a critic run on an open card keeps its left row, and the fold still reads the mark', () => {
+  const kept = compact([
+    start('critic-open', 'r_0000000041', ago(20), { kind: 'critic', card: 'bl_open' }),
+    finish('critic-open', 'r_0000000041', ago(19), 'done', { findings: 2 }),
+    row('left', 'critic-open', 'r_0000000041', ago(18)),
+  ]);
+  assert.deepEqual(
+    events(kept)
+      .filter((event) => event.name === 'critic-open')
+      .map((event) => event.op),
+    ['start', 'finish', 'left'],
+  );
+  assert.ok(foldAgentEvents(events(kept))[0].leftForReader);
+});

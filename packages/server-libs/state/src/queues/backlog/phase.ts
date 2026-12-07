@@ -21,6 +21,7 @@ import {
   runIsWorkingLive,
 } from '../../records/agents/events.ts';
 import {
+  findingsLeftForReader,
   isAcked,
   isCritic,
   isStoryteller,
@@ -226,7 +227,7 @@ export const PHASE_ROWS = {
   '2': 'a critic is open (one parked on a question too): Agent checks',
   '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried), unless the card is built on a commit a run recorded (then an acked or stopped run reads rows 4 to 6)',
   '3b': 'a storyteller is running: Agent checks; one parked on a question of its own (not your story review) is Waiting, unless its session is dead (silent for a day): then it holds nothing',
-  '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens',
+  '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens, unless the editor marked the findings left for the reader (`agent left`)',
   '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Agent checks (the next actor is a session: start an author, start a critic, or rerun it; you may skip the critic), even when the card waits for another card',
   '5a': 'built and checked (a critic passed, or the critic is skipped), and the card is held for another card that is still open and not released for review, i.e. not approved (`backlog after`): On hold, labeled "waits for <title>"; it moves on by itself when that card is approved (then only shipping waits) or lands',
   '6': 'built, with a branch: an open PR is PR open; pushed with no PR is Ready to ship; else Ready for your review, or Working when the board sees the branch moved past the commit its run finished at (a repo whose settings say skips_review: Ready to ship)',
@@ -259,7 +260,8 @@ export interface PhaseOptions {
  *   3b a storyteller is open     running with a sign of life in the last hour: Agent checks, in every repo (a failed build is read first).
  *                                Parked on a question of its own (not your story review): Waiting, until silent for STALE_MS (a dead session's question holds nothing)
  *   4  fixes are due             the latest critic finished with findings above 0, after the latest work run
- *                                ended (and under STALE_MS ago: findings nobody fixed lapse): Agent checks until a fix run opens (row 1)
+ *                                ended (and under STALE_MS ago: findings nobody fixed lapse): Agent checks until a fix run opens (row 1), unless `agent left` marked
+ *                                them left for the reader as 'Agent review:' story comments: the card goes on to row 5a or 6
  *   5  built, no critic passed   (built: started on a branch, or an agent-made card on a branch whose author finished done with a commit)
  *                                no critic yet, or the latest failed, was stopped or died, and the card's critic is not skipped
  *                                (`backlog skip-critic`): Agent checks (the next actor is a session; Waiting is only for Eric's questions), also when it
@@ -513,14 +515,22 @@ function rowNothing({ latestWork, built, runs, item, ready }: PhaseFacts): Phase
   return (!latestWork || planOnly) && !built ? undefined : NEXT_ROW;
 }
 
+/** Whether a done critic's findings are still owed a fix: not left for the reader, not lapsed, and after the latest work run. */
+function areFixesDue(critic: LedgerAgent, when: number | null, nowMs: number): boolean {
+  const endedMs = msOf(critic.ended) ?? 0;
+  return (
+    critic.state === 'done' &&
+    (critic.findings ?? 0) > 0 &&
+    !findingsLeftForReader(critic) &&
+    !isSilentPast(msOf(critic.ended) ?? nowMs, nowMs, STALE_MS) &&
+    (when ?? 0) <= endedMs
+  );
+}
+
 /** Row 4: fixes are due. */
 function rowFixesDue({ latestCritic, when, nowMs }: PhaseFacts): PhaseVerdict {
-  const due =
-    latestCritic?.state === 'done' &&
-    (latestCritic.findings ?? 0) > 0 &&
-    !isSilentPast(msOf(latestCritic.ended) ?? nowMs, nowMs, STALE_MS) &&
-    (when ?? 0) <= (msOf(latestCritic.ended) ?? 0);
-  return due ? phaseOf('checks', '4', msOf(latestCritic.ended)) : NEXT_ROW;
+  const due = latestCritic ? areFixesDue(latestCritic, when, nowMs) : false;
+  return latestCritic && due ? phaseOf('checks', '4', msOf(latestCritic.ended)) : NEXT_ROW;
 }
 
 /** Whether a built card's critic is owed: none has passed (none yet, or the latest failed, stopped or died) and none is skipped. */

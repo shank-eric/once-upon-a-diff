@@ -127,6 +127,8 @@ function noteEvent(runs: Runs, event: AgentEvent, index: number, when: number): 
     if (named && !named.open) {
       named.acked = true;
     }
+  } else if (event.op === 'left') {
+    // the fold in events.ts reads it (`leftForReader`); a compacted run keeps no mark
   } else if (foldTakes(run, current, event)) {
     foldRunEvent(run, event, index, when);
   }

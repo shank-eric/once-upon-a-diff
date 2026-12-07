@@ -44,6 +44,7 @@ const USAGE =
   '       once-upon agent beat NAME N/M STEP [NOTE...] [--sid SID8] [--no-mirror]\n' +
   '       once-upon agent finish NAME [--state done|failed|stopped] [--outcome TEXT|--outcome-file PATH] [--commit SHA] [--pr N] [--branch NAME] [--card ID] [--findings N] [--notes PATH] [--sid SID8] [--run ID]\n' +
   '                              with none of --commit, --pr, --branch and --card, a registered branch that moved since the start is recorded as the result\n' +
+  "       once-upon agent left NAME [--sid SID8]  mark a done critic's findings as left for the reader ('Agent review:' comments): the card stops waiting in Agent checks for a fix\n" +
   '       once-upon agent ack NAME [--sid SID8]   acknowledge a failed run: it stops holding its card in Error; a card built on a recorded commit stays built (rows 5/6), any other goes back to Backlog, tried (a failed run only)\n' +
   "       once-upon agent auto-finish --transcript PATH [--session ID]   the SubagentStop hook's verb: ends the run of a subagent that stopped with it still running (always exits 0)\n" +
   "       once-upon agent end-session --session ID   the SessionEnd hook's verb: ends the session's open runs but an editor's (always exits 0)\n" +
@@ -132,6 +133,13 @@ function list({ opts, registry }: Call) {
   const now = Date.now();
   return out(
     agents.length ? agents.map((one) => listLine(one, now)).join('\n') : 'No registered agents.',
+  );
+}
+
+function left({ registry, name, sid, who }: Call) {
+  const { run, marked } = registry.left(name, { sid, by: who });
+  return out(
+    `${agentKey(run)} findings ${marked ? 'marked as left for the reader' : 'were already marked as left for the reader'}`,
   );
 }
 
@@ -300,7 +308,7 @@ const UNNAMED: Record<string, Verb> = {
 };
 
 /** The verbs on one run, by its name. */
-const NAMED: Record<string, Verb> = { ack, start, state, beat, finish };
+const NAMED: Record<string, Verb> = { ack, left, start, state, beat, finish };
 
 /**
  * --self: a parent session's own run. `start` mints its name (a NAME typed beside it is the refusal's to name); the others find
@@ -363,6 +371,7 @@ export const agentCommands: Command[] = [
       'beat',
       'finish',
       'ack',
+      'left',
       'auto-finish',
       'end-session',
       'sweep',
@@ -377,6 +386,7 @@ export const agentCommands: Command[] = [
       '  once-upon agent state NAME --state running|waiting|review|plan|fixing            move it: a plan to check, a question, parked on a story review, fixing findings',
       '  once-upon agent beat NAME N/M STEP [NOTE...]                                     a progress beat, and a sign of life',
       '  once-upon agent finish NAME [--state done|failed|stopped] [--outcome TEXT]       it is over: --commit, --pr, --branch and --card say what it made',
+      "  once-upon agent left NAME [--sid SID8]                                           mark a done critic's findings as left for the reader ('Agent review:' comments): the card stops waiting in Agent checks for a fix",
       '  once-upon agent ack NAME [--sid SID8]                                            acknowledge a failed run: it stops holding its card in Error and no longer reads as failed; a card built on a recorded commit stays built, any other goes back to Backlog, tried (a failed run only)',
       '  once-upon agent auto-finish --transcript PATH [--session ID]                     the SubagentStop hook (extras/hooks/auto-finish-run.sh) runs it: ends the run of a subagent that stopped with it still running or fixing, as failed for an author or critic (outcome "stopped without agent finish"), else done (outcome auto-finished). Its own finish later replaces that. Always exits 0',
       '  once-upon agent end-session --session ID                                         the SessionEnd hook (extras/hooks/board-status.sh) runs it: ends every running or fixing run of that session (stopped, outcome "its session ended"), never one parked on a question, plan or review, never an editor\'s or a standing helper\'s. Always exits 0',

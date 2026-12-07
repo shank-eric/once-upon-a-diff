@@ -3731,6 +3731,54 @@ export function scrubPids(text: string, all: number[]): string {
     }
     await record('50-held-with-runs', boardFor(home));
   }
+  // 51. a built card whose critic found two things the editor left on the story as 'Agent review:' comments (`agent left`): Ready for
+  // your review, not Agent checks (row 6); the other card's later critic found more: Agent checks again (row 4)
+  {
+    const { home } = world([
+      ...rowsFor('bl_leftread0001', 'feat/left-read', 'Findings left for the reader'),
+      ...rowsFor('bl_leftagain001', 'feat/left-again', 'Findings left, then a new critic'),
+    ]);
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0004';
+    for (const [id, branch, key] of [
+      ['bl_leftread0001', 'feat/left-read', 'read'],
+      ['bl_leftagain001', 'feat/left-again', 'again'],
+    ] as const) {
+      runs.start({
+        sid: sid8,
+        name: `build-${key}`,
+        kind: 'author',
+        task: 'build',
+        card: id,
+        at: et(9, 5),
+      });
+      runs.finish(`build-${key}`, {
+        sid: sid8,
+        result: { branch, commit: 'abc1234' },
+        at: et(9, 40),
+      });
+      runs.start({
+        sid: sid8,
+        name: `review-${key}`,
+        kind: 'critic',
+        task: 'review',
+        card: id,
+        at: et(9, 45),
+      });
+      runs.finish(`review-${key}`, { sid: sid8, findings: 2, at: et(10, 0) });
+      runs.left(`review-${key}`, { sid: sid8, at: et(10, 5) });
+    }
+    runs.start({
+      sid: sid8,
+      name: 'review-again-2',
+      kind: 'critic',
+      task: 'review again',
+      card: 'bl_leftagain001',
+      at: et(10, 10),
+    });
+    runs.finish('review-again-2', { sid: sid8, findings: 1, at: et(10, 20) });
+    await record('51-findings-left', boardFor(home));
+  }
 }
 
 // ---- normalize paths and pids

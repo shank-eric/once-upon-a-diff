@@ -73,6 +73,8 @@ export interface LedgerAgent {
   findings?: number | null;
   /** when a failed run was acknowledged (`agent ack`): the board stops counting it as failed. Set only when it was */
   acked?: Date;
+  /** when a done critic's findings were marked left for the reader (`agent left`): row 4 stops holding the card. Set only when it was */
+  leftForReader?: Date;
   /** this run's end was written by the SubagentStop hook, not by the agent: the agent's own finish replaces it */
   autoFinished?: true;
   /** this run's latest progress beat */
@@ -84,6 +86,12 @@ export interface LedgerAgent {
 /** An acknowledged failed run (`agent ack`). */
 export const isAcked = (agent: Pick<LedgerAgent, 'state' | 'acked'>): boolean =>
   agent.state === 'failed' && !!agent.acked;
+
+/** A done critic whose findings the editor left for the reader as 'Agent review:' comments (`agent left`). */
+export const findingsLeftForReader = (
+  run: Pick<LedgerAgent, 'kind' | 'state' | 'findings' | 'leftForReader'>,
+): boolean =>
+  isCritic(run) && run.state === 'done' && (run.findings ?? 0) > 0 && !!run.leftForReader;
 
 /** The state the board shows for a run: an acknowledged failed run reads as stopped, so it no longer holds its card in Waiting or shows the failed mark. */
 export const shownState = (agent: Pick<LedgerAgent, 'state' | 'acked'>): LedgerAgent['state'] =>

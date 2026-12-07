@@ -9,6 +9,7 @@
  *   {op:'beat',   ..., n, of, step, note}                 also the heartbeat: it counts as the agent's last sign of life
  *   {op:'branch', ..., run, branch}                       the open run's branch moved (a rename)
  *   {op:'card',   ..., run, card}                         a run, open or over, moved to another card (`backlog drop --into`)
+ *   {op:'left',   ..., run}                              a done critic's findings were left for the reader as 'Agent review:' comments (`agent left`): row 4 stops holding the card
  *   {op:'ack',    ..., run}                               a failed run, open or over, was acknowledged (`agent ack`): the board stops counting it as failed
  *   {op:'finish', ..., state: done|failed|stopped, outcome, result: {commit, pr, branch, card}, findings, notes}
  *
@@ -206,6 +207,14 @@ function applyAck(agent: LedgerAgent | undefined, event: AgentEvent, when: Date)
   }
 }
 
+/** A done run's findings left for the reader (`agent left`): a mark by the run it names; one for a run still open is a mistake and changes nothing. */
+function applyLeft(agent: LedgerAgent | undefined, event: AgentEvent, when: Date): void {
+  const run = runNamedBy(agent, event);
+  if (run && event.run && !isOpen(run)) {
+    run.leftForReader = when;
+  }
+}
+
 function applyBeat(agent: LedgerAgent, event: AgentEvent): void {
   agent.beat = {
     n: event.n ?? 0,
@@ -236,6 +245,7 @@ function applyState(agent: LedgerAgent, event: AgentEvent, when: Date): void {
   // like a beat: a run that never beats (a question run answered, an editor) follows the process it is resumed under
   agent.claudePid = event.claudePid ?? agent.claudePid;
   agent.state = state;
+  delete agent.leftForReader; // a new state is a new round: the findings are decided again
   // a plan stop is remembered through the finish; any other state is a new round that is not a plan
   if (state === 'plan') {
     agent.planned = true;
@@ -256,6 +266,7 @@ function applyState(agent: LedgerAgent, event: AgentEvent, when: Date): void {
 function applyFinish(agent: LedgerAgent, event: AgentEvent, when: Date): void {
   agent.findings = event.findings ?? agent.findings ?? null;
   agent.state = event.state as LedgerAgent['state'];
+  delete agent.leftForReader;
   agent.review = false;
   agent.ended = when;
   agent.outcome = event.outcome ?? null;
@@ -324,6 +335,8 @@ export function foldAgentEvents(events: AgentEvent[]): LedgerAgent[] {
       applyCard(agent, event);
     } else if (event.op === 'ack') {
       applyAck(agent, event, when);
+    } else if (event.op === 'left') {
+      applyLeft(agent, event, when);
     } else if (agent && takesEvent(agent, event.run, replacesAutoFinish(agent, event))) {
       // an event names its run: one for a run that is not the latest (a restarted agent's old beats and finish) is not this run's
       applyRunEvent(agent, event, when);

@@ -457,3 +457,22 @@ test('a plan run marked planned (no outcome) is not built; a plan-only card with
   assert.equal(phase?.row, '6');
   assert.equal(phase?.column, 'pr_open');
 });
+
+test('row 4 does not hold a critic whose findings were left for the reader: Ready, or On hold when it waits', () => {
+  const critic = (extra: Partial<LedgerAgent> = {}) =>
+    run({
+      kind: 'critic',
+      name: 'review',
+      state: 'done',
+      ended: minutes(20),
+      findings: 2,
+      ...extra,
+    });
+  const marked = { leftForReader: minutes(10) };
+  assert.equal(cardPhase(plain, [done, critic()], NOW)?.row, '4');
+  assert.equal(cardPhase(plain, [done, critic(marked)], NOW)?.row, '6');
+  assert.equal(cardPhase(plain, [done, critic(marked)], NOW, { waits: true })?.row, '5a');
+  // a newer critic with findings and no mark brings the card back to Agent checks
+  const newer = critic({ name: 'review2', ended: minutes(5) });
+  assert.equal(cardPhase(plain, [done, critic(marked), newer], NOW)?.row, '4');
+});

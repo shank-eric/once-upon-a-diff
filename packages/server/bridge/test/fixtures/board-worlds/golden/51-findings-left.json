@@ -1,0 +1,234 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "abcd0004:build-read",
+                "kind": "author",
+                "model": null,
+                "name": "build-read",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0004",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:00:00.000Z",
+                "gate": null,
+                "key": "abcd0004:review-read",
+                "kind": "critic",
+                "model": null,
+                "name": "review-read",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0004",
+                "stale": false,
+                "started_at": "2026-10-26T13:45:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_leftread0001",
+              "start_line": "once-upon backlog start bl_leftread0001 --branch feat/left-read",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/left-read",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T13:40:00.000Z",
+                    "name": "build-read",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/left-read",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "ready",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_leftread0001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:40:00.000Z",
+            "story": null,
+            "title": "Findings left for the reader"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "abcd0004:build-again",
+                "kind": "author",
+                "model": null,
+                "name": "build-again",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0004",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:00:00.000Z",
+                "gate": null,
+                "key": "abcd0004:review-again",
+                "kind": "critic",
+                "model": null,
+                "name": "review-again",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0004",
+                "stale": false,
+                "started_at": "2026-10-26T13:45:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:20:00.000Z",
+                "gate": null,
+                "key": "abcd0004:review-again-2",
+                "kind": "critic",
+                "model": null,
+                "name": "review-again-2",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0004",
+                "stale": false,
+                "started_at": "2026-10-26T14:10:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review again"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_leftagain001",
+              "start_line": "once-upon backlog start bl_leftagain001 --branch feat/left-again",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/left-again",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T13:40:00.000Z",
+                    "name": "build-again",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/left-again",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_leftagain001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T14:20:00.000Z",
+            "story": null,
+            "title": "Findings left, then a new critic"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": "2026-10-26T19:00:00.000Z",
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": false,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

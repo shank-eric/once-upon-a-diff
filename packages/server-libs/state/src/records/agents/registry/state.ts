@@ -1,11 +1,11 @@
-/** A run's state, beats, notes, branch and card moves, and the ack. */
+/** A run's state, beats, notes, branch and card moves, the ack, and the left mark. */
 import { AGENT_NAME_RE, CARD_BRANCH_RE, SID_RE } from '@once-upon-a-diff/terms/patterns';
 import { appendLine } from '@once-upon-a-diff/adapters/stores/fs/lines';
 import { OPEN_STATES } from '@once-upon-a-diff/contracts/files/agent-states';
 import { SHA_RE } from '@once-upon-a-diff/terms/text';
 import { beatLine, runIsOpen } from '../events.ts';
 import { clean, count, optional } from '@once-upon-a-diff/foundation/input';
-import type { LedgerAgent } from '../ledger.ts';
+import { isCritic, type LedgerAgent } from '../ledger.ts';
 import type { Target, StateInput, BeatInput, RegistryCore } from './types.ts';
 
 const STEP_PATTERN = /^[\w.-]{1,40}$/;
@@ -246,5 +246,51 @@ export function ack(
   return {
     run: registry.agents().find((one) => one.sid === run.sid && one.name === name) ?? run,
     acked: true,
+  };
+}
+
+/**
+ * Marks a done critic's findings as left for the reader (`agent left`): the editor put them on the story as 'Agent review:'
+ * comments instead of fixing them, so the card stops waiting in Agent checks. The latest run of `sid:name` (several sessions
+ * need the sid). Only a done critic with findings can be marked; a marked one is left as it is.
+ */
+export function left(
+  registry: RegistryCore,
+  name: string,
+  input: Target = {},
+): { run: LedgerAgent; marked: boolean } {
+  const wanted = optional(input.sid, 'the session id', SID_RE);
+  const named = registry
+    .agents()
+    .filter((one) => one.name === name && (!wanted || one.sid === wanted));
+  if (!named.length) {
+    throw new Error(`no run of ${name}${wanted ? ` for session ${wanted}` : ''}`);
+  }
+  const sids = new Set(named.map((one) => one.sid));
+  if (!wanted && sids.size > 1) {
+    throw new Error(
+      `${name} has runs in more than one session (${[...sids].join(', ')}): pass --sid to say which`,
+    );
+  }
+  const run = named[0];
+  if (!isCritic(run)) {
+    throw new Error(`only a critic's findings are left for the reader: ${name} is not a critic`);
+  }
+  if (run.state !== 'done') {
+    throw new Error(`only a done critic run can be marked: ${name} is ${run.state}`);
+  }
+  if (!(run.findings && run.findings > 0)) {
+    throw new Error(`${name} reported no findings, so there is nothing to leave for the reader`);
+  }
+  if (run.leftForReader) {
+    return { run, marked: false };
+  }
+  if (!run.run) {
+    throw new Error(`${name} has a run with no run id, so it cannot be marked`);
+  }
+  registry.append({ ...registry.base('left', name, run.sid, input), run: run.run });
+  return {
+    run: registry.agents().find((one) => one.sid === run.sid && one.name === name) ?? run,
+    marked: true,
   };
 }
