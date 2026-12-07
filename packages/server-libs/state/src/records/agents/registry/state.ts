@@ -2,6 +2,7 @@
 import { AGENT_NAME_RE, CARD_BRANCH_RE, SID_RE } from '@once-upon-a-diff/terms/patterns';
 import { appendLine } from '@once-upon-a-diff/adapters/stores/fs/lines';
 import { OPEN_STATES } from '@once-upon-a-diff/contracts/files/agent-states';
+import { SHA_RE } from '@once-upon-a-diff/terms/text';
 import { beatLine, runIsOpen } from '../events.ts';
 import { clean, count, optional } from '@once-upon-a-diff/foundation/input';
 import type { LedgerAgent } from '../ledger.ts';
@@ -50,8 +51,15 @@ export function state(
     outcome: clean(input.outcome, 'the outcome') || null,
     findings: count(input.findings, 'the findings count'),
     notes: clean(input.notes, 'the notes path', 500) || null,
+    ...(input.result?.commit ? { result: heldResult(input.result) } : {}),
     ...(input.claudePid ? { claudePid: input.claudePid } : {}),
   });
+}
+
+function heldResult(given: NonNullable<StateInput['result']>): { commit: string; branch?: string } {
+  const commit = optional(given.commit, 'the commit', SHA_RE) as string;
+  const branch = optional(given.branch, 'the branch', CARD_BRANCH_RE);
+  return branch ? { commit, branch } : { commit };
 }
 
 export function beat(

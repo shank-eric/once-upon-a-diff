@@ -8,6 +8,7 @@ import { githubStory } from '@once-upon-a-diff/test-kit/stories';
 import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
 import { dispatchRun, finishRun, handbackRun, startRun } from '../src/features/runs/service.ts';
 
 /*
@@ -210,4 +211,85 @@ test('an author naming a story in its outcome does not link it: only a storytell
   handbackRun(ctx.home, 'feat-x', { state: 'review', outcome: 'story-four' });
   const card = new BacklogStore(ctx.home).items().find((one) => one.id === ctx.card);
   assert.equal(card?.story, null);
+});
+
+test('a waiting hand-back holds the branch tip; a finish with nothing typed records it, and backlog land can match it', async () => {
+  const ctx = world();
+  await ctx.dispatch();
+  const tree = ctx.fixture.add('feat-x');
+  ctx.fixture.commit(tree, 'one');
+  const tip = git(tree, 'rev-parse', 'HEAD');
+  const held = handbackRun(ctx.home, 'feat-x', { state: 'waiting', outcome: 'which one?' });
+  assert.deepEqual(held.warnings, []);
+  assert.equal(ctx.run('feat-x').heldCommit, tip);
+  assert.equal(ctx.run('feat-x').result ?? null, null);
+  // the branch is gone before the finish: the held commit stands
+  git(ctx.fixture.main, 'worktree', 'remove', '--force', tree);
+  git(ctx.fixture.main, 'branch', '-D', 'feat-x');
+  finishRun(ctx.home, 'feat-x', { outcome: 'finished from the board' });
+  assert.equal(ctx.run('feat-x').result?.commit, tip);
+  assert.equal(ctx.run('feat-x').result?.branch, 'feat-x');
+  const events = new AgentRegistry(ctx.home).events();
+  assert.equal(recordedTips(events).get(ctx.card), tip);
+});
+
+test('a waiting hand-back holds nothing before a commit, on a plan, or from a non-author; running again clears it', async () => {
+  const ctx = world();
+  await ctx.dispatch();
+  const tree = ctx.fixture.add('feat-x');
+  handbackRun(ctx.home, 'feat-x', { state: 'waiting', outcome: 'which one?' });
+  assert.equal(ctx.run('feat-x').heldCommit, undefined);
+  ctx.fixture.commit(tree, 'one');
+  handbackRun(ctx.home, 'feat-x', { plan: true });
+  assert.equal(ctx.run('feat-x').heldCommit, undefined);
+  handbackRun(ctx.home, 'feat-x', { state: 'waiting', outcome: 'q' });
+  assert.ok(ctx.run('feat-x').heldCommit);
+  new AgentRegistry(ctx.home).state('feat-x', { state: 'running', sid: SID });
+  assert.equal(ctx.run('feat-x').heldCommit, undefined);
+});
+
+test('a branch reset to main holds nothing', async () => {
+  const ctx = world();
+  await ctx.dispatch();
+  ctx.fixture.add('feat-x');
+  handbackRun(ctx.home, 'feat-x', { state: 'waiting', outcome: 'q' });
+  assert.equal(ctx.run('feat-x').heldCommit, undefined);
+});
+
+test('a held waiting run whose branch was fast-forwarded into main still records its held commit on a done hand-back, and backlog land matches it', async () => {
+  const ctx = world();
+  await ctx.dispatch();
+  const tree = ctx.fixture.add('feat-x');
+  ctx.fixture.commit(tree, 'one');
+  const tip = git(tree, 'rev-parse', 'HEAD');
+  handbackRun(ctx.home, 'feat-x', { state: 'waiting', outcome: 'capped' });
+  git(ctx.fixture.main, 'merge', '--ff-only', 'feat-x');
+  handbackRun(ctx.home, 'feat-x', { outcome: 'capped; notes hold the rest' });
+  assert.equal(ctx.run('feat-x').result?.commit, tip);
+  assert.equal(recordedTips(new AgentRegistry(ctx.home).events()).get(ctx.card), tip);
+});
+
+test('a held waiting run whose branch is gone records its held commit on a done hand-back', async () => {
+  const ctx = world();
+  await ctx.dispatch();
+  const tree = ctx.fixture.add('feat-x');
+  ctx.fixture.commit(tree, 'one');
+  const tip = git(tree, 'rev-parse', 'HEAD');
+  handbackRun(ctx.home, 'feat-x', { state: 'waiting', outcome: 'capped' });
+  git(ctx.fixture.main, 'worktree', 'remove', '--force', tree);
+  git(ctx.fixture.main, 'branch', '-D', 'feat-x');
+  handbackRun(ctx.home, 'feat-x', { outcome: 'capped; notes hold the rest' });
+  assert.equal(ctx.run('feat-x').result?.commit, tip);
+});
+
+test('a held waiting run whose branch was fast-forwarded into main records its held commit on agent finish with the card', async () => {
+  const ctx = world();
+  await ctx.dispatch();
+  const tree = ctx.fixture.add('feat-x');
+  ctx.fixture.commit(tree, 'one');
+  const tip = git(tree, 'rev-parse', 'HEAD');
+  handbackRun(ctx.home, 'feat-x', { state: 'waiting', outcome: 'capped' });
+  git(ctx.fixture.main, 'merge', '--ff-only', 'feat-x');
+  finishRun(ctx.home, 'feat-x', { outcome: 'done', result: { card: ctx.card } });
+  assert.equal(ctx.run('feat-x').result?.commit, tip);
 });

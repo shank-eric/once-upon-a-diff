@@ -135,7 +135,11 @@ function finishAgent(api: Api, card: BoardCard): Promise<void> | undefined {
   if (
     agent.state === 'waiting' &&
     !window.confirm(
-      `${agent.name} is still waiting on a question. Finish it and write a [done] line to the ledger?`,
+      `${agent.name} is still waiting on a question. ${
+        agent.held_commit
+          ? `Finish records ${agent.held_commit.slice(0, 7)} so a deploy can land the card. `
+          : ''
+      }Finish it and write a [done] line to the ledger?`,
     )
   ) {
     return;
@@ -202,6 +206,9 @@ function cardChips(card: BoardCard, bits: AnswerBits) {
       text: card.ahead.diverged ? 'rewritten' : `${card.ahead.count} ahead`,
       mark: 'warn',
     });
+  }
+  if (card.column === 'waiting' && card.agents.some((agent) => agent.held_commit)) {
+    chips.push({ text: 'built', mark: 'ok' });
   }
   if (card.outside) {
     chips.push(OUTSIDE_CHIP);

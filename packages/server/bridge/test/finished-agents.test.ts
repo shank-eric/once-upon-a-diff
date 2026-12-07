@@ -353,6 +353,30 @@ test('Finish on an agent waiting on a question writes its [done] line, and the c
   assert.equal(await rig.card('asker'), undefined, 'its own [done] line does not bring it back');
 });
 
+test('Finish on a waiting author that held a commit records it as the run’s result, with the branch gone', async () => {
+  const rig = world();
+  const registry = registerRuns(rig.home, {
+    sid: SID,
+    name: 'built-asker',
+    kind: 'author',
+    branch: 'feat/built-asker',
+    started: pmET(3, 25),
+  });
+  registry.state('built-asker', {
+    sid: SID,
+    state: 'waiting',
+    outcome: 'one question',
+    result: { commit: 'abc1234', branch: 'feat/built-asker' },
+    at: pmET(3, 30),
+  });
+  const waiting = await rig.card('built-asker');
+  assert.equal(waiting?.agents[0].held_commit, 'abc1234');
+  rig.board.finishAgent(SID, 'built-asker');
+  const run = new AgentRegistry(rig.home).agents().find((one) => one.name === 'built-asker');
+  assert.equal(run?.result?.commit, 'abc1234');
+  assert.equal(run?.result?.branch, 'feat/built-asker');
+});
+
 test('Finish on a waiting critic of a card is refused without a findings count, and nothing is written or cleared', async () => {
   const rig = world();
   const store = new BacklogStore(rig.home);

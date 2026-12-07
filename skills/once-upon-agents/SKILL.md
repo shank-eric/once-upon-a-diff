@@ -15,7 +15,7 @@ For a session that is not running `/once-upon-editor` (that skill runs a whole b
 4. A brief you write by hand names the agent (a short kebab-case `name`, also in the Agent call's description), registers it just before launching, runs in the background, and tells the agent to:
    - post progress beats with `fnm exec --using=24 once-upon beat <name> <N>/<M> <step> "<few words>"` (plain `once-upon beat` where the shell is on Node 24), where M is the agent's own step count and the last beat is M/M. A failing beat means Node 24 was not found: the agent tells the launching session.
    - run heavy commands through the lock (below).
-   - end with `once-upon handback <name> --sid <sid8> --outcome "<one line>"`, or the same with `--state waiting --outcome "<question>"` when it needs a decision. A critic finishes with `--findings N` (0 if none). An author hands back as soon as its commit is in, even while its story waits for review. `handback` records the branch tip, branch and card.
+   - end with `once-upon handback <name> --sid <sid8> --outcome "<one line>"`, or the same with `--state waiting --outcome "<question>"` when it needs a decision. A critic finishes with `--findings N` (0 if none). An author hands back as soon as its commit is in, even while its story waits for review. `handback` records the branch tip, branch and card. A `--state waiting` hand-back from an author also holds its branch tip when the branch has a commit of its own; the board shows the card 'built' in Waiting, and a Finish (board or `handback`) records that commit so a deploy can land the card.
 5. The optional `require-beats.sh` PreToolUse hook (`once-upon install-hooks` prints the settings block) refuses an Agent launch whose brief has no `once-upon beat`, or whose beat line's agent name has no open run (register with `once-upon dispatch` or `once-upon agent start` first), or `no-beats` to skip both. It lets a launch through, saying so on stderr, when it cannot read the registry.
 
 ## Big builds plan first
@@ -39,7 +39,7 @@ Parallel full runs from several repos have exhausted the machine's memory, so he
 
 ## Hand-backs and failures
 
-- Uncommitted changes left by an author (docs work included): commit them or send a fixer. A capped author (about 100 tool calls) hands back `--state waiting` with notes: finish it (`once-upon handback <name> --outcome "capped; notes hold the rest"`) and start a fresh author from the notes.
+- Uncommitted changes left by an author (docs work included): commit them or send a fixer. A capped author (about 100 tool calls) hands back `--state waiting` with notes: finish it (`once-upon handback <name> --outcome "capped; notes hold the rest"`) and start a fresh author from the notes. Its waiting hand-back already holds the commit; finishing it records that commit, so the card can land without a re-typed `--commit`.
 - The Agent launch failed after `dispatch`: `once-upon handback <name> --state failed --sid <sid8>`. A failed run holding a card: `once-upon agent ack <name>`. A renamed branch: `once-upon backlog branch <card> <new-branch>`.
 
 ## Story review and the end of a card

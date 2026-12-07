@@ -139,6 +139,10 @@ export function finishResult(
     if (!Object.keys(result).length) {
       Object.assign(result, madeOnBranch(agent));
     }
+    // the branch did not move since a waiting hand-back held its tip (or it is gone): the held commit stands
+    if (!result.commit && agent.heldCommit && agent.branch) {
+      Object.assign(result, { commit: agent.heldCommit, branch: agent.branch });
+    }
   }
   return result;
 }

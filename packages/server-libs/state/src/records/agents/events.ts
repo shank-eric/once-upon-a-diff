@@ -5,7 +5,7 @@
  * ledgerLine and beatLine write each event as a log line for people and scripts (registry.ts).
  *
  *   {op:'start',  v, id, sid8, session, name, at, by, run, kind, role, standing, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes}
- *   {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes}
+ *   {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes, result: {commit, branch} on a waiting hand-back}
  *   {op:'beat',   ..., n, of, step, note}                 also the heartbeat: it counts as the agent's last sign of life
  *   {op:'branch', ..., run, branch}                       the open run's branch moved (a rename)
  *   {op:'card',   ..., run, card}                         a run, open or over, moved to another card (`backlog drop --into`)
@@ -243,6 +243,11 @@ function applyState(agent: LedgerAgent, event: AgentEvent, when: Date): void {
     delete agent.planned;
   }
   agent.review = event.state === 'review';
+  if (event.state === 'waiting' && event.result?.commit) {
+    agent.heldCommit = event.result.commit;
+  } else {
+    delete agent.heldCommit;
+  }
   // running again (a plan checked, a fix begun) clears what the gate said
   agent.ended = state === 'running' ? null : when;
   agent.outcome = state === 'running' ? null : (event.outcome ?? null);

@@ -1,0 +1,102 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:20:00.000Z",
+                "gate": null,
+                "held_commit": "abc1234",
+                "key": "<PID:30>:wait-built",
+                "kind": "author",
+                "model": null,
+                "name": "wait-built",
+                "notes": null,
+                "outcome": "which one?",
+                "review": false,
+                "sid": "<PID:30>",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "waiting",
+                "status": "waiting",
+                "summary": null,
+                "task": "build"
+              }
+            ],
+            "branch": "feat/waiting-built",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "waiting",
+            "detail": null,
+            "focus_session": "<PID:30>-aaaa-bbbb-cccc-dddddddddddd",
+            "from_backlog": [
+              {
+                "hold": "off",
+                "id": "bl_waitbuilt01",
+                "title": "Built, then a question"
+              }
+            ],
+            "id": "<PID:30>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "review": {
+              "branch": "feat/waiting-built",
+              "path": "<WORK>/checkout-139"
+            },
+            "sessions": [
+              {
+                "branch": "feat/waiting-built",
+                "context": null,
+                "cwd": "<WORK>/checkout-139",
+                "detail": null,
+                "focus": false,
+                "id": "<PID:30>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "idle",
+                "title": "wait-session"
+              }
+            ],
+            "since": "2026-10-26T13:20:00.000Z",
+            "story": null,
+            "title": "wait-session"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": "2026-10-26T19:00:00.000Z",
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": false,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

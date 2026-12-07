@@ -59,6 +59,8 @@ export interface StateInput extends Target {
   outcome?: string | null;
   findings?: number | string | null;
   notes?: string | null;
+  /** a waiting hand-back's branch tip (handback.ts), kept on the state event for a later finish */
+  result?: { commit?: string | null; branch?: string | null } | null;
   /** the Claude process the state comes from, like a beat's: a run that never beats follows a resume by it */
   claudePid?: number | null;
 }

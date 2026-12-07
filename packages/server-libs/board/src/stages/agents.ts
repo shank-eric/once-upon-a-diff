@@ -134,6 +134,7 @@ function agentOf(
     started_at: agent.started?.toISOString() ?? null,
     ended_at: agent.ended?.toISOString() ?? null,
     outcome: agent.outcome,
+    ...(agent.state === 'waiting' && agent.heldCommit ? { held_commit: agent.heldCommit } : {}),
     stale,
     beat: agent.beat ?? null,
     // a storyteller that went quiet for an hour is dead and holds nothing (the sweep never closes it)

@@ -63,6 +63,8 @@ export interface BoardAgent {
   started_at: string | null;
   ended_at: string | null;
   outcome: string | null;
+  /** the commit a waiting author's hand-back held (its branch tip): the card is waiting but built, and Finish records it */
+  held_commit?: string;
   /** still `running` (or at a gate) long after it started, with no done line: probably never reported back */
   stale: boolean;
   beat: BoardBeat | null;

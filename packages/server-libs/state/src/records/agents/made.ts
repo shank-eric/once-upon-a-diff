@@ -9,7 +9,7 @@
  * Finish request), is "made nothing here", so registering and finishing never fail because of it.
  */
 import { remoteNamed } from '@once-upon-a-diff/foundation/repos';
-import { runGit } from '@once-upon-a-diff/adapters/git';
+import { defaultBranchOf, runGit } from '@once-upon-a-diff/adapters/git';
 import type { AgentResult } from './agent-types.ts';
 import type { LedgerAgent } from './ledger.ts';
 
@@ -59,6 +59,20 @@ export function madeOnBranch(agent: Registered): AgentResult | null {
   }
   const tip = branchTip(agent.cwd, agent.branch, agent.repo);
   return tip && tip !== agent.tip ? { commit: tip, branch: agent.branch } : null;
+}
+
+/**
+ * A run's own commit: its branch tip when that moved since the run started and is not the default branch's tip (a branch
+ * reset to main made nothing). Unlike madeOnBranch, a branch fast-forwarded into main does not count: a hand-back holds
+ * what the run built, not what a deploy landed (madeOnBranch keeps a deployed branch's commit for a finish after the deploy).
+ */
+export function madeAboveBase(agent: Registered): AgentResult | null {
+  if (!agent.cwd || !agent.branch) {
+    return null;
+  }
+  const tip = branchTip(agent.cwd, agent.branch);
+  const base = branchTip(agent.cwd, defaultBranchOf(agent.cwd) ?? 'main');
+  return tip && tip !== agent.tip && tip !== base ? { commit: tip, branch: agent.branch } : null;
 }
 
 /**

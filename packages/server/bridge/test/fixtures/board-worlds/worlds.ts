@@ -3482,6 +3482,32 @@ export function scrubPids(text: string, all: number[]): string {
     });
     await record('42-pr-asks-you', boardFor(home, [info]));
   }
+
+  // 43. a built author that handed back waiting (a question after its commit) holds that commit: the card stays in Waiting, its
+  // agent carries the held commit, and the card face says built
+  {
+    const branch = 'feat/waiting-built';
+    const child = liveChild();
+    const { home, sessions } = world(rowsFor('bl_waitbuilt01', branch, 'Built, then a question'));
+    registry(sessions, child, { cwd: checkoutOf('widgets', branch), name: 'wait-session' });
+    const runs = new AgentRegistry(home);
+    runs.start({
+      sid: sid(child),
+      name: 'wait-built',
+      kind: 'author',
+      task: 'build',
+      card: 'bl_waitbuilt01',
+      at: et(9, 5),
+    });
+    runs.state('wait-built', {
+      sid: sid(child),
+      state: 'waiting',
+      outcome: 'which one?',
+      result: { commit: 'abc1234', branch },
+      at: et(9, 20),
+    });
+    await record('43-waiting-built', boardFor(home));
+  }
 }
 
 // ---- normalize paths and pids

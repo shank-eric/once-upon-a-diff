@@ -2843,6 +2843,7 @@ test('a finished agent’s card shows its notes and when it leaves, and Finish a
     withCards(
       agentCard('finished-one', 'done'),
       agentCard('question-one', 'waiting', { clears_at: null }),
+      agentCard('built-one', 'waiting', { clears_at: null, held_commit: 'abc1234def5678' }),
       agentCard('working-one', 'running', { clears_at: null, notes: null }),
       agentCard('parked-one', 'waiting', { review: true, clears_at: null }),
       agentCard('odd-one', 'done', {}, 'whatever-the-bridge-calls-it'),
@@ -2890,6 +2891,15 @@ test('a finished agent’s card shows its notes and when it leaves, and Finish a
     sid: 'abcdef01',
     name: 'question-one',
   });
+
+  // a waiting run that built a commit says built, and its Finish confirm names the commit it records
+  assert.match($('[data-card="agent:abcdef01:built-one"]')?.textContent ?? '', /built/);
+  assert.doesNotMatch($('[data-card="agent:abcdef01:question-one"]')?.textContent ?? '', /built/);
+  confirmed.length = 0;
+  sure = false;
+  await click($('[data-finish-agent="agent:abcdef01:built-one"]'));
+  assert.match(confirmed[0], /Finish records abc1234 so a deploy can land the card/);
+  sure = true;
 
   // the sid is the agent's own field, not read out of the card's id
   await click($('[data-finish-agent="whatever-the-bridge-calls-it"]'));

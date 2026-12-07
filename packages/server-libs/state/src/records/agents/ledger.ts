@@ -64,6 +64,8 @@ export interface LedgerAgent {
   /** an editor's build slots (kind `editor`) */
   slots?: number | null;
   result?: AgentResult | null;
+  /** the branch tip a `handback --state waiting` recorded (the run built a commit and is held): a finish keeps it when the branch did not move. Never a finish's `result` */
+  heldCommit?: string;
   /** an author finished done with no commit and its worktree had changes (recorded once, at the finish): it waits in Ready for your review */
   uncommitted?: true;
   /** the run's last state before its finish was `plan` (`handback --plan`): it stopped at a plan, not a build */

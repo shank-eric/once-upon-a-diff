@@ -2,11 +2,12 @@
  * An agent's hand-back: `once-upon handback NAME`. Done (the default) records what the run made without the agent typing it:
  * the run's branch tip, read from `refs/heads/<branch>` in the run's checkout (a branch's ref is the same from every worktree; the
  * run's cwd is the main checkout, whose HEAD is never the author's), the branch and the card. A planner or a capped author with
- * no commit of its own records the card alone. Waiting, plan and review move the run's state. The caller runs carry-approval on
- * what comes back, as `agent finish` does (core's features never import each other).
+ * no commit of its own records the card alone. Waiting, plan and review move the run's state; a waiting author's hand-back
+ * also holds its branch tip (heldCommit) when the branch moved, a plan or review one holds nothing. The caller runs
+ * carry-approval on what comes back, as `agent finish` does (core's features never import each other).
  */
 import { commitLog, mergeBase } from '@once-upon-a-diff/adapters/git';
-import { branchTip } from '@once-upon-a-diff/state/records/agents/made';
+import { madeAboveBase } from '@once-upon-a-diff/state/records/agents/made';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { AgentResult } from '@once-upon-a-diff/state/records/agents/agent-types';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -69,9 +70,19 @@ export function handbackRun(
     if (!outcome) {
       throw new Error(`--state ${state} needs --outcome TEXT (the question, or the story id)`);
     }
+    // a waiting author that built a commit holds it, so a finish (or the board's) keeps it; a question before any code holds none
+    const open = runs.filter((one) => !sid || one.sid === sid).find(runIsOpen);
+    const held = state === 'waiting' && open?.kind === 'author' ? madeAboveBase(open) : null;
     const moved = registry.state(
       name,
-      { state: state as 'waiting', outcome, findings: input.findings, sid, prefer: input.prefer },
+      {
+        state: state as 'waiting',
+        outcome,
+        findings: input.findings,
+        sid,
+        prefer: input.prefer,
+        result: held,
+      },
       warn,
     );
     linkStory(home, moved, outcome);
@@ -86,12 +97,13 @@ export function handbackRun(
     }
     // a planner (its last state was plan) and an author told --no-commit made no commit to record
     if (run.state !== 'plan' && !input.noCommit && run.branch) {
-      const tip = branchTip(run.cwd, run.branch);
-      const base = branchTip(run.cwd, defaultBranch(run.cwd ?? ''));
-      if (tip && tip !== run.tip && tip !== base) {
-        result.commit = tip;
-        result.branch = run.branch;
-        warnIfNotOne(run.cwd ?? '', run.branch, tip, warn);
+      // a branch fast-forwarded into main (or gone) shows no commit above base: the commit a waiting hand-back held stands
+      const made =
+        madeAboveBase(run) ??
+        (run.heldCommit ? { commit: run.heldCommit, branch: run.branch } : null);
+      if (made?.commit) {
+        Object.assign(result, made);
+        warnIfNotOne(run.cwd ?? '', run.branch, made.commit, warn);
       } else {
         warn(
           `once-upon: ${run.branch} has no commit of its own since ${name} started: finishing with the card only`,

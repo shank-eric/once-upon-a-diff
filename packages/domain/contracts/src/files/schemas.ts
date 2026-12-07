@@ -71,7 +71,7 @@ export type AgentResult = Listed<InferOutput<typeof AgentResultSchema>>;
 
 /**
  *   {op:'start',  v, id, sid8, session, claudePid, name, at, by, run, kind, role, standing, deploy_fix, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes, slots}
- *   {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes}
+ *   {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes, result: {commit, branch} on a waiting hand-back}
  *   {op:'beat',   ..., n, of, step, note}                 also the heartbeat: it counts as the agent's last sign of life
  *   {op:'branch', ..., run, branch}                       the open run's branch moved (a rename): `backlog branch` writes it with the card's
  *   {op:'card',   ..., run, card}                         a run, open or over, moved to another card (`backlog drop --into`)
