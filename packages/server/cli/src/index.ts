@@ -29,6 +29,7 @@ import { hookCommands } from './commands/hooks.ts';
 import { heavyCommands } from './commands/heavy.ts';
 import { editorCommands } from './commands/editor.ts';
 import { approveCommands } from './commands/approve.ts';
+import { approvalCommands } from './commands/approval.ts';
 import { usageCommands } from './commands/usage.ts';
 import { launchAgentCommands } from './commands/launch-agent.ts';
 import { commandLabel, noteCommand } from '@once-upon-a-diff/usage/cli-log';
@@ -57,6 +58,7 @@ const COMMANDS = new Map<string, Command>(
     ...hookCommands,
     ...editorCommands,
     ...approveCommands,
+    ...approvalCommands,
     ...usageCommands,
     ...launchAgentCommands,
   ].map((command) => [command.name, command]),
@@ -86,6 +88,7 @@ const HELP_ORDER = [
   'deploy',
   'editor',
   'approve',
+  'approval',
   'publish',
   'pr-draft',
   'inbox',

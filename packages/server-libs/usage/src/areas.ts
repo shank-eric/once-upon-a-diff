@@ -219,6 +219,7 @@ export const COMMAND_AREAS: Record<string, Area> = {
   'pr-draft': 'Review',
   drafts: 'Review',
   approve: 'Review',
+  approval: 'Review',
   backlog: 'Backlog',
   agent: 'Ledger and agent registry',
   card: 'Backlog',

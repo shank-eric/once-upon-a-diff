@@ -61,7 +61,9 @@ export function approveStory(stories: StoryStore, inbox: Inbox, input: ApproveIn
       at: new Date().toISOString(),
       head_oid: input.headOid,
       base_oid: input.baseOid,
-      ...(input.rebasedFrom && { carried: carriedNote(input.rebasedFrom, '', Date.now(), true) }),
+      ...(input.rebasedFrom && {
+        carried: carriedNote(input.rebasedFrom, '', Date.now(), 'rebase'),
+      }),
     };
   });
   inbox.append(entry);

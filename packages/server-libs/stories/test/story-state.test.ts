@@ -106,7 +106,6 @@ test('carriedApproval: moves to the tip, keeps its time, drops the lapse and say
     base: BASE,
     run: 'fix-1',
     now,
-    rebased: false,
   });
   assert.deepEqual(first, {
     at: GIVEN,
@@ -114,9 +113,13 @@ test('carriedApproval: moves to the tip, keeps its time, drops the lapse and say
     base_oid: BASE,
     carried: { from: FIRST, at: new Date(now).toISOString(), run: 'fix-1' },
   });
-  const second = carriedApproval(first, { tip: BASE, base: null, run: '', now, rebased: true });
+  const second = carriedApproval(first, { tip: BASE, base: null, run: '', now, via: 'rebase' });
   assert.equal(second.carried?.from, FIRST, 'from stays the commit it was first given for');
   assert.equal(second.carried?.via, 'rebase');
+  assert.equal(
+    carriedApproval(first, { tip: BASE, base: null, run: '', now, via: 'manual' }).carried?.via,
+    'manual',
+  );
   assert.equal(second.at, GIVEN);
   assert.equal(carriedFrom(second), FIRST);
   assert.equal(carriedFrom(approval()), FIRST);

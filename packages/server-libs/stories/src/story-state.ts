@@ -239,12 +239,12 @@ export const carriedNote = (
   from: string,
   run: string,
   now: number,
-  rebased: boolean,
+  via?: 'rebase' | 'manual',
 ): NonNullable<Approval['carried']> => ({
   from,
   at: new Date(now).toISOString(),
   run,
-  ...(rebased && { via: 'rebase' as const }),
+  ...(via && { via }),
 });
 
 /**
@@ -258,15 +258,21 @@ export function carriedApproval(
     base,
     run,
     now,
-    rebased,
-  }: { tip: string; base: string | null; run: string; now: number; rebased: boolean },
+    via,
+  }: {
+    tip: string;
+    base: string | null;
+    run: string;
+    now: number;
+    via?: 'rebase' | 'manual';
+  },
 ): Approval {
   const { lapsed: _lapsed, lapse: _lapse, ...kept } = approval;
   return {
     ...kept,
     head_oid: tip,
     base_oid: base,
-    carried: carriedNote(carriedFrom(approval), run, now, rebased),
+    carried: carriedNote(carriedFrom(approval), run, now, via),
   };
 }
 

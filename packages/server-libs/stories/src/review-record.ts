@@ -40,8 +40,11 @@ export interface Approval {
   /** with `lapsed`: the commits that changed, when they could be compared (never stored with no changes) */
   lapse?: LocalLapse;
   /** a fixer's commit (or its rebase, `via`) carried the approval to `head_oid` from `from`, the commit it was first given for (`at` stays the first approval's time, so APPROVED_DAYS counts from it) */
-  carried?: { from: string; at: string; run: string; via?: 'rebase' };
+  carried?: { from: string; at: string; run: string; via?: 'rebase' | 'manual' };
 }
+
+const isCarryVia = (via: unknown): via is 'rebase' | 'manual' =>
+  via === 'rebase' || via === 'manual';
 
 export interface ReviewRecord {
   mark?: ReviewMark;
@@ -142,7 +145,7 @@ function readApprovalFacet(raw: unknown): Approval | undefined {
       from: carried.from,
       at: carried.at,
       run: carried.run,
-      ...(carried.via === 'rebase' && { via: 'rebase' as const }),
+      ...(isCarryVia(carried.via) && { via: carried.via }),
     };
   }
   return approval;

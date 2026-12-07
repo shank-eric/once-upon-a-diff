@@ -183,6 +183,19 @@ function branchesAt(repo: string, oid: string): string[] {
     .sort();
 }
 
+/** The local branches that hold this commit (it is their tip or behind it), sorted by name; none when git can't say. */
+export function branchesContaining(repo: string, oid: string): string[] {
+  try {
+    return runGit(repo, ['for-each-ref', `--contains=${oid}`, '--format=%(refname)', 'refs/heads'])
+      .split('\n')
+      .map((line) => line.trim().replace(/^refs\/heads\//, ''))
+      .filter(Boolean)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
 /**
  * The branch a ref names in the checkout: the current branch for HEAD, the ref itself when it is a local branch
  * (`feat/x` or `refs/heads/feat/x`). Any other ref (a sha of any length, a tag, a remote branch) names the local branch
