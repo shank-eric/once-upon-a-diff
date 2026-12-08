@@ -6,8 +6,6 @@ export interface AnswerBits {
   answers: number;
   /** the chip's text, or null with none */
   chip: string | null;
-  /** the line saying what happened, or null */
-  note: string | null;
   /** the card offers Open story: it is in Ready or Ready to ship, or has an answer to read */
   openable: boolean;
   /** appended to a PR story's link, so the panel opens with the Ask dock open */
@@ -26,10 +24,6 @@ export function answerBits(card: Pick<BoardCard, 'column' | 'story' | 'story_rea
   return {
     answers,
     chip: answers > 0 ? `${answers} unread ${plural ? 'answer' : 'answers'}` : null,
-    note:
-      answers > 0
-        ? `Claude answered ${plural ? 'a question' : `${answers} questions`} you asked in the story. Open the story to read ${plural ? 'it' : 'them'}.`
-        : null,
     openable:
       card.column === 'ready' ||
       card.column === 'error' ||

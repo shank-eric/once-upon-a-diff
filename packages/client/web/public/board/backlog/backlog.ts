@@ -121,7 +121,8 @@ export function BacklogCard(props: { card: BoardCard; now: number; api: Api; dnd
   const [editing, setEditing] = useState(false);
   const meta = [
     repoName(card.repo),
-    card.branch,
+    // a started card's branch is in its "started on" chip
+    !item?.started && card.branch,
     ago(card.since, now) && `added ${ago(card.since, now)}`,
     item && item.added_by !== 'board' && item.added_by !== 'you' && `by ${item.added_by}`,
   ].filter(Boolean);
@@ -153,12 +154,12 @@ export function BacklogCard(props: { card: BoardCard; now: number; api: Api; dnd
     <div class="ou-board-title" title=${card.title}>${card.title}</div>
     <div class="ou-local-muted ou-board-meta">${meta.join(' · ')}</div>
     ${editing && item && html`<${EditForm} card=${card} id=${item.id} api=${api} close=${() => setEditing(false)} />`}
-    ${card.on_hold && html`<div class="ou-board-detail ou-board-note" data-on-hold-note>${card.on_hold.reason ? `on hold: ${card.on_hold.reason}` : 'on hold'}</div>`}
+    ${card.on_hold?.reason && html`<div class="ou-board-detail ou-board-note" data-on-hold-note>${card.on_hold.reason}</div>`}
     ${card.detail && html`<div class="ou-board-detail ou-board-note" title=${card.detail}>${card.detail}</div>`}
     ${card.story_ready && html`<div class="ou-board-detail ou-board-note" data-story-ready>story ready to read</div>`}
     ${item?.started && html`<${Chips} items=${startedChips(item.started)} />`}
     ${item?.agent && !item.started && html`<${Chips} items=${agentOnlyChips(item.agent)} />`}
-    ${item?.waits_for && html`<${Chips} items=${[waitsChip(item.waits_for)]} />`}
+    ${item?.waits_for && html`<div class="ou-board-detail ou-board-note" data-waits-for>${waitsChip(item.waits_for)}</div>`}
     ${card.outside && html`<${Chips} items=${[OUTSIDE_CHIP]} />`}
     ${item && !item.started && !(item.agent && !item.agent.tried) && html`<div class="ou-board-startline"><code>${item.start_line}</code></div>`}
     <${CardTrees} card=${card} now=${now} api=${api} />

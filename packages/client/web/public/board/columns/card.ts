@@ -1,5 +1,5 @@
 /** A card other than a Backlog item, and its parts: the PR's chips, its sessions, its parent, its listener and its buttons. */
-import { html } from '/assets/preact.mjs';
+import { html, useState } from '/assets/preact.mjs';
 import { ROUTES } from '/assets/contracts/routes.ts';
 import type { BoardCard, BoardSession, PrInfo } from '/assets/types.ts';
 import { ago, compactAge } from '/assets/terms/time.ts';
@@ -17,14 +17,11 @@ import {
 import { HoldControl } from '/assets/board/hold.ts';
 import { act, openStory, reviewCard, typeInto } from '/assets/board/columns/actions.ts';
 import { AgentList, AgentNotes } from '/assets/board/columns/agent.ts';
-import {
-  answerBits,
-  approvedToShip,
-  type AnswerBits,
-} from '/assets/board/columns/story-answers.ts';
+import { answerBits, type AnswerBits } from '/assets/board/columns/story-answers.ts';
 import { ContextMeter } from '/assets/ui-kit/components/meter.ts';
 import { Chips } from '/assets/ui-kit/components/chip.ts';
 import { SubagentList } from '/assets/ui-kit/components/subagents.ts';
+import { Disclosure } from '/assets/ui-kit/components/disclosure.ts';
 import { CopyButton } from '/assets/ui-kit/components/copy-button.ts';
 import { ActionButton } from '/assets/ui-kit/components/action-button.ts';
 
@@ -36,7 +33,7 @@ const BUILDING_TEXT = {
   write: 'writing the story',
 } as const;
 
-/** The PR's facts as small labels: the one line on merging first, then approvals against required, changes requested, checks, open threads. */
+/** The PR's facts that need a look, as small labels: the one line on merging first, then missing approvals, changes requested, checks not passing, open threads (a PR that is all green shows none). */
 function prChips(pr: PrInfo) {
   const chips: { text: string; mark: 'ok' | 'bad' | 'warn' | 'plain' }[] = [];
   if (pr.state === 'merged') {
@@ -49,20 +46,18 @@ function prChips(pr: PrInfo) {
   if (pr.draft && !said('draft')) {
     chips.push({ text: 'Draft', mark: 'plain' });
   }
-  if (pr.required !== null || pr.approvals > 0) {
-    const text =
-      pr.required === null ? `${pr.approvals} approved` : `${pr.approvals}/${pr.required} approved`;
-    chips.push({ text, mark: pr.required !== null && pr.approvals < pr.required ? 'warn' : 'ok' });
+  // only what needs attention: approvals still missing, never the all-green ones
+  if (pr.required !== null && pr.approvals < pr.required) {
+    chips.push({ text: `${pr.approvals}/${pr.required} approved`, mark: 'warn' });
   }
   if (pr.review === 'changes_requested' && !said('changes')) {
     chips.push({ text: 'Changes requested', mark: 'bad' });
   }
   const checks = {
-    success: ['Checks passing', 'ok'],
     failure: ['Checks failing', 'bad'],
     pending: ['Checks running', 'warn'],
   } as const;
-  if (pr.checks && !said('checks')) {
+  if (pr.checks && pr.checks !== 'success' && !said('checks')) {
     chips.push({ text: checks[pr.checks][0], mark: checks[pr.checks][1] });
   }
   if (pr.unresolved > 0 && !said('threads')) {
@@ -71,9 +66,10 @@ function prChips(pr: PrInfo) {
   return chips;
 }
 
-function Session(props: { session: BoardSession; now: number }) {
-  const { session, now } = props;
-  const time = compactAge(session.since, now);
+/** `showAge`: the card has several sessions, so each says its own age (a one-session card's age is its meta line's). */
+function Session(props: { session: BoardSession; now: number; showAge: boolean }) {
+  const { session, now, showAge } = props;
+  const time = showAge ? compactAge(session.since, now) : '';
   return html`<li class=${`ou-board-session ou-board-s-${session.status}`} title=${session.cwd}>
     <span class="ou-board-mark" aria-hidden="true">●</span> <strong>${session.title}</strong> <span class="ou-local-muted">${session.status}${time && ` · ${time}`}</span><${ContextMeter} context=${session.context} />
     ${session.detail && html`<div class="ou-board-agent-note ou-local-muted">${session.detail}</div>`}
@@ -178,6 +174,7 @@ const summed = (card: BoardCard) =>
  */
 function Summary(props: { card: BoardCard; now: number; api: Api }) {
   const { card, now, api } = props;
+  const [open, setOpen] = useState(false);
   const agent = card.agents[0];
   const summary = agent.summary as NonNullable<typeof agent.summary>;
   const time = compactAge(card.since, now);
@@ -187,7 +184,8 @@ function Summary(props: { card: BoardCard; now: number; api: Api }) {
   return html`${summary.did && html`<div class="ou-board-detail" data-agent-did>${summary.did}</div>`}
     <div class="ou-board-detail" data-agent-why>${summary.why}</div>
     <div class="ou-local-muted ou-board-meta" data-agent-meta>${where}${when}${left > 0 && html` · <span data-agent-clears>leaves in ${left} min</span>`}</div>
-    ${agent.notes && html`<${AgentNotes} path=${agent.notes} api=${api} />`}`;
+    ${agent.notes && html`<${Disclosure} open=${open} onToggle=${() => setOpen(!open)} class="ou-board-fold ou-local-muted" attrs=${{ 'data-notes-toggle': true }} title="Show or hide the notes path">${' '}notes</${Disclosure}>`}
+    ${agent.notes && open && html`<${AgentNotes} path=${agent.notes} api=${api} />`}`;
 }
 
 /** The labels on a card: its PR's facts, then what is unconfirmed, approved, ahead, and what the story's answers say. */
@@ -197,9 +195,6 @@ function cardChips(card: BoardCard, bits: AnswerBits) {
   if (pr && card.pr_unconfirmed) {
     // GitHub has not answered lately (or yet): the PR's facts may be out of date
     chips.push({ text: 'unconfirmed', mark: 'plain' });
-  }
-  if (approvedToShip(card)) {
-    chips.push({ text: 'Approved, ready to ship', mark: 'ok' });
   }
   if (card.ahead) {
     chips.push({
@@ -226,14 +221,17 @@ function buildingNote(building: NonNullable<BoardCard['building']>, now: number)
 }
 
 /** The lines on a card for what is going on that the column alone doesn't say. */
-function cardNotes(card: BoardCard, bits: AnswerBits, now: number): string[] {
+function cardNotes(card: BoardCard, now: number): string[] {
   const pr = card.pr;
   const notes: string[] = [];
   if (card.building) {
     notes.push(buildingNote(card.building, now));
   }
   if (card.on_hold) {
-    notes.push(card.on_hold.reason ? `on hold: ${card.on_hold.reason}` : 'on hold');
+    // the On hold column says it is held: the note is only the reason
+    if (card.on_hold.reason) {
+      notes.push(card.on_hold.reason);
+    }
   }
   // a work card On hold for its base: its detail names the card it waits for ("waits for <title>"); a backlog card shows the chip
   if (card.kind === 'work' && card.column === 'hold' && !card.on_hold && card.detail) {
@@ -243,17 +241,13 @@ function cardNotes(card: BoardCard, bits: AnswerBits, now: number): string[] {
   if (card.kind === 'work' && card.column !== 'hold' && card.detail?.startsWith('ships after ')) {
     notes.push(card.detail);
   }
-  if (card.story_ready) {
-    notes.push('story ready to read');
-  }
-  if (card.from_backlog?.length) {
-    notes.push(`from backlog: ${card.from_backlog.map((item) => item.title).join(', ')}`);
+  // one item whose title is the card's own says nothing more
+  const fromBacklog = (card.from_backlog ?? []).filter((item) => item.title !== card.title);
+  if (fromBacklog.length) {
+    notes.push(`from backlog: ${fromBacklog.map((item) => item.title).join(', ')}`);
   }
   if (card.story?.unread) {
     notes.push('the story has a new version since you last opened it');
-  }
-  if (bits.note) {
-    notes.push(bits.note);
   }
   if (pr && !pr.mine && pr.author) {
     notes.push(`${pr.author}'s PR${pr.review_requested ? ', your review is requested' : ''}`);
@@ -265,12 +259,14 @@ function cardNotes(card: BoardCard, bits: AnswerBits, now: number): string[] {
 function Place(props: { card: BoardCard; now: number }) {
   const { card, now } = props;
   const pr = card.pr;
-  const time = compactAge(card.since, now);
+  // a building card's age is in its building note: one age a card
+  const time = card.building ? '' : compactAge(card.since, now);
   const where = [card.repo && card.kind !== 'agent' ? repoName(card.repo) : '', card.branch]
     .filter(Boolean)
     .join(' · ');
   const prLink = pr && html`<a href=${pr.url} target="_blank" rel="noopener">PR #${pr.number}</a>`;
-  const merged = pr?.state === 'merged' && time ? `merged ${ago(card.since, now)}` : '';
+  const merged =
+    pr?.state === 'merged' && compactAge(card.since, now) ? `merged ${ago(card.since, now)}` : '';
   const when = merged || time;
   return html`<div class="ou-local-muted ou-board-meta">${prLink}${prLink && where && ' · '}${where}${(prLink || where) && when && ' · '}${when}</div>`;
 }
@@ -305,13 +301,13 @@ function CardBody(props: {
   const session = card.sessions[0];
   const isSession = card.kind === 'session';
   const isAgent = card.kind === 'agent';
-  return html`${cardNotes(card, bits, now).map((note) => html`<div class="ou-board-detail">${note}</div>`)}
+  return html`${cardNotes(card, now).map((note) => html`<div class="ou-board-detail">${note}</div>`)}
     ${card.listening && html`<${Listening} listening=${card.listening} api=${api} />`}
     ${isSession && card.detail && html`<div class="ou-board-detail">${card.detail}</div>`}
     ${gates.length > 0 && html`<${Chips} class="ou-board-gates" items=${gates} />`}
     ${chips.length > 0 && html`<${Chips} items=${chips} />`}
-    ${isSession && session && html`<div class="ou-local-muted">${session.status}${session.branch ? ` on ${session.branch}` : ''}</div>`}
-    ${card.kind === 'work' && card.sessions.length > 0 && html`<ul class="ou-board-sessions">${card.sessions.map((each) => html`<${Session} key=${each.id} session=${each} now=${now} />`)}</ul>`}
+    ${isSession && session && html`<div class="ou-local-muted">${session.status}${session.branch && session.branch !== card.branch ? ` on ${session.branch}` : ''}</div>`}
+    ${card.kind === 'work' && card.sessions.length > 0 && html`<ul class="ou-board-sessions">${card.sessions.map((each) => html`<${Session} key=${each.id} session=${each} now=${now} showAge=${card.sessions.length > 1} />`)}</ul>`}
     ${card.agents.length > 0 && !hasBrief && html`<${AgentList} agents=${card.agents} now=${now} api=${api} byEditor=${!isAgent} />`}
     ${card.subagents && !isAgent && html`<${SubagentList} subagents=${card.subagents} now=${now} />`}
     <${CardTrees} card=${card} now=${now} api=${api} />`;

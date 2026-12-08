@@ -25,23 +25,40 @@ export const agentMark = (agent: Pick<BoardAgent, 'state' | 'review'>) =>
 export const stateNote = (agent: Pick<BoardAgent, 'state' | 'review'>) =>
   agent.review ? 'ready for review' : (STATE_NOTE[agent.state] ?? agent.state);
 
-/** `byEditor`: say which editor controls it (an agent card's "from" line already does). */
-export function Agent(props: { agent: BoardAgent; now: number; api: Api; byEditor: boolean }) {
-  const { agent, now, api, byEditor } = props;
+/** A one-run card says its run's age and where it stands in the card's meta line and column: its row repeats neither (a failed run keeps its age). */
+const restatesCard = (agent: BoardAgent, single: boolean) => single && agent.state !== 'failed';
+
+/**
+ * `byEditor`: say which editor controls it (an agent card's "from" line already does). `single`: the card has this one
+ * run. `notes`: show its notes path (a finished run's sits behind the fold).
+ */
+export function Agent(props: {
+  agent: BoardAgent;
+  now: number;
+  api: Api;
+  byEditor: boolean;
+  single: boolean;
+  notes: boolean;
+}) {
+  const { agent, now, api, byEditor, single, notes } = props;
   const beat = agent.beat;
   const note =
     beat && agent.state === 'running' ? `${beat.n}/${beat.of} ${beat.step}` : stateNote(agent);
+  const showNote =
+    !(single && ['waiting', 'plan'].includes(agent.state)) && !(single && agent.review);
   const percent = beat ? Math.min(100, Math.round((beat.n / Math.max(1, beat.of)) * 100)) : 0;
   const detail = agent.state === 'running' ? beat?.note || agent.task : agent.outcome || agent.task;
-  const time = compactAge(agent.ended_at || agent.started_at, now);
+  const time = restatesCard(agent, single)
+    ? ''
+    : compactAge(agent.ended_at || agent.started_at, now);
   return html`<li class=${`ou-board-agent ou-board-s-${agent.status}`} title=${agent.task || ''}>
     <div class="ou-board-agent-line"><span class="ou-board-mark" aria-hidden="true">${agentMark(agent)}</span> <strong>${agent.name}</strong>${' '}
       ${agent.model && html`<span class="ou-local-muted" data-agent-model>${agent.model}</span>${' '}`}
-      <span class="ou-local-muted">${note}${agent.stale && ' (no done line yet)'}${time && ` · ${time}`}</span></div>
+      <span class="ou-local-muted">${[showNote && note, agent.stale && '(no done line yet)', time].filter(Boolean).join(' · ')}</span></div>
     ${byEditor && agent.editor && html`<div class="ou-local-muted ou-board-agent-editor">by <${SessionLink} bridge=${api.bridge} session=${agent.editor.session} canFocus=${agent.editor.can_focus} name=${`Editor · ${agent.editor.label}`} title="The editor that launched this builder: bring its iTerm tab to the front" /></div>`}
     ${beat && agent.state === 'running' && html`<div class="ou-board-bar" aria-hidden="true"><span style=${`width:${percent}%`}></span></div>`}
     ${detail && html`<div class="ou-board-agent-note ou-local-muted" data-agent-detail>${detail}</div>`}
-    ${agent.notes && html`<${AgentNotes} path=${agent.notes} api=${api} />`}
+    ${agent.notes && notes && html`<${AgentNotes} path=${agent.notes} api=${api} />`}
   </li>`;
 }
 
@@ -72,7 +89,7 @@ export function AgentList(props: {
       ? agents
       : agents.filter((agent) => (latest ? agent === latest : !isFinished(agent)));
   const label = `${folded} ${latest ? 'earlier finished' : 'finished'}`;
-  return html`<ul class="ou-board-agents">${shown.map((agent) => html`<${Agent} key=${agent.key} agent=${agent} now=${now} api=${api} byEditor=${byEditor} />`)}</ul>
+  return html`<ul class="ou-board-agents">${shown.map((agent) => html`<${Agent} key=${agent.key} agent=${agent} now=${now} api=${api} byEditor=${byEditor} single=${agents.length === 1} notes=${!isFinished(agent) || open || folded === 0} />`)}</ul>
     ${folded > 0 && html`<${Disclosure} open=${open} onToggle=${() => setOpen(!open)} class="ou-board-fold ou-local-muted" attrs=${{ 'data-finished-toggle': true }} title="Show or hide the finished runs">${' '}${label}</${Disclosure}>`}`;
 }
 

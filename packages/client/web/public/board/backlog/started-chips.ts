@@ -54,8 +54,5 @@ export function startedChips(started: {
   for (const title of [...new Set(titles)]) {
     chips.push(`session ${title}`);
   }
-  if (!agent && !(links?.worktrees.length ?? 0) && !titles.length && !links?.merged) {
-    chips.push('no session yet');
-  }
   return chips;
 }

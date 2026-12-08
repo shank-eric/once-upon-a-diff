@@ -1279,7 +1279,7 @@ test('an on hold card is in the On hold column with its reason, in no other colu
   const column = $('.ou-board-c-hold') as HTMLElement;
   assert.ok(column.contains($('[data-card="w-held"]')), 'the work card is in On hold');
   assert.ok(column.contains(cardOf('bl_held')), 'and the backlog card');
-  assert.match(column.textContent as string, /on hold: waiting on the vendor/);
+  assert.match(column.textContent as string, /waiting on the vendor/);
   assert.match($('.ou-local-top-main .ou-local-muted')?.textContent as string, /2 on hold/);
   assert.equal($('[data-on-hold]'), null, 'the section is gone: it is a column now');
   assert.equal($('[data-someday]'), null, 'it is not the Someday section');
@@ -1320,7 +1320,11 @@ test('a card waiting on its base is in On hold with what it waits for; one with 
   await pollNow();
   const column = $('.ou-board-c-hold') as HTMLElement;
   assert.match(column.textContent as string, /waits for the base card/);
-  assert.match(column.textContent as string, /story ready to read/);
+  assert.equal(
+    (column.textContent as string).match(/story ready to read/g)?.length ?? 0,
+    1,
+    'said once: by the backlog card, which has no Open story button',
+  );
   assert.ok(
     $('[data-card="w-story"] .ou-board-open'),
     'an On hold card keeps its Open story button',
@@ -1328,7 +1332,7 @@ test('a card waiting on its base is in On hold with what it waits for; one with 
   assert.match(
     ($('[data-card="backlog:bl_held"]') as HTMLElement).textContent as string,
     /story ready to read/,
-    'a backlog card shows the tag too',
+    'a backlog card has no Open story button, so it says the story is ready',
   );
   answer = () => board();
   await pollNow();
@@ -2961,6 +2965,8 @@ test('a finished agent’s card says what it did, why it is done, and one meta l
     /closed 11\/4|its session has ended/,
     'no free-text outcome',
   );
+  assert.ok(!el.querySelector('[data-agent-notes]'), 'the notes path is behind a fold');
+  await click(el.querySelector('[data-notes-toggle]'));
   assert.match(el.querySelector('[data-agent-notes]')?.textContent ?? '', /notes\/research\/x\.md/);
   assert.match(
     el.getAttribute('title') ?? '',
@@ -3144,5 +3150,114 @@ test('a wide page that loads with the Tabs button remembered on starts with the 
     assert.equal(($('[data-board-tabs]') as HTMLElement).getAttribute('aria-pressed'), 'true');
   } finally {
     saved.delete('ou-board-tabs');
+  }
+});
+
+test('card display rules: one age, no column restated, no all-green PR chips, one line a fact, finished runs fold (R1-R6)', async () => {
+  const pr = {
+    number: 9,
+    url: 'https://github.com/acme/widgets/pull/9',
+    title: 'Add',
+    state: 'open',
+    draft: false,
+    branch: 'feat/x',
+    author: 'octocat',
+    mine: true,
+    review_requested: false,
+    approvals: 2,
+    required: 2,
+    review: null,
+    checks: 'success',
+    merge: null,
+    merged_at: null,
+    unresolved: 0,
+    viewer_at: null,
+    others_at: null,
+  } as const;
+  const story = {
+    id: 'st-1',
+    kind: 'local',
+    url: null,
+    reviewed: false,
+    unread: false,
+    unread_answers: 0,
+    approved_at: '2026-10-29T11:00:00Z',
+  } as const;
+  const since = new Date(Date.now() - 3 * 3600000).toISOString();
+  const text = (id: string) => ($(`[data-card="${id}"]`) as HTMLElement).textContent as string;
+  const ages = (id: string) => text(id).match(/\d+h/g)?.length ?? 0;
+  try {
+    answer = () =>
+      withCards(
+        card({
+          id: 'r-green',
+          column: 'ship',
+          pr,
+          story,
+          since,
+          story_ready: true,
+          from_backlog: [{ id: 'bl_1', title: 'Title' }],
+          title: 'Title',
+        }),
+        card({
+          id: 'r-red',
+          column: 'pr_open',
+          pr: { ...pr, checks: 'failure', approvals: 1 },
+          since,
+        }),
+        card({
+          id: 'r-sess',
+          kind: 'session',
+          column: 'working',
+          branch: 'feat/s',
+          since,
+          sessions: [
+            {
+              id: 's1',
+              title: 'one',
+              status: 'working',
+              branch: 'feat/s',
+              since,
+              cwd: '/x',
+              context: null,
+            },
+          ] as never,
+        }),
+        card({
+          id: 'r-sess-other',
+          kind: 'session',
+          column: 'working',
+          branch: 'feat/card',
+          since,
+          sessions: [
+            {
+              id: 's2',
+              title: 'two',
+              status: 'working',
+              branch: 'main',
+              since,
+              cwd: '/y',
+              context: null,
+            },
+          ] as never,
+        }),
+      );
+    await pollNow();
+    const green = text('r-green');
+    assert.doesNotMatch(
+      green,
+      /Checks passing|approved|Approved, ready to ship|story ready to read/,
+    );
+    assert.doesNotMatch(green, /from backlog/, 'one item with the card title says nothing more');
+    assert.equal(ages('r-green'), 1, 'one age on the meta line');
+    assert.match(text('r-red'), /Checks failing/);
+    assert.match(text('r-red'), /1\/2 approved/);
+    assert.equal((text('r-sess').match(/feat\/s/g) ?? []).length, 1, 'the branch once');
+    assert.equal(ages('r-sess'), 1, 'a one-session card shows its age once');
+    assert.match(text('r-sess-other'), /working on main/, 'a session on another branch says so');
+    assert.doesNotMatch(text('r-sess'), /on feat\/s/, 'one on the card branch does not repeat it');
+  } finally {
+    answer = () => board();
+    await pollNow();
   }
 });

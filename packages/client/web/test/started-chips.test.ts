@@ -59,10 +59,7 @@ test('a finished agent, a merge, and a card with nothing linked', () => {
     'merged',
     'ou-x done',
   ]);
-  assert.deepEqual(startedChips({ branch: 'x', on: null, links: links() }), [
-    'started on x',
-    'no session yet',
-  ]);
+  assert.deepEqual(startedChips({ branch: 'x', on: null, links: links() }), ['started on x']);
   assert.deepEqual(startedChips({ branch: 'x', on: 'Voice session' }), [
     'started on x',
     'session Voice session',
