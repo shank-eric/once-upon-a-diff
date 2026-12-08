@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@types/node": "24.19.1",
+    "preact": "10.29.8",
     "typescript": "5.9.3"
   }
 }

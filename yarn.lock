@@ -526,6 +526,7 @@ __metadata:
   dependencies:
     "@types/node": "npm:24.19.1"
     linkedom: "npm:0.18.14"
+    preact: "npm:10.29.8"
     typescript: "npm:5.9.3"
   languageName: unknown
   linkType: soft

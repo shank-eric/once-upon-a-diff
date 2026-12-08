@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { inspect } from 'node:util';
+import { h, render } from 'preact';
 import { installDom } from '@once-upon-a-diff/test-kit/dom';
 
 const { document, root, fire, tick, saved } = installDom({
@@ -51,4 +53,43 @@ test('a second installDom in the same process is refused', () => {
     () => installDom({ html: '<html><body></body></html>', rootId: 'x' }),
     /already called/,
   );
+});
+
+test('a failing assert.equal on a node has a short message, fast', () => {
+  for (let i = 0; i < 300; i++) {
+    const item = document.createElement('div');
+    item.className = 'item';
+    item.appendChild(document.createElement('span'));
+    root.appendChild(item);
+  }
+  const started = Date.now();
+  let message = '';
+  try {
+    assert.equal(root.children[5], null);
+  } catch (error) {
+    message = (error as Error).message;
+  }
+  assert.match(message, /Expected values to be strictly equal/);
+  assert.equal(inspect(root.children[5]), '<div.item> (1 children)');
+  assert.ok(message.length < 1024, `message was ${message.length} bytes`);
+  assert.ok(Date.now() - started < 5000);
+});
+
+test('a failing assert.equal on a Preact render root has a short message, fast', () => {
+  const container = document.createElement('div');
+  root.appendChild(container);
+  const items = Array.from({ length: 400 }, (_, i) =>
+    h('li', { class: 'row', onClick() {} }, h('span', null, `item ${i}`)),
+  );
+  render(h('ul', null, items), container);
+  const started = Date.now();
+  let message = '';
+  try {
+    assert.equal(container, null);
+  } catch (error) {
+    message = (error as Error).message;
+  }
+  assert.match(message, /Expected values to be strictly equal/);
+  assert.ok(message.length < 1024, `message was ${message.length} bytes`);
+  assert.ok(Date.now() - started < 5000);
 });

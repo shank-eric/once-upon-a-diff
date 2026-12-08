@@ -3,6 +3,7 @@
  * linkedom lacks filled in (on<event> properties, a listener's `this`, focus, layout numbers, localStorage). Call
  * installDom once, before importing the code under test. Each test file is its own process, so one call per file; a second call throws.
  */
+import { inspect } from 'node:util';
 import { parseHTML } from 'linkedom';
 import { assertNoLiveTimers } from './timers.ts';
 
@@ -41,6 +42,92 @@ export interface DomOptions {
 }
 
 let installed = false;
+
+const LINK_NAMES = ['ownerDocument', 'parentNode', 'ownerElement'];
+const LINK_SYMBOL_NAMES = new Set(['next', 'prev', 'start', 'end']);
+
+/**
+ * A failing assert.equal on a node makes node print the node's whole graph (parent, siblings, document: 100s of MB, then GBs),
+ * and assert prints with custom inspect off. So the link properties are made non-enumerable (nodes already made, and every node made
+ * after through a setter on the prototype), and a short form is given for console.log and util.inspect.
+ */
+function hideNodeLinks(prototype: object, document: Document) {
+  const sample = Reflect.ownKeys(document.documentElement);
+  const keys = [
+    ...LINK_NAMES,
+    ...sample.filter(
+      (key) => typeof key === 'symbol' && LINK_SYMBOL_NAMES.has(key.description ?? ''),
+    ),
+  ];
+  for (const key of keys) {
+    Object.defineProperty(prototype, key, {
+      set(this: object, value: unknown) {
+        Object.defineProperty(this, key, {
+          value,
+          writable: true,
+          configurable: true,
+          enumerable: false,
+        });
+      },
+      get: () => undefined,
+      configurable: true,
+    });
+  }
+  // any other key set on a node (Preact's __k, l, ...) is hidden too: a Proxy above Node.prototype in the chain sees the set of a key
+  // the node does not own yet, and defines it non-enumerable on the node
+  const above = Object.getPrototypeOf(prototype) as object;
+  Object.setPrototypeOf(
+    prototype,
+    new Proxy(above, {
+      set(target, key, value, receiver) {
+        if (typeof receiver === 'object' && receiver !== null && 'nodeType' in receiver) {
+          Object.defineProperty(receiver, key, {
+            value,
+            writable: true,
+            configurable: true,
+            enumerable: false,
+          });
+          return true;
+        }
+        return Reflect.set(target, key, value, receiver);
+      },
+    }),
+  );
+  const hide = (node: object) => {
+    for (const key of keys) {
+      const descriptor = Object.getOwnPropertyDescriptor(node, key);
+      if (descriptor && descriptor.enumerable) {
+        Object.defineProperty(node, key, { ...descriptor, enumerable: false });
+      }
+    }
+  };
+  const walk = (node: Node) => {
+    hide(node);
+    for (const attribute of Array.from((node as Element).attributes ?? [])) {
+      hide(attribute);
+    }
+    node.childNodes.forEach(walk);
+  };
+  walk(document);
+  (prototype as Record<symbol, unknown>)[inspect.custom] = function (this: Node) {
+    return shortNode(this);
+  };
+}
+
+/** `<div#id.a.b> (3 children)` for an element, `#text` or `#document` for the rest. */
+function shortNode(node: Node): string {
+  if (node.nodeType !== 1) {
+    return node.nodeName;
+  }
+  const element = node as Element;
+  const classes = (element.getAttribute('class') ?? '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((name) => `.${name}`)
+    .join('');
+  const id = element.id ? `#${element.id}` : '';
+  return `<${element.localName}${id}${classes}> (${element.childNodes.length} children)`;
+}
 
 /** Installs the DOM as the globals and answers with it. It patches linkedom's prototypes and the globals, so it refuses a second call in one process. */
 export function installDom({ html, rootId, rect }: DomOptions) {
@@ -89,6 +176,7 @@ export function installDom({ html, rootId, rect }: DomOptions) {
     const top = this.parentElement ? [...this.parentElement.children].indexOf(this) * 100 : 0;
     return { width: 340, top, height: 100 } as DOMRect;
   };
+  hideNodeLinks(window.Node.prototype, document);
   window.HTMLElement.prototype.setPointerCapture = function () {};
   // linkedom's <dialog> has no showModal: it marks the dialog open and remembers what had focus, and close() shuts it, gives that
   // element its focus back if it is still on the page, and says `close`, as a browser does
