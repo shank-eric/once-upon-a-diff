@@ -3862,6 +3862,66 @@ export function scrubPids(text: string, all: number[]): string {
     );
     await record('52-findings-lapsed', boardFor(home));
   }
+
+  // 53. a hold mark on a built card whose storyteller is parked on your story review (state review, no open work run): On hold, like
+  // world 50's, not Ready for your review. The same card with no mark is beside it, not held
+  {
+    const { home } = world([
+      ...rowsFor('bl_hldparked01', 'feat/hld-r', 'Held, story parked'),
+      {
+        op: 'hold',
+        id: 'bl_hldparked01',
+        on: true,
+        reason: 'waiting on the vendor',
+        at: et(12, 0).toISOString(),
+      },
+      ...rowsFor('bl_hldparkfree', 'feat/hld-q', 'Not held, story parked'),
+    ]);
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0051';
+    for (const [id, name, branch] of [
+      ['bl_hldparked01', 'r', 'feat/hld-r'],
+      ['bl_hldparkfree', 'q', 'feat/hld-q'],
+    ] as const) {
+      runs.start({
+        sid: sid8,
+        name: `build-${name}`,
+        kind: 'author',
+        task: 'build',
+        card: id,
+        at: et(9, 5),
+      });
+      runs.finish(`build-${name}`, {
+        sid: sid8,
+        result: { branch, commit: 'abc1234' },
+        at: et(9, 40),
+      });
+      runs.start({
+        sid: sid8,
+        name: `review-${name}`,
+        kind: 'critic',
+        task: 'review',
+        card: id,
+        at: et(9, 41),
+      });
+      runs.finish(`review-${name}`, { sid: sid8, findings: 0, at: et(9, 44) });
+      runs.start({
+        sid: sid8,
+        name: `tell-${name}`,
+        kind: 'storyteller',
+        task: 'tell',
+        card: id,
+        at: et(9, 45),
+      });
+      runs.state(`tell-${name}`, {
+        sid: sid8,
+        state: 'review',
+        outcome: 'story ready',
+        at: et(10, 0),
+      });
+    }
+    await record('53-held-story-parked', boardFor(home));
+  }
 }
 
 // ---- normalize paths and pids
@@ -4084,9 +4144,8 @@ async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
   const { BlankSessions } = await src('adapters', 'claude-sessions/blank-sessions.ts');
   const { SessionTitles } = await src('adapters', 'claude-sessions/titles.ts');
   const { isListed, isOnHold } = await src('state', 'queues/backlog/card-state.ts');
-  const { placedColumn } = await src('state', 'queues/backlog/backlog/cards.ts');
+  const { placedColumn, keepsColumn } = await src('state', 'queues/backlog/backlog/cards.ts');
   const { runsOf } = await src('state', 'queues/backlog/phase.ts');
-  const { isOpenRunState } = await src('terms', 'run-states.ts');
   const { cardOnBranch } = await src('state', 'queues/backlog/backlog/index.ts');
   const { readSettings } = await src('foundation', 'settings.ts');
   const out: StoredCardColumn[] = [];
@@ -4134,10 +4193,7 @@ async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
     for (const [id, phase] of phases) {
       // the column the runs give, taken through the hold mark and the wait as the board's work cards (and `card status`) take it
       const item = backlogItems.find((one: any) => one.id === id);
-      const marked =
-        !!item &&
-        isOnHold(item) &&
-        !runsOf(item, live.agents).some((run: any) => isOpenRunState(run.state));
+      const marked = !!item && isOnHold(item) && !runsOf(item, live.agents).some(keepsColumn);
       const placed = phase
         ? placedColumn({ column: phase.column, held: marked, waits: waits.get(id), phase }).column
         : 'off';

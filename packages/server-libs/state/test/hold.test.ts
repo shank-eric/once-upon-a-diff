@@ -114,3 +114,38 @@ test('an on hold started card shows an on_hold mark on its work card; a live run
     'unheld: back where it was',
   );
 });
+
+test('a run parked on your story review does not keep a held card out of On hold, and a release puts it back', () => {
+  const backlog = store();
+  const item = backlog.add({ title: 'Held, story parked', repo: 'acme/widgets' });
+  backlog.start(item.id, { branch: 'feat/p', repo: 'acme/widgets' });
+  backlog.hold(item.id, true, null, 'paused');
+  const parked = { key: 'a:tell', name: 'tell', state: 'waiting', review: true } as never;
+  const card = () =>
+    ({
+      id: 'branch:p',
+      kind: 'work',
+      repo: 'acme/widgets',
+      branch: 'feat/p',
+      agents: [],
+      title: 'p',
+      column: 'ready',
+    }) as never as Parameters<typeof backlogCards>[1][0];
+  const views = new Map([[item.id, [parked]]]);
+  const held = card();
+  backlogCards(backlog.items(), [held], NOW, { links: new Map(), views });
+  assert.equal(held.column, 'hold');
+  assert.equal(held.on_hold?.reason, 'paused');
+  const asked = { key: 'a:author', name: 'author', state: 'waiting', review: false } as never;
+  const question = card();
+  backlogCards(backlog.items(), [question], NOW, {
+    links: new Map(),
+    views: new Map([[item.id, [asked]]]),
+  });
+  assert.equal(question.on_hold, undefined, 'a run waiting on a question still keeps its column');
+  backlog.hold(item.id, false);
+  const released = card();
+  backlogCards(backlog.items(), [released], NOW, { links: new Map(), views });
+  assert.equal(released.on_hold, undefined, 'released: no hold mark');
+  assert.notEqual(released.column, 'hold');
+});

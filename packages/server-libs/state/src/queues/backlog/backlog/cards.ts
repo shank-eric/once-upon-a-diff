@@ -147,15 +147,20 @@ function placeStarted(
   };
 }
 
+/** Whether a run keeps a held card in its column: open, and not just parked on a story review. */
+export const keepsColumn = (run: { state: string; review?: boolean }): boolean =>
+  isOpenRunState(run.state) && !run.review;
+
 /**
  * The `on_hold` mark of the board card an on hold item sits on: its reason and when. None while a run on the card is live
- * (it stays in its column until that run ends, then moves to the On hold column).
+ * (it stays in its column until that run ends, then moves to the On hold column). A run parked on your story review (`review`) is
+ * waiting on you, not working: it does not keep the card out of On hold.
  */
 function onHoldMark(
   item: BacklogItem,
   views: BoardAgent[],
 ): { on_hold?: NonNullable<BoardCard['on_hold']> } {
-  if (!isOnHold(item) || views.some((view) => isOpenRunState(view.state))) {
+  if (!isOnHold(item) || views.some(keepsColumn)) {
     return {};
   }
   return { on_hold: { reason: item.hold_reason ?? null, at: item.hold_at ?? null } };

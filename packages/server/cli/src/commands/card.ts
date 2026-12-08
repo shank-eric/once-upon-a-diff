@@ -19,8 +19,7 @@ import {
   runsOf,
   type CardPhase,
 } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { placedColumn } from '@once-upon-a-diff/state/queues/backlog/backlog/cards';
-import { isOpenRunState } from '@once-upon-a-diff/terms/run-states';
+import { keepsColumn, placedColumn } from '@once-upon-a-diff/state/queues/backlog/backlog/cards';
 import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import {
   readyFactsFromFiles,
@@ -268,7 +267,7 @@ function boardColumnOf(input: {
       column = 'ready';
     }
   }
-  const held = isOnHold(item) && !runs.some((run) => isOpenRunState(run.state));
+  const held = isOnHold(item) && !runs.some(keepsColumn);
   // a built card (row 5, or 5a held for its base) has nothing running on it: an idle work card, which a wait moves to Agent checks or On hold and labels
   const idle = waits && isIdleRow(phase, column);
   const placed = placedColumn({ column: idle ? 'idle' : column, held, waits, phase });
