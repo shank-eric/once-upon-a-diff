@@ -5,12 +5,16 @@
 import { execFile } from 'node:child_process';
 import { exitCodeOf, type RunResult } from './os.ts';
 
-/** A compaction through the same entry file and Node flags this process was started with, over a limit of ten minutes. */
-export function spawnCompact(home: string, timeoutMs = 10 * 60 * 1000): Promise<RunResult> {
+/** A verb (`compact`, `backup --if-due`) through the same entry file and Node flags this process was started with, over a limit of ten minutes. */
+export function spawnVerb(
+  home: string,
+  verb: string[],
+  timeoutMs = 10 * 60 * 1000,
+): Promise<RunResult> {
   return new Promise((resolve) => {
     execFile(
       process.execPath,
-      [...process.execArgv, process.argv[1] ?? '', 'compact'],
+      [...process.execArgv, process.argv[1] ?? '', ...verb],
       {
         timeout: timeoutMs,
         killSignal: 'SIGKILL',
@@ -30,3 +34,11 @@ export function spawnCompact(home: string, timeoutMs = 10 * 60 * 1000): Promise<
     );
   });
 }
+
+/** A compaction: `once-upon compact` as a child of this program. */
+export const spawnCompact = (home: string, timeoutMs?: number): Promise<RunResult> =>
+  spawnVerb(home, ['compact'], timeoutMs);
+
+/** A backup that skips itself when the newest copy is fresh: `once-upon backup --if-due` as a child of this program. */
+export const spawnBackup = (home: string, timeoutMs?: number): Promise<RunResult> =>
+  spawnVerb(home, ['backup', '--if-due'], timeoutMs);

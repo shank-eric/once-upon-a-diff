@@ -76,6 +76,7 @@
         "packages/server-libs/state/src/records/listeners/",
         "packages/server-libs/core/src/features/listeners/",
         "packages/server-libs/core/src/features/heavy/",
+        "packages/server-libs/core/src/features/backup/",
         "packages/server-libs/core/src/features/launch-agent/",
         "packages/server-libs/foundation/src/",
         "packages/server-libs/core/src/orchestration/bridge/",

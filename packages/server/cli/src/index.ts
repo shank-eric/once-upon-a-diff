@@ -10,6 +10,7 @@ import { readText, withRunContext } from './run-context.ts';
 import { resolveLongText } from './options.ts';
 import { bridgeCommands } from './commands/bridge.ts';
 import { configCommands } from './commands/config.ts';
+import { backupCommands } from './commands/backup.ts';
 import { storyCommands } from './commands/stories.ts';
 import { storyVerbCommands } from './commands/story-verbs.ts';
 import { inboxCommands } from './commands/inbox.ts';
@@ -39,6 +40,7 @@ const COMMANDS = new Map<string, Command>(
   [
     ...bridgeCommands,
     ...configCommands,
+    ...backupCommands,
     ...storyCommands,
     ...storyVerbCommands,
     ...inboxCommands,
@@ -97,6 +99,8 @@ const HELP_ORDER = [
   'drafts',
   'doctor',
   'compact',
+  'backup',
+  'restore',
   'builds',
   'since',
   'update',

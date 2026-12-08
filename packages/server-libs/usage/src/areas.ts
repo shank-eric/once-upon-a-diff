@@ -206,6 +206,8 @@ export const COMMAND_AREAS: Record<string, Area> = {
   config: 'Settings, config and doctor',
   doctor: 'Settings, config and doctor',
   compact: 'Settings, config and doctor',
+  backup: 'Settings, config and doctor',
+  restore: 'Settings, config and doctor',
   usage: 'Settings, config and doctor',
   list: 'Story pipeline',
   local: 'Story pipeline',

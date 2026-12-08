@@ -37,6 +37,7 @@ const UNITS: Record<string, Record<string, string[]>> = {
   },
   core: {
     features: [
+      'backup',
       'cards',
       'heavy',
       'launch-agent',

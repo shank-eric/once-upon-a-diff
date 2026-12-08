@@ -23,6 +23,10 @@ const BOOLEAN_FLAGS = new Set([
   'keep',
   'with-key',
   'uninstall',
+  'if-due',
+  'force',
+  'rewrite-paths',
+  'no-rewrite-paths',
 ]);
 
 export function parseArgs(argv: string[]): { command: string | undefined; opts: CliOpts } {

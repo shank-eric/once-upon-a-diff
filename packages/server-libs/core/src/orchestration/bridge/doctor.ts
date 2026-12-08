@@ -39,6 +39,7 @@ import {
   worktreeFilesCheck,
 } from './doctor/card-checks.ts';
 import { logsCheck, reviewFilesCheck } from './doctor/log-checks.ts';
+import { backupCheck } from './doctor/backup-checks.ts';
 
 /** In the order they are reported. */
 
@@ -62,6 +63,7 @@ const CHECKS: Check[] = [
   keptStoriesCheck,
   repoCheck,
   logsCheck,
+  backupCheck,
   reviewFilesCheck,
   windowsCheck,
 ];

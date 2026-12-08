@@ -12,6 +12,7 @@ import {
 } from '@once-upon-a-diff/adapters/stores/bridge-file';
 import { pidAlive, portTaken } from '@once-upon-a-diff/adapters/os';
 import { startDailyCompaction } from './daily-compaction.ts';
+import { startDailyBackup } from './daily-backup.ts';
 import { makeBridgeLog } from './bridge-log.ts';
 import { restrictFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 
@@ -103,6 +104,7 @@ export function serve(
       );
       const stopCompaction = startDailyCompaction(home, log);
       server.once('close', stopCompaction);
+      server.once('close', startDailyBackup(home, log));
       resolve(server);
     });
   });
