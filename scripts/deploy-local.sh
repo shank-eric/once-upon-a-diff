@@ -189,8 +189,11 @@ vendor_dir() {
   fi
 }
 
+# A busy bridge (applying kicks under load) can stall one request for 10+ s: retry each asset curl a few times, at most about 50 s per URL.
+vcurl() { curl -s --max-time 10 --retry 3 --retry-delay 2 --retry-all-errors --retry-max-time 50 "$@"; }
+
 verify_live() {
-  local code type f name want got tok base="http://127.0.0.1:$PORT"
+  local code type f name want got tok tmp base="http://127.0.0.1:$PORT"
   # /api/board wants the bridge token. It goes to curl on stdin (-K -), so it is never in argv, output or logs.
   tok="$(read_token)" || tok=""
   [ -n "$tok" ] || die "no token in ${ONCE_UPON_HOME:-$HOME/.once-upon}/token for the /api/board check"
@@ -198,11 +201,11 @@ verify_live() {
   # The first /api/board call starts the worktree scanner and can take about a minute.
   code="$(printf 'header = "Authorization: Bearer %s"\n' "$tok" | curl -s -K - --max-time 180 -o /dev/null -w '%{http_code}' "$base/api/board")"
   [ "$code" = 200 ] || die "/api/board returned $code"
-  code="$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "$base/assets/preact.mjs")"
+  code="$(vcurl -o /dev/null -w '%{http_code}' "$base/assets/preact.mjs")" || die "$base/assets/preact.mjs timed out after retries"
   [ "$code" = 200 ] || die "/assets/preact.mjs returned $code"
-  type="$(curl -s --max-time 10 -o /dev/null -w '%{content_type}' "$base/assets/preact.mjs")"
+  type="$(vcurl -o /dev/null -w '%{content_type}' "$base/assets/preact.mjs")" || die "$base/assets/preact.mjs timed out after retries"
   case "$type" in text/javascript*) ;; *) die "/assets/preact.mjs content-type is '$type'" ;; esac
-  code="$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "$base/assets/terms/patterns.ts")"
+  code="$(vcurl -o /dev/null -w '%{http_code}' "$base/assets/terms/patterns.ts")" || die "$base/assets/terms/patterns.ts timed out after retries"
   [ "$code" = 200 ] || die "/assets/terms/patterns.ts returned $code"
   SERVED_N=0
   for f in "$(vendor_dir)"/*.sha256; do
@@ -210,7 +213,11 @@ verify_live() {
     SERVED_N=$((SERVED_N + 1))
     name="$(basename "$f" .sha256)"
     want="$(awk '{print $1}' "$f")"
-    got="$(curl -s --max-time 10 "$base/assets/$name" | shasum -a 256 | awk '{print $1}')"
+    # -o rewrites the file on each retry, so a partial body never reaches the hash.
+    tmp="$(mktemp)" || die "mktemp failed"
+    if ! vcurl -o "$tmp" "$base/assets/$name"; then rm -f "$tmp"; die "$base/assets/$name timed out after retries"; fi
+    got="$(shasum -a 256 <"$tmp" | awk '{print $1}')"
+    rm -f "$tmp"
     [ "$want" = "$got" ] || die "served /assets/$name hashes $got, vendored says $want"
   done
   [ "$SERVED_N" -gt 0 ] || die "no vendor .sha256 files found in $(vendor_dir), nothing to verify"
