@@ -75,6 +75,8 @@
 .ou-board-lane-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: var(--ou-fg-muted); margin: 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ou-board-cards { min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ou-board-card { min-width: 0; padding: 8px 10px; border: 1px solid var(--ou-border); border-left: 3px solid var(--ou-board-color, var(--ou-border)); border-radius: 6px; background: var(--ou-bg-muted); }
+.ou-board-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.ou-board-age { flex: none; }
 .ou-board-title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ou-board-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ou-board-detail { margin-top: 2px; overflow-wrap: anywhere; }

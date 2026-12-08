@@ -3261,3 +3261,64 @@ test('card display rules: one age, no column restated, no all-green PR chips, on
     await pollNow();
   }
 });
+
+test('a card parked in Agent checks or On hold a day shows one age chip beside its title: plain past 24 h, warn past 3 d, from the hold for On hold', async () => {
+  const hours = (count: number) => new Date(Date.now() - count * 3_600_000).toISOString();
+  const parked = (id: string, column: BoardCard['column'], over: Partial<BoardCard>) =>
+    card({ id, title: id, column, ...over });
+  answer = () =>
+    withCards(
+      parked('checks-fresh', 'checks', { since: hours(23) }),
+      parked('checks-day', 'checks', { since: hours(25) }),
+      parked('checks-old', 'checks', { since: hours(80) }),
+      parked('hold-old', 'hold', { since: hours(500), on_hold: { reason: null, at: hours(26) } }),
+      parked('hold-fresh', 'hold', { since: hours(500), on_hold: { reason: null, at: hours(20) } }),
+      parked('waiting-old', 'waiting', { since: hours(80) }),
+    );
+  await pollNow();
+  const chip = (id: string) => $(`[data-card="${id}"] [data-parked-age]`);
+  assert.ok(chip('checks-fresh') === null, 'under 24 h: no chip');
+  assert.ok(chip('waiting-old') === null, 'other columns: no chip');
+  assert.ok(chip('hold-fresh') === null, 'a fresh hold does not age from since');
+  const holdMeta = $('[data-card="hold-fresh"] .ou-board-meta')?.textContent ?? '';
+  assert.match(holdMeta, /20h/, 'under a day the meta line reads the hold time');
+  assert.doesNotMatch(holdMeta, /20d/, 'not the old since');
+  assert.equal(chip('checks-day')?.textContent, '1d');
+  assert.equal(chip('checks-day')?.getAttribute('data-parked-age'), 'plain');
+  assert.equal(chip('checks-old')?.textContent, '3d');
+  assert.equal(chip('checks-old')?.getAttribute('data-parked-age'), 'warn');
+  assert.equal(chip('hold-old')?.textContent, '1d', 'On hold ages from on_hold.at');
+  assert.doesNotMatch(
+    $('[data-card="hold-old"] .ou-board-meta')?.textContent ?? '',
+    /\d+[dh]/,
+    'past a day the chip is the one age, no meta age',
+  );
+  assert.ok(
+    ($('[data-card="checks-day"] .ou-board-meta')?.textContent ?? '').indexOf('1d') === -1,
+    'the chip is the card’s one age',
+  );
+  answer = () => board();
+  await pollNow();
+});
+
+test('parkedAge: 24 h and 3 d are the thresholds, On hold reads on_hold.at, other columns have none', async () => {
+  const { parkedAge } = await import('/assets/board/columns/card.ts');
+  const now = Date.parse('2026-12-08T12:00:00Z');
+  const agoIso = (hoursAgo: number) => new Date(now - hoursAgo * 3_600_000).toISOString();
+  assert.ok(parkedAge(card({ column: 'checks', since: agoIso(23.9) }), now) === null);
+  assert.deepEqual(parkedAge(card({ column: 'checks', since: agoIso(24) }), now), {
+    text: '1d',
+    warn: false,
+  });
+  assert.deepEqual(parkedAge(card({ column: 'checks', since: agoIso(72) }), now), {
+    text: '3d',
+    warn: true,
+  });
+  const held = card({
+    column: 'hold',
+    since: agoIso(300),
+    on_hold: { reason: 'x', at: agoIso(5) },
+  });
+  assert.ok(parkedAge(held, now) === null);
+  assert.ok(parkedAge(card({ column: 'waiting', since: agoIso(300) }), now) === null);
+});

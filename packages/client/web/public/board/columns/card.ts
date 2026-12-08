@@ -3,6 +3,7 @@ import { html, useState } from '/assets/preact.mjs';
 import { ROUTES } from '/assets/contracts/routes.ts';
 import type { BoardCard, BoardSession, PrInfo } from '/assets/types.ts';
 import { ago, compactAge } from '/assets/terms/time.ts';
+import { DAY_MS } from '/assets/terms/retention.ts';
 import { gateText, plural, repoName } from '/assets/terms/text.ts';
 import {
   CardTrees,
@@ -19,7 +20,7 @@ import { act, openStory, reviewCard, typeInto } from '/assets/board/columns/acti
 import { AgentList, AgentNotes } from '/assets/board/columns/agent.ts';
 import { answerBits, type AnswerBits } from '/assets/board/columns/story-answers.ts';
 import { ContextMeter } from '/assets/ui-kit/components/meter.ts';
-import { Chips } from '/assets/ui-kit/components/chip.ts';
+import { Chip, Chips } from '/assets/ui-kit/components/chip.ts';
 import { SubagentList } from '/assets/ui-kit/components/subagents.ts';
 import { Disclosure } from '/assets/ui-kit/components/disclosure.ts';
 import { CopyButton } from '/assets/ui-kit/components/copy-button.ts';
@@ -255,12 +256,31 @@ function cardNotes(card: BoardCard, now: number): string[] {
   return notes;
 }
 
+const PARKED_AGE_MS = DAY_MS;
+const PARKED_WARN_MS = 3 * DAY_MS;
+
+/** The clock a card ages from: the hold's own time for an On hold card, else its since. */
+function parkedSince(card: BoardCard): string | null | undefined {
+  return card.column === 'hold' ? (card.on_hold?.at ?? card.since) : card.since;
+}
+
+/** The one age of a card parked in Agent checks or On hold, once it has waited a day: its clock (the hold's own time for a hold) and its tone. */
+export function parkedAge(card: BoardCard, now: number): { text: string; warn: boolean } | null {
+  const parked = card.column === 'checks' || card.column === 'hold';
+  const since = parkedSince(card);
+  const started = Date.parse(since ?? '');
+  if (!parked || Number.isNaN(started) || now - started < PARKED_AGE_MS) {
+    return null;
+  }
+  return { text: compactAge(since, now, 24), warn: now - started >= PARKED_WARN_MS };
+}
+
 /** A card's one meta line: its PR's link, where it is (repo and branch), and when (merged, or how long ago). */
 function Place(props: { card: BoardCard; now: number }) {
   const { card, now } = props;
   const pr = card.pr;
   // a building card's age is in its building note: one age a card
-  const time = card.building ? '' : compactAge(card.since, now);
+  const time = card.building || parkedAge(card, now) ? '' : compactAge(parkedSince(card), now);
   const where = [card.repo && card.kind !== 'agent' ? repoName(card.repo) : '', card.branch]
     .filter(Boolean)
     .join(' · ');
@@ -341,6 +361,19 @@ function CardActions(props: {
     </div>`;
 }
 
+/** A card's title, with the age chip beside it when the card has been parked a day or more. */
+function TitleRow(props: { card: BoardCard; now: number }) {
+  const { card, now } = props;
+  const age = parkedAge(card, now);
+  const title = html`<div class="ou-board-title" title=${card.title}>${card.title}</div>`;
+  if (!age) {
+    return title;
+  }
+  const tone = age.warn ? 'attention' : undefined;
+  const state = age.warn ? 'warn' : 'plain';
+  return html`<div class="ou-board-title-row">${title}<${Chip} tone=${tone} size="sm" class="ou-board-age" data-parked-age=${state} title="How long this card has waited here">${age.text}</${Chip}></div>`;
+}
+
 /** A card other than a Backlog item: its title, where it is, what is going on, its sessions and agents, and its buttons. */
 export function Card(props: { card: BoardCard; now: number; api: Api }) {
   const { card, now, api } = props;
@@ -357,7 +390,7 @@ export function Card(props: { card: BoardCard; now: number; api: Api }) {
     }
   };
   return html`<li class=${`ou-board-card ou-board-c-${card.column}${card.can_focus ? ' ou-board-clickable' : ''}`} data-card=${card.id} data-focus-card=${card.can_focus ? card.focus_session : ''} title=${hover} onClick=${onCard}>
-    <div class="ou-board-title" title=${card.title}>${card.title}</div>
+    <${TitleRow} card=${card} now=${now} />
     <${CardTop} card=${card} brief=${brief} now=${now} api=${api} />
     <${CardBody} card=${card} hasBrief=${!!brief} bits=${bits} now=${now} api=${api} />
     <${CardActions} card=${card} bits=${bits} api=${api} focus=${focus} switching=${switching} />
