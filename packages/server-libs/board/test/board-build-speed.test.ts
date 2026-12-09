@@ -197,11 +197,13 @@ test('an awaited failing build logs nothing; a later background failure with the
   await board.rebuild();
 });
 
-test('an invalidated board is waited for, not served stale', async () => {
+test('a click-invalidated board is not served: the next poll waits for the fresh build', async () => {
   const { board } = heldBoard();
   const first = await board.poll();
   board.refresh();
-  assert.ok((await board.poll()).data !== first.data, 'after a change: a fresh build');
+  const next = await board.poll();
+  assert.ok(next.data !== first.data, 'a poll after a click gets the new build');
+  assert.equal(next.staleForMs, 0);
 });
 
 test('defaultBranchOfAsync answers what defaultBranchOf does: origin/HEAD, else main or master, else null', async () => {

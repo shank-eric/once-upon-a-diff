@@ -44,10 +44,10 @@ export class BoardCache {
   /** Bumped when what a build read is out of date, so a build that started before it does not fill the cache. */
   private generation = 0;
 
-  /** counts the changes (a click, a write) after which an older board must not be shown, even for the moment a build takes */
+  /** counts the hard changes (a click, a write, a moved tip) after which a build that started before must not fill `cache`; a click also clears `last` */
   private hardGeneration = 0;
 
-  /** the last finished build that no click or write has outdated: what a poll gets at once while the next build runs (STALE_MS) */
+  /** the last finished build, kept through a background invalidate (a click's clears it) until a newer build lands: what a poll gets at once while the next build runs (STALE_MS) */
   private last: { at: number; data: BoardData } | null = null;
 
   /** The last build's failure message, until a build succeeds: the stale answer carries it so the page can say the refresh failed. */
@@ -160,7 +160,8 @@ export class BoardCache {
           if (generation === this.generation) {
             this.cache = { at: builtAt, data };
           }
-          if (hardGeneration === this.hardGeneration) {
+          // a build outdated by a hard invalidate is still newer than `last` (served stale, never as `cache`), so repeated invalidates cannot freeze the board
+          if (hardGeneration === this.hardGeneration || !this.last || builtAt >= this.last.at) {
             this.last = { at: builtAt, data };
           }
           return data;
@@ -233,11 +234,16 @@ export class BoardCache {
     return this.snapshot();
   }
 
-  /** Drop the kept answer, and keep a build already running from refilling it with what it read before the change. The last board is no longer served while a build runs: what changed must show. */
+  /** A click's change: drop the kept answer and the last board too, so the page's next poll waits for the build that shows what it did. A build already running does not refill them with what it read before the change. */
   invalidate(): void {
+    this.invalidateBackground();
+    this.last = null;
+  }
+
+  /** A change nobody is waiting on (a moved tip, a review write, a landing): the last board stays for polls (stale, with its age) until the one rebuild lands; rebuild() still waits for the fresh build. */
+  invalidateBackground(): void {
     this.invalidateSoft();
     this.hardGeneration += 1;
-    this.last = null;
   }
 
   /** A background look found something new: the next poll builds again, but the last board may still be served at once while it does (a look is not a click). */

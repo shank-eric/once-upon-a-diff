@@ -12,6 +12,7 @@ import {
   writeJson,
   TOKEN,
 } from './helpers.ts';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
@@ -294,7 +295,10 @@ test('the board shows an approved local story in Ready to ship with its time, an
     await bridge.call('GET', `/api/stories/${id}/version`, undefined, {
       Authorization: `Bearer ${pageKey(TOKEN, id)}`,
     }); // a page polling the story remakes its diff at the new head
-    await new Promise((resolve) => setTimeout(resolve, 2100)); // the board's snapshot is kept 2 s
+    // a moved tip rebuilds the board in the background; the last board is served until it lands
+    await waitFor(async () => (await board())?.column === 'ready', {
+      label: 'the board to drop the card from Ready to ship',
+    });
     assert.equal((await board())?.column, 'ready');
   } finally {
     await bridge.close();
@@ -579,8 +583,14 @@ test('the card of an approved story whose PR was squash-merged is linked to that
         .flatMap((lane) => lane.cards)
         .find((one) => one.story?.id === id || one.pr?.number === 7001);
     assert.equal((await card())?.column, 'ship', 'before GitHub has answered');
-    await new Promise((resolve) => setTimeout(resolve, 2100)); // the board's snapshot is kept 2 s
-    const linked = await card();
+    // the answer lands in a background rebuild; the last board is served until then
+    const linked = await waitFor(
+      async () => {
+        const one = await card();
+        return one?.pr?.number === 7001 && one.column === 'done' ? one : null;
+      },
+      { label: 'the card to link to the squash-merged PR' },
+    );
     assert.equal(linked?.pr?.number, 7001);
     assert.equal(linked?.pr?.state, 'merged');
     assert.equal(linked?.column, 'done');

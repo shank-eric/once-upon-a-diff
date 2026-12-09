@@ -488,7 +488,7 @@ export class KeptLooks {
         }
         if (this.tipsMoved && ![...this.tips.values()].some((one) => one.asking)) {
           this.tipsMoved = false;
-          this.host.invalidate(); // a head that moved changes a card's column (an approval drops): shown at once, not a poll late
+          this.host.invalidate(); // a head that moved changes a card's column (an approval drops); background, so the last board is served while it rebuilds
         }
       }),
     );

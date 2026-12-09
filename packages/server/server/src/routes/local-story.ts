@@ -88,7 +88,7 @@ function approve({ app, body: raw, send }: Call, story: ServedStory) {
   };
   if (body.approved === false) {
     clearApproval(app.stories, story.id);
-    app.board.refresh(); // its card leaves Ready to ship on the page's next poll
+    app.board.refresh(); // a click: the page's next poll waits for the build with its card out of Ready to ship
     return send(200, answer());
   }
   if (unwrittenCount(story.dir) > 0) {
@@ -130,7 +130,7 @@ function approve({ app, body: raw, send }: Call, story: ServedStory) {
       approvedOid,
     );
   }
-  app.board.refresh(); // its card moves to Ready to ship on the page's next poll
+  app.board.refresh(); // a click: the page's next poll waits for the build with its card in Ready to ship
   return send(200, answer());
 }
 

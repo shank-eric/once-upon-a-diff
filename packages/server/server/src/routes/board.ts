@@ -155,7 +155,7 @@ async function review({ app, body, send }: Call) {
   } catch (err) {
     throw new HttpError(409, (err as Error).message);
   }
-  app.board.refresh(); // the card has its story on the page's next poll
+  app.board.refresh(); // a click: the page's next poll waits for the build with the card's story
   return send(200, { url: app.links.story(made.id), story: made.id });
 }
 
@@ -192,7 +192,7 @@ async function recordFixOf({ app, body, send }: Call) {
   if (found.finished) {
     carryApproval(app.home, found.finished);
   }
-  app.board.refresh(); // the card leaves "changed outside a run" on the page's next poll
+  app.board.refresh(); // a click: the page's next poll waits for the build without "changed outside a run"
   return send(200, { ok: true, run: found.run, covered: found.covered });
 }
 
