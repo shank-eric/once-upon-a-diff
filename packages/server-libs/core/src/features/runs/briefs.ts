@@ -42,6 +42,8 @@ export interface BriefFacts {
   prDraft?: boolean;
   /** the repo's deploy runs the full gate (config.json `repos.<repo>.deploy_gate`): an author or fixer brief carries the GATE line */
   deployGate?: boolean;
+  /** the work is visual (`namesUiWork` or `dispatch --look`): an author or fixer brief carries the LOOK line */
+  look?: boolean;
   /** a story's folder, and a writer's chapter key, the story id and the keys a finisher writes itself */
   dir?: string;
   key?: string;
@@ -109,6 +111,20 @@ const heavyLine = (name: string): string =>
 const GATE =
   'Gate before you hand back: the targeted tests for the files you changed (bare), eslint on the changed files, yarn format:check, yarn workspace <pkg> typecheck for each changed workspace. Not yet: the full yarn test and the whole-repo typecheck, which the deploy gate runs; run them (heavy) only if the diff (git diff --name-only <base>...HEAD) touches packages/domain/, packages/server-libs/foundation/, configs/ or a tsconfig*.json at the repo root. test:extension, test:expand and the pixel shots only for client changes. A Success check that names a command wins.';
 
+/**
+ * Words in a card's title, task or note that mark a visual change; `dispatch --look` forces the step for a card with none.
+ * Not `board`, `page`, `panel`, `column`, `header` or `layout`: in this repo they name server things (the agent board, `once-upon page`, HTTP headers, package layout).
+ */
+const UI_WORDS =
+  /\b(ui|ux|css|scss|html|screen|screenshots?|banner|panes?|modal|dialog|button|chip|badge|toast|tooltip|icon|font|spacing|margin|padding|hover|scroll(?:bar|ing)?|drag(?:ging)?|theme|sidebar|footer|colors?|styles?|styling|render(?:s|ed|ing)?|visual|pixels?|clipp(?:ed|ing)|overlap(?:s|ping)?|dark mode|components?)\b|\.(?:tsx|css|scss)\b|\bpackages\/client(?:-libs)?\//i;
+
+export const namesUiWork = (...texts: Array<string | null | undefined>): boolean =>
+  texts.some((text) => !!text && UI_WORDS.test(text));
+
+/** The screenshot step of a visual change (the same rule is in agents/once-upon-author.md). */
+const LOOK =
+  "Look at the page: this is a visual change, so tests alone are not done. Serve or open the page, take a headless screenshot at a desktop size (e.g. 1280x800) through the repo's screenshot command (in once-upon repos `once-upon story shoot`, which takes the browser lane itself: never wrap it in `once-upon heavy`; otherwise `once-upon heavy --lane browser <name> <command>`), Read the PNG as an image, fix what looks wrong (clipping, overlap, empty bands, unreadable text), and list the PNG paths in your hand-back outcome or notes file.";
+
 const handbackCommand = (facts: BriefFacts, tail: string): string =>
   `fnm exec --using=24 once-upon handback ${facts.name} --sid ${facts.sid} ${tail}`;
 
@@ -147,6 +163,7 @@ const authorBody: Body = (facts, { check, task, note, checkout, home }) => {
       ? `Build from ${facts.fromNotes}: the plan, and its "Plan check" corrections (the corrections win). Append your notes under "## Build".`
       : null,
     check,
+    facts.look && !planOnly ? LOOK : null,
     task,
     note,
     beatLine(facts),
@@ -165,6 +182,7 @@ const fixerBody: Body = (facts, { check, task, note, home }) => [
     ? `Fix only the checked findings in ${facts.findingsFrom}. Amend the branch’s one commit, never add a second.`
     : 'Amend the branch’s one commit, never add a second.',
   check,
+  facts.look ? LOOK : null,
   task,
   note,
   beatLine(facts),

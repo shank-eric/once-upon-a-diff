@@ -17,6 +17,7 @@ const BOOLEAN_FLAGS = new Set([
   'fan-out',
   'deploy-fix',
   'general',
+  'look',
   'json',
   'fix',
   'cardless',

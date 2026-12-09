@@ -36,6 +36,7 @@ Parallel full runs from several repos have exhausted the machine's memory, so he
 
 - Launch each role as the `subagent_type` the `AGENT-CALL` line names: `once-upon-author` (authors and fixers), `once-upon-critic`, `once-upon-storyteller`, `once-upon-helper` (plan checks, read-only checks, chapter writers). A missing type launches as `general-purpose` at the same effort, never an error: pass `--general`, so the brief carries the standing rules that type lacks. Pass effort on every Agent call, the printed one. Defaults: Sonnet high, critics Opus high, helpers Sonnet medium.
 - `--check` is a failing test or repro plus the touched workspace's typecheck, never a whole-repo test, typecheck or lint unless the diff touches shared layers (the brief's gate line says): the deploy gate is the only place the full suite runs.
+- A visual change is looked at, not just tested: `dispatch` adds the screenshot step to an author's or fixer's brief when the card names UI work (or `--look`); the author lists the PNG paths and the critic Reads them.
 
 ## Hand-backs and failures
 

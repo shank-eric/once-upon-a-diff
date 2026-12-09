@@ -2,7 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { renderBrief, agentCall, type BriefFacts } from '../src/features/runs/briefs.ts';
+import {
+  renderBrief,
+  agentCall,
+  namesUiWork,
+  type BriefFacts,
+} from '../src/features/runs/briefs.ts';
 
 const facts = (over: Partial<BriefFacts> = {}): BriefFacts => ({
   shape: 'author',
@@ -20,6 +25,8 @@ const facts = (over: Partial<BriefFacts> = {}): BriefFacts => ({
   task: 'Build $it & "quote" `tick`.',
   ...over,
 });
+
+const root = path.resolve(import.meta.dirname, '../../../..');
 
 test('the author brief carries every slot: card, paths, check before task, note verbatim, beat, heavy, handback and stuck lines', () => {
   const text = renderBrief(facts());
@@ -118,7 +125,6 @@ test('no brief names a person or a personal path', () => {
 });
 
 test('every standing rule is in the agent’s own body or in its printed brief', () => {
-  const root = path.resolve(import.meta.dirname, '../../../..');
   const body = (name: string) => readFileSync(path.join(root, 'agents', `${name}.md`), 'utf8');
   assert.deepEqual(readdirSync(path.join(root, 'agents')).sort(), [
     'once-upon-author.md',
@@ -243,4 +249,29 @@ test('rules for a general-purpose launch come before the extra text, labelled', 
     facts({ rules: 'Never `git stash`.', extra: 'Forward results.', name: 'feat-x' }),
   );
   assert.match(text, /Standing rules[^\n]*:\nNever `git stash`\.\nForward results\.\n$/);
+});
+
+test('the agent docs carry the look-at-the-page rule, and namesUiWork reads the words of a visual change', () => {
+  const agents = path.join(root, 'agents');
+  assert.match(readFileSync(path.join(agents, 'once-upon-author.md'), 'utf8'), /Look at the page/);
+  assert.match(readFileSync(path.join(agents, 'once-upon-critic.md'), 'utf8'), /screenshots/);
+  assert.ok(namesUiWork('Card', 'the export block overlaps the title'));
+  assert.ok(!namesUiWork('Card', 'rename the ledger verb', null));
+  for (const title of [
+    'Remember pane widths',
+    'Tooltip clipped on hover',
+    'Fix packages/client/src/a.ts imports',
+  ]) {
+    assert.ok(namesUiWork(title), title);
+  }
+  for (const title of [
+    "Squash-merged PR doesn't clear Ready to ship",
+    'Audit CLI vs bridge: shared code paths and file locking',
+    'Ship the once-upon skill as a Claude Code plugin',
+    'Board column model: HTTP header and page layout of the package',
+  ]) {
+    assert.ok(!namesUiWork(title), title);
+  }
+  assert.match(renderBrief(facts({ look: true })), /Look at the page: .*--lane browser/);
+  assert.ok(!renderBrief(facts()).includes('Look at the page'));
 });

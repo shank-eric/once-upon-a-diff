@@ -15,7 +15,7 @@ import { remoteUrl } from '@once-upon-a-diff/adapters/git';
 import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
-import { LAUNCH, agentCall, renderBrief, type Shape } from './briefs.ts';
+import { LAUNCH, agentCall, namesUiWork, renderBrief, type Shape } from './briefs.ts';
 import { defaultBranch, flat, mainCheckout, workPaths } from './checkout.ts';
 import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
 import { startRun, type RunIo } from './start-run.ts';
@@ -59,6 +59,8 @@ export interface DispatchInput {
   deployFix?: boolean;
   /** launch as general-purpose (the lean type is not installed, or the profile wants it): the brief carries the type's standing rules */
   general?: boolean;
+  /** add the screenshot step to the brief even when the card names no UI work */
+  look?: boolean;
   dir?: string | null;
   key?: string | null;
   story?: string | null;
@@ -261,6 +263,7 @@ function briefOf(home: string, input: DispatchInput, launching: Launching, now: 
     fanOut: !!input.fanOut,
     prDraft: shipsByPr(repoSettings(readSettings(home), item.repo)),
     deployGate: !!repoSettings(readSettings(home), item.repo).deploy_gate,
+    look: !!input.look || namesUiWork(item.title, input.task, item.note),
     dir: optional(input.dir),
     key: optional(input.key),
     story: optional(input.story),

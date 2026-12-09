@@ -414,3 +414,14 @@ test('a cwd checkout with no origin is not taken for the card: its repo comes fr
   assert.ok(out.prompt.includes(path.join(treesOf(ctx.fixture.main), 'feat-x')));
   assert.equal(ctx.agents().length, 1);
 });
+
+test('a card or task that names UI work gets the screenshot step, any other does not, and --look forces it', async () => {
+  const plain = await world('feat-a').dispatch();
+  assert.ok(!plain.prompt.includes('Look at the page'), 'a non-UI card has no screenshot line');
+  const task = await world('feat-b').dispatch({ task: 'fix the clipped banner on the board' });
+  assert.match(task.prompt, /Look at the page: .*--lane browser/, 'the task names UI work');
+  const forced = await world('feat-c').dispatch({ look: true });
+  assert.match(forced.prompt, /Look at the page/);
+  const planOnly = await world('feat-d').dispatch({ plan: true, look: true, check: null });
+  assert.ok(!planOnly.prompt.includes('Look at the page'), 'a plan writes no code to look at');
+});

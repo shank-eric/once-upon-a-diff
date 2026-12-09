@@ -22,7 +22,7 @@ import { cwdOf } from '../run-context.ts';
 
 const DISPATCH_USAGE =
   'usage: once-upon dispatch CARD --role author|fixer|critic|storyteller|helper|writer|finisher [--check TEXT] [--task TEXT|--task-file PATH] [--name NAME] [--branch NAME]\n' +
-  '                           [--plan | --from-notes PATH] [--base REF] [--findings-from PATH] [--out PATH] [--fan-out] [--deploy-fix] [--general] [--key K --dir D --story ID --failed K1,K2] [--json]';
+  '                           [--plan | --from-notes PATH] [--base REF] [--findings-from PATH] [--out PATH] [--fan-out] [--deploy-fix] [--general] [--look] [--key K --dir D --story ID --failed K1,K2] [--json]';
 
 async function dispatch(home: string, _cfg: unknown, opts: CliOpts) {
   const [card] = opts._ || [];
@@ -51,6 +51,7 @@ async function dispatch(home: string, _cfg: unknown, opts: CliOpts) {
       fanOut: !!opts['fan-out'],
       deployFix: !!opts['deploy-fix'],
       general: !!opts.general,
+      look: !!opts.look,
       dir: given(opts.dir),
       key: given(opts.key),
       story: given(opts.story),
@@ -130,6 +131,7 @@ export const dispatchCommands: Command[] = [
       '                                                                                   --name NAME (default by role), --branch NAME (a card with no branch), --base REF, --findings-from PATH (a fixer), --out PATH (a critic’s file)',
       '                                                                                   --fan-out (a storyteller of a story the user reviews); --deploy-fix (a fixer of a failed deploy: its amend keeps the approval); --key K --dir D (a chapter writer), --story ID --dir D [--failed K1,K2] (the finisher)',
       '                                                                                   --general: a general-purpose call (its lean type is not installed): the brief carries the type’s standing rules',
+      '                                                                                   --look: add the screenshot step (a card naming UI work gets it anyway)',
       '                                                                                   --json: the call as JSON. <home>/editor/brief-extra.md, when it exists, is appended to a --general brief only',
     ],
     run: dispatch,
