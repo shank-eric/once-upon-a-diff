@@ -64,8 +64,8 @@ How cards, runs, the sweep and landing work is in [ADR-25](docs/adr/adr-25-the-c
 
 ## Secrets
 
-- Never print `~/.once-upon/token` or a `#key=page.` link into chat, a report, a note or a test's output: sessions are copied to OneDrive and a key in one stays valid until the token is rotated. Never `cat ~/.once-upon/config.json` either (it holds no token now, but may hold other settings): read one setting with `once-upon config get <key>` or `jq -r '.<key>' ~/.once-upon/config.json`.
-- Ask for a story link with `once-upon page --story ID` and quote only what it prints to a pipe: the link without its key. If the keyed link is needed, tell the user to run the command in their own terminal. `once-upon token` and `once-upon setup` print the token only on a terminal.
+- Never print `~/.once-upon/token` or `once-upon token` output into chat, a report, a note or a test's output: sessions are copied to OneDrive and the token stays valid until rotated. Never `cat ~/.once-upon/config.json` either (it holds no token now, but may hold other settings): read one setting with `once-upon config get <key>` or `jq -r '.<key>' ~/.once-upon/config.json`.
+- A story link handed to the user comes from `once-upon page --story ID --no-open --with-key` (the full URL with its `#key`): it may go in chat and in reports, because a keyless link does not open for the user. `once-upon token` and `once-upon setup` print the token only on a terminal.
 - Tests use a temp home (`ONCE_UPON_HOME`) and never touch `~/.once-upon`. `packages/server/bridge/test/no-secret-prints.test.ts` fails on an instruction that prints the token file, a whole config.json, or a real-looking page key.
 
 ## Agent setup
