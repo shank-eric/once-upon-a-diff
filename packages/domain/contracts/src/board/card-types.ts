@@ -157,6 +157,11 @@ export interface BoardCard {
    * tip as a done fixer run on the card. Absent when a run covers the tip, or the branch has not moved
    */
   outside?: BoardOutside | null;
+  /**
+   * A backlog card's latest critic findings still open: `left` for the reader (`agent left`) or `lapsed` (nobody handled them for
+   * STALE_MS). Absent while a fix is due, an agent works, the card is Done, or a fix run or a newer critic came after
+   */
+  findings?: 'left' | 'lapsed';
   /** a backlog card's item (the Backlog column: src/board/backlog.ts) */
   backlog?: {
     id: string;

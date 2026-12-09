@@ -84,6 +84,7 @@
             "can_focus": false,
             "column": "ready",
             "detail": null,
+            "findings": "left",
             "focus_session": null,
             "id": "backlog:bl_leftread0001",
             "kind": "backlog",

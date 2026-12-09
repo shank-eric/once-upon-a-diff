@@ -155,6 +155,12 @@ export function Worktree(props: { tree: BoardWorktree; now: number; api: Api; la
 /** The chip a card with a branch that moved outside every run wears (`card.outside`). */
 export const OUTSIDE_CHIP = { text: 'changed outside a run', mark: 'warn' as const };
 
+/** The chip a card whose critic's findings are still open wears (`card.findings`): `left` on purpose for the reader, `lapsed` never handled. */
+export const FINDINGS_CHIPS = {
+  left: { text: 'left for you', mark: 'plain' as const },
+  lapsed: { text: 'findings unhandled', mark: 'warn' as const },
+};
+
 /** Record as fix: the tip no run accounts for becomes a done fixer run on the card (the bridge reads the tip from the card, not from here). */
 export function RecordFix(props: { card: BoardCard; api: Api }) {
   const { card, api } = props;

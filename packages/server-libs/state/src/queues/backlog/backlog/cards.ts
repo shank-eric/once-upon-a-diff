@@ -81,6 +81,7 @@ interface Placement {
   since: string | null;
   tried: boolean;
   outside: CardPhase['outside'];
+  findings: CardPhase['findings'];
 }
 
 /** The place a card's runs put it (cardPhase): Working while the author runs, Agent checks at a plan stop, Waiting at a question, then by what it produced. */
@@ -91,7 +92,13 @@ function placeByPhase(item: BacklogItem, placed: CardPhase): Placement {
   } else if (placed.when !== null) {
     since = new Date(placed.when).toISOString();
   }
-  return { column: placed.column, since, tried: placed.tried, outside: placed.outside };
+  return {
+    column: placed.column,
+    since,
+    tried: placed.tried,
+    outside: placed.outside,
+    findings: placed.findings,
+  };
 }
 
 /** The place the runs give an item; null when the runs leave it out of the board. */
@@ -104,7 +111,13 @@ function placeByRuns(
     const placed = phases.get(item.id);
     return placed ? placeByPhase(item, placed) : null;
   }
-  return { column: 'backlog', since: item.added_at || null, tried: false, outside: undefined };
+  return {
+    column: 'backlog',
+    since: item.added_at || null,
+    tried: false,
+    outside: undefined,
+    findings: undefined,
+  };
 }
 
 /**
@@ -190,7 +203,7 @@ function backlogCardOf(
   phases: Map<string, CardPhase | null>,
 ): BoardCard {
   const { original, derived, link, views, waits } = facts;
-  const { since, tried, outside } = place;
+  const { since, tried, outside, findings } = place;
   // the runs' own place decided already (a card the merge or a landing moved to Backlog or Done keeps it)
   const phased = place.column !== 'backlog' && place.column !== 'done';
   const forBase = waits && !waits.released && phased ? holdsForBase(phases.get(item.id)) : null;
@@ -223,6 +236,7 @@ function backlogCardOf(
           outside: { sha: outside.tip, branch: item.branch, repo: item.repo, path: outside.path },
         }
       : {}),
+    ...(findings && wearsFindingsTag(column) ? { findings } : {}),
     ...marked,
     ...(forBase?.story && !marked.on_hold ? { story_ready: true as const } : {}),
     backlog: {
@@ -269,6 +283,11 @@ export function cardRiddenOn(
   return prCard && yieldsToDraftPr(item, prCard) ? undefined : prCard;
 }
 
+/** Whether a card in `column` wears the findings tag (lapsed or left): not while it works, not once done. */
+function wearsFindingsTag(column: BoardCard['column']): boolean {
+  return column !== 'working' && column !== 'done';
+}
+
 /** Whether an item that rides on work (`ridesOnWork`) sat on the work or session card for its branch (its runs' views go there). */
 function mergedIntoWorkCard(
   item: BacklogItem,
@@ -294,6 +313,9 @@ function mergedIntoWorkCard(
     }
     if (placed.story_ready) {
       work.story_ready = true;
+    }
+    if (waiting?.phase?.findings && wearsFindingsTag(work.column)) {
+      work.findings = waiting.phase.findings;
     }
   }
   return !!work;

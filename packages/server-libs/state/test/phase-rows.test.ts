@@ -476,3 +476,54 @@ test('row 4 does not hold a critic whose findings were left for the reader: Read
   const newer = critic({ name: 'review2', ended: minutes(5) });
   assert.equal(cardPhase(plain, [done, critic(marked), newer], NOW)?.row, '4');
 });
+
+test('findings still open after row 4 stay on the card as a tag: left (marked) or lapsed (silent past 24 h)', () => {
+  const author = run({ state: 'done', ended: minutes(26 * 60) });
+  const critic = (extra: Partial<LedgerAgent> = {}) =>
+    run({
+      kind: 'critic',
+      name: 'review',
+      state: 'done',
+      ended: minutes(25 * 60),
+      findings: 2,
+      ...extra,
+    });
+  const fresh = cardPhase(plain, [done, critic({ ended: minutes(20) })], NOW);
+  assert.equal(fresh?.row, '4');
+  assert.equal(fresh?.findings, undefined);
+  const left = cardPhase(plain, [author, critic({ leftForReader: minutes(24 * 60) })], NOW);
+  assert.equal(left?.row, '6');
+  assert.equal(left?.findings, 'left');
+  const lapsed = cardPhase(plain, [author, critic()], NOW);
+  assert.equal(lapsed?.row, '6');
+  assert.equal(lapsed?.findings, 'lapsed');
+  // held for a base: the tag rides on row 5a
+  const held = cardPhase(plain, [author, critic()], NOW, { waits: true });
+  assert.equal(held?.row, '5a');
+  assert.equal(held?.findings, 'lapsed');
+  // no findings, or a newer critic with none: no tag
+  assert.equal(cardPhase(plain, [author, critic({ findings: 0 })], NOW)?.findings, undefined);
+  const clean = critic({ name: 'review2', ended: minutes(60), findings: 0 });
+  assert.equal(cardPhase(plain, [author, critic(), clean], NOW)?.findings, undefined);
+  // a done fix run after the critic clears it; a stopped one does not clear them
+  const fix = run({ name: 'fix', state: 'done', ended: minutes(60) });
+  assert.equal(cardPhase(plain, [author, critic(), fix], NOW)?.findings, undefined);
+  const committed = run({
+    state: 'done',
+    ended: minutes(26 * 60),
+    outcome: 'committed',
+    result: { commit: 'abc1234def', branch: 'feat/x' },
+  });
+  const failed = run({ name: 'fix', state: 'stopped', ended: minutes(60) });
+  // a stopped fix round after a lapsed critic leaves the tag (row 6), not Agent checks again; after a fresh one, row 4 still holds
+  const afterLapsed = cardPhase(plain, [committed, critic(), failed], NOW);
+  assert.equal(afterLapsed?.row, '6');
+  assert.equal(afterLapsed?.findings, 'lapsed');
+  assert.equal(
+    cardPhase(plain, [committed, critic({ ended: minutes(30) }), failed], NOW)?.row,
+    '4',
+  );
+  // an open fix run: Working, no tag
+  const open = run({ name: 'fix', state: 'running', ended: null });
+  assert.equal(cardPhase(plain, [author, critic(), open], NOW)?.findings, undefined);
+});

@@ -334,6 +334,7 @@ function statusJson({
       row: phase?.row ?? null,
       rule: phase ? PHASE_ROWS[phase.row] : null,
       tried: phase?.tried ?? false,
+      findings: phase?.findings ?? null,
       ships_after: shipsAfter ?? null,
       archivedCard,
       runs: runs.map(runJson),
@@ -420,6 +421,9 @@ function columnLines(phase: Phase, board: Status['board'], item: BacklogItem): s
   }
   if (phase.column !== board.column) {
     lines.push(`runs say: ${COLUMN_LABELS[phase.column]}`);
+  }
+  if (phase.findings) {
+    lines.push(`findings: ${phase.findings}`);
   }
   return [
     ...lines,

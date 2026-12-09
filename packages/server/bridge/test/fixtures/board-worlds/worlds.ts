@@ -3779,6 +3779,89 @@ export function scrubPids(text: string, all: number[]): string {
     runs.finish('review-again-2', { sid: sid8, findings: 1, at: et(10, 20) });
     await record('51-findings-left', boardFor(home));
   }
+
+  // 52. a critic's findings nobody handled, silent past 24 h (no `agent left`): the card stays in Ready (row 6) with the tag `lapsed`;
+  // the same on a card held for an open base stays On hold (row 5a) with the tag; a card whose lapsed findings were fixed (a done fixer
+  // after the critic) carries none
+  {
+    const early = (hour: number, minute: number) =>
+      new Date(et(hour, minute).getTime() - 54 * 3600000);
+    const cards = [
+      ['bl_lapsedread01', 'feat/lapsed-read', 'Findings lapsed, nobody handled them', 'read'],
+      ['bl_lapsedheld01', 'feat/lapsed-held', 'Findings lapsed on a card held for a base', 'held'],
+      ['bl_lapsedfixed1', 'feat/lapsed-fixed', 'Findings lapsed, then a fix run finished', 'fixed'],
+    ] as const;
+    const { home } = world([
+      {
+        op: 'add',
+        id: 'bl_lapsedbase01',
+        title: 'The base card',
+        note: null,
+        repo: 'acme/widgets',
+        at: early(8, 0).toISOString(),
+      },
+      ...cards.flatMap(([id, branch, title]) => [
+        {
+          op: 'add',
+          id,
+          title,
+          note: null,
+          repo: 'acme/widgets',
+          branch,
+          at: early(9, 0).toISOString(),
+        },
+        { op: 'start', id, branch, repo: 'acme/widgets', at: early(9, 1).toISOString() },
+      ]),
+      { op: 'after', id: 'bl_lapsedheld01', other: 'bl_lapsedbase01' },
+    ]);
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0005';
+    for (const [id, branch, , key] of cards) {
+      runs.start({
+        sid: sid8,
+        name: `build-${key}`,
+        kind: 'author',
+        task: 'build',
+        card: id,
+        at: early(9, 5),
+      });
+      runs.finish(`build-${key}`, {
+        sid: sid8,
+        result: { branch, commit: 'abc1234' },
+        at: early(9, 40),
+      });
+      runs.start({
+        sid: sid8,
+        name: `review-${key}`,
+        kind: 'critic',
+        task: 'review',
+        card: id,
+        at: early(9, 45),
+      });
+      runs.finish(`review-${key}`, { sid: sid8, findings: 2, at: early(10, 0) });
+    }
+    runs.start({
+      sid: sid8,
+      name: 'fix-fixed',
+      kind: 'author',
+      task: 'fix',
+      card: 'bl_lapsedfixed1',
+      at: early(10, 10),
+    });
+    runs.finish('fix-fixed', {
+      sid: sid8,
+      result: { branch: 'feat/lapsed-fixed', commit: 'abc1235' },
+      at: early(10, 30),
+    });
+    // a local story to review on the read card: it rides on a work card, which wears the tag too
+    localStory(
+      home,
+      'story-lapsed-read',
+      checkoutOf('widgets', 'feat/lapsed-read'),
+      'feat/lapsed-read',
+    );
+    await record('52-findings-lapsed', boardFor(home));
+  }
 }
 
 // ---- normalize paths and pids

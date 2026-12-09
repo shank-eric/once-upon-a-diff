@@ -7,6 +7,7 @@ import { DAY_MS } from '/assets/terms/retention.ts';
 import { gateText, plural, repoName } from '/assets/terms/text.ts';
 import {
   CardTrees,
+  FINDINGS_CHIPS,
   FocusButton,
   isTouch,
   OUTSIDE_CHIP,
@@ -208,6 +209,9 @@ function cardChips(card: BoardCard, bits: AnswerBits) {
   }
   if (card.outside) {
     chips.push(OUTSIDE_CHIP);
+  }
+  if (card.findings) {
+    chips.push(FINDINGS_CHIPS[card.findings]);
   }
   if (bits.chip) {
     chips.push({ text: bits.chip, mark: 'warn' });

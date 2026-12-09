@@ -218,6 +218,8 @@ export interface CardPhase {
   outside?: { tip: string; path: string };
   /** row 1 parked on your story review only: no critic has passed or been skipped, so an agent still has checking to do (never On hold) */
   criticOwed?: true;
+  /** rows 1 (parked Ready), 5a and 6 only: the latest critic's findings are still open, `left` for the reader (`agent left`) or `lapsed` (silent past STALE_MS, never handled) */
+  findings?: 'left' | 'lapsed';
 }
 
 /** The rows of the table `cardPhase` reads, one line each: the doc comment below and `once-upon card status` both say it from here. */
@@ -227,7 +229,7 @@ export const PHASE_ROWS = {
   '2': 'a critic is open (one parked on a question too): Agent checks',
   '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried), unless the card is built on a commit a run recorded (then an acked or stopped run reads rows 4 to 6)',
   '3b': 'a storyteller is running: Agent checks; one parked on a question of its own (not your story review) is Waiting, unless its session is dead (silent for a day): then it holds nothing',
-  '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens, unless the editor marked the findings left for the reader (`agent left`)',
+  '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens, unless the editor marked the findings left for the reader (`agent left`) or they lapsed (silent past STALE_MS): they then stay on the card as the tag `left` or `lapsed`',
   '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Agent checks (the next actor is a session: start an author, start a critic, or rerun it; you may skip the critic), even when the card waits for another card',
   '5a': 'built and checked (a critic passed, or the critic is skipped), and the card is held for another card that is still open and not released for review, i.e. not approved (`backlog after`): On hold, labeled "waits for <title>"; it moves on by itself when that card is approved (then only shipping waits) or lands',
   '6': 'built, with a branch: an open PR is PR open; pushed with no PR is Ready to ship; else Ready for your review, or Working when the board sees the branch moved past the commit its run finished at (a repo whose settings say skips_review: Ready to ship)',
@@ -260,7 +262,7 @@ export interface PhaseOptions {
  *   3b a storyteller is open     running with a sign of life in the last hour: Agent checks, in every repo (a failed build is read first).
  *                                Parked on a question of its own (not your story review): Waiting, until silent for STALE_MS (a dead session's question holds nothing)
  *   4  fixes are due             the latest critic finished with findings above 0, after the latest work run
- *                                ended (and under STALE_MS ago: findings nobody fixed lapse): Agent checks until a fix run opens (row 1), unless `agent left` marked
+ *                                ended (and under STALE_MS ago: findings nobody fixed lapse, but stay on the card as the tag `lapsed`): Agent checks until a fix run opens (row 1), unless `agent left` marked
  *                                them left for the reader as 'Agent review:' story comments: the card goes on to row 5a or 6
  *   5  built, no critic passed   (built: started on a branch, or an agent-made card on a branch whose author finished done with a commit)
  *                                no critic yet, or the latest failed, was stopped or died, and the card's critic is not skipped
@@ -294,10 +296,24 @@ export function cardPhase(
   for (const rule of PHASE_RULES) {
     const verdict = rule(facts);
     if (verdict !== NEXT_ROW) {
-      return verdict;
+      return withFindings(verdict, facts);
     }
   }
   return undefined;
+}
+
+/** Rows 1 (parked Ready), 5a and 6 carry the open findings as a tag; no other row (an agent has work, or the card is done or off). */
+function withFindings(
+  verdict: CardPhase | null | undefined,
+  facts: PhaseFacts,
+): CardPhase | null | undefined {
+  const carries =
+    verdict &&
+    (verdict.row === '5a' ||
+      verdict.row === '6' ||
+      (verdict.row === '1' && verdict.column === 'ready'));
+  const findings = carries ? openFindings(facts) : undefined;
+  return verdict && findings && findings !== 'fresh' ? { ...verdict, findings } : verdict;
 }
 
 /** What the rows read of a card: its runs, how old they are and whether it is built. */
@@ -478,7 +494,11 @@ function rowFailed(facts: PhaseFacts): PhaseVerdict {
   // an acknowledged or stopped run does not demote work that was built: the card goes on to rows 5 and 6 (or 4, when the
   // fix round that failed left findings due). Built needs a commit on a run (an earlier hand-back or the sweep's record)
   if (built && !isSomeday(item) && runs.some(madeCommit)) {
-    return fixesStillDue(facts) ? phaseOf('checks', '4', msOf(latestWork.ended)) : NEXT_ROW;
+    // findings that lapsed or were left for the reader stay a tag on rows 5a/6, not Agent checks again
+    const open = openFindings(facts);
+    return fixesStillDue(facts) && open !== 'left' && open !== 'lapsed'
+      ? phaseOf('checks', '4', msOf(latestWork.ended))
+      : NEXT_ROW;
   }
   return phaseOf('backlog', '3', msOf(latestWork.ended), true);
 }
@@ -515,22 +535,32 @@ function rowNothing({ latestWork, built, runs, item, ready }: PhaseFacts): Phase
   return (!latestWork || planOnly) && !built ? undefined : NEXT_ROW;
 }
 
-/** Whether a done critic's findings are still owed a fix: not left for the reader, not lapsed, and after the latest work run. */
-function areFixesDue(critic: LedgerAgent, when: number | null, nowMs: number): boolean {
-  const endedMs = msOf(critic.ended) ?? 0;
-  return (
-    critic.state === 'done' &&
-    (critic.findings ?? 0) > 0 &&
-    !findingsLeftForReader(critic) &&
-    !isSilentPast(msOf(critic.ended) ?? nowMs, nowMs, STALE_MS) &&
-    (when ?? 0) <= endedMs
-  );
+/**
+ * What the latest critic's findings stand as: `fresh` (owed a fix: row 4), `left` (`agent left` marked them for the reader) or
+ * `lapsed` (silent past STALE_MS, never handled). Left and lapsed stand until a done work run or a later critic comes after;
+ * a failed or stopped fix round does not clear them: it leaves the tag (rows 5a/6), not row 4.
+ */
+function openFindings(facts: PhaseFacts): 'fresh' | 'left' | 'lapsed' | undefined {
+  const { latestCritic: critic, when, nowMs } = facts;
+  if (!critic || critic.state !== 'done' || (critic.findings ?? 0) === 0) {
+    return undefined;
+  }
+  const lapsed = isSilentPast(msOf(critic.ended) ?? nowMs, nowMs, STALE_MS);
+  if (findingsLeftForReader(critic)) {
+    return fixesStillDue(facts) ? 'left' : undefined;
+  }
+  if (lapsed) {
+    return fixesStillDue(facts) ? 'lapsed' : undefined;
+  }
+  return (when ?? 0) <= (msOf(critic.ended) ?? 0) ? 'fresh' : undefined;
 }
 
 /** Row 4: fixes are due. */
-function rowFixesDue({ latestCritic, when, nowMs }: PhaseFacts): PhaseVerdict {
-  const due = latestCritic ? areFixesDue(latestCritic, when, nowMs) : false;
-  return latestCritic && due ? phaseOf('checks', '4', msOf(latestCritic.ended)) : NEXT_ROW;
+function rowFixesDue(facts: PhaseFacts): PhaseVerdict {
+  const { latestCritic } = facts;
+  return latestCritic && openFindings(facts) === 'fresh'
+    ? phaseOf('checks', '4', msOf(latestCritic.ended))
+    : NEXT_ROW;
 }
 
 /** Whether a built card's critic is owed: none has passed (none yet, or the latest failed, stopped or died) and none is skipped. */

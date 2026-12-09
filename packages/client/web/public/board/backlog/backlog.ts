@@ -8,7 +8,13 @@ import { ROUTES } from '/assets/contracts/routes.ts';
 import { sameLaneKey } from '/assets/terms/lane-key.ts';
 import { MenuButton } from '/assets/ui-kit/components/menu.ts';
 import type { BoardCard, BoardData } from '/assets/types.ts';
-import { CardTrees, OUTSIDE_CHIP, RecordFix, type Api } from '/assets/board/shared.ts';
+import {
+  CardTrees,
+  FINDINGS_CHIPS,
+  OUTSIDE_CHIP,
+  RecordFix,
+  type Api,
+} from '/assets/board/shared.ts';
 import { Chips } from '/assets/ui-kit/components/chip.ts';
 import { Banner } from '/assets/ui-kit/components/banner.ts';
 import { ActionButton, useBusy } from '/assets/ui-kit/components/action-button.ts';
@@ -161,6 +167,7 @@ export function BacklogCard(props: { card: BoardCard; now: number; api: Api; dnd
     ${item?.agent && !item.started && html`<${Chips} items=${agentOnlyChips(item.agent)} />`}
     ${item?.waits_for && html`<div class="ou-board-detail ou-board-note" data-waits-for>${waitsChip(item.waits_for)}</div>`}
     ${card.outside && html`<${Chips} items=${[OUTSIDE_CHIP]} />`}
+    ${card.findings && html`<${Chips} items=${[FINDINGS_CHIPS[card.findings]]} />`}
     ${item && !item.started && !(item.agent && !item.agent.tried) && html`<div class="ou-board-startline"><code>${item.start_line}</code></div>`}
     <${CardTrees} card=${card} now=${now} api=${api} />
     <div class="ou-board-actions">
