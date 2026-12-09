@@ -192,7 +192,7 @@ test('the once-upon-agents skill gives a session outside the editor beats, card-
     'Node 24',
     'handback',
     '--from-notes',
-    'require-beats.sh',
+    'auto-beat.sh',
   ]) {
     assert.ok(text.includes(part), `the skill names ${part}`);
   }

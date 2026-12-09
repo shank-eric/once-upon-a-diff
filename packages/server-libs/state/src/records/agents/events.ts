@@ -134,6 +134,9 @@ function closedBefore(agent: LedgerAgent, when: Date): LedgerAgent {
   return before;
 }
 
+/** The `by` of a start row the hook opened for an unregistered subagent (core/features/runs/auto-beat.ts). */
+export const HOOK_ROW_BY = 'auto-start';
+
 function startedAgent(event: AgentEvent, when: Date, earlier: LedgerAgent[]): LedgerAgent {
   const model = [event.model, event.effort].filter(Boolean).join(', ');
   return {
@@ -155,6 +158,7 @@ function startedAgent(event: AgentEvent, when: Date, earlier: LedgerAgent[]): Le
     role: event.role ?? null,
     standing: event.standing === true,
     ...(event.deploy_fix === true ? { deployFix: true } : {}),
+    ...(event.by === HOOK_ROW_BY ? { hookRow: true as const } : {}),
     repo: event.repo ?? null,
     branch: event.branch ?? null,
     tip: event.tip ?? null,

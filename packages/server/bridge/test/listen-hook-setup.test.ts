@@ -53,16 +53,19 @@ test('install-hooks also prints the optional agent hooks beside the listen scrip
   });
   assert.equal(run.code, 0, run.stderr);
   const block = blockOf(run.stdout.split('\n'), 1);
-  const beats = path.join(ROOT, 'extras/hooks/require-beats.sh');
+  const beats = path.join(ROOT, 'extras/hooks/auto-beat.sh');
   const finish = path.join(ROOT, 'extras/hooks/auto-finish-run.sh');
-  assert.deepEqual(block.hooks.PreToolUse, [
-    { matcher: 'Agent', hooks: [{ type: 'command', command: beats }] },
+  const beat = [{ hooks: [{ type: 'command', command: beats }] }];
+  assert.deepEqual(block.hooks.PostToolUse, [
+    { hooks: [{ type: 'command', command: beats, async: true }] },
   ]);
+  assert.deepEqual(block.hooks.SubagentStart, beat);
+  assert.equal(block.hooks.PreToolUse, undefined);
   assert.deepEqual(block.hooks.SubagentStop, [{ hooks: [{ type: 'command', command: finish }] }]);
   assert.ok(statSync(beats).mode & 0o111 && statSync(finish).mode & 0o111, 'both are executable');
   assert.match(run.stdout, /once-upon dispatch/);
   assert.equal(
-    agentHooksText('/x/y/listen-pending.sh').join('\n').includes('/x/y/require-beats.sh'),
+    agentHooksText('/x/y/listen-pending.sh').join('\n').includes('/x/y/auto-beat.sh'),
     true,
   );
 });

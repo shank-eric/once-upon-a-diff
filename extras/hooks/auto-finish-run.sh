@@ -6,7 +6,8 @@
 # says `"finished": true`: a stop that is only a turn end (the agent waits on its own background run) changes nothing. The agent should still finish itself with
 # `once-upon agent finish`: that finish replaces this one. The run is found from the subagent's own files (the Agent tool's
 # name in agent-<id>.meta.json beside its transcript, or the `<name>: ` that starts its description), and the launching
-# session from the transcript's folder, so nothing is guessed: no match, no change.
+# session from the transcript's folder, so nothing is guessed: no match, no change. A subagent nobody registered has the hook row
+# auto-beat.sh opened for it (kind helper): that is ended `done`, outcome auto-finished.
 # Add it to settings.json, in the SubagentStop group:
 #   "hooks": { "SubagentStop": [ { "hooks": [ { "type": "command", "command": "/path/to/once-upon-a-diff/extras/hooks/auto-finish-run.sh" } ] } ] }
 # Every stop's raw input is appended, one line each, to <home>/logs/subagent-stop.jsonl (<home> is $ONCE_UPON_HOME or
@@ -15,8 +16,8 @@
 home="${ONCE_UPON_HOME:-$HOME/.once-upon}"
 [ -d "$home" ] || exit 0
 
-# the raw input logged; then the transcript and the session id, only when the subagent has a name to look for (so a subagent
-# of something else never starts node)
+# the raw input logged; then the transcript and the session id, once the subagent is finished (a registered run is found by its
+# name, an unregistered subagent's hook row by its id)
 fields=$(ONCE_UPON_HOOK_HOME="$home" /usr/bin/python3 -c '
 import json, os, re, sys
 raw = sys.stdin.read()
@@ -34,10 +35,14 @@ try:
     # a subagent that ends a turn (waiting on its own background run) fires a stop too: only a finished one is done
     if meta.get("finished") is not True:
         raise SystemExit
-    named = isinstance(meta.get("name"), str) and meta["name"] or re.match(r"[a-z0-9][a-z0-9-]*:", meta.get("description") or "")
-    if named and transcript.endswith(".jsonl"):
+    # a finished subagent nobody registered has a hook row (auto-beat.sh) to end too, so no name is needed to start node
+    if transcript.endswith(".jsonl"):
         print(transcript)
         print(event.get("session_id") or "")
+        # the throttle stamp of this subagent (auto-beat.sh) is done with
+        stamp = home + "/spool/auto-beat/" + os.path.basename(transcript)[len("agent-"):-len(".jsonl")]
+        if os.path.isfile(stamp):
+            os.remove(stamp)
 except Exception:
     pass
 ' 2>/dev/null)

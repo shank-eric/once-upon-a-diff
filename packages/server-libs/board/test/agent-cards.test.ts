@@ -950,6 +950,34 @@ test('a started backlog item rides on a live session’s card on its new branch,
   assert.equal(seen.session.column, 'working', 'its column is the session’s own');
 });
 
+test('a hook row (opened by the subagent hooks for an unregistered subagent) is no run on the board: no card, no agent', async () => {
+  const tree = await parentWithChild();
+  after(() => tree.stop());
+  const sid = String(tree.parent).padStart(8, '0');
+  const agentsOnBoard = async (changer?: string) => {
+    const home = tmp('board-hook-row');
+    const sessions = tmp('board-sessions');
+    registry(sessions, tree.parent, { cwd: checkoutOf('widgets', 'main') }, tree.procStart);
+    new AgentRegistry(home).start({
+      name: 'lookup-find-it-ab12cd',
+      sid,
+      kind: 'helper',
+      task: 'lookup: find it',
+      ...(changer ? { by: changer } : {}),
+      at: new Date(NOW.getTime() - 60000),
+    });
+    writeJson(path.join(home, 'config.json'), { board_sessions_dir: sessions });
+    const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+      source: sourceSaying({ [sid]: { status: 'done', detail: null } }),
+      now: () => NOW,
+    });
+    const data = await board.snapshot();
+    return data.lanes.flatMap((lane) => lane.cards.flatMap((card) => card.agents));
+  };
+  assert.equal((await agentsOnBoard()).length, 1, 'a registered cardless helper shows');
+  assert.equal((await agentsOnBoard('auto-start')).length, 0, 'the hook row does not');
+});
+
 test('a standing helper is a row at the bottom, never a card: gone with its session, when finished, or after 8 hours idle', async () => {
   const tree = await parentWithChild();
   after(() => tree.stop());

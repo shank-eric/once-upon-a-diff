@@ -41,4 +41,5 @@ export type { BackfillCounts } from './backfill.ts';
 export { handbackRun } from './handback.ts';
 export type { HandbackInput, HandedBack } from './handback.ts';
 export { autoFinishRun } from './auto-finish.ts';
+export { autoBeat } from './auto-beat.ts';
 export { supersedeStoryteller } from './supersede.ts';

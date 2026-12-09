@@ -1,8 +1,15 @@
-/** The optional extras: the status line snippet, the require-beats hook and the subagent status line, with a fresh home. */
+/** The optional extras: the status line snippet, the auto-beat hook and the subagent status line, with a fresh home. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson } from './helpers.ts';
 import { waitFor } from '@once-upon-a-diff/test-kit/wait';
@@ -83,81 +90,6 @@ exec '${execFileSync('which', ['jq'], { encoding: 'utf8' }).trim()}' "$@"`,
     process.kill(-child.pid!, 'SIGTERM');
     await closed;
     assert.deepEqual(readdirSync(dir), []);
-  },
-);
-
-test(
-  'require-beats.sh lets a brief with `once-upon beat` and an open run or no-beats through and stops one without a beat or a run',
-  { skip: !has('python3') },
-  async () => {
-    const hook = path.join(ROOT, 'extras/hooks/require-beats.sh');
-    const home = tmp('require-beats-home');
-    const bin = tmp('require-beats-bin');
-    writeExecutable(path.join(bin, 'once-upon'), `exec "${process.execPath}" "${CLI_BIN}" "$@"`);
-    const env = { ONCE_UPON_HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
-    const registry = new AgentRegistry(home);
-    registry.start({ name: 'x', sid: 'abcdef01', kind: 'author', task: 'x' });
-    registry.start({ name: 'old', sid: 'abcdef01', kind: 'author', task: 'x' });
-    registry.finish('old', { state: 'done' });
-    const brief = (prompt: string) => JSON.stringify({ tool_input: { prompt } });
-    for (const prompt of [
-      'post beats with once-upon beat x 1/6',
-      'run fnm exec --using=24 once-upon beat x 1/6 read',
-      'post beats with once-upon beat <tag> 1/6',
-    ]) {
-      assert.equal((await runScript(hook, [], env, brief(prompt))).code, 0, prompt);
-    }
-    const prose =
-      'Post beats with the once-upon beat line below. fnm exec --using=24 once-upon beat x 1/3 read';
-    assert.equal(
-      (await runScript(hook, [], env, brief(prose))).code,
-      0,
-      'prose before the beat line',
-    );
-    const proseGhost = prose.replace(' x 1/3', ' ghost 1/3');
-    assert.equal(
-      (await runScript(hook, [], env, brief(proseGhost))).code,
-      2,
-      'prose then an unregistered name',
-    );
-    assert.equal((await runScript(hook, [], env, brief('do it. no-beats'))).code, 0);
-    const stopped = await runScript(hook, [], env, brief('do it'));
-    assert.equal(stopped.code, 2);
-    assert.match(stopped.stderr, /once-upon beat <tag> <N>\/<M>/);
-    assert.equal((await runScript(hook, [], env, brief('use the shell script x 1/6'))).code, 2);
-    for (const name of ['ghost', 'old']) {
-      const unregistered = await runScript(
-        hook,
-        [],
-        env,
-        brief(`post beats with once-upon beat ${name} 1/6`),
-      );
-      assert.equal(unregistered.code, 2, name);
-      assert.match(unregistered.stderr, new RegExp(`${name} has no open run`));
-      assert.match(unregistered.stderr, /once-upon dispatch/);
-      assert.match(unregistered.stderr, /once-upon agent start/);
-    }
-    const bypass = await runScript(hook, [], env, brief('once-upon beat ghost 1/6. no-beats'));
-    assert.equal(bypass.code, 0);
-  },
-);
-
-test(
-  'require-beats.sh lets a launch through and says so on stderr when the registry cannot be read',
-  { skip: !has('python3') },
-  async () => {
-    const hook = path.join(ROOT, 'extras/hooks/require-beats.sh');
-    const bin = tmp('require-beats-broken-bin');
-    writeExecutable(path.join(bin, 'once-upon'), 'echo not json; exit 1');
-    const env = { PATH: `${bin}${path.delimiter}${process.env.PATH}` };
-    const run = await runScript(
-      hook,
-      [],
-      env,
-      JSON.stringify({ tool_input: { prompt: 'once-upon beat ghost 1/6' } }),
-    );
-    assert.equal(run.code, 0);
-    assert.match(run.stderr, /could not read the agent registry/);
   },
 );
 
@@ -572,12 +504,139 @@ test(
   },
 );
 
+// Runs the real hook script and CLI (a real process: the throttle and the stdin parse live in the shell script).
+test(
+  'auto-beat.sh turns a subagent PostToolUse into one progress line per 20 s, skips the main session and a beat call, and opens a row on SubagentStart',
+  { skip: !has('python3') },
+  async () => {
+    const hook = path.join(ROOT, 'extras/hooks/auto-beat.sh');
+    const home = tmp('auto-beat-hook');
+    const notes = tmp('auto-beat-notes');
+    const progress = path.join(notes, 'progress.md');
+    writeFileSync(progress, '');
+    writeJson(path.join(home, 'config.json'), { board_progress_file: progress });
+    const bin = tmp('auto-beat-bin');
+    writeExecutable(path.join(bin, 'once-upon'), `exec "${process.execPath}" "${CLI_BIN}" "$@"`);
+    const base = { ONCE_UPON_HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+    const session = 'abcdef01-1111-4222-8333-444444444444';
+    const folder = path.join(tmp('auto-beat-projects'), 'proj', session, 'subagents');
+    mkdirSync(folder, { recursive: true });
+    writeJson(path.join(folder, 'agent-ab12cd34ef.meta.json'), { description: 'lookup: find it' });
+    const parent = path.join(path.dirname(path.dirname(folder)), `${session}.jsonl`);
+    const event = (extra: Record<string, unknown>) =>
+      JSON.stringify({
+        session_id: session,
+        transcript_path: path.join(path.dirname(path.dirname(folder)), `${session}.jsonl`),
+        hook_event_name: 'PostToolUse',
+        agent_id: 'ab12cd34ef',
+        agent_type: 'lookup',
+        tool_name: 'Bash',
+        tool_input: { command: 'rg -n secret-looking-command', description: 'Find the hook setup' },
+        ...extra,
+      });
+    assert.ok(parent);
+    const lines = () => readFileSync(progress, 'utf8').split('\n').filter(Boolean);
+    const rows = () =>
+      readFileSync(path.join(home, 'agents.jsonl'), 'utf8').split('\n').filter(Boolean).length;
+    // the main session (no agent_id) and garbage: silent, nothing written
+    for (const input of [event({ agent_id: undefined }), 'not json', '']) {
+      const run = await runScript(hook, [], base, input);
+      assert.equal(run.code, 0);
+      assert.equal(run.stdout + run.stderr, '');
+    }
+    assert.equal(lines().length, 0);
+    // the first tool call: a line, named for the description, with the Bash description and not the command
+    const first = await runScript(hook, [], base, event({}));
+    assert.equal(first.code, 0);
+    assert.equal(first.stdout + first.stderr, '');
+    assert.match(
+      lines()[0],
+      /^- \d+:\d+ [AP]M lookup-find-it-ab12cd 1\/1 working: Find the hook setup$/,
+    );
+    assert.doesNotMatch(lines().join('\n'), /secret-looking-command/);
+    assert.equal(rows(), 1, 'one hook row opened');
+    // within 20 s: skipped; after the stamp ages past 20 s (the stamp's mtime is the clock): written
+    await runScript(
+      hook,
+      [],
+      base,
+      event({ tool_name: 'Read', tool_input: { file_path: '/a/b/c.ts' } }),
+    );
+    assert.equal(lines().length, 1, 'throttled');
+    const stamp = path.join(home, 'spool/auto-beat/ab12cd34ef');
+    const old = new Date(Date.now() - 25_000);
+    utimesSync(stamp, old, old);
+    await runScript(
+      hook,
+      [],
+      base,
+      event({ tool_name: 'Read', tool_input: { file_path: '/a/b/c.ts' } }),
+    );
+    assert.equal(lines().length, 2);
+    assert.match(lines()[1], /lookup-find-it-ab12cd 1\/1 working: c\.ts$/);
+    assert.equal(rows(), 1, 'still one row');
+    // a `once-upon beat` call is a milestone, not an automatic line
+    utimesSync(stamp, old, old);
+    await runScript(
+      hook,
+      [],
+      base,
+      event({ tool_input: { command: 'once-upon beat x 2/5 code "y"' } }),
+    );
+    assert.equal(lines().length, 2);
+    // SubagentStart: the row only (a second agent), never throttled and no line
+    writeJson(path.join(folder, 'agent-ff00ff00ff.meta.json'), { description: 'other: task' });
+    const start = JSON.parse(
+      event({
+        agent_id: 'ff00ff00ff',
+        hook_event_name: 'SubagentStart',
+        tool_name: undefined,
+        tool_input: undefined,
+      }),
+    );
+    await runScript(hook, [], base, JSON.stringify(start));
+    assert.equal(rows(), 2);
+    assert.equal(lines().length, 2);
+    // opt-in payload log: off by default, one line of identifying fields (no tool input) with AUTO_BEAT_LOG
+    const payloadLog = path.join(home, 'logs/auto-beat-payload.log');
+    assert.equal(existsSync(payloadLog), false, 'off by default');
+    await runScript(hook, [], { ...base, AUTO_BEAT_LOG: '1' }, event({}));
+    const logged = readFileSync(payloadLog, 'utf8').trim().split('\n');
+    assert.equal(logged.length, 1);
+    assert.equal(JSON.parse(logged[0]).agent_id, 'ab12cd34ef');
+    assert.doesNotMatch(logged[0], /secret-looking-command/);
+    // the stop removes the subagent's throttle stamp
+    assert.ok(existsSync(stamp));
+    writeJson(path.join(folder, 'agent-ab12cd34ef.meta.json'), {
+      description: 'lookup: find it',
+      finished: true,
+    });
+    await runScript(
+      path.join(ROOT, 'extras/hooks/auto-finish-run.sh'),
+      [],
+      base,
+      JSON.stringify({
+        session_id: session,
+        agent_transcript_path: path.join(folder, 'agent-ab12cd34ef.jsonl'),
+      }),
+    );
+    assert.equal(existsSync(stamp), false, 'stamp removed at SubagentStop');
+    // no home, no CLI: silent exit 0
+    const none = path.join(tmp('auto-beat-none'), 'missing');
+    assert.equal(
+      (await runScript(hook, [], { ONCE_UPON_HOME: none, PATH: base.PATH }, event({}))).code,
+      0,
+    );
+    assert.equal(existsSync(none), false);
+  },
+);
+
 test('the scripts and extras name no personal path', () => {
   const files = [
     'scripts/link-skills.sh',
     'extras/subagent-statusline.py',
     'extras/statusline-snippet.sh',
-    'extras/hooks/require-beats.sh',
+    'extras/hooks/auto-beat.sh',
     'extras/hooks/auto-finish-run.sh',
     'extras/hooks/board-status.sh',
   ];

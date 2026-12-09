@@ -48,6 +48,8 @@ export interface LedgerAgent {
   kind?: AgentKind | null;
   /** registered `--standing`: held out of the cards, shown in the Helpers row */
   standing?: boolean;
+  /** opened by the SubagentStart/PostToolUse hook for a subagent nobody registered (start row `by` auto-start): in the ledger and the iTerm rows, never a card and never a registered run on the board */
+  hookRow?: true;
   /** registered `--deploy-fix`: a fixer run fixing a failed deploy, whose amend keeps the approval */
   deployFix?: boolean;
   repo?: string | null;

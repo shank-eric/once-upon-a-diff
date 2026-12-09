@@ -12,7 +12,7 @@ export const hookCommands: Command[] = [
   {
     name: 'install-hooks',
     usage: [
-      '  once-upon install-hooks                                       print the settings.json "hooks" blocks (listen, require-beats, auto-finish), how to load the subagent-rows mod and an optional CLAUDE.md line for the once-upon-agents skill',
+      '  once-upon install-hooks                                       print the settings.json "hooks" blocks (listen, auto-beat, auto-finish), how to load the subagent-rows mod and an optional CLAUDE.md line for the once-upon-agents skill',
     ],
     run() {
       for (const line of [

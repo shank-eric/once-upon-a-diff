@@ -19,6 +19,9 @@ export const STALE_MS = 24 * 3600 * 1000;
  */
 export const QUIET_MS = 30 * 60 * 1000;
 
+/** The subagent PostToolUse hook (extras/hooks/auto-beat.sh) writes one progress line per agent per this long, however many tools it runs. */
+export const AUTO_BEAT_MS = 20 * 1000;
+
 /** A storyteller with no event this long is dead (the sweep never closes it): it is not working and holds no gate. */
 export const STORYTELLER_STALE_MS = 3600 * 1000;
 

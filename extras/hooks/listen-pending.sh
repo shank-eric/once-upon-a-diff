@@ -9,7 +9,7 @@
 # removes the request it covers. Keep typed-prompt.sh beside this script.
 #
 # This is the one hook here that answers with context (the documented {"hookSpecificOutput": {"hookEventName", "additionalContext"}}
-# form, exit 0): require-beats.sh blocks with stderr and board-status.sh prints nothing. It always exits 0, and does nothing,
+# form, exit 0): board-status.sh prints nothing. It always exits 0, and does nothing,
 # without reading the prompt, when <home>/pending-listen has no request. Needs jq.
 #
 # The sentence it prints is built here from checked fields (the repo as owner/name, the story id as the bridge makes it), never

@@ -21,3 +21,12 @@ export function runRegistry(home: string, mirror: MirrorMode = 'both'): AgentReg
     cardLookup(new BacklogStore(home)),
   );
 }
+
+/**
+ * A registry with no card lookup, for the subagent hooks (auto-beat.ts): it only records, so a hook row is a run with no card
+ * and no ADR-25 check, and nothing is minted for it.
+ */
+export function hookRegistry(home: string): AgentRegistry {
+  const board = readSettings(home).board;
+  return new AgentRegistry(home, { ledger: board.ledgerFile, progress: board.progressFile });
+}

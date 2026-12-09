@@ -69,6 +69,11 @@ import { StageClock, type StageTimes } from './clock.ts';
 import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** What the Board keeps between builds and hands to one. */
+/** The live read without the hook rows the subagent hooks opened (subagents.ts shows those as light rows). */
+function withoutHookRows<T extends { agents: { hookRow?: boolean }[] }>(live: T): T {
+  return { ...live, agents: live.agents.filter((agent) => !agent.hookRow) };
+}
+
 export interface BoardState {
   /** when each session entered its status, since the registry's time is for its own */
   seen: Map<string, SeenSession>;
@@ -111,7 +116,9 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   );
   const { unreadById, trees } = inputs;
   clock.mark('loadInputs');
-  const read = await readLive(ctx, state.liveness, inputs.registered);
+  const live0 = await readLive(ctx, state.liveness, inputs.registered);
+  // a row the subagent hooks opened for an unregistered subagent is no run, card or registered agent here: its light row (subagents.ts) is its one place
+  const read = withoutHookRows(live0);
   clock.mark('readLive');
   // a standing helper is no card, no running work and no owner of a backlog card: it is held out of every stage's agents
   // and has its row only (helpers.ts)

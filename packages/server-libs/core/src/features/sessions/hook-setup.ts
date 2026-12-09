@@ -46,21 +46,22 @@ export function installHooksText(
   ];
 }
 
-export const REQUIRE_BEATS_HOOK = 'require-beats.sh';
+export const AUTO_BEAT_HOOK = 'auto-beat.sh';
 export const AUTO_FINISH_HOOK = 'auto-finish-run.sh';
 
 /**
- * The two optional agent hooks beside the listen script: require-beats.sh (PreToolUse on the Agent tool) and
- * auto-finish-run.sh (SubagentStop). Printed after the listen block by `install-hooks`; never written for you.
+ * The optional agent hooks beside the listen script: auto-beat.sh (PostToolUse and SubagentStart) and auto-finish-run.sh
+ * (SubagentStop). Printed after the listen block by `install-hooks`; never written for you.
  */
 export function agentHooksText(script = listenHookPath()): string[] {
   const dir = path.dirname(script);
   const command = (file: string) => shellQuote(path.join(dir, file));
   const block = {
     hooks: {
-      PreToolUse: [
-        { matcher: 'Agent', hooks: [{ type: 'command', command: command(REQUIRE_BEATS_HOOK) }] },
+      PostToolUse: [
+        { hooks: [{ type: 'command', command: command(AUTO_BEAT_HOOK), async: true }] },
       ],
+      SubagentStart: [{ hooks: [{ type: 'command', command: command(AUTO_BEAT_HOOK) }] }],
       SubagentStop: [{ hooks: [{ type: 'command', command: command(AUTO_FINISH_HOOK) }] }],
     },
   };
@@ -69,10 +70,10 @@ export function agentHooksText(script = listenHookPath()): string[] {
     'Optional, for agents you launch by hand or with once-upon dispatch: merge these too.',
     ...JSON.stringify(block, null, 2).split('\n'),
     '',
-    `${REQUIRE_BEATS_HOOK} stops an Agent launch whose brief has no "once-upon beat" line or whose beat line's agent name has no open run (or "no-beats"),`,
-    'so every agent shows its progress and is registered first; skip it when you only launch with once-upon dispatch, which writes that line and registers the run.',
-    `${AUTO_FINISH_HOOK} ends the run of a background agent that stopped without finishing it.`,
-    `Both hooks run /usr/bin/python3; without it ${REQUIRE_BEATS_HOOK} refuses every Agent launch, so install python3 first or skip the block.`,
+    `${AUTO_BEAT_HOOK} gives every subagent a progress line (one per 20 s, from its tool calls) and, when nobody registered it, a ledger row, so a brief needs no beat lines;`,
+    'a milestone `once-upon beat` still sets the N/M and is never overwritten.',
+    `${AUTO_FINISH_HOOK} ends the run of a background agent that stopped without finishing it, and the row auto-beat.sh opened for an unregistered one.`,
+    'Both hooks run /usr/bin/python3, so install it first or skip the block.',
   ];
 }
 

@@ -20,6 +20,7 @@ import {
   trustedLiveness,
   finishRun,
   autoFinishRun,
+  autoBeat,
   openSelfRun,
   type StartedRun,
   roundNote,
@@ -47,6 +48,7 @@ const USAGE =
   "       once-upon agent left NAME [--sid SID8]  mark a done critic's findings as left for the reader ('Agent review:' comments): the card stops waiting in Agent checks for a fix\n" +
   '       once-upon agent ack NAME [--sid SID8]   acknowledge a failed run: it stops holding its card in Error; a card built on a recorded commit stays built (rows 5/6), any other goes back to Backlog, tried (a failed run only)\n' +
   "       once-upon agent auto-finish --transcript PATH [--session ID]   the SubagentStop hook's verb: ends the run of a subagent that stopped with it still running (always exits 0)\n" +
+  "       once-upon agent auto-beat --transcript PATH [--session ID] [--type T] [--tool NAME] [--detail TEXT] [--claude-pid PID]   the subagent hooks' verb: a progress line for the subagent, and a hook row when nobody registered it (always exits 0)\n" +
   "       once-upon agent end-session --session ID   the SessionEnd hook's verb: ends the session's open runs but an editor's (always exits 0)\n" +
   '       once-upon agent sweep [--dry-run]\n' +
   '       once-upon agent list [--all] [--json]';
@@ -91,6 +93,23 @@ async function sweep({ home, opts, registry }: Call) {
     ...(lines.length ? [`${lines.length} status line file(s) of gone sessions removed`] : []),
   ];
   return out(said.length ? said.join('\n') : 'Nothing to sweep.');
+}
+
+/** `agent auto-beat`: the subagent PostToolUse and SubagentStart hooks call this: a progress line only, never an event; it never fails and says nothing. */
+function autoBeatVerb({ home, opts }: Call) {
+  try {
+    autoBeat(home, {
+      transcript: text(opts.transcript),
+      session: text(opts.session),
+      agentType: text(opts.type),
+      tool: text(opts.tool),
+      detail: text(opts.detail),
+      claudePid: Number(text(opts['claude-pid'])) || null,
+    });
+  } catch {
+    // a hook never holds a tool call
+  }
+  return undefined;
 }
 
 /** `agent auto-finish`: the SubagentStop hook calls this on every subagent that stops: it never fails, and says nothing unless it ended a run. */
@@ -303,6 +322,7 @@ function finish({ home, opts, mirror, warn, name, sid, run, prefer, who }: Call)
 const UNNAMED: Record<string, Verb> = {
   sweep,
   'auto-finish': autoFinish,
+  'auto-beat': autoBeatVerb,
   'end-session': endSession,
   list,
 };
@@ -373,6 +393,7 @@ export const agentCommands: Command[] = [
       'ack',
       'left',
       'auto-finish',
+      'auto-beat',
       'end-session',
       'sweep',
       'list',
@@ -389,6 +410,7 @@ export const agentCommands: Command[] = [
       "  once-upon agent left NAME [--sid SID8]                                           mark a done critic's findings as left for the reader ('Agent review:' comments): the card stops waiting in Agent checks for a fix",
       '  once-upon agent ack NAME [--sid SID8]                                            acknowledge a failed run: it stops holding its card in Error and no longer reads as failed; a card built on a recorded commit stays built, any other goes back to Backlog, tried (a failed run only)',
       '  once-upon agent auto-finish --transcript PATH [--session ID]                     the SubagentStop hook (extras/hooks/auto-finish-run.sh) runs it: ends the run of a subagent that stopped with it still running or fixing, as failed for an author or critic (outcome "stopped without agent finish"), else done (outcome auto-finished). Its own finish later replaces that. Always exits 0',
+      "  once-upon agent auto-beat --transcript PATH [--session ID] [--type T] [--tool NAME] [--detail TEXT] [--claude-pid PID]   the subagent hooks (extras/hooks/auto-beat.sh) run it: a progress line only (the open run's N/M and step, else 1/1 working), no event, so a milestone beat is never overwritten; a subagent nobody registered gets a ledger row (kind helper, no card, not on the board as a run) that SubagentStop ends. Always exits 0",
       '  once-upon agent end-session --session ID                                         the SessionEnd hook (extras/hooks/board-status.sh) runs it: ends every running or fixing run of that session (stopped, outcome "its session ended"), never one parked on a question, plan or review, never an editor\'s or a standing helper\'s. Always exits 0',
       '  once-upon agent sweep [--dry-run]                                                stop runs whose Claude session is gone (any open run but a story review, an editor included; its session id and its Claude process must both be gone) and runs silent for 24 hours that owe beats (running or fixing); agent start does it as it writes',
       '                                                                                   the quiet rule is for authors and critics only; never one parked on a question, plan or review while its session lives, nor a helper of any kind, a storyteller or an editor',
