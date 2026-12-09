@@ -18,11 +18,11 @@
  *   {op:'edit',  id, title?, note?, repo?, story?, by, at}   only the fields that changed; an empty note, repo or story clears it. An open item only; a started one takes the story alone
  *   {op:'claim', id, agent, sid?, session?, worktree?, by, at}   retired (ADR-29: a card's runs say who works it): nothing writes it now, an old row is read for
  *                                              its `worktree` (the card's checkout until a `link` says another) and ends someday
- *   {op:'hold',  id, on, reason?, by, at}     the card is on hold: paused, out of the board's columns (the On hold section) while its work still counts.
+ *   {op:'hold',  id, on, reason?, by, at}     the card is on hold: paused, out of the board's columns (the On hold column) while its work still counts.
  *                                              No author starts on it. `on:false` releases it; a done, a drop or a reopen clears it too
  *   {op:'skip_critic', id, on, by, at}        the card's critic is skipped by hand: a built card with no passing critic reads Ready (phase.ts row 5)
  *                                              instead of Waiting. `on:false` clears it; a reopen clears it too
- *   {op:'after', id, other?, by, at}          the card waits for card `other` to land: the board shows it in Agent checks, never Waiting, until that card lands or is dropped
+ *   {op:'after', id, other?, by, at}          the card waits for card `other` to land: the board shows it in Agent checks, or On hold once checked, until that card lands or is dropped
  *                                              (read at the time, never written away: card-state.ts `waitsOn`). No `other` clears it
  *   {op:'someday', id, on, by, at}            maybe someday: an open card nobody is working leaves the main list for the Someday section,
  *                                              keeping its place in the order (`on:false` puts it back there). A start, a done,

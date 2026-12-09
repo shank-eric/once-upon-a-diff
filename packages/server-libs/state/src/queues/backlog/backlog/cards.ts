@@ -149,7 +149,7 @@ function placeStarted(
 
 /**
  * The `on_hold` mark of the board card an on hold item sits on: its reason and when. None while a run on the card is live
- * (it stays in its column until that run ends, then moves to the On hold section).
+ * (it stays in its column until that run ends, then moves to the On hold column).
  */
 function onHoldMark(
   item: BacklogItem,

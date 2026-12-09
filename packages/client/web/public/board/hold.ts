@@ -38,7 +38,7 @@ export function HoldControl(props: { id: string; hold?: 'on' | 'off'; api: Api }
     return null;
   }
   if (!asking) {
-    return html`<button type="button" data-backlog-hold=${id} onClick=${() => setAsking(true)} title="Pause it: out of the columns, in the On hold section, its work still counts">Hold</button>`;
+    return html`<button type="button" data-backlog-hold=${id} onClick=${() => setAsking(true)} title="Pause it: moved to the On hold column, its work still counts">Hold</button>`;
   }
   const submit = (event: Event) => {
     event.preventDefault();

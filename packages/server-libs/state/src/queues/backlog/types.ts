@@ -41,15 +41,15 @@ export interface BacklogItem {
   landed_sha: string | null;
   /** when the bridge first saw the card's work merged with no merge time known (written once by the card keeper); the Done window counts from it */
   merge_noticed_at?: string | null;
-  /** on hold: paused by hand. Out of the board's columns (the On hold section), its work still counts, and no author starts on it. A done, a drop or a reopen clears it */
+  /** on hold: paused by hand. Out of the board's columns (the On hold column), its work still counts, and no author starts on it. A done, a drop or a reopen clears it */
   hold: boolean;
   /** why the card is on hold, when the hold said (cleared with the hold) */
   hold_reason?: string | null;
   /** when the card was put on hold (cleared with the hold) */
   hold_at?: string | null;
-  /** the card's critic is skipped by hand (Eric's call on the board's Waiting): a built card with no passing critic is Ready, not Waiting */
+  /** the card's critic is skipped by hand (Eric's call): a built card with no passing critic is Ready, not Agent checks */
   critic_skipped?: boolean;
-  /** the id of a card this one waits for: it shows in Agent checks, not Waiting, until that card lands or is dropped (`waitsOn`) */
+  /** the id of a card this one waits for: it shows in Agent checks, or On hold once checked, until that card lands or is dropped (`waitsOn`) */
   waits_for?: string | null;
   /** maybe someday: out of the main list into the Someday section (an open card only; cleared when work starts on it) */
   someday: boolean;

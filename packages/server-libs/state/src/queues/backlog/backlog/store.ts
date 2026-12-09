@@ -283,7 +283,7 @@ export class BacklogStore implements BacklogStorage {
     return this.find(id);
   }
 
-  /** Records that the card's critic is skipped (or clears that): a built card with no passing critic is then Ready, not Waiting. */
+  /** Records that the card's critic is skipped (or clears that): a built card with no passing critic is then Ready, not Agent checks. */
   skipCritic(id: string, skipped: boolean, who?: string | null): BacklogItem {
     const item = this.find(id);
     if (isDropped(item)) {

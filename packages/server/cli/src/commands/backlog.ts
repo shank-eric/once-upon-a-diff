@@ -480,7 +480,7 @@ function hold({ opts, store, who, found }: Call) {
   const held = store.hold(found().id, !opts.off, who, text(opts.reason));
   return out(
     isOnHold(held)
-      ? `${held.id} on hold: paused, out of the way in the On hold section, its work still counts (backlog hold ${held.id} --off, or backlog unhold ${held.id}, releases it)`
+      ? `${held.id} on hold: paused, out of the way in the On hold column, its work still counts (backlog hold ${held.id} --off, or backlog unhold ${held.id}, releases it)`
       : `${held.id} released: back where its runs put it`,
   );
 }
@@ -677,8 +677,8 @@ export const backlogCommands: Command[] = [
       '  once-upon backlog land [PICKED_SHA...] --from REF --to REF [--dry-run]           a deploy: mark done the cards whose recorded commit (agent finish --commit) is in the range (a repo with no deploy lands by merged PR: the bridge does it)',
       '  once-upon backlog ship-check SHA... --from REF                                   before a deploy: refuse a commit whose card waits (backlog after) for a base that has not landed and is not an earlier commit of the batch',
       '  once-upon backlog adopt ID [--title TEXT]                                        an implicit card (a run that did not start in the backlog; list --implicit shows them) becomes a backlog card with the same id',
-      '  once-upon backlog hold ID [--reason TEXT] [--off] | unhold ID                    put the card on hold: paused, out of the board columns in a collapsed On hold section, its work still counts; no author starts on it until it is released',
-      '  once-upon backlog skip-critic ID [--off]                                         the card needs no critic: built with none passing it is Ready for your review, not Waiting',
+      '  once-upon backlog hold ID [--reason TEXT] [--off] | unhold ID                    put the card on hold: paused, moved to the On hold column, its work still counts; no author starts on it until it is released',
+      '  once-upon backlog skip-critic ID [--off]                                         the card needs no critic: built with none passing it is Ready for your review, not Agent checks',
       '  once-upon backlog after ID OTHER-ID | ID --off                                   the card waits for another card: Agent checks or On hold, labeled "waits for <title>", never Waiting; free to review once that card is approved, ships after it lands; clears itself when that card lands or is dropped',
       '  once-upon backlog someday ID [--off]                                             maybe someday: out of the main list into a collapsed Someday section (list --someday shows it)',
       '  once-upon backlog move ID --before ID | --top | --bottom                        reorder: new items go to the bottom',
