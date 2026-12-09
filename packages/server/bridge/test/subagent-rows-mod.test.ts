@@ -13,6 +13,7 @@ const MOD = path.join(ROOT, 'extras/mods/subagent-rows');
 const load = (file: string) => import(pathToFileURL(path.join(MOD, 'hooks', file)).href);
 const rows = await load('rows.ts');
 const glue = await load('register.ts');
+const models = await load('models.ts');
 
 const clockAt = (hour: number, minute: number) => new Date(2026, 10, 11, hour, minute, 0).getTime();
 const NOW = clockAt(14, 0);
@@ -184,13 +185,13 @@ test('the mod folder is a plugin whose module exists, and the sources hold no pe
   assert.equal(manifest.name, 'subagent-rows');
   const hooks = JSON.parse(readFileSync(path.join(MOD, 'hooks/hooks.json'), 'utf8'));
   assert.deepEqual(hooks.modules, ['./register.ts']);
-  for (const file of ['rows.ts', 'register.ts']) {
+  for (const file of ['rows.ts', 'models.ts', 'files.ts', 'register.ts']) {
     assert.doesNotMatch(readFileSync(path.join(MOD, 'hooks', file), 'utf8'), /\/Users\//, file);
   }
 });
 
 test('the sources spell every mod call $.noun.event(...): no optional chaining or bare read on $', () => {
-  for (const file of ['rows.ts', 'register.ts']) {
+  for (const file of ['rows.ts', 'models.ts', 'files.ts', 'register.ts']) {
     const source = readFileSync(path.join(MOD, 'hooks', file), 'utf8');
     assert.doesNotMatch(source, /\$\.\w+\?\./, `${file}: $.noun?.`);
     assert.doesNotMatch(source, /\$\?\./, `${file}: $?.`);
@@ -331,4 +332,198 @@ test('AbovePrompt: this session’s waiting agents draw as blue lines; another s
     passthrough,
   )) as { type: string };
   assert.equal(brokenList.type, 'BoxEl', 'a failing agent list does not hide the band');
+});
+
+test('shortModel: an alias stays, a full id becomes its family, an unknown id stays raw', () => {
+  assert.equal(models.shortModel('sonnet'), 'sonnet');
+  assert.equal(models.shortModel('claude-opus-5-5'), 'opus');
+  assert.equal(models.shortModel('claude-sonnet-5-5'), 'sonnet');
+  assert.equal(models.shortModel('gpt-x'), 'gpt-x');
+  assert.equal(models.shortModel(undefined), '');
+});
+
+test('pickMeta: duplicate description takes the newest, a running row prefers an unfinished one', () => {
+  const metas = [
+    { description: 'job', model: 'old', mtime: 1, finished: true },
+    { description: 'job', model: 'new', mtime: 5, finished: true },
+    { description: 'other', model: 'x', mtime: 9 },
+  ];
+  assert.equal(models.pickMeta(metas, { name: 'job', status: 'completed' })?.model, 'new');
+  const live = [...metas, { description: 'job', model: 'live', mtime: 2 }];
+  assert.equal(models.pickMeta(live, { name: 'job', status: 'running' })?.model, 'live');
+  assert.equal(models.pickMeta(metas, { name: 'nobody' }), null);
+});
+
+test('a row with no beat renders "name · model"', () => {
+  assert.equal(
+    rows.formatPlainRow({ name: 'scout' }, 'opus', NOW, 40).startsWith('scout · opus'),
+    true,
+  );
+});
+
+const SUB = '/h/.claude/projects/-w/abcdef01-2345/subagents';
+const metaFile = (id: string, meta: Record<string, unknown>) => ({
+  [`${SUB}/agent-${id}.meta.json`]: JSON.stringify(meta),
+});
+const bodyOf = async (
+  files: Record<string, string>,
+  names: string[],
+  row: Record<string, unknown>,
+) => {
+  const all: Record<string, string> = {
+    '/h/.once-upon/config.json': '{"board_ledger_file":"/l.md"}',
+    ...files,
+  };
+  const $ = fake$(
+    all,
+    {
+      fs: {
+        read: async (file: string) => all[file] ?? Promise.reject(new Error(file)),
+        list: async () => names,
+      },
+    },
+    { HOME: '/h', PWD: '/w' },
+  );
+  const out = (await mount().get('AgentRow')?.($, { props: row }, passthrough)) as {
+    passed: { props: { body?: string } };
+  };
+  return out.passed.props.body;
+};
+
+test('AgentRow: the model comes from the subagent files: alias, inherited full id, ledger fallback', async () => {
+  const row = { name: 'scout', description: 'scout' };
+  const alias = metaFile('a1', { description: 'scout', model: 'sonnet' });
+  assert.match((await bodyOf(alias, ['agent-a1.meta.json'], row)) ?? '', /^scout · sonnet/);
+  const inherited = {
+    ...metaFile('a1', {
+      description: 'scout',
+      model: 'claude-sonnet-5-5',
+      pickedEffortModel: 'claude-haiku-4-5',
+    }),
+    [`${SUB}/agent-a1.jsonl`]:
+      '{"type":"user"}\n{"type":"assistant","message":{"model":"claude-opus-5-5"}}\n',
+  };
+  assert.match((await bodyOf(inherited, ['agent-a1.meta.json'], row)) ?? '', /^scout · opus/);
+  const ledger = {
+    '/l.md': '- [running] sid:abcdef01 scout (haiku) — go — started 1:00 PM ET, 11/11\n',
+  };
+  assert.match((await bodyOf(ledger, [], row)) ?? '', /^scout · haiku/);
+  assert.equal(await bodyOf({}, [], row), undefined, 'no model anywhere: the default row');
+  const twice = {
+    ...metaFile('a1', { description: 'scout', model: 'haiku', finished: true }),
+    ...metaFile('a2', { description: 'scout', model: 'opus', finished: true }),
+  };
+  const names = [
+    { name: 'agent-a1.meta.json', mtime: 1 },
+    { name: 'agent-a2.meta.json', mtime: 2 },
+  ];
+  assert.match(
+    (await bodyOf(twice, names as never, { ...row, status: 'completed' })) ?? '',
+    /^scout · opus/,
+  );
+});
+
+const transcript = (model: string, stamp?: string) =>
+  `{"type":"user"${stamp ? `,"timestamp":"${stamp}"` : ''}}\n{"type":"assistant","message":{"model":"${model}"}}\n`;
+
+test('AgentRow: a transcript model is cached, so a second render reads no folder and no transcript', async () => {
+  const reads: string[] = [];
+  const all: Record<string, string> = {
+    '/h/.once-upon/config.json': '{}',
+    ...metaFile('a1', { description: 'scout' }),
+    [`${SUB}/agent-a1.jsonl`]: transcript('claude-opus-5-5'),
+  };
+  const $ = fake$(
+    all,
+    {
+      fs: {
+        read: async (file: string) => {
+          reads.push(file);
+          return all[file] ?? Promise.reject(new Error(file));
+        },
+        list: async () => ['agent-a1.meta.json'],
+      },
+    },
+    { HOME: '/h', PWD: '/w' },
+  );
+  const handler = mount().get('AgentRow');
+  const row = { name: 'scout', description: 'scout' };
+  const first = (await handler?.($, { props: row }, passthrough)) as never as {
+    passed: { props: { body: string } };
+  };
+  assert.match(first.passed.props.body, /^scout · opus/);
+  reads.length = 0;
+  const second = (await handler?.($, { props: row }, passthrough)) as never as {
+    passed: { props: { body: string } };
+  };
+  assert.match(second.passed.props.body, /^scout · opus/);
+  assert.ok(!reads.some((file) => file.includes('/subagents/')), 'no subagent file re-read');
+});
+
+test('AgentRow: an id prop that names no meta file falls back to the listing', async () => {
+  const files = metaFile('a1', { description: 'scout', model: 'haiku' });
+  const body = await bodyOf(files, ['agent-a1.meta.json'], {
+    name: 'scout',
+    description: 'scout',
+    id: 'toolu_01',
+  });
+  assert.match(body ?? '', /^scout · haiku/);
+});
+
+test('pickMeta: a meta joins on its name or the "<name>: " description prefix', () => {
+  const metas = [
+    { name: 'feat-x', description: 'something else', model: 'by-name' },
+    { description: 'feat-y: author for bl_1', model: 'by-prefix' },
+  ];
+  assert.equal(models.pickMeta(metas, { name: 'feat-x' })?.model, 'by-name');
+  assert.equal(models.pickMeta(metas, { description: 'feat-y' })?.model, 'by-prefix');
+  assert.equal(models.pickMeta(metas, { name: 'feat-z' }), null);
+});
+
+test('pickMeta: a reused description goes to the run nearest the row’s startTime, without mtimes', () => {
+  const metas = [
+    { description: 'job', model: 'first', startedAt: 1000, finished: true },
+    { description: 'job', model: 'second', startedAt: 9000, finished: true },
+  ];
+  const row = { name: 'job', status: 'completed', startTime: 1100 };
+  assert.equal(models.pickMeta(metas, row)?.model, 'first');
+  assert.equal(models.pickMeta(metas, { ...row, startTime: 8900 })?.model, 'second');
+  assert.equal(
+    models.firstTimestamp(transcript('x', '2026-12-09T10:00:00Z')),
+    Date.parse('2026-12-09T10:00:00Z'),
+  );
+});
+
+test('AgentRow: reused description with bare names picks the run by its transcript start', async () => {
+  const start = Date.parse('2026-12-09T10:00:00Z');
+  const files = {
+    ...metaFile('a1', { description: 'scout', finished: true }),
+    ...metaFile('a2', { description: 'scout', finished: true }),
+    [`${SUB}/agent-a1.jsonl`]: transcript('claude-haiku-4-5', '2026-12-09T10:00:00Z'),
+    [`${SUB}/agent-a2.jsonl`]: transcript('claude-opus-5-5', '2026-12-09T12:00:00Z'),
+  };
+  const body = await bodyOf(files, ['agent-a1.meta.json', 'agent-a2.meta.json'], {
+    name: 'scout',
+    description: 'scout',
+    status: 'completed',
+    startTime: start,
+  });
+  assert.match(body ?? '', /^scout · haiku/);
+});
+
+test('AgentRow: the first render logs the props keys and whether the folder lists, once', async () => {
+  const logged: string[] = [];
+  const handler = mount().get('AgentRow');
+  const $ = fake$(
+    { '/h/.once-upon/config.json': '{}' },
+    {
+      fs: { read: async () => '{}', list: async () => [] },
+      log: { debug: (message: string) => void logged.push(message) },
+    },
+    { HOME: '/h', PWD: '/w' },
+  );
+  await handler?.($, { props: { name: 'a', agentId: 'x' } }, passthrough);
+  await handler?.($, { props: { name: 'a', agentId: 'x' } }, passthrough);
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /props \[name, agentId\].*list works/);
 });

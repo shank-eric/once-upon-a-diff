@@ -3,12 +3,14 @@
  * rows.ts. Every Claude Code mod API used here is named in one place, so a live check fixes one line:
  *   - `ui.render` on `AgentRow` (props name, description, label, status, startTime, tokenCount, columns; `body` replaces the row text)
  *   - `ui.render` on `AbovePrompt` (props bodyColumns; a returned element draws in the band)
+ *   - `$.fs.list(dir)` (optional: names or {name, mtime}; without it only an id prop on the row finds its meta file)
  *   - `$.session.id()`, `$.env.get(name)`, `$.fs.read(path)`, `$.clock.now()`, `$.agent.list()`, `$.ui.resolve(e)`
  * Any failure (no config, a file that cannot be read, an API that is missing) means no row from us: the
  * default row shows and nothing breaks.
  */
 import {
   formatBeatRow,
+  formatPlainRow,
   formatWaitingLine,
   isListed,
   modelOf,
@@ -18,18 +20,9 @@ import {
   waitingAgents,
 } from './rows.ts';
 import type { RowProps } from './rows.ts';
-
-type Maybe<T> = T | Promise<T>;
-
-/** The part of the mod API this file uses (structural, so the file needs no `claude-code` types). */
-export interface Mod$ {
-  fs: { read(path: string): Maybe<unknown> };
-  env: { get(name: string): Maybe<string | undefined> };
-  clock: { now(): Maybe<number> };
-  session: { id(): Maybe<string | undefined> };
-  agent: { list(): Maybe<RowProps[]> };
-  ui: { resolve(event: unknown): Record<string, unknown> };
-}
+import { logProbeOnce, modelFromFiles, readText, tryOr } from './files.ts';
+import type { Mod$ } from './files.ts';
+export type { Mod$ } from './files.ts';
 
 interface RenderEvent {
   props?: Record<string, unknown>;
@@ -40,17 +33,6 @@ export type On = (event: 'ui.render', filter: { component: string }, handler: Ha
 /** The width the waiting band gives its lines when the engine does not say, and what it keeps free for its own `[-]` control. */
 const BAND_WIDTH = 100;
 const BAND_RESERVE = 3;
-
-const tryOr = async <T>(fallback: T, run: () => Maybe<T>): Promise<T> => {
-  try {
-    return await run();
-  } catch {
-    return fallback;
-  }
-};
-
-const readText = ($: Mod$, path: string): Promise<string> =>
-  tryOr('', async () => String(await $.fs.read(path)));
 
 /** The two files Once Upon's config.json names (a leading ~/ expanded), from <ONCE_UPON_HOME or ~/.once-upon>/config.json. */
 async function filesOf($: Mod$): Promise<{ progress: string; ledger: string }> {
@@ -94,21 +76,41 @@ async function bandOf($: Mod$, e: RenderEvent, lines: string[]): Promise<unknown
   );
 }
 
+/** The files' model for the row, else the ledger's for the beat's tag (or the row's name). */
+async function rowModel(
+  $: Mod$,
+  props: RowProps,
+  tag: string | undefined,
+  ledger: string,
+  cache: Map<string, string>,
+): Promise<string> {
+  const sid8 = (await sid8Of($)) || undefined;
+  return (await modelFromFiles($, props, cache)) || modelOf(ledger, tag ?? props.name ?? '', sid8);
+}
+
 export const register = (listen: On): void => {
+  const cache = new Map<string, string>();
+  let probed = false;
   listen('ui.render', { component: 'AgentRow' }, async ($, e, next) => {
     const props = (e.props ?? {}) as RowProps & { columns?: number };
-    const files = await filesOf($);
-    if (!files.progress) {
-      return next(e);
+    if (!probed) {
+      probed = true;
+      await logProbeOnce($, props);
     }
-    const beats = parseBeats(await readText($, files.progress));
+    const files = await filesOf($);
+    const beats = files.progress ? parseBeats(await readText($, files.progress)) : [];
     const now = Number(await $.clock.now());
     const beat = newestBeatFor(props, beats, now);
-    if (!beat) {
-      return next(e);
-    }
     const ledger = files.ledger ? await readText($, files.ledger) : '';
-    const model = modelOf(ledger, beat.tag, (await sid8Of($)) || undefined);
+    const model = await rowModel($, props, beat?.tag, ledger, cache);
+    if (!beat) {
+      return model
+        ? next({
+            ...e,
+            props: { ...props, body: formatPlainRow(props, model, now, props.columns) },
+          })
+        : next(e);
+    }
     const body = formatBeatRow(props, beat, model, now, props.columns);
     return next({ ...e, props: { ...props, body } });
   });

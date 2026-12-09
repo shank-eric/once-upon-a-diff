@@ -208,41 +208,42 @@ function justify(left: string, right: string, width: number): string {
   return shown + ' '.repeat(Math.max(width - shown.length - right.length, 2)) + right;
 }
 
-/**
- * Description, model, step name and current activity on the left; step count, percentage, elapsed time and
- * tokens right-justified, like the built-in row. `columns` is the row's width (default 100).
- */
+/** Description, model, step name (with a beat) and current activity on the left; step count, percentage (with a beat), elapsed time and tokens right-justified, like the built-in row. `columns` is the row's width (default 100). */
 export function formatBeatRow(
   row: RowProps,
-  beat: Beat,
+  beat: Beat | null,
   model: string,
   now: number,
   columns?: number,
 ): string {
   const right = [
-    `${beat.step}/${beat.total} ${Math.round((100 * beat.step) / beat.total)}%`,
+    beat ? `${beat.step}/${beat.total} ${Math.round((100 * beat.step) / beat.total)}%` : '',
     formatElapsed(row.startTime, now),
     formatTokens(row.tokenCount),
   ]
     .filter(Boolean)
     .join(' · ');
-  let left = row.description || row.name || 'agent';
-  if (model) {
-    left = `${left} · ${model}`;
-  }
-  left = `${left} · ${beat.label}`;
-  const activity = (row.label ?? '').trim();
-  if (activity) {
-    left = `${left} · ${activity}`;
-  }
+  const left = [
+    row.description || row.name || 'agent',
+    model,
+    beat?.label,
+    (row.label ?? '').trim(),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return justify(left, right, (columns || 100) - ROW_MARGIN);
 }
 
 /** Name, "waiting" and the short question on the left, time on the right (plain text: the band colors it). */
 export function formatWaitingLine(agent: WaitingAgent, columns?: number): string {
-  let left = `${agent.name} · waiting`;
-  if (agent.question) {
-    left = `${left} · ${agent.question}`;
-  }
+  const left = [agent.name, 'waiting', agent.question].filter(Boolean).join(' · ');
   return justify(left, agent.time, (columns || 100) - ROW_MARGIN);
 }
+
+/** Description and model on the left, elapsed time and tokens right-justified: a row with no beat. */
+export const formatPlainRow = (
+  row: RowProps,
+  model: string,
+  now: number,
+  columns?: number,
+): string => formatBeatRow(row, null, model, now, columns);
