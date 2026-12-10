@@ -57,6 +57,8 @@ export function fakeWatcher(
     infos: [] as number[],
     stories: [] as string[],
     locals: [] as string[],
+    /** the repo each local story was asked with ('' for none) */
+    localRepos: [] as string[],
   };
   const watcher: PrWatcher = {
     // what the board reads as data: the repo of each PR is the one in its url
@@ -86,7 +88,10 @@ export function fakeWatcher(
     infoAt: (_repo, number) => (infos.some((info) => info.number === number) ? Infinity : null),
     branchPr: (repo, branch) => branchPrs[`${repo}@${branch}`],
     branchAt: (repo, branch) => (`${repo}@${branch}` in branchPrs ? Infinity : null),
-    kickLocal: (list) => asked.locals.push(...list.map((entry) => entry.story.id)),
+    kickLocal: (list) => {
+      asked.locals.push(...list.map((entry) => entry.story.id));
+      asked.localRepos.push(...list.map((entry) => entry.story.repo ?? ''));
+    },
     kickRequested: () => undefined,
     requested: () => requested,
   };

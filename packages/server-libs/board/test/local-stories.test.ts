@@ -859,3 +859,56 @@ test('a story told after its card was dropped, or with an open PR on the branch,
   const stories = cards.flatMap((card) => (card.story ? [card.story.id] : [])).sort();
   assert.deepEqual(stories, ['local-has-pr', 'local-told-after']);
 });
+
+test('the board: a local story from a checkout with no remote rides its card, named by the card’s story and repo; GitHub is asked without the repo', async () => {
+  const home = tmp('board-remoteless');
+  const checkout = tmp('board-remoteless-checkout');
+  git(checkout, 'init', '-q', '-b', 'feat/told');
+  const store = new BacklogStore(home);
+  const item = store.add({ title: 'Told', repo: 'acme/roomboard' });
+  store.start(item.id, { branch: 'feat/told' });
+  store.link(item.id, { story: 'local-told', worktree: checkout });
+  builtLocal(home, 'local-told', checkout, 'feat/told', toldBefore, { head_oid: 'a'.repeat(40) });
+  const { watcher, asked } = fakeWatcher();
+  const cards = (
+    await new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
+      source: registrySource,
+      now: () => NOW,
+    }).snapshot()
+  ).lanes.flatMap((lane) => lane.cards);
+  const mine = cards.filter((card) => card.story?.id === 'local-told');
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].column, 'ready');
+  assert.deepEqual(
+    mine[0].from_backlog?.map((one) => one.id),
+    [item.id],
+  );
+  assert.deepEqual(asked.locals, ['local-told']);
+  assert.deepEqual(asked.localRepos, [''], 'kickLocal got the repo-less entry');
+});
+
+test('the board: two repos with a story of the same id: the story takes the repo of the card at its worktree, not a dropped or other repo’s card', async () => {
+  const home = tmp('board-remoteless-twin');
+  const checkout = tmp('board-remoteless-twin-checkout');
+  git(checkout, 'init', '-q', '-b', 'feat/told');
+  const store = new BacklogStore(home);
+  const other = store.add({ title: 'Other', repo: 'acme/other' });
+  store.start(other.id, { branch: 'feat/other' });
+  store.link(other.id, { story: 'local-told', worktree: path.join(checkout, 'elsewhere') });
+  const mineCard = store.add({ title: 'Mine', repo: 'acme/mine' });
+  store.start(mineCard.id, { branch: 'feat/told' });
+  store.link(mineCard.id, { story: 'local-told', worktree: `${checkout}/` });
+  builtLocal(home, 'local-told', checkout, 'feat/told', toldBefore, { head_oid: 'a'.repeat(40) });
+  const cards = (
+    await new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+      source: registrySource,
+      now: () => NOW,
+    }).snapshot()
+  ).lanes.flatMap((lane) => lane.cards);
+  const mine = cards.filter((card) => card.story?.id === 'local-told');
+  assert.equal(mine.length, 1);
+  assert.deepEqual(
+    mine[0].from_backlog?.map((one) => one.id),
+    [mineCard.id],
+  );
+});
