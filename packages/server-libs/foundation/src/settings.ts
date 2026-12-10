@@ -239,9 +239,17 @@ export interface RepoSettings {
   screens?: ScreensSettings;
 }
 
-/** The recipe of `RepoSettings.screens`: `start` is the one required field. */
+/**
+ * The recipe of `RepoSettings.screens`. The default engine (`playwright`) needs `start`; the `cypress` engine runs the repo's own
+ * spec through `command` and needs that instead (`start` is then optional: a spec may visit an env that is already served).
+ */
 export interface ScreensSettings {
-  start: string;
+  engine?: 'playwright' | 'cypress';
+  start?: string;
+  /** the engine `cypress`'s whole command, run in the repo (shell) */
+  command?: string;
+  /** seconds the `cypress` command may run (at most 900; unset: 600) */
+  timeout?: number;
   ready?: string;
   setup?: string;
   env_file?: string;
@@ -253,21 +261,41 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 const REPO_FLAGS = ['skips_review', 'stories', 'keep_branches', 'deploy_gate'] as const;
 
-/** A repo's `screens` recipe: a `start` command and the optional strings and source; null without a start. */
-function screensOf(value: unknown): ScreensSettings | null {
-  if (!isPlainObject(value) || typeof value.start !== 'string' || !value.start.trim()) {
-    return null;
-  }
-  const screens: ScreensSettings = { start: value.start };
-  for (const field of ['ready', 'setup', 'env_file'] as const) {
+/** The most seconds a `cypress` command may be given. */
+const MAX_COMMAND_SECONDS = 900;
+
+/** The optional fields of a `screens` recipe, each kept only when of the right type. */
+function screensExtras(value: Record<string, unknown>): ScreensSettings {
+  const screens: ScreensSettings = {};
+  for (const field of ['start', 'command', 'ready', 'setup', 'env_file'] as const) {
     if (typeof value[field] === 'string' && value[field]) {
       screens[field] = value[field];
     }
+  }
+  if (typeof value.timeout === 'number' && value.timeout > 0 && Number.isFinite(value.timeout)) {
+    screens.timeout = Math.min(value.timeout, MAX_COMMAND_SECONDS);
   }
   if (value.source === 'mocks' || value.source === 'local-stack') {
     screens.source = value.source;
   }
   return screens;
+}
+
+/** A repo's `screens` recipe: its engine's required command (`start`, or `command` for cypress) and the optional fields; null without it. */
+function screensOf(value: unknown): ScreensSettings | null {
+  if (!isPlainObject(value)) {
+    return null;
+  }
+  const engine = value.engine ?? 'playwright';
+  if (engine !== 'playwright' && engine !== 'cypress') {
+    return null;
+  }
+  const required = engine === 'cypress' ? value.command : value.start;
+  if (typeof required !== 'string' || !required.trim()) {
+    return null;
+  }
+  const screens = screensExtras(value);
+  return value.engine === undefined ? screens : { engine, ...screens };
 }
 
 /** One repo's entry, with every field of the wrong type dropped. */

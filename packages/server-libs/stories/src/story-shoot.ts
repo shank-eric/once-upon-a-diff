@@ -6,13 +6,16 @@
  * `full`. A page that answers an error status or shows an error alert is not shot. A chapter that already has shots is shot again only when one of its
  * files changed since the shots' `at` commit (git trouble of any kind counts as changed); when nothing needs shooting, no app,
  * browser or lock is started. What could not be shot goes in D/screens-gaps.md and the verb still succeeds. The browser run takes
- * the browser lane of the heavy lock itself, so a caller must not wrap the verb in `once-upon heavy`.
+ * the browser lane of the heavy lock itself, so a caller must not wrap the verb in `once-upon heavy`. The recipe's `engine` picks
+ * who takes the shots (adapters/browser.ts): Playwright shoots each screen as it is asked; a batch engine (`cypress`, the repo's own
+ * browser-test command) is `prepare`d once with every screen that may be shot, and its output goes to D/screens-engine.log.
  */
 import path from 'node:path';
 import {
   launchShooter,
   type LaunchShooter,
   type Shooter,
+  type ShotRequest,
 } from '@once-upon-a-diff/adapters/browser';
 import { filesChanged, revParse } from '@once-upon-a-diff/adapters/git';
 import { withHeavyLock } from '@once-upon-a-diff/adapters/heavy-lock';
@@ -132,6 +135,25 @@ const shotSlug = (key: string): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
 
+/** What an engine is asked for one screen. */
+const requestOf = (key: string, screen: Screen): ShotRequest => ({
+  key: `${key}/${screen.id}`,
+  name: `${shotSlug(key)}-${screen.id}`,
+  url: screen.url,
+  viewport: SHOT_LIMITS.viewport,
+  fullPage: screen.full === true,
+  maxHeight: SHOT_LIMITS.maxHeight,
+});
+
+/** `url` read against the recipe's `ready` URL when it has no host; as it is when that cannot be done. */
+function absolute(url: string, ready: string | undefined): string {
+  try {
+    return new URL(url, ready).href;
+  } catch {
+    return url;
+  }
+}
+
 /** Shoots one screen into the story folder; the chapter's shot, or null with the reason in `gaps`. */
 async function shootOne(
   shooter: Shooter,
@@ -141,18 +163,13 @@ async function shootOne(
 ): Promise<ChapterShot | null> {
   const says = `${key}/${screen.id}`;
   try {
-    const result = await shooter.shoot({
-      url: screen.url,
-      viewport: SHOT_LIMITS.viewport,
-      fullPage: screen.full === true,
-      maxHeight: SHOT_LIMITS.maxHeight,
-    });
+    const result = await shooter.shoot(requestOf(key, screen));
     const problem = shotProblem(result);
     if (problem) {
       gaps.push(`${says}: ${problem}`);
       return null;
     }
-    const saved = addShot(ctx.storyDir, result.file, `${shotSlug(key)}-${screen.id}.png`);
+    const saved = addShot(ctx.storyDir, result.file, `${requestOf(key, screen).name}.png`);
     return shotOf({
       id: screen.id,
       file: saved.file,
@@ -205,6 +222,46 @@ async function shootAll(
   }
 }
 
+/**
+ * Launches the recipe's engine and, for a batch engine, runs it once over every screen that may be shot (the per-story limit is
+ * counted later, so a screen it drops is shot and unused). A launch or run that fails is a gap for every planned screen; null then.
+ */
+async function startShooter(
+  recipe: ScreensSettings,
+  repo: string,
+  { wanted, logFile, gaps }: { wanted: Todo[]; logFile: string; gaps: string[] },
+): Promise<Shooter | null> {
+  let shooter: Shooter | undefined;
+  try {
+    shooter = await deps.launch(recipe, repo, { logFile });
+    const requests = wanted.flatMap((one) =>
+      one.screens.map((screen) => {
+        const request = requestOf(one.key, screen);
+        return { ...request, url: absolute(request.url, recipe.ready) };
+      }),
+    );
+    await shooter.prepare?.(requests);
+    return shooter;
+  } catch (err) {
+    await shooter?.close().catch(() => undefined);
+    wanted.forEach((one) =>
+      one.screens.forEach((screen) =>
+        gaps.push(
+          `${one.key}/${screen.id}: could not start the app or browser (${(err as Error).message})`,
+        ),
+      ),
+    );
+    return null;
+  }
+}
+
+/**
+ * Playwright reads screen URLs against `ready` and polls it. A cypress run reaches its own app and needs none, unless it has
+ * `start`: the app is served first, and only `ready` says when it is up.
+ */
+const lacksReady = (recipe: ScreensSettings): boolean =>
+  !recipe.ready && (recipe.engine !== 'cypress' || Boolean(recipe.start));
+
 function headOf(opts: StoryOpts, repo: string): string {
   try {
     return opts.head ? revParse(repo, opts.head) : revParse(repo, 'HEAD');
@@ -242,7 +299,7 @@ export async function shootStory(home: string, opts: StoryOpts, run: StoryRun): 
     writeGaps(opts.dir, ['no screens recipe for this repo'], run);
     return;
   }
-  if (!recipe.ready) {
+  if (lacksReady(recipe)) {
     const why =
       'the screens recipe has no `ready` URL (set repos.<repo>.screens.ready, a URL that answers once the app is up)';
     run.say(`story shoot: ${why}, nothing shot`);
@@ -260,17 +317,12 @@ export async function shootStory(home: string, opts: StoryOpts, run: StoryRun): 
       opts.agent ?? 'story-shoot',
       'browser',
       async () => {
-        let shooter: Shooter;
-        try {
-          shooter = await deps.launch(recipe, repo);
-        } catch (err) {
-          wanted.forEach((one) =>
-            one.screens.forEach((screen) =>
-              gaps.push(
-                `${one.key}/${screen.id}: could not start the app or browser (${(err as Error).message})`,
-              ),
-            ),
-          );
+        const shooter = await startShooter(recipe, repo, {
+          wanted,
+          logFile: path.join(opts.dir, 'screens-engine.log'),
+          gaps,
+        });
+        if (!shooter) {
           return;
         }
         try {

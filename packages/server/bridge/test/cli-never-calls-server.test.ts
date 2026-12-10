@@ -144,9 +144,11 @@ const ALLOWED: Record<string, string> = {
     'the same call',
   'network-global packages/server-libs/adapters/src/bridge-health.ts :: const response = await fetch(`http://127.0.0.1:${port}/api/health`, {':
     'the same call',
-  'kill packages/server-libs/adapters/src/browser.ts :: process.kill(-server.pid, signal);':
-    "story shoot stops the repo's own dev server (its process group) when the shots are taken",
-  'network-global packages/server-libs/adapters/src/browser.ts :: return (await fetch(url, { signal: AbortSignal.timeout(2000) })).status < 500;':
+  'kill packages/server-libs/adapters/src/shot-app.ts :: process.kill(-child.pid, signal);':
+    "story shoot stops the repo's own dev server and its engine's command (their process group) when the shots are taken",
+  'kill packages/server-libs/adapters/src/shot-app.ts :: process.kill(-child.pid, 0);':
+    'the same group, asked whether anything of it is still running before the SIGKILL',
+  'network-global packages/server-libs/adapters/src/shot-app.ts :: return (await fetch(url, { signal: AbortSignal.timeout(2000) })).status < 500;':
     "story shoot waits for the repo's own dev server (its recipe's ready URL) to answer: never the bridge",
   'kill packages/server-libs/adapters/src/heavy-lock/run.ts :: child.kill(signal);':
     'once-upon heavy hands a SIGINT, SIGTERM or SIGHUP it got to the command it runs, a child of its own (never the bridge)',

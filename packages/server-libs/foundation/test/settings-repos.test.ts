@@ -71,6 +71,47 @@ test('shipsByPr: true unless the repo skips review or deploys locally (no entry 
   assert.equal(shipsByPr({ skips_review: true, deploy: 'local' }), false);
 });
 
+test('repos: a cypress screens recipe needs a command, not a start; an unknown engine drops the recipe', () => {
+  const settings = readSettings(
+    homeWith({
+      repos: {
+        'acme/widgets': {
+          screens: {
+            engine: 'cypress',
+            command: 'yarn cy:shots',
+            timeout: 1200,
+            ready: 'https://qa.test/',
+          },
+        },
+        'acme/gadgets': { screens: { engine: 'cypress', start: 'yarn dev' } },
+        'acme/gizmos': { screens: { engine: 'selenium', command: 'x', start: 'y' } },
+        'acme/thing': { screens: { engine: 'playwright', command: 'x' } },
+        'acme/other': {
+          screens: { engine: 'cypress', command: 'x', start: 'yarn dev', timeout: -1 },
+        },
+      },
+    }),
+  );
+  assert.deepEqual(repoSettings(settings, 'acme/widgets').screens, {
+    engine: 'cypress',
+    command: 'yarn cy:shots',
+    timeout: 900,
+    ready: 'https://qa.test/',
+  });
+  assert.equal(repoSettings(settings, 'acme/gadgets').screens, undefined);
+  assert.equal(repoSettings(settings, 'acme/gizmos').screens, undefined);
+  assert.equal(
+    repoSettings(settings, 'acme/thing').screens,
+    undefined,
+    'playwright still needs a start',
+  );
+  assert.deepEqual(repoSettings(settings, 'acme/other').screens, {
+    engine: 'cypress',
+    command: 'x',
+    start: 'yarn dev',
+  });
+});
+
 test('repos: a screens recipe keeps its string fields and a known source; one without a start is dropped', () => {
   const settings = readSettings(
     homeWith({

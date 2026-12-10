@@ -250,6 +250,62 @@ describe('story shoot', () => {
     assert.match(gaps(), /no `ready` URL/);
   });
 
+  it('prepares a batch engine once, in the lock, before the first shot, with every screen read against ready', async () => {
+    const calls: string[] = [];
+    let prepared: { key: string; name: string; url: string }[] = [];
+    setShootDeps({
+      withLock: async (_name, _lane, work) => {
+        calls.push('lock');
+        return work();
+      },
+      launch: async (_recipe, _repo, options) => {
+        calls.push(`launch:${path.basename(options?.logFile ?? '')}`);
+        return {
+          close: async () => undefined,
+          prepare: async (requests) => {
+            calls.push('prepare');
+            prepared = requests;
+          },
+          shoot: async () => {
+            calls.push('shoot');
+            const file = path.join(tmp('shoot-png'), 'x.png');
+            writeFileSync(file, pngBytes(1280, 50));
+            return { file, status: 200, alerts: '' };
+          },
+        };
+      },
+    });
+    plan([{ key: 'The loader' }]);
+    writeJson(path.join(dir, 'screens.json'), { 'The loader': screensFor('one', 2) });
+    assert.equal((await shoot()).code, 0);
+    assert.deepEqual(calls, ['lock', 'launch:screens-engine.log', 'prepare', 'shoot', 'shoot']);
+    assert.deepEqual(prepared, [
+      { ...prepared[0], key: 'The loader/s1', name: 'the-loader-s1', url: 'http://x.test/one/1' },
+      { ...prepared[1], key: 'The loader/s2', name: 'the-loader-s2', url: 'http://x.test/one/2' },
+    ]);
+  });
+
+  it('makes a prepare that throws a could-not-start gap for every screen, and closes the shooter', async () => {
+    let closed = 0;
+    setShootDeps({
+      withLock: original.withLock,
+      launch: async () => ({
+        close: async () => void (closed += 1),
+        prepare: async () => assert.fail('the command would not run'),
+        shoot: async () => assert.fail('no shot after a failed prepare'),
+      }),
+    });
+    plan([{ key: 'one' }]);
+    writeJson(path.join(dir, 'screens.json'), { one: screensFor('one', 2) });
+    assert.equal((await shoot()).code, 0);
+    assert.match(
+      gaps(),
+      /one\/s1: could not start the app or browser \(the command would not run\)/,
+    );
+    assert.match(gaps(), /one\/s2: could not start/);
+    assert.equal(closed, 1);
+  });
+
   it('keeps the story at 12 shots when a stale chapter fails to re-shoot', async () => {
     const old = (key: string, count: number) =>
       Array.from({ length: count }, (_, i) => ({
