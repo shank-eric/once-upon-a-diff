@@ -17,6 +17,7 @@ import {
   truncateSync,
   writeFileSync,
 } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -156,3 +157,15 @@ export function moveDir(source: string, target: string): boolean {
     return false;
   }
 }
+
+/** The two reads a slow-prone scan needs, async so a timer can fire between them; a test gives slow ones. */
+export interface AsyncReads {
+  readdir(dir: string): Promise<string[]>;
+  readFile(file: string): Promise<string>;
+}
+
+/** The real reads. */
+export const asyncReads: AsyncReads = {
+  readdir: (dir) => readdir(dir),
+  readFile: (file) => readFile(file, 'utf8'),
+};

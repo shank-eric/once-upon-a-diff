@@ -7,9 +7,10 @@
  */
 import { findIt2, keptItermTabs } from '@once-upon-a-diff/adapters/iterm';
 import {
-  hookFileCount,
+  hookFileCountAsync,
   readHookStatuses,
 } from '@once-upon-a-diff/adapters/claude-sessions/hook-status';
+import type { AsyncReads } from '@once-upon-a-diff/adapters/stores/fs/files';
 import type { StatusSource } from '@once-upon-a-diff/adapters/status-source';
 
 /** Claude Code's busy/idle alone: it adds nothing to what the board already has (what tests that want no status use). */
@@ -19,10 +20,10 @@ export const registrySource: StatusSource = {
 };
 
 /** The registry's busy/idle, with the status hook's Waiting and Done where the hook has written them under `<home>/status/`. */
-export function hookSource(home: string): StatusSource {
+export function hookSource(home: string, reads?: AsyncReads): StatusSource {
   return {
     name: 'registry',
-    statuses: async (sessions) => readHookStatuses(home, sessions),
+    statuses: (sessions) => readHookStatuses(home, sessions, reads),
   };
 }
 
@@ -30,8 +31,8 @@ export function hookSource(home: string): StatusSource {
  * The hook source, with `tab` on the sessions an iTerm tab holds: a session with a tab and no hook status gets the
  * registry's busy or idle as it is, so the entry says only that it has a tab.
  */
-function hookWithTabs(home: string, it2: string): StatusSource {
-  const hook = hookSource(home);
+function hookWithTabs(home: string, it2: string, reads?: AsyncReads): StatusSource {
+  const hook = hookSource(home, reads);
   return {
     name: 'registry',
     async statuses(sessions) {
@@ -65,13 +66,12 @@ const NO_HOOK =
   'no status hook has written a file yet, so Waiting and Done need it: wire extras/hooks/board-status.sh (README, "Board status hook")';
 
 /** The status source: the registry with the hook, and the iTerm tabs when the it2 CLI is found. */
-export function pickSource(
-  it2Path: string | null,
-  home: string,
-): { source: StatusSource; warning: string | null } {
+export function pickSource(it2Path: string | null, home: string, reads?: AsyncReads): StatusSource {
   const it2 = findIt2(it2Path);
-  return {
-    source: it2 ? hookWithTabs(home, it2) : hookSource(home),
-    warning: hookFileCount(home) === 0 ? NO_HOOK : null,
-  };
+  return it2 ? hookWithTabs(home, it2, reads) : hookSource(home, reads);
+}
+
+/** The warning while the hook has written no status file (null once one exists). */
+export async function hookWarning(home: string, reads?: AsyncReads): Promise<string | null> {
+  return (await hookFileCountAsync(home, reads)) === 0 ? NO_HOOK : null;
 }

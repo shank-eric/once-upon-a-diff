@@ -22,11 +22,11 @@ const limits = (five: number, week: number) => ({
   seven_day: { used_percentage: week, resets_at: NOW / 1000 + 86400 },
 });
 
-test('each live session’s context, and the freshest usage', () => {
+test('each live session’s context, and the freshest usage', async () => {
   const home = tmp('statusline');
   put(home, LIVE, { at: NOW / 1000 - 60, context: 44.6, rate_limits: limits(91.2, 63) });
   put(home, OTHER, { at: NOW / 1000 - 600, context: 12, rate_limits: limits(80, 60) });
-  const read = readStatusLines(home, new Set([LIVE, OTHER]), NOW);
+  const read = await readStatusLines(home, new Set([LIVE, OTHER]), NOW);
   assert.deepEqual(Object.fromEntries(read.context), { [LIVE]: 45, [OTHER]: 12 });
   assert.deepEqual(read.usage, {
     five_hour: { percent: 91, resets_at: '2026-10-28T19:00:00.000Z' },
@@ -35,8 +35,8 @@ test('each live session’s context, and the freshest usage', () => {
   });
 });
 
-test('no folder, a broken file, no limits or stale limits: no usage; reading removes nothing', () => {
-  assert.deepEqual(readStatusLines(tmp('statusline-none'), new Set([LIVE]), NOW), {
+test('no folder, a broken file, no limits or stale limits: no usage; reading removes nothing', async () => {
+  assert.deepEqual(await readStatusLines(tmp('statusline-none'), new Set([LIVE]), NOW), {
     context: new Map(),
     usage: null,
   });
@@ -47,7 +47,7 @@ test('no folder, a broken file, no limits or stale limits: no usage; reading rem
   utimesSync(gone, new Date(NOW - 2 * 86400 * 1000), new Date(NOW - 2 * 86400 * 1000));
   const fresh = put(home, '44444444-aaaa-bbbb-cccc-dddddddddddd', { at: NOW / 1000, context: 5 });
   utimesSync(fresh, new Date(NOW), new Date(NOW));
-  const read = readStatusLines(home, new Set([LIVE, OTHER]), NOW);
+  const read = await readStatusLines(home, new Set([LIVE, OTHER]), NOW);
   assert.deepEqual(Object.fromEntries(read.context), { [OTHER]: 20 });
   assert.equal(read.usage, null, 'six hours old is stale');
   assert.equal(existsSync(gone), true, 'a read leaves a gone session’s day-old file alone');

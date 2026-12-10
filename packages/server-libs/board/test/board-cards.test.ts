@@ -9,7 +9,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { Board, noPrWatcher } from '../src/board/index.ts';
 import { columnOf } from '../src/columns.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { pickSource } from '../src/sessions/sources.ts';
+import { hookWarning, pickSource } from '../src/sessions/sources.ts';
 import { findIt2, itermTabs } from '@once-upon-a-diff/adapters/iterm';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { type StatusSource } from '@once-upon-a-diff/adapters/status-source';
@@ -542,8 +542,8 @@ fi
     true,
   );
   // the source is the registry with the hook, whether or not it2 is there
-  assert.equal(pickSource(it2, dir).source.name, 'registry');
-  assert.equal(pickSource(null, dir).source.name, 'registry');
+  assert.equal(pickSource(it2, dir).name, 'registry');
+  assert.equal(pickSource(null, dir).name, 'registry');
 });
 
 test('the registry source shows the status hook’s Waiting and falls back to busy or idle with no file', async () => {
@@ -558,7 +558,7 @@ test('the registry source shows the status hook’s Waiting and falls back to bu
     statusAt: Date.now() - 60_000,
     startedAt: null,
   };
-  const source = pickSource(null, home).source;
+  const source = pickSource(null, home);
   assert.equal((await source.statuses([live])).size, 0, 'no file: the board uses busy or idle');
   writeJson(path.join(home, 'status', 'hook-sess-1.json'), {
     session_id: 'hook-sess-1',
@@ -621,7 +621,7 @@ test('session status comes only from the registry and the status hook: with it2 
   const dir = tmp('board-hook-iterm');
   const calls = path.join(dir, 'calls.log');
   const it2 = fakeIt2(dir, calls);
-  const source = pickSource(it2, home).source;
+  const source = pickSource(it2, home);
   const bare = (await source.statuses([TAB_SESSION])).get('tab-sess-1');
   assert.deepEqual(
     [bare?.status, bare?.detail, bare?.tab],
@@ -643,7 +643,7 @@ test('session status comes only from the registry and the status hook: with it2 
     'a file that says working is the registry’s word',
   );
   // no it2: the hook alone, and no tab
-  assert.equal((await pickSource(null, home).source.statuses([TAB_SESSION])).size, 0);
+  assert.equal((await pickSource(null, home).statuses([TAB_SESSION])).size, 0);
   const asked = readFileSync(calls, 'utf8').trim().split('\n');
   assert.ok(
     asked.length > 0 && asked.every((line) => line === 'session list --json'),
@@ -651,11 +651,11 @@ test('session status comes only from the registry and the status hook: with it2 
   );
 });
 
-test('the board warns until a status file exists, pointing to the hook', () => {
+test('the board warns until a status file exists, pointing to the hook', async () => {
   const home = tmp('board-hook-notice');
-  assert.match(pickSource(null, home).warning ?? '', /board-status\.sh/);
+  assert.match((await hookWarning(home)) ?? '', /board-status\.sh/);
   writeJson(path.join(home, 'status', 'some-sess.json'), { state: 'done' });
-  assert.equal(pickSource(null, home).warning, null);
+  assert.equal(await hookWarning(home), null);
 });
 
 test('Open in iTerm is offered only for sessions whose tab the source knows', async () => {

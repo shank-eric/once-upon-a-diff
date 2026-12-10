@@ -1,6 +1,7 @@
 import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
@@ -24,21 +25,19 @@ function heldBoard(lines: string[] = [], buildLimitMs?: number) {
     rejectHeld: (() => {}) as (reason: Error) => void,
     reads: 0,
   };
-  const source: StatusSource = {
-    name: 'registry',
-    statuses: async () => {
-      gate.reads += 1;
-      if (gate.fail) {
-        throw new Error('boom');
-      }
-      if (!gate.open) {
-        await new Promise<void>((resolve, reject) => {
-          gate.release = resolve;
-          gate.rejectHeld = reject;
-        });
-      }
-      return new Map();
-    },
+  const source: StatusSource = { name: 'registry', statuses: async () => new Map() };
+  // the gate sits in the build, past the session sources (their keeper gives a failed or slow read the previous snapshot), so these tests drive the cache
+  const beforeStages = async () => {
+    gate.reads += 1;
+    if (gate.fail) {
+      throw new Error('boom');
+    }
+    if (!gate.open) {
+      await new Promise<void>((resolve, reject) => {
+        gate.release = resolve;
+        gate.rejectHeld = reject;
+      });
+    }
   };
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
     source,
@@ -46,6 +45,7 @@ function heldBoard(lines: string[] = [], buildLimitMs?: number) {
     staleMs: STALE_BOARD_MS,
     log: (line) => lines.push(line),
     buildLimitMs,
+    beforeStages,
   });
   return { board, clock, gate };
 }
@@ -155,8 +155,8 @@ test('a build that never resolves is forgotten after the limit: the next poll st
   clock.at += 10_000;
   gate.open = false;
   await board.poll(); // starts a build that hangs
+  await waitFor(() => gate.reads === 2, { label: 'the hung build reaching the source' });
   const hung = gate.release;
-  assert.equal(gate.reads, 2);
   clock.at += BUILD_LIMIT_MS - 20_000;
   assert.equal(
     (await board.poll()).refreshError,
@@ -168,7 +168,7 @@ test('a build that never resolves is forgotten after the limit: the next poll st
   const after = await board.poll();
   assert.ok(after.data === first.data, 'the kept board is still answered');
   assert.ok(after.refreshError?.includes('given up'), 'flagged as a failed refresh');
-  assert.equal(gate.reads, 3, 'a new build started');
+  await waitFor(() => gate.reads === 3, { label: 'a new build reaching the source' });
   assert.equal(lines.filter((line) => line.includes('given up')).length, 1);
   gate.open = true;
   gate.release(); // the new build lands
@@ -274,13 +274,15 @@ test('after two forgotten builds are still hung, a later poll starts a build aga
   clock.at += 10_000;
   gate.open = false;
   await board.poll(); // hangs
+  await waitFor(() => gate.reads === 2, { label: 'the first hung build reading' });
   clock.at += BUILD_LIMIT_MS;
   await board.poll(); // forgets the first, a second hangs
+  await waitFor(() => gate.reads === 3, { label: 'the second hung build reading' });
   const reads = gate.reads;
   clock.at += BUILD_LIMIT_MS;
   const held = await board.poll(); // forgets the second, starts a third
   assert.ok(held.data === first.data);
-  assert.equal(gate.reads, reads + 1, 'a new build starts');
+  await waitFor(() => gate.reads === reads + 1, { label: 'a new build starts' });
   assert.ok(lines.some((line) => line.includes('2 forgotten builds pending')));
   gate.open = true;
   gate.release();

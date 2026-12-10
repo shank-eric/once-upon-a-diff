@@ -40,4 +40,6 @@ export interface BoardOptions {
   worker?: boolean;
   /** how long a build may run before its waiters get the "given up" error (BUILD_LIMIT_MS); tests shorten it */
   buildLimitMs?: number;
+  /** runs in each build after the session sources are read and before the stages (a test fails or holds a build here, outside the sources' keeper) */
+  beforeStages?: () => Promise<void>;
 }

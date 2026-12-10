@@ -13,9 +13,10 @@ import {
   type LiveSession,
 } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import { readVoice, voiceLines, voiceState } from '@once-upon-a-diff/adapters/larmor';
+import type { AsyncReads } from '@once-upon-a-diff/adapters/stores/fs/files';
 import type { BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
 import type { SourceStatus, StatusSource } from '@once-upon-a-diff/adapters/status-source';
-import { pickSource } from './sources.ts';
+import { hookWarning, pickSource } from './sources.ts';
 import type { BuildContext, GitReads } from '../stages/types.ts';
 
 /** Is a session at rest (not busy, and its status line idle, done or not yet written): the blank strip looks only at these, and `stages/sessions.ts` keeps the quiet ones off it. */
@@ -44,7 +45,7 @@ export interface SessionSources {
   blankChecked: Set<string>;
   /** each session's own title from its transcript */
   titles: Map<string, string>;
-  statusLines: ReturnType<typeof readStatusLines>;
+  statusLines: Awaited<ReturnType<typeof readStatusLines>>;
 }
 
 /** What `loadSessionSources` reads with: the build's settings and clock, the git reads, the two trackers and the status source a test gives. */
@@ -56,18 +57,21 @@ export interface SessionSourceInput {
   blank: BlankSessions;
   titles: SessionTitles;
   sourceOverride?: StatusSource;
+  /** the registry and status line reads (a test gives slow ones) */
+  reads?: AsyncReads;
 }
 
 /** Reads the live sessions and everything memory-bound about them, once, for the build. */
 export async function loadSessionSources(input: SessionSourceInput): Promise<SessionSources> {
-  const { home, nowMs, settings, git, blank, titles: titleTracker } = input;
-  const status = input.sourceOverride
-    ? { source: input.sourceOverride, warning: null }
-    : pickSource(settings.it2Path, home);
-  const { sessions: live, health, unknown } = await liveRegistry(settings.sessionsDir);
-  const warning = [status.warning, registryNotice(health)].filter(Boolean).join(' ') || null;
+  const { home, nowMs, settings, git, blank, titles: titleTracker, reads } = input;
+  const source = input.sourceOverride ?? pickSource(settings.it2Path, home, reads);
+  const [{ sessions: live, health, unknown }, hookNotice] = await Promise.all([
+    liveRegistry(settings.sessionsDir, reads),
+    input.sourceOverride ? null : hookWarning(home, reads),
+  ]);
+  const warning = [hookNotice, registryNotice(health)].filter(Boolean).join(' ') || null;
   const [known, branches, repos] = await Promise.all([
-    status.source.statuses(live),
+    source.statuses(live),
     Promise.all(live.map((session) => git.branchOf(session.cwd, nowMs))),
     Promise.all(live.map((session) => git.repoOf(session.cwd))),
   ]);
@@ -110,7 +114,7 @@ export async function loadSessionSources(input: SessionSourceInput): Promise<Ses
       ? await voiceLines(settings.larmorDir, voiced, !!readVoice(larmor, nowMs)?.on)
       : [];
   return {
-    sourceName: status.source.name,
+    sourceName: source.name,
     warning,
     live,
     trusted: health.folder === 'ok' && !unknown,
@@ -121,6 +125,85 @@ export async function loadSessionSources(input: SessionSourceInput): Promise<Ses
     voiceLines: lines,
     blankChecked,
     titles,
-    statusLines: readStatusLines(home, ids, nowMs),
+    statusLines: await readStatusLines(home, ids, nowMs, reads),
   };
+}
+
+/** How long a build waits for the session sources before it uses the previous snapshot (57 s was seen under load). */
+export const SESSION_SOURCES_BUDGET_MS = 5000;
+
+/**
+ * Keeps the last snapshot of the session sources and gives a build the previous one when a read runs past the budget. The
+ * budget bounds the build's wait, and it can fire because the load's file reads are async (the registry, the hook files and the status lines). Still sync, and short:
+ * the `existsSync` checks of `findIt2` (up to three) and of voice_ctl's state (two).
+ * The slow read is not cancelled: it finishes in the background, becomes the next snapshot, and a build that starts meanwhile
+ * joins it instead of starting a second. A joining build gets the first build's time and settings (a snapshot at most one
+ * read old), not its own. The first build (no snapshot yet) waits for the read as it always did. A read that fails with a
+ * snapshot in hand gives the snapshot and logs the error once per streak of failures, whether or not a build was waiting.
+ * A read older than the budget (by the build's clock) is not joined: a new one starts.
+ */
+export class SessionSourcesKeeper {
+  private last: SessionSources | null = null;
+  private running: Promise<SessionSources> | null = null;
+  private failing = false;
+  private startedMs = 0;
+
+  private readonly load: (input: SessionSourceInput) => Promise<SessionSources>;
+  private readonly budgetMs: number;
+  private readonly log: ((line: string) => void) | undefined;
+
+  constructor(
+    load: (input: SessionSourceInput) => Promise<SessionSources> = loadSessionSources,
+    budgetMs = SESSION_SOURCES_BUDGET_MS,
+    log?: (line: string) => void,
+  ) {
+    this.load = load;
+    this.budgetMs = budgetMs;
+    this.log = log;
+  }
+
+  async read(input: SessionSourceInput): Promise<SessionSources> {
+    const previous = this.last;
+    // the timer starts before the load does, so nothing the load does first can keep it from firing
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const overBudget = new Promise<SessionSources>((resolve) => {
+      timer = setTimeout(() => resolve(previous!), this.budgetMs);
+    });
+    // a read the board gave up on (older than the budget, by the build clock) is not joined: it may never end
+    if (this.running && input.nowMs - this.startedMs > this.budgetMs) {
+      this.running = null;
+    }
+    const reading = (this.running ??= this.start(input));
+    if (!previous) {
+      // no snapshot to fall back on: wait for the read, as the build always did
+      clearTimeout(timer);
+      return reading;
+    }
+    try {
+      return await Promise.race([reading.catch(() => previous), overBudget]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private start(input: SessionSourceInput): Promise<SessionSources> {
+    this.startedMs = input.nowMs;
+    const reading = this.load(input).then((sources) => {
+      this.last = sources;
+      this.failing = false;
+      return sources;
+    });
+    const settled = (error?: unknown) => {
+      if (this.running === reading) {
+        this.running = null;
+      }
+      if (error !== undefined && this.last && !this.failing) {
+        this.failing = true;
+        const why = error instanceof Error ? error.message : String(error);
+        this.log?.(`session sources read failed, the board keeps the previous snapshot: ${why}`);
+      }
+    };
+    reading.then(() => settled(), settled);
+    return reading;
+  }
 }

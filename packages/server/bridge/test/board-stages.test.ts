@@ -50,9 +50,6 @@ test('a build that throws leaves what the board remembers (sessions seen, the li
   const source: StatusSource = {
     name: 'registry',
     statuses: async () => {
-      if (failing) {
-        throw new Error('status source broke');
-      }
       return new Map();
     },
   };
@@ -60,6 +57,12 @@ test('a build that throws leaves what the board remembers (sessions seen, the li
   const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
     source,
     now: () => clock,
+    // the throw sits past the session sources, whose keeper gives a failed read the previous snapshot
+    beforeStages: async () => {
+      if (failing) {
+        throw new Error('status source broke');
+      }
+    },
   });
   const kept = () =>
     (board as unknown as { builder: { seen: Map<string, unknown>; listeningNow: unknown } })

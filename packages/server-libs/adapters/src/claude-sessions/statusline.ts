@@ -14,7 +14,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { DAY_MS } from '@once-upon-a-diff/terms/retention';
 import type { BoardUsage } from '@once-upon-a-diff/contracts/types';
-import { removeFile } from '../stores/fs/files.ts';
+import { asyncReads, removeFile, type AsyncReads } from '../stores/fs/files.ts';
 
 /** Usage older than this is not shown: no session has rendered its status line since. */
 const USAGE_FRESH_MS = 6 * 3600 * 1000;
@@ -49,44 +49,27 @@ function limitOf(value: unknown): { percent: number; resets_at: string | null } 
   };
 }
 
-/** The live sessions' context use by session id, and the freshest usage limits (null when none is fresh). */
-export function readStatusLines(
-  home: string,
-  live: Set<string>,
-  nowMs: number,
-): { context: Map<string, number>; usage: BoardUsage | null } {
-  const dir = path.join(home, 'statusline');
+type StatusLines = { context: Map<string, number>; usage: BoardUsage | null };
+
+/** One status line file's text parsed to an object, or null when it is not one. */
+function parseLine(text: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The live sessions' context use and the freshest usage from the files' parsed lines, by session id. */
+function foldLines(lines: [string, Record<string, unknown>][], nowMs: number): StatusLines {
   const context = new Map<string, number>();
   let usage: BoardUsage | null = null;
   let usageAt = -Infinity;
-  let names: string[];
-  try {
-    names = readdirSync(dir);
-  } catch {
-    return { context, usage };
-  }
-  for (const name of names) {
-    const match = SESSION_FILE.exec(name);
-    if (!match) {
-      continue;
-    }
-    const file = path.join(dir, name);
-    if (!live.has(match[1])) {
-      continue;
-    }
-    let line: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
-      if (!parsed || typeof parsed !== 'object') {
-        continue;
-      }
-      line = parsed as Record<string, unknown>;
-    } catch {
-      continue;
-    }
+  for (const [id, line] of lines) {
     const used = percent(line.context);
     if (used !== null) {
-      context.set(match[1], used);
+      context.set(id, used);
     }
     const lineAt = typeof line.at === 'number' && Number.isFinite(line.at) ? line.at * 1000 : NaN;
     const limits = (line.rate_limits || {}) as Record<string, unknown>;
@@ -102,6 +85,49 @@ export function readStatusLines(
     }
   }
   return { context, usage };
+}
+
+/** The names in the folder that are a live session's status line file, as [session id, file]. */
+function liveFiles(dir: string, names: string[], live: Set<string>): [string, string][] {
+  const files: [string, string][] = [];
+  for (const name of names) {
+    const match = SESSION_FILE.exec(name);
+    if (match && live.has(match[1])) {
+      files.push([match[1], path.join(dir, name)]);
+    }
+  }
+  return files;
+}
+
+/** The live sessions' context use by session id, and the freshest usage limits (null when none is fresh); async reads, so the event loop (and a timer) runs between the files. */
+export async function readStatusLines(
+  home: string,
+  live: Set<string>,
+  nowMs: number,
+  reads: AsyncReads = asyncReads,
+): Promise<StatusLines> {
+  const dir = path.join(home, 'statusline');
+  let names: string[];
+  try {
+    names = await reads.readdir(dir);
+  } catch {
+    return foldLines([], nowMs);
+  }
+  // in the folder's order, so a tie in the usage is settled as the sync read settles it
+  const read = await Promise.all(
+    liveFiles(dir, names, live).map(
+      async ([id, file]): Promise<[string, Record<string, unknown>] | null> => {
+        try {
+          const line = parseLine(await reads.readFile(file));
+          return line ? [id, line] : null;
+        } catch {
+          return null; // unreadable: left out
+        }
+      },
+    ),
+  );
+  const lines = read.filter((one) => one !== null);
+  return foldLines(lines, nowMs);
 }
 
 /** The ids of the sessions whose status line file was written less than `USAGE_FRESH_MS` ago (by the file's own mtime). */

@@ -100,7 +100,7 @@ export interface SessionFacts {
   blankIds: Set<string>;
   /** each session's own title from its transcript */
   titles: Map<string, string>;
-  statusLines: ReturnType<typeof readStatusLines>;
+  statusLines: Awaited<ReturnType<typeof readStatusLines>>;
 }
 
 /** What the Board keeps between builds that the session stage writes to. */

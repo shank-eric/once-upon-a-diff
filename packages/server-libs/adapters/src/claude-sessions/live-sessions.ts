@@ -1,4 +1,3 @@
-import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 /*
  * Claude Code's own session registry (~/.claude/sessions, one <pid>.json per running session): which sessions are live, in
@@ -7,6 +6,7 @@ import path from 'node:path';
  */
 import { collapse } from '@once-upon-a-diff/terms/text';
 import { pidAlive, run } from '../os.ts';
+import { asyncReads, type AsyncReads } from '../stores/fs/files.ts';
 import type { RegistryHealth } from './registry-health.ts';
 
 export {
@@ -50,10 +50,10 @@ const REREAD_AFTER_MS = 50;
 
 type Read = { parsed: unknown } | 'gone' | 'broken' | 'unreadable';
 
-function readOne(file: string): Read {
+async function readOne(file: string, reads: AsyncReads): Promise<Read> {
   let text: string;
   try {
-    text = readFileSync(file, 'utf8');
+    text = await reads.readFile(file);
   } catch (err) {
     // a session that ended between the listing and the read is not a file at all
     return (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'gone' : 'unreadable';
@@ -66,22 +66,32 @@ function readOne(file: string): Read {
 }
 
 /** The registry file names in the folder, or how the folder could not be listed. */
-function registryNames(dir: string): string[] | 'missing' | 'unreadable' {
+async function registryNames(
+  dir: string,
+  reads: AsyncReads,
+): Promise<string[] | 'missing' | 'unreadable'> {
   try {
-    return readdirSync(dir).filter((name) => /^\d+\.json$/.test(name));
+    return (await reads.readdir(dir)).filter((name) => /^\d+\.json$/.test(name));
   } catch (err) {
     return (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unreadable';
   }
 }
 
 /** Reads each file; one that does not parse may be mid-write, so it gets one more read after a short pause, off the event loop. */
-async function readAll(dir: string, names: string[]): Promise<Map<string, Read>> {
-  const reads = new Map<string, Read>(names.map((name) => [name, readOne(path.join(dir, name))]));
+async function readAll(dir: string, names: string[], fs: AsyncReads): Promise<Map<string, Read>> {
+  const reads = new Map<string, Read>(
+    await Promise.all(
+      names.map(async (name): Promise<[string, Read]> => [
+        name,
+        await readOne(path.join(dir, name), fs),
+      ]),
+    ),
+  );
   const again = names.filter((name) => reads.get(name) === 'broken');
   if (again.length) {
     await new Promise((resolve) => setTimeout(resolve, REREAD_AFTER_MS));
     for (const name of again) {
-      reads.set(name, readOne(path.join(dir, name)));
+      reads.set(name, await readOne(path.join(dir, name), fs));
     }
   }
   return reads;
@@ -117,13 +127,14 @@ function parsedSession(reg: Registry): Parsed {
 /** Reads every registry file, without asking whether the pid still runs. */
 async function scan(
   dir: string,
+  fs: AsyncReads = asyncReads,
 ): Promise<{ found: Parsed[]; health: RegistryHealth; undecided: number[] }> {
-  const names = registryNames(dir);
+  const names = await registryNames(dir, fs);
   if (typeof names === 'string') {
     const health = { folder: names, seen: 0, skipped: 0, broken: 0, unreadable: 0 };
     return { found: [], undecided: [], health };
   }
-  const reads = await readAll(dir, names);
+  const reads = await readAll(dir, names, fs);
   const found: Parsed[] = [];
   // the pids of files the reader could not use, whose session may be live (the file name is the pid)
   const undecided: number[] = [];
@@ -171,7 +182,7 @@ export const registryHealth = async (dir: string): Promise<RegistryHealth> =>
 export const liveSessions = async (
   dir: string,
   listProcesses: ListProcesses = psListing,
-): Promise<LiveSession[]> => (await liveRegistry(dir, listProcesses)).sessions;
+): Promise<LiveSession[]> => (await liveRegistry(dir, asyncReads, listProcesses)).sessions;
 
 /** The `ps -o pid=,tty=,lstart=` text for these pids, or null when ps could not answer. A test passes a fake. */
 export type ListProcesses = (pids: number[]) => Promise<string | null>;
@@ -190,9 +201,10 @@ const psListing: ListProcesses = (pids) =>
  */
 export async function liveRegistry(
   dir: string,
+  fs: AsyncReads = asyncReads,
   listProcesses: ListProcesses = psListing,
 ): Promise<{ sessions: LiveSession[]; health: RegistryHealth; unknown: number }> {
-  const { found, health, undecided } = await scan(dir);
+  const { found, health, undecided } = await scan(dir, fs);
   const unknown = undecided.filter(pidAlive).length;
   if (!found.length) {
     return { sessions: [], health, unknown };

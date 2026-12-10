@@ -18,7 +18,7 @@ import { PassFailed, runStages } from './pass.ts';
 import { PassHost } from './worker-host.ts';
 import { StageClock, type StageTimes } from '../stages/clock.ts';
 import { applyKicks, loadFacts, type BuildFacts, type Kick } from '../facts.ts';
-import { loadSessionSources } from '../sessions/session-sources.ts';
+import { SessionSourcesKeeper } from '../sessions/session-sources.ts';
 import { takeLoopDelay } from '../loop-delay.ts';
 import type { BoardOptions } from './options.ts';
 import type { KeptLooks } from '../kept-looks.ts';
@@ -69,6 +69,7 @@ export class BoardBuilder {
   private blank = new BlankSessions();
 
   private titles = new SessionTitles();
+  private sources: SessionSourcesKeeper;
 
   readonly liveness = new SubagentLiveness();
 
@@ -83,6 +84,7 @@ export class BoardBuilder {
 
   constructor(deps: BuildDeps) {
     this.deps = deps;
+    this.sources = new SessionSourcesKeeper(undefined, undefined, deps.options.log);
   }
 
   /** Stops the worker thread, if one was started (the board closing). */
@@ -129,7 +131,7 @@ export class BoardBuilder {
     const settings = readSettings(this.deps.home);
     // what lives in memory or needs a process is read here, on the main thread, before the stages run (session-sources.ts)
     const sourcesClock = new StageClock();
-    const sessions = await loadSessionSources({
+    const sessions = await this.sources.read({
       home: this.deps.home,
       nowMs,
       settings: settings.board,
@@ -139,6 +141,7 @@ export class BoardBuilder {
       sourceOverride: this.deps.options.source,
     });
     sourcesClock.mark('sessionSources');
+    await this.deps.options.beforeStages?.();
     let built: BuiltBoard;
     let facts: BuildFacts | undefined;
     let pass = 0;
