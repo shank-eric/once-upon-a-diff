@@ -2,7 +2,7 @@
 import { branchMovedPastAsync, runGitAsync } from '@once-upon-a-diff/adapters/git';
 import { aheadOf } from '@once-upon-a-diff/core/features/publishing/pull-request';
 import type { MergedCheck } from '@once-upon-a-diff/core/features/review/merged-pr';
-import type { SpawnGate } from '../spawn-gate.ts';
+import type { SpawnGate } from './spawn-gate.ts';
 import type { Runner } from '@once-upon-a-diff/adapters/os';
 import { typeLine } from '@once-upon-a-diff/adapters/iterm';
 import type { StatusSource } from '@once-upon-a-diff/adapters/status-source';

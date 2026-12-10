@@ -13,7 +13,7 @@ import {
   type TestBridge,
 } from './helpers.ts';
 import { worktreeFixture as fixture } from '@once-upon-a-diff/test-kit/git';
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
+import { Board, noPrWatcher } from '@once-upon-a-diff/board/index';
 import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';

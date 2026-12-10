@@ -2,8 +2,8 @@
 import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
 import { jsonLines } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { tailLog } from '@once-upon-a-diff/adapters/stores/fs/tail-log';
-import { isClosed, waitsOn } from '../card-state.ts';
-import type { BacklogEvent, BacklogItem } from '../types.ts';
+import { isClosed, waitsOn } from './card-state.ts';
+import type { BacklogEvent, BacklogItem } from './types.ts';
 
 /** The events in a file's text, in order. Lines that aren't events are skipped. */
 const parseBacklogEvents = (text: string): BacklogEvent[] =>

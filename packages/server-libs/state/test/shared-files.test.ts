@@ -15,7 +15,7 @@ import { Inbox } from '../src/queues/requests/inbox.ts';
 import { Builds } from '../src/queues/requests/builds.ts';
 import { readFixes } from '../src/queues/requests/fixes.ts';
 import { RequestQueue } from '../src/queues/requests/queue.ts';
-import { BacklogStore, foldBacklog } from '../src/queues/backlog/backlog/index.ts';
+import { BacklogStore, foldBacklog } from '../src/queues/backlog/index.ts';
 import { foldAgentEvents, parseAgentEvents } from '../src/records/agents/events.ts';
 import { AgentRegistry } from '../src/records/agents/registry/index.ts';
 import { checkWrite } from '@once-upon-a-diff/foundation/shared-files';

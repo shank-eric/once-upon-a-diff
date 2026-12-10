@@ -6,7 +6,7 @@
  * `wait` itself is core's listening service (core/src/features/listeners/wait.ts): it returns what it took or why it stopped,
  * and this prints it, line for line what the once-upon-listen skill acts on.
  */
-import { newId } from '@once-upon-a-diff/foundation/ids';
+import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { Inbox, filterEntries } from '@once-upon-a-diff/state/queues/requests/inbox';
 import {
   clearAsking,

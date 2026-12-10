@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runVerb, tmp, writeJson } from './helpers.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 
 const SID = 'abcdef01';
 const SESSION = `${SID}-1111-4222-8333-444444444444`;

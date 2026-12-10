@@ -4,31 +4,27 @@
  * a card is made is in stages/ (stages/index.ts has the stages and the sources). What a click on the board does to other
  * tools is in ADR-11: Board has the actions, which are the board's writes, and landing a card whose PR merged (landMerged).
  */
-import { noPrWatcher, type PrWatcher } from '../stages/pr-watcher.ts';
+import { noPrWatcher, type PrWatcher } from './stages/pr-watcher.ts';
 import { liveSessions } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
-import type {
-  AddInput,
-  EditInput,
-  MoveTo,
-} from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import type { AddInput, EditInput, MoveTo } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
-import { WorktreeScanner } from '../worktrees/worktrees.ts';
-import type { CleanResult } from '../worktrees/worktree-clean.ts';
+import { WorktreeScanner } from './worktrees/worktrees.ts';
+import type { CleanResult } from './worktrees/worktree-clean.ts';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { BoardData, BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
 import { onBackgroundChange } from '@once-upon-a-diff/adapters/change-signal';
-import { Sessions } from '../sessions/sessions.ts';
+import { Sessions } from './sessions/sessions.ts';
 import { BoardActions } from './actions.ts';
 import { BoardBuilder, type BuildTiming } from './build.ts';
 import { BoardCache } from './cache.ts';
 import type { BoardOptions } from './options.ts';
-import { KeptLooks } from '../kept-looks.ts';
-import { SLOW_CAP, SpawnGate, gatedRunner } from '../spawn-gate.ts';
+import { KeptLooks } from './kept-looks.ts';
+import { SLOW_CAP, SpawnGate, gatedRunner } from './spawn-gate.ts';
 import { runCommand } from '@once-upon-a-diff/adapters/os';
 
 export { liveSessions, noPrWatcher };

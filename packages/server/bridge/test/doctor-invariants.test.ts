@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { tmp, registerRuns } from './helpers.ts';
 import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 
 // `once-upon doctor` reports the facts that hold between cards, runs and the default branch (state's invariants.ts): one open

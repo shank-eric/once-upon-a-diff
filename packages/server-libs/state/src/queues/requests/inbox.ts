@@ -20,7 +20,7 @@ import { tailLog } from '@once-upon-a-diff/adapters/stores/fs/tail-log';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { existsSync, readdirSync, openSync, readSync, closeSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { newId } from '@once-upon-a-diff/foundation/ids';
+import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import {
   readJson,

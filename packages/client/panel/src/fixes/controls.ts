@@ -4,7 +4,7 @@
  */
 import { editDrafts } from './note.ts';
 import type { FixActions, FixState } from './state.ts';
-import type { PanelContext } from '../../host/context.ts';
+import type { PanelContext } from '../host/context.ts';
 import type { FixesView } from '@once-upon-a-diff/contracts/types';
 
 /** Runs one change one at a time, with its control (if it has one) off meanwhile, and says why it failed. */

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runVerb, tmp } from './helpers.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 
 const BRANCH = 'feat/unattended-editor-no-listeners';

@@ -15,7 +15,7 @@ import {
   writeJson,
   CLAUDE_DIR,
 } from './helpers.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';

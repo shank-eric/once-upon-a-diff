@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { runVerb, tmp } from './helpers.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 
 test('add --research marks the card; research --off clears it; research on a dropped card is refused', async () => {
   const home = tmp('backlog-research');

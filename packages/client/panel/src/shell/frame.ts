@@ -3,7 +3,7 @@
  */
 import { Fragment, html } from '/assets/preact.mjs';
 import type { createDrag } from '@once-upon-a-diff/ui-kit/drag';
-import type { PanelContext } from '../../host/context.ts';
+import type { PanelContext } from '../host/context.ts';
 
 /** What the frame's controls call, and the message line's text now. */
 export interface FrameActions {

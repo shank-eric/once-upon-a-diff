@@ -12,10 +12,10 @@ import {
   localStory,
   registry,
 } from '@once-upon-a-diff/state/test/board-fixtures';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { Board } from '../src/board/index.ts';
+import { Board } from '../src/index.ts';
 import { hookSource } from '../src/sessions/sources.ts';
 import { fakeWatcher, prInfo } from './board-fixtures.ts';
 

@@ -5,7 +5,7 @@
  */
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
 
 /** Which logs an event also writes its line to: the ledger and the progress file the settings name, the ledger only, or neither. */
 export type MirrorMode = 'both' | 'ledger' | 'none';

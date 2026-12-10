@@ -7,7 +7,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { moveDir } from '@once-upon-a-diff/adapters/stores/fs/files';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { isStoryDir } from '@once-upon-a-diff/stories/meta';

@@ -18,7 +18,7 @@ import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { repoOfCheckoutKnown } from '@once-upon-a-diff/foundation/repos';
 import { landingKey, movedAnswer } from './looks-rules.ts';
 import type { GitMiss, GitSnapshot, KeptLooks, LooksSnapshot } from './kept-looks.ts';
-import { BRANCH_CACHE_MS } from './board/constants.ts';
+import { BRANCH_CACHE_MS } from './constants.ts';
 import type { PrWatcher } from './stages/pr-watcher.ts';
 import type { GitReads, SyncLooks } from './stages/types.ts';
 import type { SessionSources } from './sessions/session-sources.ts';

@@ -1,5 +1,5 @@
 /** A Board for tests that never scans the real worktrees: worktreeRun is stubbed; `after(idleBoards)` waits out its background git looks. */
-import { Board, noPrWatcher } from '@once-upon-a-diff/board/board/index';
+import { Board, noPrWatcher } from '@once-upon-a-diff/board/index';
 import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';

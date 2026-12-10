@@ -10,7 +10,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
-import { BacklogStore, cardLookup } from '../src/queues/backlog/backlog/index.ts';
+import { BacklogStore, cardLookup } from '../src/queues/backlog/index.ts';
 import { AgentRegistry } from '../src/records/agents/registry/index.ts';
 
 const src = (file: string) => JSON.stringify(path.resolve(import.meta.dirname, '../src', file));
@@ -28,7 +28,7 @@ async function race(body: string, home: string, card: string, names: string[]): 
   writeFileSync(
     script,
     `import { existsSync } from 'node:fs';
-import { BacklogStore, cardLookup } from ${src('queues/backlog/backlog/index.ts')};
+import { BacklogStore, cardLookup } from ${src('queues/backlog/index.ts')};
 import { AgentRegistry } from ${src('records/agents/registry/index.ts')};
 const [go, home, card, name] = process.argv.slice(2);
 process.stderr.write('ready\\n');
@@ -72,7 +72,7 @@ function child(body: string) {
   const script = path.join(tmp('log-locks-hold'), 'child.ts');
   writeFileSync(
     script,
-    `import { BacklogStore, cardLookup } from ${src('queues/backlog/backlog/index.ts')};
+    `import { BacklogStore, cardLookup } from ${src('queues/backlog/index.ts')};
 import { AgentRegistry } from ${src('records/agents/registry/index.ts')};
 const [home, card] = process.argv.slice(2);
 ${body}

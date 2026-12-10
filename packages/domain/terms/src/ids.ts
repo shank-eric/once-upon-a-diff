@@ -6,7 +6,7 @@
  * the cursors and listeners files) and in the extension's storage: a change to one is a migration.
  *
  * What is NOT here: git remote parsing (foundation/repos.ts, it runs git), the lane keys (lane-key.ts, a lane may not be a
- * repo) and the minting of a fresh id (foundation/ids.ts, it needs random bytes).
+ * repo) and the minting of a fresh id (foundation/new-ids.ts, it needs random bytes).
  */
 
 /**

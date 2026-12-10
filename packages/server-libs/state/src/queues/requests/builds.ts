@@ -18,7 +18,7 @@
  * live, else to the repo's, as its questions do.
  */
 import path from 'node:path';
-import { newId } from '@once-upon-a-diff/foundation/ids';
+import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { sameRepo, REPO_RE } from '@once-upon-a-diff/foundation/repos';
 import { SHA_RE, sameSha } from '@once-upon-a-diff/terms/text';
 import { prKey, storyBuildKey } from '@once-upon-a-diff/terms/ids';

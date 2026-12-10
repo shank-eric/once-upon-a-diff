@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tmp } from './helpers.ts';
 import { idleBoards } from './board-stub.ts';
-import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import {
   AUTHOR,

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { fakeClock } from '@once-upon-a-diff/test-kit/wait';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';
-import { BoardCache } from '../src/board/cache.ts';
-import { CACHE_MS, MAX_REBUILD_BACKOFF_MS, REPO_WAIT_MS } from '../src/board/constants.ts';
+import { BoardCache } from '../src/cache.ts';
+import { CACHE_MS, MAX_REBUILD_BACKOFF_MS, REPO_WAIT_MS } from '../src/constants.ts';
 import { KeptLooks, type LooksHost } from '../src/kept-looks.ts';
 
 /*

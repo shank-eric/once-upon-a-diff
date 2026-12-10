@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { keptDirOf, indexStory, readIndex } from '@once-upon-a-diff/stories/placement';

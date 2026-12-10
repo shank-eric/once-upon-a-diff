@@ -70,7 +70,7 @@ const PATHS: [string, Area][] = [
   ['packages/server-libs/adapters/src/stores/finished-agents.ts', 'Ledger and agent registry'],
   ['packages/server-libs/adapters/src/larmor/', 'Voice'],
   ['packages/server-libs/foundation/src/gh.ts', 'Settings, config and doctor'],
-  ['packages/server-libs/foundation/src/ids.ts', 'Settings, config and doctor'],
+  ['packages/server-libs/foundation/src/new-ids.ts', 'Settings, config and doctor'],
   ['packages/server-libs/foundation/src/repos.ts', 'Settings, config and doctor'],
   ['packages/server-libs/foundation/src/settings.ts', 'Settings, config and doctor'],
   ['packages/server-libs/foundation/src/node-version.mjs', 'Settings, config and doctor'],

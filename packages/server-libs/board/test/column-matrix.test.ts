@@ -2,7 +2,7 @@ import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
-import { cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/index';
 import { ridingHomeOf } from '../src/stages/homes.ts';
 import { columnOf, type ColumnInput } from '../src/columns.ts';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';

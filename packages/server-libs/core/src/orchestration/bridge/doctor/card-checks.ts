@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileNamesIn } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { backfillCards } from '../../../features/runs/service.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import {
   cardBranchProblems,
   cardRunProblems,

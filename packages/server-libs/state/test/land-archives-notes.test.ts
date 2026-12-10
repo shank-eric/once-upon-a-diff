@@ -6,7 +6,7 @@ import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { registerRuns } from './helpers.ts';
-import { BacklogStore } from '../src/queues/backlog/backlog/index.ts';
+import { BacklogStore } from '../src/queues/backlog/index.ts';
 
 const worktreesIn = (name: string): string => {
   const trees = path.join(tmp(name), 'acme-worktrees');

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
-import { cardRiddenOn, foldBacklog } from '../src/queues/backlog/backlog/index.ts';
+import { cardRiddenOn, foldBacklog } from '../src/queues/backlog/index.ts';
 import { attachedTo, isAttached, joinsWork } from '../src/queues/backlog/card-state.ts';
 
 const REPO = 'acme/widgets';

@@ -2,7 +2,7 @@
  * The frame's elements: the host element and its shadow root with the stylesheets' links, and the aside the panel is drawn in.
  */
 import { stylesheetLink } from '@once-upon-a-diff/ui-kit/dom';
-import type { PanelContext } from '../../host/context.ts';
+import type { PanelContext } from '../host/context.ts';
 
 export function createElements(context: PanelContext) {
   const { hostId, panelId, opts } = context;

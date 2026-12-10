@@ -31,8 +31,8 @@ import {
   BacklogStore,
   cardLookup,
   type LinkInput,
-} from '@once-upon-a-diff/state/queues/backlog/backlog/index';
-import { newId, newRunId } from '@once-upon-a-diff/foundation/ids';
+} from '@once-upon-a-diff/state/queues/backlog/index';
+import { newId, newRunId } from '@once-upon-a-diff/foundation/new-ids';
 import { cardsOnBranch, ensureCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { implicitTitle } from '@once-upon-a-diff/state/records/agents/implicit';
 import { SESSION_RE } from '@once-upon-a-diff/terms/patterns';

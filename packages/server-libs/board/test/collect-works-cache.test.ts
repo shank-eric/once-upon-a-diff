@@ -10,7 +10,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { cachedJsonReads } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
-import { Board, noPrWatcher } from '../src/board/index.ts';
+import { Board, noPrWatcher } from '../src/index.ts';
 
 /** The spies here watch this thread, so the board builds on it (`worker: false`): with the worker on, the reads and git calls happen in the worker thread. */
 function boardWithStories(count: number) {

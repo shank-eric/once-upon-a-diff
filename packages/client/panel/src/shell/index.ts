@@ -9,8 +9,8 @@ import { stopKeyEvents } from '@once-upon-a-diff/ui-kit/dom';
 import { createElements } from './elements.ts';
 import { answerLinkKeys, createResizer, mountPanel, setPanelWidth, unmountPanel } from './mount.ts';
 import { frameView } from './frame.ts';
-import { createView } from '../../state/store.ts';
-import type { PanelContext } from '../../host/context.ts';
+import { createView } from '../state/store.ts';
+import type { PanelContext } from '../host/context.ts';
 
 const MESSAGE_MS = 8000;
 

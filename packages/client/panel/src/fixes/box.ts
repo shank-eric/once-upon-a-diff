@@ -8,7 +8,7 @@ import { fixSummary, takesNotes } from './index.ts';
 import type { FixSummary } from './index.ts';
 import { noteView } from './note.ts';
 import type { FixActions, FixState } from './state.ts';
-import type { PanelContext } from '../../host/context.ts';
+import type { PanelContext } from '../host/context.ts';
 import type { FixNote } from '@once-upon-a-diff/contracts/types';
 
 const AUTO_TITLE =

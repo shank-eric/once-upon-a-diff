@@ -1,6 +1,6 @@
 /** What the backlog's store takes and the storage it implements. */
-import type { LedgerAgent } from '../../../records/agents/ledger.ts';
-import type { BacklogItem, CardSource } from '../types.ts';
+import type { LedgerAgent } from '../../records/agents/ledger.ts';
+import type { BacklogItem, CardSource } from './types.ts';
 
 /** Where a move puts an item: before another one, or at the top or the bottom. */
 export type MoveTo = { before: string } | { edge: 'top' | 'bottom' };

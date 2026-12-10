@@ -8,7 +8,7 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { approvalOf, forgetTips, readApproval } from '@once-upon-a-diff/stories/story-state';
 import { REVIEW_FILE } from '@once-upon-a-diff/stories/review-record';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import { localEntries } from '@once-upon-a-diff/core/features/review/story-lists';
 import { columnOf } from '@once-upon-a-diff/board/columns';

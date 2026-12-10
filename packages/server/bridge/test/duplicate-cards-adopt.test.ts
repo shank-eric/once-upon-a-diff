@@ -18,7 +18,7 @@ import {
   names,
   rows,
 } from './duplicate-cards-helpers.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 
 // a snapshot starts git looks in the background: wait them out so no child process or timer outlives the file (the leak guard)
 after(idleBoards);

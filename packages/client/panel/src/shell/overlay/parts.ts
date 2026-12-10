@@ -4,7 +4,7 @@
  */
 import { createPanelState, stateHelpers } from '../../state/panel-state.ts';
 import type { StoryModel } from '../../state/story-model.ts';
-import { createShell } from '../shell/index.ts';
+import { createShell } from '../index.ts';
 import { createFileRefs } from '../../components/file-refs.ts';
 import { createMarkdown } from '../../components/markdown.ts';
 import { createExpander } from '../../reading/expand.ts';

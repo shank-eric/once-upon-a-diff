@@ -16,9 +16,9 @@ const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src');
 
 /** file (under src): [how many hand writes, why]. A count can only fall. */
 const ALLOWED: Record<string, [number, string]> = {
-  'shell/shell/index.ts': [2, 'the root’s classes and the document’s docked width'],
-  'shell/shell/elements.ts': [8, 'the host element and its stylesheets, the root’s attributes'],
-  'shell/shell/mount.ts': [
+  'shell/index.ts': [2, 'the root’s classes and the document’s docked width'],
+  'shell/elements.ts': [8, 'the host element and its stylesheets, the root’s attributes'],
+  'shell/mount.ts': [
     13,
     'the width grip’s drag (its classes; the pointer work is ui-kit’s createDrag), the root’s key listener, docking the page',
   ],

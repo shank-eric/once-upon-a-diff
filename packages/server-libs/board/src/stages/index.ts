@@ -31,7 +31,7 @@
  * card. It is nested inside the card its run names (`--card`), and never by what its task says.
  */
 import { loadInputs } from './inputs.ts';
-import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { listenersLane } from '../listeners/board-view.ts';
 import { listenCandidates } from '../sessions/listening.ts';
 import type { ListeningInput } from '../sessions/listening.ts';

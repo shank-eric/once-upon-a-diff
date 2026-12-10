@@ -17,8 +17,8 @@ import {
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
-import { Board, noPrWatcher } from '../src/board/index.ts';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import { Board, noPrWatcher } from '../src/index.ts';
 import { sourceSaying } from './board-fixtures.ts';
 import { endGoneSelfRuns, openSessions, selfSessions } from '../src/stages/self-runs.ts';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';

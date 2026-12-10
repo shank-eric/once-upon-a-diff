@@ -11,9 +11,9 @@ import {
   type AgentRun,
 } from '@once-upon-a-diff/state/test/helpers';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { Board, noPrWatcher } from '../src/board/index.ts';
+import { Board, noPrWatcher } from '../src/index.ts';
 import { columnOf, isBackToYou } from '../src/columns.ts';
-import { BacklogStore, backlogCards } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore, backlogCards } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { gateOf } from '@once-upon-a-diff/state/records/agents/ledger';
 import { registrySource } from '../src/sessions/sources.ts';

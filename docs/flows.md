@@ -186,7 +186,7 @@ flowchart LR
 | 5 | `app` | the page's transport sends its key (the `#key=` fragment, or the cookie on a proxy name) | `packages/client/web/public/board.ts` (`transport`) |
 | 6 | `app` | the bridge recognizes the board's key (`packages/server/server/src/api-call.ts` (`sameToken`)), and lets it reach only the routes whose table entry allows it; any other route is a 403 | `packages/server/server/src/api-call.ts` (`boardKeyMay`) |
 | 7 | `app` | the route | `packages/server/server/src/routes/board.ts` (`app.board.snapshot(`) |
-| 8 | `service` | a 2 s cache, one build in flight for every caller, and a generation so a stale build can't refill it | `packages/server-libs/board/src/board/index.ts` (`async snapshot(`) |
+| 8 | `service` | a 2 s cache, one build in flight for every caller, and a generation so a stale build can't refill it | `packages/server-libs/board/src/index.ts` (`async snapshot(`) |
 | 9 | `service` | the build gathers its context and runs the stages | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
 | 10 | `service` | the stages, in order | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
 | 11 | `service` | live sessions, their status, branches and repos | `packages/server-libs/board/src/sessions/session-sources.ts` (`liveRegistry`) |
@@ -301,7 +301,7 @@ flowchart LR
 | 20 | `service` | which cards' commits went live: the recorded tip itself is in the range; or a commit with its patch id is (a rebase or a clean pick); or, for a batch deploy's picked sha whose patch changed, the commit with the tip's author stamp (`packages/server-libs/state/src/queues/backlog/landing.ts` (`pickOf`)) | `packages/server-libs/state/src/queues/backlog/landing.ts` (`landItems`) |
 | 21 | `adapter` | `git rev-list` over the range | `packages/server-libs/adapters/src/git.ts` (`commitsInRange`) |
 | 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog.ts` (`store.done(`) |
-| 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/backlog/store.ts` (`done(id: string`) |
+| 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/store.ts` (`done(id: string`) |
 
 A card the script couldn't match is printed, to close by hand with `once-upon backlog done <id> --sha <sha>`. A card on hold (`backlog hold`) is paused, not exempt: a deploy that lands its commit closes it like any other (a done or a drop clears the hold).
 
@@ -309,7 +309,7 @@ A card the script couldn't match is printed, to close by hand with `once-upon ba
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 24 | `service` | each board build (every 2 s at most) kicks the landing in the background and never waits for it | `packages/server-libs/board/src/board/index.ts` (`landMerged`) |
+| 24 | `service` | each board build (every 2 s at most) kicks the landing in the background and never waits for it | `packages/server-libs/board/src/index.ts` (`landMerged`) |
 | 25 | `service` | one run at a time; an unheld card with a repo and branch and its work begun (started or named by a run) is asked about once per 10 minutes, 20 at most a kick, each ask timed out | `packages/server-libs/state/src/queues/backlog/land-merged.ts` (`private async run(`) |
 | 26 | `adapter` | `gh api graphql` asks for the merged PRs of the card's branch: head in the card's repo, into the default branch | `packages/server-libs/core/src/features/review/merged-pr.ts` (`ghMergedCheck`) |
 | 27 | `service` | merged at or after the card's work began: **appends a `done` event** at the merge commit with `merged_at`, `by: merged-pr` (the card's `landed_at` is the merge time), and the board drops its kept answer | `packages/server-libs/state/src/queues/backlog/land-merged.ts` (`this.store.done(`) |

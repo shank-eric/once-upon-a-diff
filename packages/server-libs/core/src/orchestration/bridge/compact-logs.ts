@@ -32,10 +32,7 @@ import { appendArchive, monthOf } from '@once-upon-a-diff/adapters/stores/fs/arc
 import { jsonLines, readLogText, replaceLog } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import {
-  BacklogStore,
-  foldBacklogEvents,
-} from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore, foldBacklogEvents } from '@once-upon-a-diff/state/queues/backlog/index';
 import { planBacklogLines } from '@once-upon-a-diff/state/queues/backlog/backlog-compact';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { compactInboxText } from '@once-upon-a-diff/state/queues/requests/inbox-compact';

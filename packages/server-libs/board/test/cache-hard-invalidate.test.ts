@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeClock } from '@once-upon-a-diff/test-kit/wait';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';
-import { BoardCache } from '../src/board/cache.ts';
+import { BoardCache } from '../src/cache.ts';
 
 /** A cache whose builds each wait for the test to release them, counting how many ran at once. */
 function slowCache(now: () => Date) {

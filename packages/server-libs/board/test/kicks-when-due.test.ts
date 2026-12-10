@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { applyKicks, GitFacts, LookFacts, type Kick } from '../src/facts.ts';
 import { KeptLooks, type LooksHost, type LooksSnapshot } from '../src/kept-looks.ts';
-import { AHEAD_MS, REPO_LOOK_MS, TIP_MS } from '../src/board/constants.ts';
+import { AHEAD_MS, REPO_LOOK_MS, TIP_MS } from '../src/constants.ts';
 import type { PrWatcher } from '../src/stages/pr-watcher.ts';
 import type { WorktreeScanner } from '../src/worktrees/worktrees.ts';
 

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { githubStory } from '@once-upon-a-diff/test-kit/stories';
 import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
 import { dispatchRun, finishRun, handbackRun, startRun } from '../src/features/runs/service.ts';

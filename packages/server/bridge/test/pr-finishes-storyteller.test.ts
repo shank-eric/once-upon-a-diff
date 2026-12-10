@@ -6,7 +6,7 @@ import { claimAt, git, localRepo, runCli, startBridge, tmp, writeJson } from './
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { writeBinding } from '@once-upon-a-diff/state/records/listeners/binding';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { PrPushAnswer, PrView } from '@once-upon-a-diff/contracts/types';
 
 // Create pull request on a story's page ends the story's parked storyteller: the reviewer opens the PR on GitHub,

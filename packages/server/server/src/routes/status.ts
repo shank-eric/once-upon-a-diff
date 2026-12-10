@@ -8,7 +8,7 @@ import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import {
   boardProblems,
   invariantRunsOf,

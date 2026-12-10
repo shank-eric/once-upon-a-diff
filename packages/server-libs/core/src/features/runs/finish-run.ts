@@ -9,7 +9,7 @@ import type { FinishInput } from '@once-upon-a-diff/state/records/agents/registr
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { clean } from '@once-upon-a-diff/foundation/input';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { runRegistry, type MirrorMode } from './registry.ts';
 import { isResearchRun } from '@once-upon-a-diff/state/queues/backlog/phase';

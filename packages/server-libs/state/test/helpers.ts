@@ -1,7 +1,7 @@
 // what the tests that drive the agent registry share: the isolation env, an old claim row and the runs with a chosen time
 import '@once-upon-a-diff/test-kit/env';
 import { appendFileSync } from 'node:fs';
-import { BacklogStore } from '../src/queues/backlog/backlog/index.ts';
+import { BacklogStore } from '../src/queues/backlog/index.ts';
 import { implicitCards } from '../src/records/agents/implicit.ts';
 import { readAgents } from '../src/records/agents/read.ts';
 import { AgentRegistry } from '../src/records/agents/registry/index.ts';

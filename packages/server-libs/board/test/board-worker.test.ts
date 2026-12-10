@@ -7,13 +7,13 @@ import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { NOW, checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
 import { registrySource } from '../src/sessions/sources.ts';
-import { Board, noPrWatcher } from '../src/board/index.ts';
-import { PassHost } from '../src/board/worker-host.ts';
-import type { PassReply, PassRequest } from '../src/board/pass.ts';
+import { Board, noPrWatcher } from '../src/index.ts';
+import { PassHost } from '../src/worker-host.ts';
+import type { PassReply, PassRequest } from '../src/pass.ts';
 
 const stuck = new URL('./fixtures/stuck-worker.ts', import.meta.url);
 

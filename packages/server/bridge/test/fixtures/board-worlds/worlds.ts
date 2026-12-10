@@ -89,7 +89,7 @@ globalThis.Date = FrozenDate as unknown as DateConstructor;
 
 const src = (pkg: string, file: string) =>
   import(path.join(ROOT, 'packages', dirOf(pkg), 'src', file));
-const { Board: BoardBase, noPrWatcher } = await src('board', 'board/index.ts');
+const { Board: BoardBase, noPrWatcher } = await src('board', 'index.ts');
 // Every world runs in-process, or in the board's worker thread when this module is imported as `worlds.ts?worker`: the goldens are the same either way.
 const IN_WORKER = new URL(import.meta.url).search === '?worker';
 class Board extends BoardBase {
@@ -4299,9 +4299,9 @@ async function readStoredCardColumns(): Promise<StoredCardReads> {
   const { BlankSessions } = await src('adapters', 'claude-sessions/blank-sessions.ts');
   const { SessionTitles } = await src('adapters', 'claude-sessions/titles.ts');
   const { isListed, isOnHold } = await src('state', 'queues/backlog/card-state.ts');
-  const { placedColumn, keepsColumn } = await src('state', 'queues/backlog/backlog/cards.ts');
+  const { placedColumn, keepsColumn } = await src('state', 'queues/backlog/cards.ts');
   const { runsOf } = await src('state', 'queues/backlog/phase.ts');
-  const { cardOnBranch } = await src('state', 'queues/backlog/backlog/index.ts');
+  const { cardOnBranch } = await src('state', 'queues/backlog/index.ts');
   const { readSettings } = await src('foundation', 'settings.ts');
   const { isAllowedColumnDisagreement } = await src('board', 'columns.ts');
   const invariants = await src('state', 'queues/backlog/board-invariants.ts');

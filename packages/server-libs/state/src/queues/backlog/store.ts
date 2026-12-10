@@ -16,9 +16,9 @@ import { appendBacklogEvent } from '@once-upon-a-diff/adapters/stores/backlog-fi
 import { moveFileInto } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { slug } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
-import { isWorktreesFolder } from '../worktree-check.ts';
-import { runIsOpen } from '../../../records/agents/events.ts';
-import { AgentRegistry } from '../../../records/agents/registry/index.ts';
+import { isWorktreesFolder } from './worktree-check.ts';
+import { runIsOpen } from '../../records/agents/events.ts';
+import { AgentRegistry } from '../../records/agents/registry/index.ts';
 import {
   displayStateOf,
   isClosed,
@@ -26,14 +26,14 @@ import {
   isLanded,
   isListed,
   isOpenState,
-} from '../card-state.ts';
-import { workAgent } from '../phase.ts';
+} from './card-state.ts';
+import { workAgent } from './phase.ts';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
-import { newId } from '@once-upon-a-diff/foundation/ids';
+import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { clean, count, optional } from '@once-upon-a-diff/foundation/input';
-import type { LedgerAgent } from '../../../records/agents/ledger.ts';
-import type { CardLookup } from '../../../records/agents/registry/index.ts';
-import type { BacklogItem, CardSource } from '../types.ts';
+import type { LedgerAgent } from '../../records/agents/ledger.ts';
+import type { CardLookup } from '../../records/agents/registry/index.ts';
+import type { BacklogItem, CardSource } from './types.ts';
 import { backlogEventsIn, foldBacklogEvents, pastIso, waitChainReaches } from './fold.ts';
 import type {
   AddInput,

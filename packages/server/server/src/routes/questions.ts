@@ -5,7 +5,7 @@
  * in state/<id>/questions.json, so a reload or another tab shows the same.
  */
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
-import { newId } from '@once-upon-a-diff/foundation/ids';
+import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { markQuestions, withMarks } from '@once-upon-a-diff/state/queues/requests/conversation';
 import { HttpError } from '../request.ts';
 import { parseBody } from '../validate.ts';

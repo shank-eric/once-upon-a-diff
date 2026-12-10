@@ -2,7 +2,7 @@
  * A card's branch changed (`backlog branch`): the card is what the board reads, and each open run of the card keeps its own
  * copy, so both move. The card is written first, then the runs: after a crash, running it again finishes the move.
  */
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';

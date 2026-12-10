@@ -1,6 +1,6 @@
 # Once Upon a Diff
 
-New here? [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md) walks you through setup and your first story.
+New here? [docs/getting-started.md](docs/getting-started.md) walks you through setup and your first story.
 
 A code-review story (an overview, then chapters) in a side panel docked on top of a diff, with the diff filtered to each chapter's files. It works in two places:
 
@@ -640,7 +640,7 @@ To trace a click or a command through the code, start with [`docs/flows.md`](doc
 - `packages/client/panel/` (`@once-upon-a-diff/panel`): the story panel, with no host in it. It imports the contracts package and the terms package only (never an app, the bridge or `github-page`), and the lint says so. It also holds what its host and the apps need: `dom.ts` and `clipboard.ts` (browser helpers), `host/diff-types.ts` (what a host page's reader returns) and `state/story-model.ts` (the story as the panel reads it).
   - `src/shell/overlay/index.ts` is the entry (`storyOverlay(story, options, host)`). It builds one context (`host/context.ts` types it, with the host's options) and wires the parts below.
   - `src/host/host.ts` is what an app injects: `PanelHost`, the host page's diff adapter (`createPage`) and the bridge's typed client with the story's id and address. `src/host/bridge-options.ts` builds from it the panel's calls every host makes the same way; the extension (`content/pages/files-changed/index.ts`) and the local page (`web/public/local/mount.ts`) spread it and add what is their own.
-  - Shared files: `state/panel-state.ts` (the saved step and layout), `shell/layout.ts`, `shell/shell/index.ts` (the frame and toolbar, with `ui.css` (the shared pieces' look) then `panel.css` in its shadow root and `page.css` (docking, hiding, flashing) in the page's head; the host says where it serves them), `shell/body/index.ts` (the step on screen), `components/file-refs.ts` and `components/markdown.ts` (the story's text and its jump links), `components/viewed-button.ts`, `components/status-light/index.ts` (Start listening, the clipboard and the DOM helpers are in `packages/client-libs/ui-kit`).
+  - Shared files: `state/panel-state.ts` (the saved step and layout), `shell/layout.ts`, `shell/index.ts` (the frame and toolbar, with `ui.css` (the shared pieces' look) then `panel.css` in its shadow root and `page.css` (docking, hiding, flashing) in the page's head; the host says where it serves them), `shell/body/index.ts` (the step on screen), `components/file-refs.ts` and `components/markdown.ts` (the story's text and its jump links), `components/viewed-button.ts`, `components/status-light/index.ts` (Start listening, the clipboard and the DOM helpers are in `packages/client-libs/ui-kit`).
   - Regions, one folder each, importing no other region and not `shell/overlay/index.ts` (the lint checks):
     - `ask/`: the Ask box (`questions.ts`, `question-list.ts`, `chat-dock.ts`).
     - `drafts/`: drafted comments (`drafts.ts`) and the Overview's Copy as gh script (`review-script.ts`).

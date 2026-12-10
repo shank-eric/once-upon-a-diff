@@ -94,8 +94,8 @@ export type { PanelContext, PanelOptions } from '../../host/context.ts';
 export type { InitialUi } from '../../state/initial-ui.ts';
 
 // the pure helpers the content script, the local page and the tests use
-export { draftView, shownIn } from '../../drafts/drafts/index.ts';
-export { fixSummary } from '../../fixes/fixes/index.ts';
+export { draftView, shownIn } from '../../drafts/index.ts';
+export { fixSummary } from '../../fixes/index.ts';
 export { changingOf } from '../../fixes/working.ts';
 export { chapterKeyOf, finishedInOf, chapterNumbers } from '@once-upon-a-diff/terms/chapters';
 export { inferReadSteps, viewedEarlyCheck } from '../../reading/read-checks.ts';

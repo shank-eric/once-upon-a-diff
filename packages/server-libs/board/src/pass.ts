@@ -4,7 +4,7 @@
  * wrote down, the git questions that had no answer, and the memory as the pass left it). `PassRunner` is the worker's side; it
  * holds what a worker keeps between passes (the backlog store, the builds file and the liveness answers).
  */
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { repoOfCheckoutAsync } from '@once-upon-a-diff/foundation/repos';
 import { pathExists } from '@once-upon-a-diff/adapters/stores/fs/files';
@@ -22,14 +22,14 @@ import {
   type FactsWire,
   type Kick,
   type StoryWire,
-} from '../facts.ts';
-import type { GitMiss } from '../kept-looks.ts';
-import type { ListeningInput } from '../sessions/listening.ts';
-import { buildBoard, type BuiltBoard } from '../stages/index.ts';
-import type { SeenSession } from '../stages/sessions.ts';
-import { StageClock, type StageTimes } from '../stages/clock.ts';
-import { SpawnGate } from '../spawn-gate.ts';
-import type { BuildContext } from '../stages/types.ts';
+} from './facts.ts';
+import type { GitMiss } from './kept-looks.ts';
+import type { ListeningInput } from './sessions/listening.ts';
+import { buildBoard, type BuiltBoard } from './stages/index.ts';
+import type { SeenSession } from './stages/sessions.ts';
+import { StageClock, type StageTimes } from './stages/clock.ts';
+import { SpawnGate } from './spawn-gate.ts';
+import type { BuildContext } from './stages/types.ts';
 
 /** What the main thread asks of the worker: one build pass. */
 export interface PassRequest {

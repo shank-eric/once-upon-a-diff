@@ -11,7 +11,7 @@ import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { retellOwed } from '../src/features/review/carry-approval.ts';
 
 const commitFile = (repo: string, name: string): void => {

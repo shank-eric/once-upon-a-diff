@@ -2,7 +2,7 @@ import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { KeptLooks, type LooksHost } from '../src/kept-looks.ts';
-import { AHEAD_MS } from '../src/board/constants.ts';
+import { AHEAD_MS } from '../src/constants.ts';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 
 /*

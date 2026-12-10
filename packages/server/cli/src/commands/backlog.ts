@@ -1,11 +1,11 @@
 /*
  * The backlog from the terminal: `once-upon backlog add|list|show|dump|edit|start|done|land|hold|unhold|skip-critic|someday|drop|reopen`. It reads and writes the backlog file
- * (state/src/queues/backlog/backlog/index.ts) in-process, so nothing goes over HTTP; the board shows the items as its Backlog column.
+ * (state/src/queues/backlog/index.ts) in-process, so nothing goes over HTTP; the board shows the items as its Backlog column.
  */
 import { formatTime, isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { repoOfCheckout, currentBranch, sameRepo } from '@once-upon-a-diff/foundation/repos';
 
-import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
 import { dropRunsProblem, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { moveBranch } from '@once-upon-a-diff/core/features/runs/service';
 import {

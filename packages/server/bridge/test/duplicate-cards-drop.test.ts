@@ -19,7 +19,7 @@ import {
   rows,
   start,
 } from './duplicate-cards-helpers.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { cardRunProblems } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { strictAgentEvent } from '@once-upon-a-diff/contracts/files/strict';

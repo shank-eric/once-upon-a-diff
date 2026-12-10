@@ -24,7 +24,7 @@
  * request it hands over, so no request goes to two sessions.
  */
 import path from 'node:path';
-import { newId } from '@once-upon-a-diff/foundation/ids';
+import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { answeringOf, listeners } from '../../records/listeners/listeners.ts';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';

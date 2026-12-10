@@ -18,8 +18,7 @@ const ALLOWED: Record<string, string> = {
   'server/cli/src/typed-repo.ts': 'the repos a person has cards on, for a typed repo name',
   'server-libs/core/src/features/runs/start-run.ts':
     'the repos a person has cards on, for a typed repo name',
-  'server-libs/board/src/board/actions.ts':
-    'the repos a person has cards on, for a typed repo name',
+  'server-libs/board/src/actions.ts': 'the repos a person has cards on, for a typed repo name',
   'server-libs/core/src/orchestration/bridge/doctor.ts':
     'doctor`s card checks are defined over the listed cards (a listed card and an agent card on one branch are a duplicate pair)',
   'server-libs/core/src/orchestration/bridge/doctor/finding.ts':

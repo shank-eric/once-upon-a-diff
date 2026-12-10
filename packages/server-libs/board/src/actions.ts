@@ -9,17 +9,13 @@ import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { finishRun } from '@once-upon-a-diff/core/features/runs/service';
 import { markFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
-import type {
-  AddInput,
-  EditInput,
-  MoveTo,
-} from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import type { AddInput, EditInput, MoveTo } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { WorktreeScanner, workingIn } from '../worktrees/worktrees.ts';
-import { cleanWorktree } from '../worktrees/worktree-clean.ts';
-import type { CleanResult } from '../worktrees/worktree-clean.ts';
+import { WorktreeScanner, workingIn } from './worktrees/worktrees.ts';
+import { cleanWorktree } from './worktrees/worktree-clean.ts';
+import type { CleanResult } from './worktrees/worktree-clean.ts';
 import {
   forgetProbes,
   ctlReady,
@@ -33,11 +29,11 @@ import {
 } from '@once-upon-a-diff/adapters/larmor';
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
-import { isFinished } from '../stages/agents.ts';
-import { prOfFacts } from '../stages/worktrees.ts';
-import { endDeadRuns } from '../stages/dead-runs.ts';
+import { isFinished } from './stages/agents.ts';
+import { prOfFacts } from './stages/worktrees.ts';
+import { endDeadRuns } from './stages/dead-runs.ts';
 import { liveSessions } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
-import { type PrWatcher } from '../stages/pr-watcher.ts';
+import { type PrWatcher } from './stages/pr-watcher.ts';
 import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /**

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { chmodSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { githubStory, tmp, writeJson } from './helpers.ts';
 import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';

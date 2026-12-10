@@ -2,7 +2,7 @@
 import { isOpenRunState } from '@once-upon-a-diff/terms/run-states';
 import { canonicalRepo } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
-import { sameAgentView } from '../claims.ts';
+import { sameAgentView } from './claims.ts';
 import {
   isClosed,
   isDropped,
@@ -16,11 +16,11 @@ import {
   joinsWork,
   shippedAt,
   shippedHours,
-} from '../card-state.ts';
-import type { CardPhase } from '../phase.ts';
+} from './card-state.ts';
+import type { CardPhase } from './phase.ts';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import type { BoardAgent, BoardCard, BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
-import type { BacklogItem } from '../types.ts';
+import type { BacklogItem } from './types.ts';
 
 /** The line a card shows for starting an item, to paste into a session. */
 export const startLine = (item: Pick<BacklogItem, 'id' | 'branch'>): string =>

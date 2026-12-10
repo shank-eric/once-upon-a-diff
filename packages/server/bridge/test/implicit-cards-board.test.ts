@@ -5,7 +5,7 @@ import { statSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson } from './helpers.ts';
 import { idleBoards, stubBoard } from './board-stub.ts';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { SID, agent, backlog, cardsOf, names, start } from './implicit-cards-helpers.ts';
 

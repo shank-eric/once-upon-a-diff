@@ -7,7 +7,7 @@ import {
 } from '@once-upon-a-diff/terms/patterns';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
 import { agentId } from '@once-upon-a-diff/terms/ids';
-import { newRunId } from '@once-upon-a-diff/foundation/ids';
+import { newRunId } from '@once-upon-a-diff/foundation/new-ids';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { AGENT_KINDS, type AgentKind } from '../agent-types.ts';
 import { canonicalKind, runIsOpen, runIsWorkingLive } from '../events.ts';

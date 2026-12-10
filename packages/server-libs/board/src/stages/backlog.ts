@@ -10,7 +10,7 @@ import {
   backlogCards,
   cardOnBranch,
   type CardWait,
-} from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+} from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { agentKey, sameAgentView } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {

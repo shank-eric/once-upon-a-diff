@@ -1,7 +1,7 @@
 import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placedColumn } from '../src/queues/backlog/backlog/cards.ts';
+import { placedColumn } from '../src/queues/backlog/cards.ts';
 import type { CardPhase } from '../src/queues/backlog/phase.ts';
 
 // placedColumn: where a work card ends once its own column meets the item's hold mark and `backlog after` wait (the board and `card status` share it)

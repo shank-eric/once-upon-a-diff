@@ -7,7 +7,7 @@
  * Q&A comes in through `once-upon comment`.
  */
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
-import { newId } from '@once-upon-a-diff/foundation/ids';
+import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import {
   readMarks,

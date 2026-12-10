@@ -3,7 +3,7 @@
  */
 import { hideUntilStyled } from '@once-upon-a-diff/ui-kit/dom';
 import { createDrag } from '@once-upon-a-diff/ui-kit/drag';
-import type { PanelContext } from '../../host/context.ts';
+import type { PanelContext } from '../host/context.ts';
 import type { createElements } from './elements.ts';
 
 const MIN_WIDTH = 280;

@@ -8,7 +8,7 @@ import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { runVerb, tmp, writeJson } from './helpers.ts';
 
 const commitFile = (repo: string, file: string, text: string, message: string) => {

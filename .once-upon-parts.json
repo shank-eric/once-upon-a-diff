@@ -185,7 +185,7 @@
         "extras/",
         "docs/",
         "README.md",
-        "docs/GETTING-STARTED.md",
+        "docs/getting-started.md",
         ".github/CONTRIBUTING.md",
         "AGENTS.md",
         "LICENSE"

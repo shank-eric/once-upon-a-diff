@@ -7,7 +7,7 @@ import { shortDateTime } from '@once-upon-a-diff/terms/time';
 import { formatLineRef, toSide } from '@once-upon-a-diff/terms/line-refs';
 import { takesNotes } from './index.ts';
 import type { FixActions, FixState } from './state.ts';
-import type { PanelContext } from '../../host/context.ts';
+import type { PanelContext } from '../host/context.ts';
 import type { FixNote } from '@once-upon-a-diff/contracts/types';
 
 /** The note being edited and its text so far, by story: kept across a remount of the panel (a story redraw), as the Ask box's text is. */

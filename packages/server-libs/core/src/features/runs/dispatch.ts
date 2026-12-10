@@ -6,7 +6,7 @@
  */
 import { readLogText } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { worktreeProblem } from '@once-upon-a-diff/state/queues/backlog/worktree-check';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { namedByRuns, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { readSettings, repoSettings, shipsByPr } from '@once-upon-a-diff/foundation/settings';

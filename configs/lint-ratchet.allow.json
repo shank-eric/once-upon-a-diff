@@ -112,13 +112,13 @@
     "packages/client/panel/src/drafts/draft-views.ts": {
       "complexity": 1
     },
-    "packages/client/panel/src/drafts/drafts/index.ts": {
+    "packages/client/panel/src/drafts/index.ts": {
       "complexity": 1
     },
     "packages/client/panel/src/drafts/review-script.ts": {
       "complexity": 1
     },
-    "packages/client/panel/src/fixes/fixes/note.ts": {
+    "packages/client/panel/src/fixes/note.ts": {
       "complexity": 1
     },
     "packages/client/panel/src/reading/expand.ts": {
@@ -148,7 +148,7 @@
       "complexity": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/client/panel/src/shell/shell/frame.ts": {
+    "packages/client/panel/src/shell/frame.ts": {
       "complexity": 1
     },
     "packages/client/panel/test/panel-dom.test.ts": {
@@ -337,27 +337,23 @@
     "packages/server-libs/adapters/test/stored-pr.test.ts": {
       "complexity": 1
     },
+    "packages/server-libs/board/src/actions.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
     "packages/server-libs/board/src/agent-home.ts": {
       "complexity": 3,
       "guards/long-guard": 1,
       "max-lines": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/server-libs/board/src/board/actions.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/board/src/board/build.ts": {
+    "packages/server-libs/board/src/build.ts": {
       "complexity": 1,
       "max-lines": 1
     },
-    "packages/server-libs/board/src/board/cache.ts": {
+    "packages/server-libs/board/src/cache.ts": {
       "max-lines": 1
-    },
-    "packages/server-libs/board/src/board/index.ts": {
-      "max-lines": 1,
-      "max-params": 1
     },
     "packages/server-libs/board/src/columns.ts": {
       "complexity": 2,
@@ -365,6 +361,10 @@
       "sonarjs/cognitive-complexity": 1
     },
     "packages/server-libs/board/src/facts.ts": {
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/board/src/index.ts": {
       "max-lines": 1,
       "max-params": 1
     },
@@ -649,22 +649,18 @@
       "guards/long-guard": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/server-libs/state/src/queues/backlog/backlog/cards.ts": {
+    "packages/server-libs/state/src/queues/backlog/cards.ts": {
       "complexity": 3,
       "max-lines": 1,
       "max-params": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/server-libs/state/src/queues/backlog/backlog/fold.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/queues/backlog/backlog/store.ts": {
-      "complexity": 1,
-      "max-lines": 1
-    },
     "packages/server-libs/state/src/queues/backlog/ensure.ts": {
       "complexity": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/fold.ts": {
+      "complexity": 3,
+      "max-lines": 1
     },
     "packages/server-libs/state/src/queues/backlog/land-merged.ts": {
       "max-params": 1
@@ -675,6 +671,10 @@
     },
     "packages/server-libs/state/src/queues/backlog/phase.ts": {
       "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/store.ts": {
+      "complexity": 1,
       "max-lines": 1
     },
     "packages/server-libs/state/src/queues/requests/build-text.ts": {

@@ -1,6 +1,6 @@
 /*
  * backlog.jsonl's event format (ADR-29 widened it): what each event carries, as a reader takes it. Lenient on read like every file
- * schema here (schemas.ts says why); strict.ts is what a writer may give. What each event means is state/src/queues/backlog/backlog/index.ts.
+ * schema here (schemas.ts says why); strict.ts is what a writer may give. What each event means is state/src/queues/backlog/index.ts.
  */
 import {
   boolean,
@@ -37,7 +37,7 @@ const stamped = { id, at: lenient(string()), by: lenient(string()) };
  *   {op:'hold', id, on, reason?, by, at}   on hold: the card is paused (out of the board's columns, its work still counts); `reason` says why
  *   {op:'someday' | 'skip_critic' | 'research', id, on, by, at}
  *   {op:'after', id, other?, by, at}   the card waits for another card to land (no `other` clears it)
- * What each means, and how they fold into items, is state/src/queues/backlog/backlog/index.ts.
+ * What each means, and how they fold into items, is state/src/queues/backlog/index.ts.
  */
 const BacklogEventSchema = variant('op', [
   looseObject({
