@@ -167,7 +167,9 @@ export class LocalStories extends BranchPrs {
       return;
     }
     const base = baseOid && FULL_SHA_RE.test(baseOid) ? baseOid : null;
-    const job = inDefaultBranch(checkout, head, { rewrittenFrom: onFeature ? null : base })
+    const job = this.forked(() =>
+      inDefaultBranch(checkout, head, { rewrittenFrom: onFeature ? null : base }),
+    )
       .then((yes) => {
         if (yes) {
           this.markDelivered(entry.story.id, head);
@@ -191,9 +193,11 @@ export class LocalStories extends BranchPrs {
     if (this.askedLately(key, now)) {
       return;
     }
-    const job = runGitAsync(checkout, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
-      timeout: 10000,
-    })
+    const job = this.forked(() =>
+      runGitAsync(checkout, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], {
+        timeout: 10000,
+      }),
+    )
       .then(({ code, stdout }) => {
         const tip = stdout.trim();
         const current = readApproval(this.stories, entry.story.id);

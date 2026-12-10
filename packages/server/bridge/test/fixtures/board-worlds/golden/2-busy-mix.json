@@ -17,7 +17,12 @@
     "kickInfo acme/widgets#7",
     "kickInfo acme/widgets#8",
     "kickInfo acme/widgets#9",
-    "kickLocal local-merged-branch,local-approved,local-nobranch,local-main,local-seen,local-y",
+    "kickLocal local-approved",
+    "kickLocal local-main",
+    "kickLocal local-merged-branch",
+    "kickLocal local-nobranch",
+    "kickLocal local-seen",
+    "kickLocal local-y",
     "kickRequested"
   ],
   "asked2": [
@@ -38,7 +43,12 @@
     "kickInfo acme/widgets#7",
     "kickInfo acme/widgets#8",
     "kickInfo acme/widgets#9",
-    "kickLocal local-merged-branch,local-approved,local-nobranch,local-main,local-seen,local-y",
+    "kickLocal local-approved",
+    "kickLocal local-main",
+    "kickLocal local-merged-branch",
+    "kickLocal local-nobranch",
+    "kickLocal local-seen",
+    "kickLocal local-y",
     "kickRequested"
   ],
   "board": {

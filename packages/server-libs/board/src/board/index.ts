@@ -80,9 +80,9 @@ export class Board {
     const invalidate = () => this.cache.invalidate();
     const invalidateBackground = () => this.cache.invalidateBackground();
     const invalidateSoft = () => this.cache.invalidateSoft();
-    // the looks' and the scan's git calls start through one gate, so a burst of them never stalls the loop in one tick
+    // the looks', the scan's and the review watcher's quick git calls start through one gate, so a burst of them never stalls the loop in one tick
     const gate = options.spawnGate ?? new SpawnGate();
-    // the slow calls (an ahead look's ls-remote, the scan's du) have a small gate of their own: a quick look a build waits on never queues behind one
+    // the slow calls (an ahead look's ls-remote, the scan's du, the review watcher's gh asks) have a small gate of their own: a quick look a build waits on never queues behind one
     const slowGate = options.slowGate ?? new SpawnGate(SLOW_CAP);
     this.looks = new KeptLooks({
       home,

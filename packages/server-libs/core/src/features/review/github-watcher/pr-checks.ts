@@ -9,14 +9,22 @@ import type { Check } from './state.ts';
 import { RequestedPrs } from './requested-prs.ts';
 
 export class PrChecks extends RequestedPrs {
-  /** The PR's check for this window: asked now unless it was asked lately, and kept whole so every caller sees the same answer. */
+  /**
+   * The PR's check for this window: asked now unless it was asked lately or the last ask is still out (queued behind the
+   * slow gate counts: a second ask behind it would drop its answer), and kept whole so every caller sees the same answer.
+   */
   protected ask(repo: string, number: number, now: number) {
     const key = prKey(repo, number);
     const last = this.checked.get(key);
-    if (last && now - last.at < this.waitFor(key)) {
+    if (last && (last.pending || now - last.at < this.waitFor(key))) {
       return last;
     }
-    const entry: Check = { at: now, facts: Promise.resolve(null), applied: new Set<string>() };
+    const entry: Check = {
+      at: now,
+      facts: Promise.resolve(null),
+      applied: new Set<string>(),
+      pending: true,
+    };
     entry.facts = this.check(repo, number)
       .then((facts) => {
         // a refresh replaces the entry: an older answer finishing later must not overwrite what the newer one found
@@ -35,6 +43,9 @@ export class PrChecks extends RequestedPrs {
           this.failed(key, error);
         }
         return null;
+      })
+      .finally(() => {
+        entry.pending = false;
       });
     this.checked.set(key, entry);
     this.track(entry.facts);

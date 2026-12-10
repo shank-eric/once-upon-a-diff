@@ -153,8 +153,11 @@ export class ReviewFacts implements PrWatcher {
     });
   }
 
+  /** One kick per story: a kick is never cut in the middle, so a whole list in one would run every story in one turn. */
   kickLocal(list: LocalEntry[], now: number): void {
-    this.kicks.push({ on: 'review', call: 'kickLocal', args: [list, now] });
+    for (const entry of list) {
+      this.kicks.push({ on: 'review', call: 'kickLocal', args: [[entry], now] });
+    }
   }
 
   kickRequested(now: number): void {

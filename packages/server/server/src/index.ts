@@ -31,6 +31,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { announceBridge, retireBridge } from '@once-upon-a-diff/core/orchestration/bridge/bridge';
 import { convertReviewFiles } from '@once-upon-a-diff/core/orchestration/bridge/convert-review-files';
 import { Board, STALE_BOARD_MS } from '@once-upon-a-diff/board/board/index';
+import { SLOW_CAP, SpawnGate } from '@once-upon-a-diff/board/spawn-gate';
 import { boardPageUrl, localPageUrl } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { UsageCounters } from '@once-upon-a-diff/usage/counters';
 import { bridgeListening, onUsageExit, onUsageFlush } from '@once-upon-a-diff/usage/capture';
@@ -205,12 +206,23 @@ export function createBridge({
   // the first board build after a start must not spend a sync `git remote get-url` per story checkout on the loop
   void warmRepos(stories.list().map((story) => story.repo_path)).catch(() => undefined);
   const inbox = new Inbox(home);
-  const autoReview = new AutoReview(stories, checkPr, { checkBranch, checkRequested, home });
+  // one pair of gates for the board's looks and scan and the review watcher's forks, so their caps are shared
+  const spawnGate = new SpawnGate();
+  const slowGate = new SpawnGate(SLOW_CAP);
+  const autoReview = new AutoReview(stories, checkPr, {
+    checkBranch,
+    checkRequested,
+    home,
+    gate: spawnGate,
+    slowGate,
+  });
   wireFollow(autoReview, { stories, home, info: (repo, num) => autoReview.info(repo, num), log });
   const builds = new Builds(home);
   const board = new Board(home, stories, autoReview, builds, {
     checkMerged,
     log,
+    spawnGate,
+    slowGate,
     staleMs: STALE_BOARD_MS,
     ...(keeper ? { keeper: new CardKeeper(home, log) } : {}),
   });

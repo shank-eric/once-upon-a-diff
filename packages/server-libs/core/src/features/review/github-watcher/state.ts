@@ -28,14 +28,41 @@ export interface Check {
   at: number;
   facts: Promise<PrFacts | null>;
   applied: Set<string>;
+  /** true until the ask has answered or failed: a queued ask counts as out, so no second one is made behind it */
+  pending: boolean;
 }
 
-/** What a watcher takes beyond the story store and the PR check: its cache time and the GitHub lookups it may replace. */
+/** Starts a child process when the process-wide gate has room (the board's SpawnGate fits this; core cannot import it). */
+export interface ForkGate {
+  run<T>(start: () => Promise<T>): Promise<T>;
+}
+
+/** What a watcher takes beyond the story store and the PR check: its cache time, the GitHub lookups it may replace, and the gates its forks wait at. */
 export interface WatcherOptions {
   cacheMs?: number;
+  /** quick local git forks (rev-parse, the default-branch chain) */
+  gate?: ForkGate;
+  /** `gh` asks (the network): the board's slow gate, shared with `ls-remote` and `du`, so they never hold up the quick forks */
+  slowGate?: ForkGate;
   checkBranch?: BranchCheck;
   checkRequested?: RequestedCheck;
   home?: string;
+}
+
+/** The three gh asks, each started through the slow gate when there is one: it holds a slot for its whole run, so a build's worth start a few at a time. */
+function slowGated(
+  slowGate: ForkGate | undefined,
+  asks: { check: PrCheck; checkBranch: BranchCheck; checkRequested: RequestedCheck },
+): typeof asks {
+  if (!slowGate) {
+    return asks;
+  }
+  const { check, checkBranch, checkRequested } = asks;
+  return {
+    check: (repo, number) => slowGate.run(() => check(repo, number)),
+    checkBranch: (...args) => slowGate.run(() => checkBranch(...args)),
+    checkRequested: () => slowGate.run(() => checkRequested()),
+  };
 }
 
 export class WatcherState {
@@ -102,10 +129,20 @@ export class WatcherState {
 
   protected checkRequested: RequestedCheck;
 
+  protected gate: ForkGate | undefined;
+
+  /** Starts a local git fork through the gate when there is one. Only a fork whose own callees are not gated: a gate never waits on itself. */
+  protected forked<T>(start: () => Promise<T>): Promise<T> {
+    return this.gate ? this.gate.run(start) : start();
+  }
+
   protected asked: { at: number; list: RequestedPr[] } | null = null;
 
   /** how many asks for the lists were made (only the newest one's answer is kept) */
   protected askedSeq = 0;
+
+  /** the ask for the lists that is still out (queued at the slow gate or running), by its `askedSeq`: no newer one starts behind it */
+  protected askPending: number | null = null;
 
   /** when each branch or PR was last refreshed, and the lists were */
   protected refreshedAt = new Map<string, number>();
@@ -127,13 +164,17 @@ export class WatcherState {
       cacheMs = CACHE_MS,
       checkBranch = ghBranchCheck,
       checkRequested = ghRequestedCheck,
+      gate,
+      slowGate,
       home,
     }: WatcherOptions = {},
   ) {
     this.stories = stories;
-    this.check = check;
-    this.checkBranch = checkBranch;
-    this.checkRequested = checkRequested;
+    this.gate = gate;
+    const asks = slowGated(slowGate, { check, checkBranch, checkRequested });
+    this.check = asks.check;
+    this.checkBranch = asks.checkBranch;
+    this.checkRequested = asks.checkRequested;
     this.cacheMs = cacheMs;
     this.home = home;
     if (home) {
