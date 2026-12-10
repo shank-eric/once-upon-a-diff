@@ -168,8 +168,20 @@ export const registryHealth = async (dir: string): Promise<RegistryHealth> =>
   (await scan(dir)).health;
 
 /** The registry's live sessions: files whose pid is running, with their ttys. */
-export const liveSessions = async (dir: string): Promise<LiveSession[]> =>
-  (await liveRegistry(dir)).sessions;
+export const liveSessions = async (
+  dir: string,
+  listProcesses: ListProcesses = psListing,
+): Promise<LiveSession[]> => (await liveRegistry(dir, listProcesses)).sessions;
+
+/** The `ps -o pid=,tty=,lstart=` text for these pids, or null when ps could not answer. A test passes a fake. */
+export type ListProcesses = (pids: number[]) => Promise<string | null>;
+
+const psListing: ListProcesses = (pids) =>
+  run('ps', ['-o', 'pid=,tty=,lstart=', '-p', pids.join(',')], 4000, {
+    ...process.env,
+    TZ: 'UTC',
+    LC_ALL: 'C',
+  });
 
 /**
  * The live sessions with what the reader could and could not use of the registry. `unknown` counts the files it could not use
@@ -178,6 +190,7 @@ export const liveSessions = async (dir: string): Promise<LiveSession[]> =>
  */
 export async function liveRegistry(
   dir: string,
+  listProcesses: ListProcesses = psListing,
 ): Promise<{ sessions: LiveSession[]; health: RegistryHealth; unknown: number }> {
   const { found, health, undecided } = await scan(dir);
   const unknown = undecided.filter(pidAlive).length;
@@ -186,12 +199,7 @@ export async function liveRegistry(
   }
   // ps in UTC with a fixed locale answers the pid's tty and start time in the registry's procStart form; no ps (or a
   // pid it doesn't list) falls back to a plain liveness check
-  const listing = await run(
-    'ps',
-    ['-o', 'pid=,tty=,lstart=', '-p', found.map((live) => live.pid).join(',')],
-    4000,
-    { ...process.env, TZ: 'UTC', LC_ALL: 'C' },
-  );
+  const listing = await listProcesses(found.map((live) => live.pid));
   const rows = new Map<number, { tty: string; start: string }>();
   for (const line of (listing || '').split('\n')) {
     const match = /^\s*(\d+)\s+(\S+)\s+(.+?)\s*$/.exec(line);

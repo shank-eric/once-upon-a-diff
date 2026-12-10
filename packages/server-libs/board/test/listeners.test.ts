@@ -1,7 +1,6 @@
 import '@once-upon-a-diff/test-kit/env';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { appendFileSync, chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
@@ -46,27 +45,26 @@ import {
 } from '@once-upon-a-diff/state/test/board-fixtures';
 import { etAt, fakeWatcher, parentWithChild, prInfo, sourceSaying } from './board-fixtures.ts';
 
-/** A pid that has exited. */
-async function deadPid(): Promise<number> {
-  const child = spawn(process.execPath, ['-e', '0']);
-  await new Promise((resolve) => child.on('exit', resolve));
-  return child.pid as number;
-}
-
 test('live sessions: a dead pid, a reused pid and a bad file are left out; the tty comes from ps', async () => {
   const dir = tmp('board-sessions');
-  registry(dir, process.pid, {}, procStartOf(process.pid));
-  registry(dir, await deadPid());
-  registry(dir, process.ppid, {}, 'Mon Jan  1 00:00:00 2001'); // alive, but not the process that wrote it
+  const [livePid, deadPid, reusedPid] = [4001, 4002, 4003];
+  registry(dir, livePid, {}, 'Mon Jan  1 00:00:00 2001');
+  registry(dir, deadPid);
+  registry(dir, reusedPid, {}, 'Mon Jan  1 00:00:00 2001'); // a pid that runs now, but not the process that wrote it
   writeFileSync(path.join(dir, '12345.json'), '{not json');
   writeFileSync(path.join(dir, 'notes.txt'), 'x');
-  const live = await liveSessions(dir);
+  // a fake ps, so the answer does not depend on a real ps finishing in time on a loaded machine: it lists the live and
+  // the reused pid, and not the dead one
+  const fakePs = async () =>
+    `${livePid} ttys001 Mon Jan  1 00:00:00 2001\n${reusedPid} ttys002 Tue Feb  2 00:00:00 2002\n`;
+  const live = await liveSessions(dir, fakePs);
   assert.deepEqual(
     live.map((session) => session.pid),
-    [process.pid],
+    [livePid],
   );
   assert.equal(live[0].cwd, '/tmp/somewhere/widgets');
   assert.equal(live[0].status, 'idle');
+  assert.equal(live[0].tty, 'ttys001');
   assert.equal(await liveSessions(path.join(dir, 'missing')).then((list) => list.length), 0);
 });
 
