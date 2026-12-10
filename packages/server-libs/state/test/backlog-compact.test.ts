@@ -219,3 +219,12 @@ test('the cards that go are returned for the archive with every line they had, a
   assert.deepEqual(second.kept, plan.kept);
   assert.deepEqual(second.archived, []);
 });
+
+test('an attach row stays with its card, whole', () => {
+  const rows = [
+    add('bl_attached', 60),
+    event('attach', 'bl_attached', 59, { repo: 'a/b', branch: 'feat/x' }),
+    add('ic_oldattach', 30, { source: 'agent' }),
+  ];
+  assert.equal(compact(rows).filter((line) => line.includes('"attach"')).length, 1);
+});

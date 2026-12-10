@@ -25,6 +25,7 @@ const stamped = { id, at: lenient(string()), by: lenient(string()) };
 /**
  *   {op:'add',   id, title, note, repo, branch, source?, worktree?, pr?, story?, session?, by, at}   `source` is what made the card (ADR-29); no source reads as `backlog`
  *   {op:'start', id, branch, repo, by, at}     work began on that branch
+ *   {op:'attach', id, repo, branch, by, at}   the card's recorded link to its work (ADR-25): the one join the board reads, never inferred
  *   {op:'assign', id, session, branch, by, at} an Assign typed the item into a session
  *   {op:'link',  id, repo?, branch?, worktree?, pr?, story?, session?, source?, merge_noticed_at?, by, at}   a fact learned about the card, written once (ADR-29); `source` only as `backlog` (adopt)
  *   {op:'done',  id, sha?, merged_at?, by, at} the work landed (`merged_at`: when its PR merged, when GitHub said so)
@@ -53,6 +54,7 @@ const BacklogEventSchema = variant('op', [
     session: lenient(string()),
   }),
   looseObject({ op: literal('start'), ...stamped, branch: string(), repo: lenient(string()) }),
+  looseObject({ op: literal('attach'), ...stamped, repo: string(), branch: string() }),
   looseObject({
     op: literal('link'),
     ...stamped,

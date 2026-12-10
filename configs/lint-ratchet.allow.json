@@ -652,7 +652,7 @@
     "packages/server-libs/state/src/queues/backlog/backlog/cards.ts": {
       "complexity": 3,
       "max-lines": 1,
-      "max-params": 2,
+      "max-params": 1,
       "sonarjs/cognitive-complexity": 1
     },
     "packages/server-libs/state/src/queues/backlog/backlog/fold.ts": {

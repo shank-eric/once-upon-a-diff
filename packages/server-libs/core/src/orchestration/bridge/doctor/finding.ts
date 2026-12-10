@@ -31,7 +31,10 @@ export interface Env {
   fetchHealth: (
     port: number,
     token: string | undefined,
-  ) => Promise<{ status: number; body: { name?: string; version?: string } | null } | null>;
+  ) => Promise<{
+    status: number;
+    body: { name?: string; version?: string; board_problems?: string[] } | null;
+  } | null>;
   nodeVersion: string;
   gitVersion: string | null;
   pumaDevLink: string;

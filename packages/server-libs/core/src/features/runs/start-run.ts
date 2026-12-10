@@ -50,6 +50,7 @@ import { roleKind, selfProblem } from './roles.ts';
 import { runRegistry, type MirrorMode } from './registry.ts';
 import { relatedRuns, type RelatedRun } from './related-runs.ts';
 import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 
 /** What a start is asked for, as typed: strings that are empty count as absent. */
 export interface RunStartInput {
@@ -613,6 +614,49 @@ function stampBacklogCard(
   }
 }
 
+/** Whether a run of this kind works on a card's branch: an author (a fixer is one), or a storyteller. */
+const writesWork = (kind: string | null): boolean => kind === 'author' || kind === 'storyteller';
+
+/** The repo and branch a run's card attaches to, or null when this run records none. */
+function attachTarget(
+  run: Start,
+  card: BacklogItem,
+  placed: { branch: string | null; repo: string | null },
+): { branch: string; repo: string } | null {
+  if (isClosed(card) || card.research || !writesWork(run.kind)) {
+    return null;
+  }
+  const branch = card.branch ?? placed.branch;
+  const repo = card.repo ?? placed.repo;
+  return branch && repo ? { branch, repo } : null;
+}
+
+/**
+ * A run on a card records the card's link to its work (`attach`, ADR-25): the repo and branch the card has, else the ones the run
+ * works on. Only an author, fixer or storyteller run writes it (`writesWork`: a helper, critic, research or plan run on a card is no
+ * work on its branch). A card with no branch or repo, a research card and a closed card record none. The run is already registered, so a
+ * failure names the repair verb (the same one as the stamp's).
+ */
+function attachRunCard(
+  run: Start,
+  started: { id: string; card?: string | null },
+  placed: { branch: string | null; repo: string | null },
+): void {
+  const card = started.card ? run.store.items().find((one) => one.id === started.card) : undefined;
+  const target = card && attachTarget(run, card, placed);
+  if (!card || !target) {
+    return;
+  }
+  const { branch, repo } = target;
+  try {
+    run.store.attach(card.id, { repo, branch, by: text(run.input.by) });
+  } catch (err) {
+    throw new Error(
+      `run ${started.id} started, but ${card.id} could not be attached to ${branch} (${(err as Error).message}): once-upon backlog branch ${card.id} ${branch} repairs it`,
+    );
+  }
+}
+
 /** The session's earlier no-card runs, for a start that made its own card (not --card, a join, --new-card or --self). */
 function relatedOf(
   run: Start,
@@ -683,6 +727,10 @@ export async function startRun(
   if (stamp) {
     stampBacklogCard(run, stamp, started, onCard);
   }
+  attachRunCard(run, started, {
+    branch: stamp?.branch ?? branch,
+    repo: stamp?.repo ?? startInput.repo ?? null,
+  });
   return {
     ...started,
     stamped: run.card && stamp ? stamp : null,

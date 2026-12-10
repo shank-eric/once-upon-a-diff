@@ -131,6 +131,12 @@ const ACCEPTED: [string, unknown, (v: unknown) => string[], (v: unknown) => unkn
     readBacklogEvent,
   ],
   [
+    'attach',
+    backlog('attach', { repo: 'a/b', branch: 'feat/x' }),
+    strictBacklogEvent,
+    readBacklogEvent,
+  ],
+  [
     'assign',
     backlog('assign', { session: 'abcd1234-aaaa', branch: null }),
     strictBacklogEvent,
@@ -351,4 +357,10 @@ test('builds.json and fixes.json: a request is checked with the key it is writte
   assert.match(strictFixRequest(fix({ notes: [{ id: 'n_1' }] }), 'f_mw4p3n9h').join(), /notes/);
   assert.notEqual(readBuild(build()), null);
   assert.notEqual(readFixRequest(fix()), null);
+});
+
+test('an attach with no branch or repo is refused', () => {
+  assert.notDeepEqual(strictBacklogEvent(backlog('attach', { repo: 'a/b', branch: '' })), []);
+  assert.notDeepEqual(strictBacklogEvent(backlog('attach', { repo: '', branch: 'feat/x' })), []);
+  assert.deepEqual(strictBacklogEvent(backlog('attach', { repo: 'a/b', branch: 'feat/x' })), []);
 });

@@ -2783,7 +2783,8 @@ export function scrubPids(text: string, all: number[]): string {
 
   // 27. an open card that was never started but has a PR (a keeper `link`) joins its PR's work card when a fixer run on its branch
   // is open: one card, the fixer on it, not the PR's card beside the stored card. A card set aside for someday with an open PR stays
-  // in Someday, and one whose PR closed does not ride on the PR now on its branch
+  // in Someday with its attach (it rides again when it leaves someday), and one whose PR closed, attached to the branch the PR now on it
+  // uses, does not ride on that PR (a card with a PR sits only on its own PR's card)
   {
     const child = liveChild();
     const { home, sessions } = world([
@@ -2795,6 +2796,7 @@ export function scrubPids(text: string, all: number[]): string {
         branch: 'feat/open-pr',
       },
       { op: 'link', id: 'bl_openwithpr01', pr: 26 },
+      { op: 'attach', id: 'bl_openwithpr01', repo: 'acme/widgets', branch: 'feat/open-pr' },
       {
         op: 'add',
         id: 'bl_somedaypr01',
@@ -2803,6 +2805,7 @@ export function scrubPids(text: string, all: number[]): string {
         branch: 'feat/someday-pr',
       },
       { op: 'link', id: 'bl_somedaypr01', pr: 27 },
+      { op: 'attach', id: 'bl_somedaypr01', repo: 'acme/widgets', branch: 'feat/someday-pr' },
       { op: 'someday', id: 'bl_somedaypr01', on: true, by: 'cli' },
       {
         op: 'add',
@@ -2812,6 +2815,8 @@ export function scrubPids(text: string, all: number[]): string {
         branch: 'feat/reused',
       },
       { op: 'link', id: 'bl_closedpr01', pr: 28 },
+      // (what `card backfill --attach` records for each of these cards: its own branch; the closed PR's card rides on nothing)
+      { op: 'attach', id: 'bl_closedpr01', repo: 'acme/widgets', branch: 'feat/reused' },
     ]);
     registry(sessions, child, { cwd: checkoutOf('widgets', 'feat/open-pr'), name: 'open-pr' });
     new AgentRegistry(home).start({
@@ -3017,6 +3022,7 @@ export function scrubPids(text: string, all: number[]): string {
         branch: 'feat/hold-pr',
       },
       { op: 'link', id: 'bl_holdpr0001', pr: 61 },
+      { op: 'attach', id: 'bl_holdpr0001', repo: 'acme/widgets', branch: 'feat/hold-pr' },
       {
         op: 'hold',
         id: 'bl_holdpr0001',
@@ -3039,8 +3045,9 @@ export function scrubPids(text: string, all: number[]): string {
     await record('31-on-hold-pr', boardOf(home, fakeWatcher(infos, {}).watcher));
   }
 
-  // 32. an open card and an older done card on one branch: the older card landed 10/20, a new open card was added 10/25 (never started) and its
-  // story was told after that. The open card shows in Ready with its story; the done card stays folded (its landing is not the open card's)
+  // 32. an open card and an older done card on one branch: the older card landed 10/20, a new open card was added 10/25 (never started, no run,
+  // no recorded link) and a story was told after that. The open card is its own card in Backlog and the story's work card shows beside it
+  // (nothing recorded says the story is the card's work: the backfill dry run lists such a card); the done card stays folded
   // 33. the same, where the older card's start time is unknown (done with no start row)
   for (const [id, started] of [
     ['32-same-branch-open-and-done', true],
@@ -3052,15 +3059,19 @@ export function scrubPids(text: string, all: number[]): string {
     const { home } = world([
       { op: 'add', id: 'bl_samebrold1', title: 'Older pass, done', repo, branch, at: day(20, 2) },
       ...(started ? [{ op: 'start', id: 'bl_samebrold1', repo, branch, at: day(20, 2) }] : []),
+      // (what `card backfill --attach` records for a landed card with no start: its own branch)
+      ...(started ? [] : [{ op: 'attach', id: 'bl_samebrold1', repo, branch, at: day(20, 3) }]),
       { op: 'done', id: 'bl_samebrold1', sha: 'd'.repeat(40), at: day(20, 14) },
       { op: 'add', id: 'bl_samebrnew1', title: 'Newer pass, open', repo, branch, at: day(25, 10) },
+      // no run names it and nothing recorded links it to the branch: `card backfill --attach` lists such a card, attaching none
     ]);
     localStory(home, 'story-same-branch', checkoutOf('widgets', branch), branch, {
       built_at: day(25, 23),
     });
     await record(id, boardOf(home, fakeWatcher([], {}).watcher));
   }
-  // a follow-up card added while the older card was in flight: the older card still lands, its shipped story is not asked for again
+  // a follow-up card added while the older card was in flight: the older card still lands, its shipped story is not asked for again.
+  // The follow-up has no recorded link, so it shows as its own Backlog card (it used to vanish into the landed card's story)
   {
     const day = (d: number, hour: number) => new Date(Date.UTC(2026, 9, d, hour)).toISOString();
     const repo = 'acme/widgets';
@@ -3981,6 +3992,70 @@ export function scrubPids(text: string, all: number[]): string {
     runs.finish('research-fail', { sid: sid8, state: 'failed', outcome: 'gave up', at: et(9, 30) });
     await record('54-research-cards', boardFor(home));
   }
+
+  // 55. the 12/10 live case: a card on hold that was dispatched (an author run names it) and never started (no `start` row, only the
+  // `attach` dispatch records), with a local story told for its branch after it was added. It shows once, in On hold, on the work card
+  // the story made: no second card for the branch (invariants a and b)
+  {
+    const rows = (id: string, branch: string, title: string) => [
+      {
+        op: 'add',
+        id,
+        title,
+        note: null,
+        repo: 'acme/widgets',
+        branch,
+        at: et(9, 0).toISOString(),
+      },
+      {
+        op: 'hold',
+        id,
+        on: true,
+        reason: 'waiting on the vendor',
+        at: et(9, 2).toISOString(),
+      },
+      { op: 'attach', id, repo: 'acme/widgets', branch, at: et(9, 5).toISOString() },
+    ];
+    const { home } = world(
+      rows('bl_heldattach01', 'feat/held-attach', 'Held, dispatched, story told'),
+    );
+    localStory(
+      home,
+      'story-held-attach',
+      checkoutOf('widgets', 'feat/held-attach'),
+      'feat/held-attach',
+      {
+        built_at: et(10, 30).toISOString(),
+      },
+    );
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0055';
+    for (const [id, name, branch] of [['bl_heldattach01', 'a', 'feat/held-attach']] as const) {
+      runs.start({
+        sid: sid8,
+        name: `build-${name}`,
+        kind: 'author',
+        task: 'build',
+        card: id,
+        at: et(9, 6),
+      });
+      runs.finish(`build-${name}`, {
+        sid: sid8,
+        result: { branch, commit: 'abc1234' },
+        at: et(10, 0),
+      });
+      runs.start({
+        sid: sid8,
+        name: `review-${name}`,
+        kind: 'critic',
+        task: 'review',
+        card: id,
+        at: et(10, 1),
+      });
+      runs.finish(`review-${name}`, { sid: sid8, findings: 0, at: et(10, 10) });
+    }
+    await record('55-held-attached-story', boardFor(home));
+  }
 }
 
 // ---- normalize paths and pids
@@ -4172,15 +4247,36 @@ export function finish() {
  * the session facts a build loads). Read from the world's files after its board is built, so the worker build is judged too.
  */
 export async function storedCardColumns(): Promise<StoredCardColumn[]> {
+  return (await storedCardReads()).pairs;
+}
+
+/**
+ * The board invariants (state/queues/backlog/board-invariants.ts: each card once, a held card On hold, the board's column the record's,
+ * every open run shown) over every world, as one line per problem with its world. Read with `storedCardColumns`.
+ */
+export async function boardInvariantProblems(): Promise<string[]> {
+  return (await storedCardReads()).problems;
+}
+
+let storedCardRead: Promise<StoredCardReads> | undefined;
+function storedCardReads(): Promise<StoredCardReads> {
   // the module and its `?worker` copy each put their own `ps` stub first on the PATH when imported, and the last import wins: the
   // sessions of this copy's children are known to the board (liveRegistry) only through its own stub
-  const saved = process.env.PATH;
-  process.env.PATH = `${STUBS}${path.delimiter}${saved}`;
-  try {
-    return await readStoredCardColumns();
-  } finally {
-    process.env.PATH = saved;
-  }
+  storedCardRead ??= (async () => {
+    const saved = process.env.PATH;
+    process.env.PATH = `${STUBS}${path.delimiter}${saved}`;
+    try {
+      return await readStoredCardColumns();
+    } finally {
+      process.env.PATH = saved;
+    }
+  })();
+  return storedCardRead;
+}
+
+interface StoredCardReads {
+  pairs: StoredCardColumn[];
+  problems: string[];
 }
 
 interface StoredCardColumn {
@@ -4193,7 +4289,7 @@ interface StoredCardColumn {
   row: string;
 }
 
-async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
+async function readStoredCardColumns(): Promise<StoredCardReads> {
   const { cardPhasesReleased } = await src('board', 'stages/backlog.ts');
   const { readLive } = await src('board', 'stages/sessions.ts');
   const { loadInputs } = await src('board', 'stages/inputs.ts');
@@ -4207,7 +4303,10 @@ async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
   const { runsOf } = await src('state', 'queues/backlog/phase.ts');
   const { cardOnBranch } = await src('state', 'queues/backlog/backlog/index.ts');
   const { readSettings } = await src('foundation', 'settings.ts');
+  const { isAllowedColumnDisagreement } = await src('board', 'columns.ts');
+  const invariants = await src('state', 'queues/backlog/board-invariants.ts');
   const out: StoredCardColumn[] = [];
+  const problems: string[] = [];
   for (const { name, board, home } of worldBoards) {
     const built = await board.rebuild();
     const cards = built.lanes.flatMap((lane: any) => lane.cards);
@@ -4249,6 +4348,7 @@ async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
       agents: live.agents.filter((agent: any) => !isStandingHelper(agent)),
       trees: inputs.trees,
     });
+    const expected = new Map<string, string>();
     for (const [id, phase] of phases) {
       // the column the runs give, taken through the hold mark and the wait as the board's work cards (and `card status`) take it
       const item = backlogItems.find((one: any) => one.id === id);
@@ -4256,6 +4356,9 @@ async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
       const placed = phase
         ? placedColumn({ column: phase.column, held: marked, waits: waits.get(id), phase }).column
         : 'off';
+      if (placed !== 'off') {
+        expected.set(id, placed);
+      }
       for (const card of cards) {
         const carries =
           card.backlog?.id === id ||
@@ -4274,6 +4377,23 @@ async function readStoredCardColumns(): Promise<StoredCardColumn[]> {
         }
       }
     }
+    const allItems = deps.backlog.items();
+    const runs = invariants.invariantRunsOf(live.agents);
+    const offBoard = new Set<string>(
+      [...phases].filter(([, phase]) => phase === null).map(([id]) => id),
+    );
+    problems.push(
+      ...[
+        ...invariants.cardsOnceProblems({ cards, items: allItems, offBoard }),
+        ...invariants.heldProblems({ cards, items: allItems, runs }),
+        ...invariants.columnAgreementProblems({
+          cards,
+          expected,
+          allowed: isAllowedColumnDisagreement,
+        }),
+        ...invariants.runsShowProblems({ cards, items: allItems, runs }),
+      ].map((line) => `${name}: ${line}`),
+    );
   }
-  return out;
+  return { pairs: out, problems };
 }

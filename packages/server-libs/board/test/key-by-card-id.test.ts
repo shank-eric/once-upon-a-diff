@@ -157,7 +157,7 @@ test('markLandedWorks: a landed card whose branch was reused takes no work of th
   });
   assert.equal(onFresh.landed, undefined);
   assert.deepEqual(onFresh.story, story);
-  keepWorkWorking(backlog.items(), [onFresh], homes);
+  keepWorkWorking(backlog.items(), [onFresh]);
 });
 
 test('startedLinks: the worktree a card stored is its own, whatever branch it is on now', () => {

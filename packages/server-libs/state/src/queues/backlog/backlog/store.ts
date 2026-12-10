@@ -264,6 +264,35 @@ export class BacklogStore implements BacklogStorage {
     return this.find(id);
   }
 
+  /**
+   * Records the card's link to its work (ADR-25): the repo and branch its runs work on. One append under the lock, none when the card
+   * already has exactly this one. A dropped card takes none.
+   */
+  attach(id: string, input: { repo: string; branch: string; by?: string | null }): BacklogItem {
+    return withLock(this.file, () => {
+      const item = this.find(id);
+      if (isDropped(item)) {
+        return item;
+      }
+      const repo = optional(input.repo, 'the repo', REPO_RE);
+      const branch = optional(input.branch, 'the branch', CARD_BRANCH_RE);
+      if (!repo || !branch) {
+        throw new Error('a repo and a branch are needed to attach');
+      }
+      if (item.attached?.repo === repo && item.attached.branch === branch) {
+        return item;
+      }
+      this.append({
+        op: 'attach',
+        id,
+        repo,
+        branch,
+        by: clean(input.by, 'the name', BY_MAX) || 'cli',
+      });
+      return this.find(id);
+    });
+  }
+
   /** Puts the card on hold, with the reason when given (or releases it): paused, its work still counts. A closed card has none to hold. */
   hold(id: string, held: boolean, who?: string | null, reason?: string | null): BacklogItem {
     const item = this.find(id);

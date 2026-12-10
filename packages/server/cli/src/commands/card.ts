@@ -1,5 +1,5 @@
 /*
- * `once-upon card backfill [--dry-run] [--days N] [--cardless]`: stores the cards the registry's runs made before ADR-29 (the `ic_` ids), and with
+ * `once-upon card backfill [--dry-run] [--days N] [--cardless | --attach [--write]]`: stores the cards the registry's runs made before ADR-29 (the `ic_` ids), and with
  * `--cardless` gives the recent runs that name no card one each (core/src/features/runs/backfill.ts).
  * `once-upon card link ID`: writes a fact onto a stored card (ADR-29): its PR (confirmed against GitHub's head branch), story, branch
  * or worktree. `once-upon card status ID`: where a card stands and the rule that put it there. It reads the files only (ADR-15: the CLI never
@@ -27,6 +27,8 @@ import {
 } from '@once-upon-a-diff/core/features/cards/ready-facts';
 import type { BoardColumn, InboxLocalStory } from '@once-upon-a-diff/contracts/types';
 import {
+  attachLines,
+  backfillAttach,
   backfillCards,
   backfillLine,
   BACKFILL_DAYS,
@@ -54,7 +56,7 @@ import { localStories } from '@once-upon-a-diff/core/features/review/story-lists
 import { isStoryOfCard, releasedForReview } from '@once-upon-a-diff/core/features/cards/released';
 
 const USAGE =
-  'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card backfill [--dry-run] [--days N] [--cardless]';
+  'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card backfill [--dry-run] [--days N] [--cardless | --attach [--write]]';
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
@@ -140,6 +142,10 @@ function backfill(home: string, opts: CliOpts) {
     throw new Error('--days takes a number of days, 0 or more');
   }
   const dryRun = opts['dry-run'] === true;
+  if (opts.attach === true) {
+    const write = opts.write === true && !dryRun;
+    return out(attachLines(backfillAttach(home, { write }), write).join('\n'));
+  }
   const counts = backfillCards(home, { dryRun, cardless: opts.cardless === true, days });
   return out(backfillLine(counts, dryRun));
 }
@@ -495,7 +501,7 @@ export const cardCommands: Command[] = [
     subs: ['status', 'link', 'backfill'],
     usage: [
       "  once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH]       writes a fact learned about a stored card onto it (the PR is checked against GitHub's head branch)",
-      '  once-upon card backfill [--dry-run] [--days N] [--cardless]                       stores the cards of the runs made before stored cards (`ic_` ids); --cardless also gives each recent cardless run (open, or ended in the last N days, 7) a card of its agent, which moves it on the board',
+      '  once-upon card backfill [--dry-run] [--days N] [--cardless | --attach [--write]]                       stores the cards of the runs made before stored cards (`ic_` ids); --cardless also gives each recent cardless run (open, or ended in the last N days, 7) a card of its agent, which moves it on the board; --attach is a dry run unless --write: it prints each card with runs, a PR or a landing and no recorded link (ADR-25) with the branch it would attach and the work card it would ride on, and lists the cards it will not attach (no branch; or a story told on its branch with no run naming it) with why',
       '  once-upon card status ID [--json]                                                where a card stands and the rule that put it there (the run-decided row of ADR-25; the board page has the final column)',
     ],
     run: card,

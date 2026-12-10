@@ -5,7 +5,9 @@
  * keeps any other file in cli or core from reaching the bridge by fetch, a socket, a signal or a program.
  */
 
-type HealthAnswer = { status: number; body: { name?: string; version?: string } | null };
+/** The health reply: the bridge's name and version, and the board invariant problems found on the board it last built (ADR-26). */
+export type HealthBody = { name?: string; version?: string; board_problems?: string[] };
+type HealthAnswer = { status: number; body: HealthBody | null };
 
 /**
  * The bridge's /api/health answer, or null when nothing answered within 2s. This stays an HTTP call on purpose: it is

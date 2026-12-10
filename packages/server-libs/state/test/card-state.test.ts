@@ -11,7 +11,6 @@ import {
   isSomeday,
   standingOf,
   resetAtMs,
-  yieldsToDraftPr,
   type CardStanding,
 } from '../src/queues/backlog/card-state.ts';
 
@@ -70,17 +69,4 @@ test('closedAtMs reads the drop time, else the landing time', () => {
   assert.equal(closedAtMs({ dropped_at: LANDED, landed_at: null }), Date.parse(LANDED));
   assert.equal(closedAtMs({ dropped_at: null, landed_at: LANDED }), Date.parse(LANDED));
   assert.ok(Number.isNaN(closedAtMs({ dropped_at: null, landed_at: null })));
-});
-
-test('yieldsToDraftPr only for an open reopened or someday card with a PR whose card is a draft: a hold keeps its work, so it rides', () => {
-  const held = { ...card({ reset_at: LANDED }), pr: 7 };
-  assert.equal(yieldsToDraftPr(held, { pr: { draft: true } }), true);
-  assert.equal(yieldsToDraftPr(held, { pr: { draft: false } }), false);
-  assert.equal(yieldsToDraftPr({ ...held, reset_at: null }, { pr: { draft: true } }), false);
-  assert.equal(
-    yieldsToDraftPr({ ...held, ...card({ hold: true }), pr: 7 }, { pr: { draft: true } }),
-    false,
-  );
-  assert.equal(yieldsToDraftPr({ ...held, pr: null }, { pr: { draft: true } }), false);
-  assert.equal(yieldsToDraftPr({ ...held, state: 'started' }, { pr: { draft: true } }), false);
 });

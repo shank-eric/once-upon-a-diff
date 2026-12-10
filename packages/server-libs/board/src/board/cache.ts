@@ -63,6 +63,11 @@ export class BoardCache {
     this.deps = deps;
   }
 
+  /** The board this cache last built (kept even when stale), or null before the first build: no build is started to answer. */
+  built(): BoardData | null {
+    return (this.cache ?? this.last)?.data ?? null;
+  }
+
   /** The board, fresh (within the 2 s window or a new build): what every action reads, never a stale answer. */
   async snapshot(): Promise<BoardData> {
     return (await this.answer(false)).data;

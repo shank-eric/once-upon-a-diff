@@ -8,6 +8,13 @@ import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
+import {
+  boardProblems,
+  invariantRunsOf,
+  type InvariantCard,
+} from '@once-upon-a-diff/state/queues/backlog/board-invariants';
+import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { parseBody } from '../validate.ts';
 import type { ServedStory } from '@once-upon-a-diff/stories/types';
 import type { ApiRoute, Call, StoryRoute } from '../types.ts';
@@ -62,11 +69,38 @@ export const storyStatusRoutes: StoryRoute[] = [
   { route: ROUTES.storyPrefsWrite, handle: prefs },
 ];
 
+/** The board invariant problems on a built board, worked out once per build (the health reply is asked often). */
+const problemsOf = new WeakMap<object, string[]>();
+
+/** The invariants (ADR-26) on the board the bridge last built: no build is started to answer, so none before the first. */
+function boardProblemsOf(app: Call['app']): string[] | undefined {
+  const board = app.board.lastBuilt();
+  if (!board) {
+    return undefined;
+  }
+  const kept = problemsOf.get(board);
+  if (kept) {
+    return kept;
+  }
+  const found = boardProblems({
+    cards: board.lanes.flatMap((lane) => lane.cards) as InvariantCard[],
+    items: new BacklogStore(app.home).items(),
+    runs: invariantRunsOf(readAgents(app.home).agents),
+  });
+  problemsOf.set(board, found);
+  return found;
+}
+
 export const statusRoutes: ApiRoute[] = [
   {
     route: ROUTES.health,
     handle: ({ app, send }) =>
-      send(200, { ok: true, name: 'once-upon-bridge', version: app.version }),
+      send(200, {
+        ok: true,
+        name: 'once-upon-bridge',
+        version: app.version,
+        board_problems: boardProblemsOf(app),
+      }),
   },
   { route: ROUTES.status, handle: status },
   // page settings kept across stories and restarts (the local page's Hide whitespace)

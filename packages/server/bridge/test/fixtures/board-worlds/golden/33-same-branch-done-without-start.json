@@ -21,11 +21,6 @@
               {
                 "id": "bl_samebrold1",
                 "title": "Older pass, done"
-              },
-              {
-                "hold": "off",
-                "id": "bl_samebrnew1",
-                "title": "Newer pass, open"
               }
             ],
             "id": "branch:acme/widgets@feat/same-branch",
@@ -47,6 +42,35 @@
               "url": null
             },
             "title": "Story of story-same-branch"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_samebrnew1",
+              "start_line": "once-upon backlog start bl_samebrnew1 --branch feat/same-branch",
+              "started": null
+            },
+            "branch": "feat/same-branch",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_samebrnew1",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-25T10:00:00.000Z",
+            "story": null,
+            "title": "Newer pass, open"
           }
         ],
         "key": "acme/widgets",

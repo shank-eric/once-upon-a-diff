@@ -278,6 +278,7 @@ const started = (id: string, branch: string): BacklogItem =>
     branch,
     state: 'started',
     landed_at: null,
+    attached: { repo: 'acme/widgets', branch, at: '2026-10-26T09:00:00Z' },
   }) as unknown as BacklogItem;
 const view = (sid: string, name: string): BoardAgent =>
   ({ key: `${sid}:${name}`, name, state: 'running' }) as unknown as BoardAgent;

@@ -28,6 +28,11 @@ export interface BacklogItem {
   story: string | null;
   /** the full id of the Claude session that made a `session` or `agent` card */
   session: string | null;
+  /**
+   * the card's recorded link to its work (ADR-25): the repo and branch an `attach` event (dispatch, `agent start --card`, `backlog branch`)
+   * or a `start` named. The one join the board reads; null until one is recorded, and after a reopen
+   */
+  attached?: { repo: string | null; branch: string; at: string } | null;
   started_at: string | null;
   started_by: string | null;
   dropped_at: string | null;

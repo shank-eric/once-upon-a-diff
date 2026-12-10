@@ -2,6 +2,7 @@
 {"op":"add","id":"bl_def456","title":"second card","note":"a note","repo":null,"branch":null,"by":"eric","at":"2026-10-28T10:01:00.000Z"}
 {"op":"add","id":"bl_ghi789","title":"third card","by":"cli","at":"2026-10-28T10:02:00.000Z"}
 {"op":"start","id":"bl_abc123","branch":"feat-x","repo":null,"by":"cli","at":"2026-10-28T11:00:00.000Z"}
+{"op":"attach","id":"bl_abc123","repo":"acme/widgets","branch":"feat-x","by":"cli","at":"2026-10-28T11:30:00.000Z"}
 {"op":"assign","id":"bl_def456","session":"abcd1234-0000","branch":null,"by":"cli","at":"2026-10-28T11:30:00.000Z"}
 {"op":"claim","id":"bl_abc123","agent":"old-builder","sid":null,"by":"cli","at":"2026-10-29T14:00:00.000Z"}
 {"op":"claim","id":"bl_abc123","agent":"old-builder","sid":"abcd1234","by":"cli","at":"2026-10-29T14:00:01.000Z"}

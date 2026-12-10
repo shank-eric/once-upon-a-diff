@@ -5,3 +5,4 @@ half a line {"op":
 {"op":"claim","id":"bl_abc123","agent":"has spaces","by":"cli","at":"2026-10-29T14:00:00.000Z"}
 {"op":"assign","id":"bl_abc123","session":"bad session!","by":"cli","at":"2026-10-28T11:30:00.000Z"}
 {"op":"vanish","id":"bl_abc123","by":"cli","at":"2026-10-28T11:30:00.000Z"}
+{"op":"attach","id":"bl_abc123","repo":"acme/widgets","by":"cli","at":"2026-10-28T11:30:00.000Z"}

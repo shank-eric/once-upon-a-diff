@@ -39,6 +39,10 @@ export function moveBranch(
   if (item.branch !== branch) {
     store.start(item.id, { branch, repo: item.repo, by: who });
   }
+  // a card whose branch was already this one (planned, never started) is still linked to its work by the move
+  if (item.repo) {
+    store.attach(item.id, { repo: item.repo, branch, by: who });
+  }
   for (const run of open) {
     if (run.branch !== branch) {
       registry.setBranch(run.name, branch, { sid: run.sid, run: run.run, by: who });

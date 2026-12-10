@@ -16,7 +16,7 @@
  *   (round: a card's later review round lives in state/queues/backlog/round.ts, re-exported below for the commands.)
  *   dispatch.ts     launching an agent for a card: start and the brief (`once-upon dispatch`); briefs.ts the brief's text, checkout.ts the paths.
  *   handback.ts     an agent's hand-back (`once-upon handback`): the run's commit, branch and card recorded, or its state moved.
- *   backfill.ts     `once-upon card backfill`: stores the `ic_` cards of runs made before ADR-29, and with `cardless` a card for each recent cardless run.
+ *   backfill.ts         `once-upon card backfill`: stores the `ic_` cards of runs made before ADR-29, and with `cardless` a card for each recent cardless run; backfill-attach.ts `--attach`: the recorded link (ADR-25) of cards joined by a guess before.
  *   supersede.ts    a re-told story's previous storyteller, finished when the story is bound to the new one.
  *   auto-finish.ts  an end for a subagent that stopped with its run open (the SubagentStop hook).
  */
@@ -38,6 +38,8 @@ export { dispatchRun, callLine, DISPATCH_ROLES } from './dispatch.ts';
 export type { DispatchInput, DispatchRole, Dispatched } from './dispatch.ts';
 export { backfillCards, backfillLine, BACKFILL_DAYS } from './backfill.ts';
 export type { BackfillCounts } from './backfill.ts';
+export { backfillAttach, attachLines } from './backfill-attach.ts';
+export type { AttachCounts } from './backfill-attach.ts';
 export { handbackRun } from './handback.ts';
 export type { HandbackInput, HandedBack } from './handback.ts';
 export { autoFinishRun } from './auto-finish.ts';

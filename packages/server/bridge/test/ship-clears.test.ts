@@ -789,13 +789,14 @@ test('an agent that ended after the landing, within the hour, keeps the card a w
   assert.equal(before.cards.length, 0, 'an agent that ended before the landing does not hold it');
 });
 
-test('a landed card whose item is still open shows its running agent', () => {
+test('an attached item still open shows its running agent on the card; with no attach it nests nothing', () => {
   const item = {
     id: 'bl_one',
     state: 'open',
     repo: 'acme/widgets',
     branch: 'feature',
     landed_at: iso(START),
+    attached: { repo: 'acme/widgets', branch: 'feature', at: iso(START) },
   };
   const work = { kind: 'work', repo: 'acme/widgets', branch: 'feature', agents: [] as unknown[] };
   const view = { key: 'aaaaaaaa:ou-x', name: 'ou-x', state: 'running' };
@@ -803,11 +804,11 @@ test('a landed card whose item is still open shows its running agent', () => {
   assert.deepEqual(work.agents, [view]);
   const unlanded = { ...work, agents: [] as unknown[] };
   nestCardAgents(
-    [{ ...item, landed_at: null }] as never,
+    [{ ...item, landed_at: null, attached: null }] as never,
     [unlanded] as never,
     new Map([['bl_one', [view]]]) as never,
   );
-  assert.equal(unlanded.agents.length, 0, 'an open item that has not landed nests nothing');
+  assert.equal(unlanded.agents.length, 0, 'an open item with no recorded attach nests nothing');
 });
 
 test('a forgotten waiting agent does not keep a landed card', () => {

@@ -1,6 +1,6 @@
 /**
  * What a card says about itself: the one home of the state questions a card answers (listed, dropped, landed, closed, on hold,
- * someday, where it stands, whether it rides on work). Callers read the card through these, never `state === 'dropped'` or `landed_at`
+ * someday, where it stands, whether it is attached to work). Callers read the card through these, never `state === 'dropped'` or `landed_at`
  * written out; only the fold in backlog.ts, which writes those fields, reads them raw (test/card-state-guard.test.ts).
  */
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
@@ -67,25 +67,21 @@ export function standingOf(
 export const displayStateOf = (item: Pick<BacklogItem, 'state' | 'landed_at'>): string =>
   isLanded(item) && !isDropped(item) ? 'done' : item.state;
 
-/** Whether an item's work is under way: started, or an open one that landed or has a PR (and is not set aside). Needs a branch. */
-export function ridesOnWork(
-  item: Pick<BacklogItem, 'state' | 'branch' | 'landed_at' | 'pr' | 'someday'>,
-): boolean {
-  if (!item.branch) {
-    return false;
-  }
-  return (
-    isStarted(item) || (isOpenState(item) && (isLanded(item) || (!!item.pr && !isSomeday(item))))
-  );
-}
+/** The repo and branch the card's work is recorded on (an `attach`, or the `start` that named its branch), or null: never read from a state, a time or a name. */
+export const attachedTo = (
+  item: Pick<BacklogItem, 'attached'>,
+): { repo: string | null; branch: string } | null => item.attached ?? null;
 
-/** Whether an open card that was reopened (or set aside) with a PR stays off that PR's work card because the PR is a draft. */
-export function yieldsToDraftPr(
-  item: Pick<BacklogItem, 'state' | 'landed_at' | 'pr' | 'reset_at'>,
-  prCard: { pr?: { draft?: boolean } | null },
-): boolean {
-  return isOpenState(item) && !isLanded(item) && !!item.pr && !!item.reset_at && !!prCard.pr?.draft;
-}
+/** Whether the card is linked to work: the one join of a card to its work card (`cardOnBranch` on `attachedTo`). A hold or someday mark does not end it. */
+export const isAttached = (item: Pick<BacklogItem, 'attached'>): boolean => !!attachedTo(item);
+
+/**
+ * Whether the card rides on its work card: attached, and not set aside for someday (a someday card stays in Someday while it is
+ * attached, and rides again when it leaves someday). A hold does not stop it.
+ */
+export const joinsWork = (
+  item: Pick<BacklogItem, 'attached' | 'state' | 'landed_at' | 'hold'> & { someday?: boolean },
+): boolean => isAttached(item) && standingOf({ ...item, someday: !!item.someday }) !== 'someday';
 
 /** The card this one waits for, while that card is still open (unknown, landed and dropped read as no wait: the mark clears itself). */
 export function waitsOn<T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at'>>(

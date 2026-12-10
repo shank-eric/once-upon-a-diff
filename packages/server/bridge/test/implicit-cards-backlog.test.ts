@@ -55,8 +55,11 @@ test('backlog adopt writes one add with the same id and the runs now name a real
   );
   assert.deepEqual(
     rowsOf(home).map((row) => [row.op, row.source]),
-    [['add', 'agent']],
-    'the start stored the card, hidden from the lists',
+    [
+      ['add', 'agent'],
+      ['attach', undefined],
+    ],
+    'the start stored the card, hidden from the lists, and recorded its link to the branch',
   );
   const adopted = await backlog(home, 'adopt', author.card);
   assert.equal(adopted.code, 0, adopted.stderr);
@@ -66,15 +69,16 @@ test('backlog adopt writes one add with the same id and the runs now name a real
     .map((line) => JSON.parse(line));
   assert.deepEqual(
     events.map((event) => event.op),
-    ['add', 'link', 'start'],
-    'the stored add (no second one), the link that lists it, and the start a card with a branch gets',
+    ['add', 'attach', 'link', 'start'],
+    'the stored add (no second one), the attach the first start recorded, the link that lists it, and the start a card with a branch gets',
   );
   assert.equal(events[0].id, author.card);
   assert.equal(events[0].title, 'build the thing with more detail');
   assert.equal(events[0].repo, 'acme/widgets');
   assert.equal(events[0].branch, 'adhoc-x');
-  assert.equal(events[1].source, 'backlog');
-  assert.equal(events[2].branch, 'adhoc-x');
+  assert.equal(events[1].branch, 'adhoc-x');
+  assert.equal(events[2].source, 'backlog');
+  assert.equal(events[3].branch, 'adhoc-x');
   const [item] = new BacklogStore(home).items();
   assert.equal(item.id, author.card);
   assert.equal(item.state, 'started', 'work under way: no Assign');

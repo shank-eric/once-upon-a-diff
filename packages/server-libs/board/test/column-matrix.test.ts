@@ -5,10 +5,11 @@ import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { ridingHomeOf } from '../src/stages/homes.ts';
 import { columnOf, type ColumnInput } from '../src/columns.ts';
-import { ridesOnWork } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
+import { isAttached } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /*
- * The matrix of `columnOf` (layer 1: PR x story x ahead) and of where a backlog record sits (layer 2: record x PR x branch).
+ * The matrix of `columnOf` (layer 1: PR x story x ahead) and of where a backlog record sits (layer 2: record x recorded attach).
  * EXPECTED is written by hand, never derived from the code under test. A cell in neither EXPECTED nor IMPOSSIBLE fails, so a
  * new input value forces a decision. A PR closed unmerged is no cell: the merged-PR keeper (land-merged.ts) drops the card, so it is the 'dropped' record row.
  */
@@ -232,8 +233,12 @@ test('moved turns Ready into Agent checks; a failed agent is Error before Ship a
 });
 
 // layer 2: where a backlog record sits
-type Item = Parameters<typeof cardRiddenOn>[0] & Parameters<typeof ridesOnWork>[0];
-// an on hold record has the mark `hold`, which placement never reads: it sits where an unheld one does
+type Item = Parameters<typeof cardRiddenOn>[0] &
+  Parameters<typeof isAttached>[0] &
+  Pick<BacklogItem, 'state' | 'landed_at' | 'someday' | 'reset_at'>;
+const ATTACH = { repo: 'acme/widgets', branch: 'feat/x', at: '2026-11-01T00:00:00Z' };
+// the record's own marks never read by placement: an on hold, someday, reopened, started or landed card is linked to its work by its
+// recorded attach alone
 const RECORDS: Record<string, Partial<Item & { hold: boolean }>> = {
   open: {},
   someday: { someday: true },
@@ -242,101 +247,47 @@ const RECORDS: Record<string, Partial<Item & { hold: boolean }>> = {
   started: { state: 'started' },
   landed: { landed_at: '2026-11-20T00:00:00Z' },
   'landed+someday': { landed_at: '2026-11-20T00:00:00Z', someday: true },
-  dropped: { state: 'dropped' },
 };
 const PR_KINDS = ['none', 'ready', 'draft', 'merged'];
-// record|pr: 'alone' (its own Backlog card), 'card' (rides on the card it finds), 'yields' (rides on nothing found: a draft PR's card does not carry it)
-const PLACED: Record<string, string> = {
-  'open|none': 'alone',
-  'open|ready': 'card',
-  'open|draft': 'card',
-  'open|merged': 'card',
-  'someday|none': 'alone',
-  'someday|ready': 'alone',
-  'someday|draft': 'alone',
-  'someday|merged': 'alone',
-  'hold|none': 'alone',
-  'hold|ready': 'card',
-  'hold|draft': 'card',
-  'hold|merged': 'card',
-  'reopened|none': 'alone',
-  'reopened|ready': 'card',
-  'reopened|draft': 'yields',
-  'reopened|merged': 'card',
-  'started|none': 'card',
-  'started|ready': 'card',
-  'started|draft': 'card',
-  'started|merged': 'card',
-  'landed|none': 'card',
-  'landed|ready': 'card',
-  'landed|draft': 'card',
-  'landed|merged': 'card',
-  'landed+someday|none': 'card',
-  'landed+someday|ready': 'card',
-  'landed+someday|draft': 'card',
-  'landed+someday|merged': 'card',
-  'dropped|none': 'alone',
-  'dropped|ready': 'alone',
-  'dropped|draft': 'alone',
-  'dropped|merged': 'alone',
-};
 
-test('every record x PR x branch cell is decided', () => {
+test('a record rides on the card its attach names, whatever its state or the PR; with no attach it sits alone', () => {
   for (const record of Object.keys(RECORDS)) {
     for (const pr of PR_KINDS) {
-      assert.ok(`${record}|${pr}` in PLACED, `undecided ${record}|${pr}`);
+      const item: Item = {
+        state: 'open',
+        landed_at: null,
+        someday: false,
+        reset_at: null,
+        pr: pr === 'none' ? null : 7,
+        attached: ATTACH,
+        ...RECORDS[record],
+      };
+      const card = {
+        kind: 'work',
+        repo: 'acme/widgets',
+        branch: 'feat/x',
+        agents: [],
+        pr:
+          pr === 'none'
+            ? null
+            : { number: 7, state: pr === 'merged' ? 'merged' : 'open', draft: pr === 'draft' },
+      } as never as Parameters<typeof cardRiddenOn>[1][0];
+      assert.equal(cardRiddenOn(item, [card]), card, `${record}|${pr} attached`);
+      const loose = { ...item, attached: null };
+      assert.equal(isAttached(loose), false, `${record}|${pr} not attached`);
+      assert.equal(cardRiddenOn(loose, [card]), undefined, `${record}|${pr} not attached`);
     }
   }
-  assert.equal(Object.keys(PLACED).length, Object.keys(RECORDS).length * PR_KINDS.length);
 });
 
-test('a record rides on work, or sits alone, by its state, PR and branch', () => {
-  for (const [key, expected] of Object.entries(PLACED)) {
-    const [record, pr] = key.split('|');
-    const item: Item = {
-      state: 'open',
-      branch: 'feat/x',
-      repo: 'acme/widgets',
-      landed_at: null,
-      pr: pr === 'none' ? null : 7,
-      someday: false,
-      reset_at: null,
-      ...RECORDS[record],
-    };
-    const card = {
-      kind: 'work',
-      repo: 'acme/widgets',
-      branch: 'feat/x',
-      agents: [],
-      pr:
-        pr === 'none'
-          ? null
-          : { number: 7, state: pr === 'merged' ? 'merged' : 'open', draft: pr === 'draft' },
-    } as never as Parameters<typeof cardRiddenOn>[1][0];
-    const rides = ridesOnWork(item);
-    const home = rides && cardRiddenOn(item, [card]) ? 'card' : 'yields';
-    const placed = rides ? home : 'alone';
-    assert.equal(placed, expected, key);
-    // no branch: never rides, whatever else is true
-    assert.equal(ridesOnWork({ ...item, branch: null }), false, `${key} without a branch`);
-  }
-});
-
-test('decision 5: a card whose PR closed unmerged is dropped, and a dropped record sits alone whatever its PR', () => {
-  const dropped = { state: 'dropped' as const, branch: 'feat/x', repo: 'acme/widgets' };
-  assert.equal(PLACED['dropped|ready'], 'alone');
-  assert.equal(ridesOnWork({ ...dropped, landed_at: null, pr: 7 } as Item), false);
-});
-
-test('decision 4 on the live board: a reopened card with a draft PR is shown on its own even when the PR card is its home, and an on hold card rides its PR', () => {
-  const draft = {
+test('the live board: an attached card rides its work card, a card with no attach does not, and a hold changes neither', () => {
+  const work = {
     kind: 'work',
     repo: 'acme/widgets',
     branch: 'feat/x',
     agents: [],
     pr: { number: 7, state: 'open', draft: true },
   } as never as Parameters<typeof cardRiddenOn>[1][0];
-  const ready = { ...draft, pr: { number: 7, state: 'open', draft: false } } as typeof draft;
   const item = {
     id: 'bl_1',
     state: 'open',
@@ -346,12 +297,17 @@ test('decision 4 on the live board: a reopened card with a draft PR is shown on 
     pr: 7,
     someday: false,
     reset_at: null,
-  } as never as Parameters<typeof ridingHomeOf>[1];
-  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', draft]]) }, item, [draft]), draft);
-  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', ready]]) }, item, [ready]), ready);
-  const reopened = { ...item, reset_at: '2026-11-24T10:00:00Z' } as typeof item;
-  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', draft]]) }, reopened, [draft]), undefined);
-  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', ready]]) }, reopened, [ready]), ready);
-  const onHold = { ...item, hold: true } as typeof item;
-  assert.equal(ridingHomeOf({ byCard: new Map([['bl_1', draft]]) }, onHold, [draft]), draft);
+    attached: ATTACH,
+  } as never as Parameters<typeof ridingHomeOf>[0];
+  assert.equal(ridingHomeOf(item, [work]), work);
+  const held = { ...item, hold: true } as typeof item;
+  assert.equal(ridingHomeOf(held, [work]), work);
+  const moved = { ...item, pr: null, branch: 'feat/other' } as typeof item;
+  assert.equal(
+    ridingHomeOf(moved, [work]),
+    work,
+    'an item.branch that differs from the attach never wins',
+  );
+  const loose = { ...item, attached: null } as typeof item;
+  assert.equal(ridingHomeOf(loose, [work]), undefined);
 });

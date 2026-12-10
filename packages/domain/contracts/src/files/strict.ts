@@ -168,6 +168,7 @@ const StrictBacklogEvent = variant('op', [
     session: maybe(matches(SESSION_RE, 'a session id')),
   }),
   looseObject({ op: literal('start'), ...stamped, branch, repo: maybe(repo) }),
+  looseObject({ op: literal('attach'), ...stamped, branch, repo }),
   looseObject({
     op: literal('link'),
     ...stamped,

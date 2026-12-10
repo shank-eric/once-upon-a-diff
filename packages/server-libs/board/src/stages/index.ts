@@ -202,8 +202,8 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   clock.mark('placeAgents');
 
   // an agent whose run names a card goes on its branch's card now, so its state counts when the columns are decided
-  nestCardAgents(backlogItems, cards, views, homes);
-  keepWorkWorking(backlogItems, cards, homes);
+  nestCardAgents(backlogItems, cards, views);
+  keepWorkWorking(backlogItems, cards);
   const byStory = new Map<string, StoryFacts>(
     [...stories, ...localStoryList].map((story) => [story.id, story]),
   );
@@ -270,7 +270,6 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
       views,
       agents,
       homes,
-      stories: byStory,
     }),
   );
 

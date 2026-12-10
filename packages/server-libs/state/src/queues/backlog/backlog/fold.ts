@@ -69,6 +69,7 @@ function foldAdd({ fold, event, item, when, who }: BacklogStep<'add'>): void {
     pr: event.pr || null,
     story: event.story || null,
     session: event.session || null,
+    attached: null,
     started_at: null,
     started_by: null,
     dropped_at: null,
@@ -92,6 +93,8 @@ function foldStart({ event, item, when, who }: BacklogStep<'start'>): void {
   item.state = 'started';
   item.branch = event.branch;
   item.repo = event.repo || item.repo;
+  // a start names its branch as a fact: an old card with no `attach` row stays linked to the work it started
+  item.attached = { repo: item.repo, branch: event.branch, at: when };
   if (!sameWork) {
     item.started_at = when;
     item.started_by = who;
@@ -102,6 +105,13 @@ function foldStart({ event, item, when, who }: BacklogStep<'start'>): void {
   item.landed_outcome = null;
   item.merge_noticed_at = null;
   item.someday = false;
+}
+
+/** The card's recorded link to its work; the latest wins (`backlog branch` moves it). A dropped card takes none. */
+function foldAttach({ event, item, when }: BacklogStep<'attach'>): void {
+  if (notDropped(item)) {
+    item.attached = { repo: event.repo, branch: event.branch, at: when };
+  }
 }
 
 function foldDone({ event, item, when }: BacklogStep<'done'>): void {
@@ -233,6 +243,7 @@ function foldReopen({ fold, item, when }: BacklogStep<'reopen'>): void {
     reopened: when,
     someday: undefined,
   });
+  item.attached = null;
   item.started_at = null;
   item.started_by = null;
   item.landed_at = null;
@@ -303,6 +314,7 @@ function foldMove({ fold, event, item }: BacklogStep<'move'>): void {
 const BACKLOG_STEPS: { [Op in BacklogEvent['op']]?: (step: BacklogStep<Op>) => void } = {
   add: foldAdd,
   start: foldStart,
+  attach: foldAttach,
   done: foldDone,
   link: foldLink,
   claim: foldClaim,

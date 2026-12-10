@@ -54,6 +54,7 @@ test('a wait mark moves an idle work card a started item rides on to Agent check
     state: 'started',
     branch: 'feat/x',
     repo: 'a/b',
+    attached: { repo: 'a/b', branch: 'feat/x', at: '2026-01-01T00:00:00Z' },
   };
   const base = { id: 'bl_1', title: 'the item' } as never as Parameters<typeof backlogCards>[0][0];
   const items = [{ ...base, ...started, added_at: '2026-01-01T00:00:00Z' }] as never as Parameters<

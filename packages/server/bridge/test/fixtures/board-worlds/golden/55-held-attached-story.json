@@ -1,0 +1,117 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:00:00.000Z",
+                "gate": null,
+                "key": "abcd0055:build-a",
+                "kind": "author",
+                "model": null,
+                "name": "build-a",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0055",
+                "stale": false,
+                "started_at": "2026-10-26T13:06:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T14:10:00.000Z",
+                "gate": null,
+                "key": "abcd0055:review-a",
+                "kind": "critic",
+                "model": null,
+                "name": "review-a",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0055",
+                "stale": false,
+                "started_at": "2026-10-26T14:01:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "review"
+              }
+            ],
+            "ahead": null,
+            "branch": "feat/held-attach",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "hold",
+            "detail": null,
+            "focus_session": null,
+            "from_backlog": [
+              {
+                "hold": "on",
+                "id": "bl_heldattach01",
+                "title": "Held, dispatched, story told"
+              }
+            ],
+            "id": "branch:acme/widgets@feat/held-attach",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "on_hold": {
+              "at": "2026-10-26T13:02:00.000Z",
+              "reason": "waiting on the vendor"
+            },
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T14:30:00.000Z",
+            "story": {
+              "approved_at": null,
+              "id": "story-held-attach",
+              "kind": "local",
+              "reviewed": false,
+              "unread": false,
+              "unread_answers": 0,
+              "url": null
+            },
+            "title": "Story of story-held-attach"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": "2026-10-26T19:00:00.000Z",
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": false,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

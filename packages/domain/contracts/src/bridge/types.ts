@@ -172,6 +172,8 @@ export interface Health {
   ok: boolean;
   name: string;
   version: string;
+  /** the board invariant problems on the board the bridge last built (ADR-26); absent before its first build */
+  board_problems?: string[];
 }
 
 /** One story in GET /api/stories (the story's folder is not sent). */

@@ -468,7 +468,7 @@ The bridge also checks each request:
 
 | Call | What it does |
 |---|---|
-| `GET /api/health` | `{ok, version}` |
+| `GET /api/health` | `{ok, name, version, board_problems?}` (the board invariant problems on the board last built) |
 | `GET`/`POST /api/prefs` | page settings kept for every story: `{hideWhitespace, diffView}` (`unified` or `split`) |
 | `GET /api/stories` | every story it can serve |
 | `POST /api/stories/status-many` | `{prs: [{repo, number}]}`: each PR's story or build request (and settles a request whose story turned up), what's been read, `unread_answers`, newer commits, and who's listening per repo |

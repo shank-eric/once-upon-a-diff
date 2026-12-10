@@ -4,7 +4,7 @@ import { modeOfFile, tokenFile } from '@once-upon-a-diff/foundation/settings';
 import { listenerPid } from '@once-upon-a-diff/adapters/os';
 import { LAUNCH_LABEL } from '@once-upon-a-diff/adapters/launch-agent';
 import { readExtensionSeen } from '../bridge.ts';
-import { type Check, type Env, type Finding, localTime } from './finding.ts';
+import { type Check, type Env, type Finding, localTime, lookAt } from './finding.ts';
 
 /** The config and the token file when both are there: the config's mode, the token's, and which of them is too open. */
 function configFinding({ home, port }: Env): Finding {
@@ -82,6 +82,16 @@ export const bridgeCheck: Check = async ({ port, cfg, wait, fetchHealth }) => {
         name: 'Bridge',
         detail: `running on 127.0.0.1:${port}, version ${health.body.version}${proc ? `, pid ${proc.pid}` : ''}`,
       },
+      // the bridge checks the board it last built (no rebuild); a bridge too old to say reports nothing
+      ...(health.body.board_problems
+        ? [
+            lookAt(
+              'Board invariants',
+              health.body.board_problems,
+              'every card shows once, a held card is On hold, every open run shows on its card',
+            ),
+          ]
+        : []),
     ];
   }
   return [

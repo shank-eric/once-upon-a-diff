@@ -48,10 +48,10 @@ import {
   isLanded,
   isShippedWithin,
   isStarted,
-  ridesOnWork,
+  isAttached,
+  joinsWork,
   shippedAt,
   shippedHours,
-  standingOf,
   waitsOn,
   resetAtMs,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
@@ -70,11 +70,10 @@ export function nestCardAgents(
   items: BacklogItem[],
   cards: BoardCard[],
   views: Map<string, BoardAgent[]>,
-  homes: Homes = NO_HOMES,
 ): void {
   for (const item of items) {
-    // a landed or linked item may still be `open` (no `start`): its agents still ride its card
-    const card = ridesOnWork(item) ? ridingHomeOf(homes, item, cards) : null;
+    // an attached item may still be `open` (no `start`): its agents still ride its card
+    const card = joinsWork(item) ? ridingHomeOf(item, cards) : null;
     for (const view of card ? (views.get(item.id) ?? []) : []) {
       if (card && !card.agents.some((one) => sameAgentView(one, view))) {
         card.agents.push(view);
@@ -88,14 +87,10 @@ export function nestCardAgents(
  * Working, not Thinking: `thinking` is set where the sessions are placed, before these join the card, so it is cleared here,
  * before the columns are decided (placeCards). It changes the cards given. A research or helper run on a card is no work.
  */
-export function keepWorkWorking(
-  items: BacklogItem[],
-  cards: BoardCard[],
-  homes: Homes = NO_HOMES,
-): void {
+export function keepWorkWorking(items: BacklogItem[], cards: BoardCard[]): void {
   const onWork = new Set<BoardCard>();
   for (const item of items) {
-    const card = ridesOnWork(item) ? ridingHomeOf(homes, item, cards) : null;
+    const card = joinsWork(item) ? ridingHomeOf(item, cards) : null;
     if (card) {
       onWork.add(card);
     }
@@ -421,27 +416,6 @@ export interface AddBacklogCardsOptions {
   views?: Map<string, BoardAgent[]>;
   agents?: LedgerAgent[];
   homes?: Homes;
-  /** every story's facts by id, for the time a story was told */
-  stories?: Map<string, StoryFacts>;
-}
-
-/**
- * The work card an open card is the work of, when its branch's local story was told after the card was added: the card's own story,
- * so it rides there (Ready, with the story link) instead of showing apart. A held, set-aside or reopened card stays on its own.
- */
-function toldAfterAdded(
-  item: BacklogItem,
-  home: BoardCard | undefined,
-  stories: Map<string, StoryFacts>,
-): BoardCard | undefined {
-  if (!home || standingOf(item) !== 'open') {
-    return undefined;
-  }
-  if (!Number.isNaN(resetAtMs(item)) || !isLocalStoryCard(home)) {
-    return undefined;
-  }
-  const builtMs = Date.parse(stories.get(home.story.id)?.built_at ?? '');
-  return builtMs >= Date.parse(item.added_at) ? home : undefined;
 }
 
 /** What `cardPhases` reads: the build, the listed cards, the agents as the board shows them and the worktrees. */
@@ -568,7 +542,6 @@ export function addBacklogCards({
   views = new Map(),
   agents = [],
   homes = NO_HOMES,
-  stories = new Map(),
 }: AddBacklogCardsOptions): BoardCard[] {
   const { nowMs } = ctx;
   const { phases, waits } = cardPhasesReleased({
@@ -576,14 +549,14 @@ export function addBacklogCards({
     backlogItems,
     agents,
     trees,
-    homeCard: (item) => homeOf(homes, item.id, item, cards),
+    homeCard: (item) =>
+      isAttached(item) ? ridingHomeOf(item, cards) : homeOf(homes, item.id, item, cards),
   });
   const added = backlogCards(backlogItems, cards, nowMs, {
     links,
     views,
     phases,
-    homeOf: (item) => ridingHomeOf(homes, item, cards),
-    ownHomeOf: (item) => toldAfterAdded(item, homes.byCard.get(item.id), stories),
+    homeOf: (item) => ridingHomeOf(item, cards),
     waits,
     doneHours: ctx.settings.doneHours,
   });

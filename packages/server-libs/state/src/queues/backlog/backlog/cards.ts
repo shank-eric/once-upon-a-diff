@@ -12,10 +12,10 @@ import {
   isSomeday,
   isShippedPast,
   isStarted,
-  ridesOnWork,
+  attachedTo,
+  joinsWork,
   shippedAt,
   shippedHours,
-  yieldsToDraftPr,
 } from '../card-state.ts';
 import type { CardPhase } from '../phase.ts';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
@@ -269,23 +269,27 @@ function backlogCardOf(
 }
 
 /**
- * The card an item that rides on work (`ridesOnWork`) sits on: for a started or landed one, `cardOnBranch`. An open one that only
- * has a PR sits on that PR's own work card, never on whatever else is on its branch: a PR that closed shows no card, and its branch
- * may be reused by another PR or a session. A reopened or someday card with a draft PR rides on nothing: it is a card of its own.
+ * The work or session card an attached item sits on: the work card of the card's own PR when it has one (a PR that is closed or
+ * not on the board sits on nothing: never on whatever else is on its branch), else the card for the repo and branch its `attach`
+ * recorded. A card with no attach sits on none: no state, time or name says what it is attached to.
  */
 export function cardRiddenOn(
-  item: Pick<BacklogItem, 'state' | 'branch' | 'repo' | 'landed_at' | 'pr' | 'reset_at'>,
+  item: Pick<BacklogItem, 'attached' | 'pr'>,
   cards: BoardCard[],
 ): BoardCard | undefined {
-  const startedOrLanded = !isOpenState(item) || isLanded(item);
-  if (startedOrLanded || !item.pr) {
-    return cardOnBranch(item, cards);
+  const attached = attachedTo(item);
+  if (!attached) {
+    return undefined;
   }
-  const prCard = cards.find(
-    (card) => card.kind === 'work' && card.pr?.number === item.pr && sameRepo(card.repo, item.repo),
-  );
-  // a reopened or someday card yields to a draft PR: it shows on its own, a ready PR carries it
-  return prCard && yieldsToDraftPr(item, prCard) ? undefined : prCard;
+  if (item.pr) {
+    return cards.find(
+      (card) =>
+        card.kind === 'work' &&
+        card.pr?.number === item.pr &&
+        (attached.repo ? sameRepo(card.repo, attached.repo) : !card.repo),
+    );
+  }
+  return cardOnBranch(attached, cards);
 }
 
 /** Whether a card in `column` wears the findings tag (lapsed or left): not while it works, not once done. */
@@ -293,15 +297,14 @@ function wearsFindingsTag(column: BoardCard['column']): boolean {
   return column !== 'working' && column !== 'done';
 }
 
-/** Whether an item that rides on work (`ridesOnWork`) sat on the work or session card for its branch (its runs' views go there). */
+/** Whether an attached item (`joinsWork`) sat on the work or session card for its branch (its runs' views go there). */
 function mergedIntoWorkCard(
   item: BacklogItem,
   homeOf: (item: BacklogItem) => BoardCard | undefined,
-  ownHomeOf: (item: BacklogItem) => BoardCard | undefined,
   views: BoardAgent[],
   waiting?: { waits?: CardWait; phase?: CardPhase | null },
 ): boolean {
-  const work = ridesOnWork(item) ? homeOf(item) : ownHomeOf(item);
+  const work = joinsWork(item) ? homeOf(item) : undefined;
   if (work) {
     mergeIntoWork(work, item, views);
     const marked = onHoldMark(item, work.agents);
@@ -366,8 +369,6 @@ export interface BacklogCardsOptions {
   views?: Map<string, BoardAgent[]>;
   phases?: Map<string, CardPhase | null>;
   homeOf?: (item: BacklogItem) => BoardCard | undefined;
-  /** the work card an item that does not ride on work (an open card) is the card of, by id (the board's homes): it rides there too */
-  ownHomeOf?: (item: BacklogItem) => BoardCard | undefined;
   waits?: Map<string, CardWait>;
   doneHours?: number;
 }
@@ -376,7 +377,7 @@ export interface BacklogCardsOptions {
  * The cards the Backlog item column shows, and the work cards' "from backlog" marks. Open items are cards in Backlog,
  * except one a work run names (`agent start --card`), which goes where its runs put it (`cardPhase`, phase.ts). A started item is one piece of work, shown once:
  *
- *   on a card    it rides on the work or session card for its repo and branch, with its runs' views in that card's
+ *   on a card    it rides (it is attached: `isAttached`) on the work or session card for its repo and branch, with its runs' views in that card's
  *                `agents`; that card's column carries on
  *   no card      it is a card of its own: in Backlog ("started, no session yet" until `links` (backlog-links.ts) finds a
  *                worktree, session or agent) while no run, session or landing says more, in Done once its work merged or
@@ -396,7 +397,6 @@ export function backlogCards(
     views = new Map(),
     phases = new Map(),
     homeOf = (item) => cardRiddenOn(item, cards),
-    ownHomeOf = () => undefined,
     waits = new Map(),
     doneHours = shippedHours(),
   }: BacklogCardsOptions = {},
@@ -412,7 +412,7 @@ export function backlogCards(
     const item: BacklogItem = derived ? { ...original, state: 'started' } : original;
     const itemViews = views.get(item.id) ?? [];
     if (
-      mergedIntoWorkCard(item, homeOf, ownHomeOf, itemViews, {
+      mergedIntoWorkCard(item, homeOf, itemViews, {
         waits: waits.get(item.id),
         phase: phases.get(item.id),
       })

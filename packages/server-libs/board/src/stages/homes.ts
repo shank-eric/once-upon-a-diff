@@ -9,7 +9,6 @@ import { cardOnBranch, cardRiddenOn } from '@once-upon-a-diff/state/queues/backl
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import type { Work } from './types.ts';
-import { yieldsToDraftPr } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 export interface Homes {
   /** a stored card's id -> the work or session card it is shown on */
@@ -58,16 +57,10 @@ export function homeOf(
   return cardOnBranch(place, cards);
 }
 
-/** `homeOf` for an item that rides on work (`ridesOnWork`): its home, else the card it rides on (`cardRiddenOn`). */
-export function ridingHomeOf(
-  homes: Homes,
-  item: BacklogItem,
-  cards: BoardCard[],
-): BoardCard | undefined {
-  const own = homes.byCard.get(item.id);
-  // a reopened or someday card yields to a draft PR even when that PR's work card is its home: it stands on its own
-  if (own && yieldsToDraftPr(item, own)) {
-    return undefined;
-  }
-  return own && cards.includes(own) ? own : cardRiddenOn(item, cards);
+/**
+ * The card an item that rides on work (`joinsWork`) sits on: the one its recorded attach names (`cardRiddenOn`: its PR's own card, else
+ * the repo and branch it recorded). The board's name match (`homes`) never decides it: an `item.branch` that differs from the attach never wins.
+ */
+export function ridingHomeOf(item: BacklogItem, cards: BoardCard[]): BoardCard | undefined {
+  return cardRiddenOn(item, cards);
 }

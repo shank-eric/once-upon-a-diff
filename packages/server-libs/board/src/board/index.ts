@@ -285,6 +285,11 @@ export class Board {
     return this.actions.stopListening(repo);
   }
 
+  /** The board last built, or null before the first build; never starts a build (the health reply's board check reads it). */
+  lastBuilt(): BoardData | null {
+    return this.cache.built();
+  }
+
   async snapshot(): Promise<BoardData> {
     return this.cache.snapshot();
   }

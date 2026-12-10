@@ -20,13 +20,13 @@ const {
   keeperChangesNothing,
   compactionChangesNothing,
   storedCardColumns,
+  boardInvariantProblems,
 } = await import('./fixtures/board-worlds/worlds.ts');
 // the query makes a second copy of the module, built with the worker
 const workerUrl = './fixtures/board-worlds/worlds.ts?worker';
 const worker: typeof import('./fixtures/board-worlds/worlds.ts') = await import(workerUrl);
 after(finish);
 after(worker.finish);
-const { isAllowedColumnDisagreement } = await import('@once-upon-a-diff/board/columns');
 
 const modes = [
   ['', snapshots],
@@ -66,14 +66,10 @@ for (const [label, set] of [
       work.length >= WORK_CARD_FLOOR,
       `only ${work.length} stored cards on work cards were compared`,
     );
-    const unexplained = pairs
-      .filter((one) => one.column !== one.phase)
-      .filter((one) => !isAllowedColumnDisagreement(one.column, one.phase))
-      .map(
-        (one) =>
-          `${one.world}: ${one.card} is in ${one.column} on ${one.on}, its runs say ${one.phase} (phase row ${one.row})`,
-      );
-    assert.deepEqual(unexplained, [], 'columns differ with no row in ALLOWED_COLUMN_DISAGREEMENTS');
+  });
+  test(`the board invariants hold in every world${label}`, async () => {
+    // each card once, a held card On hold, the board's column the record's (or a row of ALLOWED_COLUMN_DISAGREEMENTS), every open run shown
+    assert.deepEqual(await (label ? worker.boardInvariantProblems : boardInvariantProblems)(), []);
   });
 }
 
