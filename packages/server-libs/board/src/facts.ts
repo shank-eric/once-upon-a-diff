@@ -194,13 +194,18 @@ export class LookFacts implements SyncLooks {
   }
 
   tipOf = (repo: string, ref: string): string | null => {
-    this.kicks.push({ on: 'looks', call: 'tipOf', args: [repo, ref] });
-    return this.data.tips.get(`${repo}\0${ref}`) ?? null;
+    const key = `${repo}\0${ref}`;
+    if (!this.data.fresh.tips.has(key)) {
+      this.kicks.push({ on: 'looks', call: 'tipOf', args: [repo, ref] });
+    }
+    return this.data.tips.get(key) ?? null;
   };
 
   aheadFor: SyncLooks['aheadFor'] = (found, branch) => {
-    this.kicks.push({ on: 'looks', call: 'aheadFor', args: [found, branch] });
     const key = `${found.checkout}\0${branch}`;
+    if (!this.data.fresh.aheads.has(key)) {
+      this.kicks.push({ on: 'looks', call: 'aheadFor', args: [found, branch] });
+    }
     const count = this.data.aheads.get(key) ?? found.count;
     if (!count) {
       return null;
@@ -211,8 +216,17 @@ export class LookFacts implements SyncLooks {
   };
 
   movedPast: SyncLooks['movedPast'] = (checkout, told, tip, defaultBranch) => {
-    this.kicks.push({ on: 'looks', call: 'movedPast', args: [checkout, told, tip, defaultBranch] });
-    const own = this.data.moves.get(`${told}\0${tip}`);
+    const key = `${told}\0${tip}`;
+    const own = this.data.moves.get(key);
+    // a fresh pair's live look starts nothing, but it still keeps the branch's last answer: a changed answer is kicked for that
+    const changesLast = own != null && own !== this.data.lastMoved.get(told);
+    if (changesLast || !this.data.fresh.moves.has(key)) {
+      this.kicks.push({
+        on: 'looks',
+        call: 'movedPast',
+        args: [checkout, told, tip, defaultBranch],
+      });
+    }
     // as the live look does, an answer of this pair is the branch's last answer from then on in this build
     if (own !== undefined && own !== null) {
       this.data.lastMoved.set(told, own);
@@ -259,8 +273,10 @@ export class GitFacts implements GitReads {
       this.misses.push({ call: 'repoOf', args: [cwd] });
       return null;
     }
-    // the live call looks again each time (the lookup keeps its own answer), so this one is looked at again after the build
-    this.kicks.push({ on: 'looks', call: 'repoOf', args: [cwd] });
+    // the live call looks again each time (the lookup keeps its own answer for REPO_LOOK_MS), so a stale one is looked at again after the build
+    if (!kept.fresh) {
+      this.kicks.push({ on: 'looks', call: 'repoOf', args: [cwd] });
+    }
     return kept.repo;
   }
 
@@ -452,9 +468,9 @@ export async function applyKicks(kicks: Kick[], targets: KickTargets): Promise<K
     if (closed?.()) {
       break;
     }
-    // a look or scan asked twice in one build is one
+    // a look, scan or review ask made twice in one build is one (a review kick of one build carries the build's one `now`)
     const key = `${kick.on}\0${kick.call}\0${JSON.stringify(kick.args)}`;
-    if (kick.on !== 'review' && seen.has(key)) {
+    if (seen.has(key)) {
       continue;
     }
     seen.add(key);

@@ -5,6 +5,7 @@ import {
   LOOKS_SAVE_MS,
   MOVED_AT_ONCE,
   MOVES_KEEP_MS,
+  REPO_LOOK_MS,
   REPO_WAIT_MS,
   TIPS_AT_ONCE,
   TIP_MS,
@@ -35,6 +36,8 @@ export interface LooksSnapshot {
   moves: Map<string, boolean | null>;
   lastMoved: Map<string, boolean>;
   tips: Map<string, string | null>;
+  /** the keys whose live look would start nothing now (a read of one needs no kick): taken at snapshot time with the live look's own tests */
+  fresh: { tips: Set<string>; aheads: Set<string>; moves: Set<string> };
 }
 
 /** The kept git answers (branch, repo, worktrees, landing) as plain data, with the time each was kept: what a build reads (facts.ts `GitFacts`). */
@@ -42,8 +45,8 @@ export interface GitSnapshot {
   branches: Map<string, { at: number; branch: string | null }>;
   trees: Map<string, { at: number; list: Worktree[] }>;
   landed: Map<string, { at: number; merged: boolean; mergedAt: number | null }>;
-  /** the last answer of `repoOf` per folder, and whether it came in time */
-  repos: Map<string, { repo: string | null; answered: boolean }>;
+  /** the last answer of `repoOf` per folder, whether it came in time, and whether it is still fresh (no look needed yet) */
+  repos: Map<string, { repo: string | null; answered: boolean; fresh: boolean }>;
 }
 
 /** A git question a build found no kept answer for: asked by `KeptLooks.fill`, then the build runs again. */
@@ -52,6 +55,15 @@ export type GitMiss =
   | { call: 'repoOf'; args: [string] }
   | { call: 'worktreesOf'; args: [string, number] }
   | { call: 'mergedLocally'; args: [Worktree[], string, number] };
+
+/** Whether the live look of a tip starts nothing: one is in flight, or it was looked at less than TIP_MS ago. */
+const tipFresh = (kept: { at: number; asking: boolean }, now: number) =>
+  kept.asking || now - kept.at < TIP_MS;
+/** Whether the live look of a branch's ahead count starts nothing: it was looked at less than AHEAD_MS ago. */
+const aheadFresh = (kept: { at: number }, now: number) => now - kept.at < AHEAD_MS;
+/** Whether the live look of a moved-past pair starts nothing: in flight, answered (an answer is immutable), or tried less than BRANCH_CACHE_MS ago. */
+const moveFresh = (kept: { at: number; asking: boolean; moved: boolean | null }, now: number) =>
+  kept.asking || kept.moved !== null || now - kept.at < BRANCH_CACHE_MS;
 
 /** What the looks need of the Board: its home, its options, and the two ways to drop the kept snapshot. */
 export interface LooksHost {
@@ -128,7 +140,7 @@ export class KeptLooks {
   private repoAnswers = new Map<string, boolean>();
 
   /** what `repoOf` last answered per folder, for the build's copy */
-  private repoKept = new Map<string, string | null>();
+  private repoKept = new Map<string, { repo: string | null; at: number }>();
 
   /** what the build stages ask of this Board's caches */
   readonly lookups: Lookups = {
@@ -153,6 +165,9 @@ export class KeptLooks {
 
   /** A copy of the kept answers the build reads without waiting (tips, ahead counts, moved-past pairs). */
   snapshot(): LooksSnapshot {
+    const now = Date.now();
+    const freshKeys = <T>(map: Map<string, T>, fresh: (one: T) => boolean) =>
+      new Set([...map].filter(([, one]) => fresh(one)).map(([key]) => key));
     const answers = <T>(map: Map<string, T>, pick: (one: T) => unknown) =>
       new Map([...map].map(([key, one]) => [key, pick(one)]));
     return {
@@ -161,20 +176,26 @@ export class KeptLooks {
       moves: answers(this.moves, (one) => one.moved) as LooksSnapshot['moves'],
       lastMoved: new Map(this.lastMoved),
       tips: answers(this.tips, (one) => one.tip) as LooksSnapshot['tips'],
+      fresh: {
+        tips: freshKeys(this.tips, (one) => tipFresh(one, now)),
+        aheads: freshKeys(this.aheads, (one) => aheadFresh(one, now)),
+        moves: freshKeys(this.moves, (one) => moveFresh(one, now)),
+      },
     };
   }
 
   /** A copy of the kept git answers (not the tips, aheads and moves: `snapshot`), taken once a build starts. */
   gitSnapshot(): GitSnapshot {
+    const now = Date.now();
     return {
       branches: new Map(this.branches),
       trees: new Map(this.trees),
       landed: new Map(this.landed),
       repos: new Map(
-        [...this.repoKept].map(([cwd, repo]) => [
-          cwd,
-          { repo, answered: this.repoAnswers.get(cwd) ?? false },
-        ]),
+        [...this.repoKept].map(([cwd, { repo, at }]) => {
+          const answered = this.repoAnswers.get(cwd) ?? false;
+          return [cwd, { repo, answered, fresh: answered && now >= at && now - at < REPO_LOOK_MS }];
+        }),
       ),
     };
   }
@@ -291,7 +312,7 @@ export class KeptLooks {
     clearTimeout(timer);
     this.repoAnswers.set(cwd, first !== late);
     if (first !== late) {
-      this.repoKept.set(cwd, first);
+      this.repoKept.set(cwd, { repo: first, at: Date.now() });
       return first;
     }
     const known = lastKnownRepo(cwd) ?? null;
@@ -305,7 +326,7 @@ export class KeptLooks {
         })
         .catch(() => undefined),
     );
-    this.repoKept.set(cwd, known);
+    this.repoKept.set(cwd, { repo: known, at: Date.now() });
     return known;
   }
 
@@ -379,7 +400,7 @@ export class KeptLooks {
     const key = `${found.checkout}\0${branch}`;
     const kept = this.aheads.get(key);
     const now = Date.now();
-    if (!kept || now - kept.at >= AHEAD_MS) {
+    if (!kept || !aheadFresh(kept, now)) {
       // the old answer stays until the new one arrives, and a failed look keeps it
       this.aheads.set(key, { ...kept, at: now, count: kept?.count ?? null });
       this.track(
@@ -438,7 +459,7 @@ export class KeptLooks {
         this.saveLooks(); // the file keeps which pair was used last
       }
     }
-    if (kept && (kept.asking || kept.moved !== null || now - kept.at < BRANCH_CACHE_MS)) {
+    if (kept && moveFresh(kept, now)) {
       return movedAnswer(kept.moved, last);
     }
     if ([...this.moves.values()].filter((one) => one.asking).length >= MOVED_AT_ONCE) {
@@ -475,7 +496,7 @@ export class KeptLooks {
     const key = `${repo}\0${ref}`;
     const kept = this.tips.get(key);
     const now = Date.now();
-    const due = !kept || (!kept.asking && now - kept.at >= TIP_MS);
+    const due = !kept || !tipFresh(kept, now);
     if (due && [...this.tips.values()].filter((one) => one.asking).length < TIPS_AT_ONCE) {
       this.tips.set(key, { at: now, tip: kept?.tip ?? null, asking: true });
       this.askTip(key, repo, ref);

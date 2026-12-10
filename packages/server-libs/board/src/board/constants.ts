@@ -26,6 +26,8 @@ export const TIPS_AT_ONCE = 6;
 export const AHEAD_MS = 60000;
 /** how many moved-past looks run at once: a first build over many Ready cards asks the rest on later polls */
 export const MOVED_AT_ONCE = 4;
+/** How long a folder's repo answer stays fresh: the 5 minutes the foundation keeps its own (foundation/src/repos.ts REPO_LOOKUP_TTL_MS), so a later look is a cache hit. */
+export const REPO_LOOK_MS = 5 * 60 * 1000;
 /** A snapshot waits this long for a session's repo to be looked up, then goes on without it (what was last known, or none). */
 export const REPO_WAIT_MS = 500;
 /** A kept moved-past pair nobody has asked about for this long is dropped from the looks file (its story is gone). */

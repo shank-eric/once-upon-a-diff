@@ -152,6 +152,7 @@ test('review answers and kept git answers are read from copies; what a live read
       moves: new Map([['a\0b', true]]),
       lastMoved: new Map([['c', false]]),
       tips: new Map([['/wt\0HEAD', 'abc']]),
+      fresh: { tips: new Set(), aheads: new Set(), moves: new Set() },
     },
     kicks,
   );
@@ -180,7 +181,7 @@ test('review answers and kept git answers are read from copies; what a live read
       branches: new Map([['/a', { at: NOW, branch: 'feat/x' }]]),
       trees: new Map([['/a', { at: NOW - 60000, list: [] }]]),
       landed: new Map(),
-      repos: new Map([['/a', { repo: 'acme/widgets', answered: false }]]),
+      repos: new Map([['/a', { repo: 'acme/widgets', answered: false, fresh: false }]]),
     },
     kicks,
   );
