@@ -912,3 +912,27 @@ test('the board: two repos with a story of the same id: the story takes the repo
     [mineCard.id],
   );
 });
+
+test('the board: a remoteless local story named only by an unstarted story stub stays off the board, a started card still names it', async () => {
+  const home = tmp('board-remoteless-stub');
+  const checkout = tmp('board-remoteless-stub-checkout');
+  git(checkout, 'init', '-q', '-b', 'feat/old');
+  const store = new BacklogStore(home);
+  store.add({ title: 'Old', repo: 'acme/roomboard', source: 'story', story: 'local-old' });
+  builtLocal(home, 'local-old', checkout, 'feat/old', toldBefore, { head_oid: 'a'.repeat(40) });
+  const snapshot = async (): Promise<string[]> =>
+    (
+      await new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+        source: registrySource,
+        now: () => NOW,
+      }).snapshot()
+    ).lanes
+      .flatMap((lane) => lane.cards)
+      .filter((card) => card.story?.id === 'local-old')
+      .map((card) => card.id);
+  assert.deepEqual(await snapshot(), []);
+  const started = store.add({ title: 'Started', repo: 'acme/roomboard' });
+  store.start(started.id, { branch: 'feat/old' });
+  store.link(started.id, { story: 'local-old' });
+  assert.equal((await snapshot()).length, 1);
+});

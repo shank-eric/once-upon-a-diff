@@ -27,6 +27,7 @@ import {
   isDropped,
   isLanded,
   isListed,
+  isOpenState,
   isShippedPast,
   isShippedWithin,
   shippedAt,
@@ -481,8 +482,13 @@ function startStoredWorks(
  * A local story from a checkout with no GitHub origin has no repo of its own, so no work is placed for it. The stored card that
  * names it (`card.story`), or whose worktree is its checkout, says which repo it is the work of: the story takes the card's.
  */
-/** A card still in play: not dropped, not landed. */
-const isLiveCard = (item: BacklogItem): boolean => !!item.repo && !isClosed(item);
+/** A card the keeper made from a story and no run ever started: it names the story but says nothing of live work. */
+const isUnstartedStoryStub = (item: BacklogItem): boolean =>
+  item.source === 'story' && isOpenState(item);
+
+/** A card still in play: not dropped, not landed, and not an unstarted story stub. */
+const isLiveCard = (item: BacklogItem): boolean =>
+  !!item.repo && !isClosed(item) && !isUnstartedStoryStub(item);
 
 /**
  * The live card a repo-less story belongs to: the one whose worktree is its checkout (paths compared resolved, no fs reads),
