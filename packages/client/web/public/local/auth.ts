@@ -13,6 +13,9 @@ let key = '';
 /** The key came from storage and not from this link, so a refusal means it is stale. */
 let fromStorage = false;
 
+/** Closes an answer's body that is not read: left open, the request stays pending and the page never goes network-idle. */
+const closeBody = (response: Response): Promise<void> | undefined => response.body?.cancel();
+
 /**
  * Call once at load with the key from the fragment ('' when there is none) and a cheap route the page's key may call
  * (`probe`). With a key, a host that takes cookies keeps it there: the server says it set the cookie, and the page drops the
@@ -41,6 +44,7 @@ export async function startAuth(fragmentKey: string, probe: string): Promise<voi
     const answer: { cookie?: boolean } = await response.json().catch(() => ({}));
     if (response.ok && answer.cookie) {
       const check = await fetch(probe, { cache: 'no-store' });
+      await closeBody(check);
       if (check.ok) {
         cookie = true;
         dropKeyFromAddress();
@@ -56,6 +60,7 @@ export async function startAuth(fragmentKey: string, probe: string): Promise<voi
       cache: 'no-store',
       headers: { Authorization: `Bearer ${key}` },
     });
+    await closeBody(check);
     if (check.ok && saveKey('board', key)) {
       dropKeyFromAddress();
     }

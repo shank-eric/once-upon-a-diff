@@ -4,7 +4,10 @@
 // git repo: never the real home, never port 4823. The story's page is http://127.0.0.1:PORT/local/screens-fixture/ (the page
 // needs no token). It runs until SIGTERM/SIGINT, then closes the bridge and removes its temp folders.
 //
-// Usage: node scripts/screens-app.mjs [--port N]      (default 4917; 0 picks a free port, the URL line says which)
+// It also serves the board, seeded (scripts/screens-board-seed.mjs: a card in each column, no real session or checkout), at
+// http://127.0.0.1:PORT/board/#key=...; `--urls` prints the story's and the board's URLs with their keys and starts nothing.
+//
+// Usage: node scripts/screens-app.mjs [--port N] [--urls]   (default 4917; 0 picks a free port, the URL line says which)
 // Recipe: {"start": "node scripts/screens-app.mjs", "ready": "http://127.0.0.1:4917/local/screens-fixture/"}
 // The shot URL is the printed line (it ends in #key=...): the key is `viewKey(FIXTURE_TOKEN, 'screens-fixture')`.
 import { execFileSync } from 'node:child_process';
@@ -24,6 +27,17 @@ const port = portAt >= 0 ? Number(process.argv[portAt + 1]) : DEFAULT_PORT;
 if (!Number.isInteger(port) || port < 0 || port === LIVE_PORT) {
   process.stderr.write(`screens-app: --port must be a number other than ${LIVE_PORT}\n`);
   process.exit(2);
+}
+
+if (process.argv.includes('--urls')) {
+  // the pages' URLs, with their keys, and nothing started: for a storyteller's scratch screens.json (never a report or a story)
+  const { viewKey, boardKey } = await import('@once-upon-a-diff/state/records/page-links/page-key');
+  const origin = `http://127.0.0.1:${port}`;
+  process.stdout.write(
+    `story ${origin}/local/${STORY_ID}/#key=${viewKey(FIXTURE_TOKEN, STORY_ID)}\n`,
+  );
+  process.stdout.write(`board ${origin}/board/#key=${boardKey(FIXTURE_TOKEN)}\n`);
+  process.exit(0);
 }
 
 const root = mkdtempSync(path.join(os.tmpdir(), 'once-upon-screens-app-'));
@@ -62,8 +76,14 @@ const home = path.join(root, 'home');
 const repo = path.join(root, 'repo');
 // nothing below may reach the real home, even by a module that reads the variable
 process.env.ONCE_UPON_HOME = home;
-mkdirSync(home);
-mkdirSync(repo);
+// the board build reads these two as well: point them at empty folders, so none of the real sessions or checkouts shows up
+process.env.CLAUDE_CONFIG_DIR = path.join(root, 'claude');
+process.env.ONCE_UPON_DEV_DIR = path.join(root, 'dev');
+for (const dir of [home, repo, process.env.CLAUDE_CONFIG_DIR, process.env.ONCE_UPON_DEV_DIR]) {
+  mkdirSync(dir);
+}
+const sessions = path.join(root, 'sessions');
+mkdirSync(sessions);
 
 const git = (...args) =>
   execFileSync('git', ['-C', repo, ...args], {
@@ -94,10 +114,12 @@ writeFileSync(
   }),
 );
 
-const { viewKey } = await import('@once-upon-a-diff/state/records/page-links/page-key');
+const { viewKey, boardKey } = await import('@once-upon-a-diff/state/records/page-links/page-key');
 const { createLocalStory } = await import('@once-upon-a-diff/stories/local-story');
 const { createBridge } = await import('@once-upon-a-diff/server/index');
 createLocalStory({ home, repo, base, head: 'HEAD', chapters, id: STORY_ID });
+const { seedBoard } = await import('./screens-board-seed.mjs');
+await seedBoard(home, sessions);
 
 server = createBridge({
   home,
@@ -114,8 +136,12 @@ server.on('error', (error) => {
   stop(1);
 });
 
-server.listen(port, '127.0.0.1', () => {
+server.listen(port, '127.0.0.1', async () => {
   const { port: bound } = server.address();
+  // one board answer before the ready line, so the first shot is of the seeded board and not of "scanning"
+  await fetch(`http://127.0.0.1:${bound}/api/board`, {
+    headers: { Authorization: `Bearer ${boardKey(FIXTURE_TOKEN)}` },
+  }).catch(() => undefined);
   process.stdout.write(
     `screens-app: http://127.0.0.1:${bound}/local/${STORY_ID}/#key=${viewKey(FIXTURE_TOKEN, STORY_ID)}\n`,
   );

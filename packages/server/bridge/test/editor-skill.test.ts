@@ -236,6 +236,9 @@ test('the screens step (SKILL.md 3e) and its docs say the shoot verb takes the b
   assert.match(step, /no `page\.route`/);
   assert.match(step, /screens-gaps\.md/);
   assert.match(step, /Not shot:/);
+  assert.match(step, /Screens: skipped \(no recipe/);
+  assert.match(step, /node scripts\/screens-app\.mjs --urls/);
+  assert.match(read('agents/once-upon-storyteller.md'), /Screens: skipped \(no recipe/);
   const usage = read('packages/server/cli/src/commands/story-verbs.ts');
   for (const flag of step
     .match(/story shoot [^`]*/g)
