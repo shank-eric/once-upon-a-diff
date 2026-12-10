@@ -1,0 +1,993 @@
+{
+  "rules": [
+    "complexity",
+    "guards/long-guard",
+    "max-depth",
+    "max-lines",
+    "max-lines-per-function",
+    "max-params",
+    "no-negated-condition",
+    "sonarjs/cognitive-complexity"
+  ],
+  "files": {
+    "configs/.dependency-cruiser.mjs": {
+      "max-lines": 1
+    },
+    "packages/client-libs/bridge-client/src/poll.ts": {
+      "max-lines-per-function": 1
+    },
+    "packages/client-libs/bridge-client/src/usage.ts": {
+      "complexity": 1
+    },
+    "packages/client-libs/ui-kit/src/components/menu.ts": {
+      "max-lines-per-function": 1
+    },
+    "packages/client-libs/ui-kit/src/components/parts-strip.ts": {
+      "complexity": 1
+    },
+    "packages/client-libs/ui-kit/src/listen.ts": {
+      "max-lines-per-function": 1,
+      "max-params": 1
+    },
+    "packages/client/extension/scripts/make-icons.ts": {
+      "max-depth": 4
+    },
+    "packages/client/extension/src/bridge-call.ts": {
+      "complexity": 1
+    },
+    "packages/client/extension/src/content/bridge.ts": {
+      "complexity": 1
+    },
+    "packages/client/extension/src/content/pages/conversation.ts": {
+      "complexity": 1
+    },
+    "packages/client/extension/src/content/pages/files-changed/index.ts": {
+      "complexity": 1
+    },
+    "packages/client/extension/src/content/pages/files-changed/sync.ts": {
+      "complexity": 2
+    },
+    "packages/client/extension/src/content/pages/files-changed/tag.ts": {
+      "complexity": 1
+    },
+    "packages/client/extension/src/content/pages/hide-whitespace.ts": {
+      "complexity": 1
+    },
+    "packages/client/extension/src/content/pages/pull-list.ts": {
+      "complexity": 2
+    },
+    "packages/client/extension/src/content/pr-tags.ts": {
+      "max-lines": 1
+    },
+    "packages/client/extension/src/content/refresh.ts": {
+      "complexity": 1
+    },
+    "packages/client/extension/src/content/tag-model.ts": {
+      "max-lines": 1
+    },
+    "packages/client/extension/src/entrypoints/background.ts": {
+      "complexity": 1
+    },
+    "packages/client/extension/src/entrypoints/options/main.ts": {
+      "complexity": 1
+    },
+    "packages/client/github-page/src/diff-dom.ts": {
+      "complexity": 3,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/panel/src/ask/question-list.ts": {
+      "complexity": 1,
+      "max-lines": 1
+    },
+    "packages/client/panel/src/ask/questions/act.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/ask/questions/ask.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/ask/questions/model.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/panel/src/components/status-light/hooks.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/components/status-light/index.ts": {
+      "complexity": 2
+    },
+    "packages/client/panel/src/drafts/draft-act.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/drafts/draft-comment-model.ts": {
+      "complexity": 2
+    },
+    "packages/client/panel/src/drafts/draft-line-view.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/drafts/draft-model.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/drafts/draft-views.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/drafts/drafts/index.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/drafts/review-script.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/fixes/fixes/note.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/reading/expand.ts": {
+      "complexity": 1,
+      "max-params": 1
+    },
+    "packages/client/panel/src/reading/file-list.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/reading/filter.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/reading/scroll/index.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/panel/src/reading/viewed/progress.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/reading/viewed/snapshot.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/src/rebuild/freshness/view.ts": {
+      "complexity": 2
+    },
+    "packages/client/panel/src/rebuild/rebuild.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/panel/src/shell/shell/frame.ts": {
+      "complexity": 1
+    },
+    "packages/client/panel/test/panel-dom.test.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/board.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/web/public/board/backlog/backlog.ts": {
+      "complexity": 2,
+      "max-lines": 1,
+      "max-lines-per-function": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/web/public/board/backlog/started-chips.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/board/columns/actions.ts": {
+      "max-params": 1
+    },
+    "packages/client/web/public/board/columns/agent.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/board/columns/card.ts": {
+      "complexity": 6,
+      "max-lines": 1
+    },
+    "packages/client/web/public/board/columns/columns.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/board/columns/listeners.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/board/header/header.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/web/public/board/voice/voice-panel.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/web/public/board/worktree-text.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/board/worktrees/worktrees.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/local/actions.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/client/web/public/local/auth.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/local/diff/expand.ts": {
+      "complexity": 1,
+      "max-params": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/web/public/local/diff/narrow.ts": {
+      "max-lines-per-function": 1
+    },
+    "packages/client/web/public/local/diff/rows.ts": {
+      "complexity": 2,
+      "max-lines": 1,
+      "max-lines-per-function": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/client/web/public/local/diff/syntax.ts": {
+      "max-lines": 1
+    },
+    "packages/client/web/public/local/diff/table.ts": {
+      "complexity": 1,
+      "max-params": 2
+    },
+    "packages/client/web/public/local/diff/wordmarks.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/local/page.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/public/local/ship/pull-request.ts": {
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/client/web/public/local/ship/push-ahead.ts": {
+      "complexity": 1
+    },
+    "packages/client/web/test/board-page.test.ts": {
+      "complexity": 2
+    },
+    "packages/client/web/test/dom-env.ts": {
+      "complexity": 1
+    },
+    "packages/domain/contracts/src/board/card-types.ts": {
+      "max-lines": 1
+    },
+    "packages/domain/contracts/src/files/schemas.ts": {
+      "max-lines": 1
+    },
+    "packages/domain/contracts/src/files/strict.ts": {
+      "max-lines": 1
+    },
+    "packages/domain/contracts/src/story/types.ts": {
+      "max-lines": 1
+    },
+    "packages/domain/terms/src/error-code.ts": {
+      "complexity": 1
+    },
+    "packages/domain/terms/src/html.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-lines-per-function": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/domain/terms/src/shipped.ts": {
+      "complexity": 1
+    },
+    "packages/domain/test-kit/src/dom.ts": {
+      "max-lines": 1,
+      "max-lines-per-function": 1
+    },
+    "packages/domain/test-kit/src/fake-larmor.ts": {
+      "max-lines-per-function": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/blank-sessions.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/hook-status.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/live-sessions.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/statusline.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/subagent-liveness.ts": {
+      "max-lines": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/titles.ts": {
+      "complexity": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/adapters/src/git.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/adapters/src/github/comments.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/adapters/src/github/pull.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/adapters/src/heavy-lock/queue.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/adapters/src/heavy-lock/run.ts": {
+      "complexity": 1,
+      "max-lines-per-function": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/adapters/src/heavy-lock/take.ts": {
+      "complexity": 1,
+      "max-lines-per-function": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/adapters/src/larmor/ctl.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/adapters/src/larmor/files.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/adapters/src/larmor/log.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/adapters/test/stored-pr.test.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/board/src/agent-home.ts": {
+      "complexity": 3,
+      "guards/long-guard": 1,
+      "max-lines": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/board/src/board/actions.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/board/src/board/build.ts": {
+      "complexity": 1,
+      "max-lines": 1
+    },
+    "packages/server-libs/board/src/board/cache.ts": {
+      "max-lines": 1
+    },
+    "packages/server-libs/board/src/board/index.ts": {
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/board/src/columns.ts": {
+      "complexity": 2,
+      "max-lines": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/board/src/facts.ts": {
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/board/src/kept-looks.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/board/src/listeners/board-view.ts": {
+      "complexity": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/board/src/sessions/listening.ts": {
+      "complexity": 2,
+      "guards/long-guard": 1
+    },
+    "packages/server-libs/board/src/sessions/session-sources.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/board/src/sessions/sessions.ts": {
+      "complexity": 2,
+      "max-lines": 1,
+      "max-params": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/board/src/stages/agents.ts": {
+      "complexity": 8,
+      "max-lines": 1,
+      "max-params": 2
+    },
+    "packages/server-libs/board/src/stages/backlog.ts": {
+      "complexity": 3,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "max-params": 1,
+      "sonarjs/cognitive-complexity": 2
+    },
+    "packages/server-libs/board/src/stages/cards.ts": {
+      "complexity": 3,
+      "guards/long-guard": 1,
+      "max-lines": 1,
+      "max-params": 2
+    },
+    "packages/server-libs/board/src/stages/editors.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/board/src/stages/helpers.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/board/src/stages/index.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-lines-per-function": 1
+    },
+    "packages/server-libs/board/src/stages/learned.ts": {
+      "complexity": 1,
+      "guards/long-guard": 1,
+      "max-lines-per-function": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/board/src/stages/listeners.ts": {
+      "max-params": 1
+    },
+    "packages/server-libs/board/src/stages/moved.ts": {
+      "complexity": 1,
+      "guards/long-guard": 1
+    },
+    "packages/server-libs/board/src/stages/ready-facts.ts": {
+      "complexity": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/board/src/stages/self-runs.ts": {
+      "complexity": 2
+    },
+    "packages/server-libs/board/src/stages/sessions.ts": {
+      "complexity": 5,
+      "max-lines": 1,
+      "max-params": 2
+    },
+    "packages/server-libs/board/src/stages/strips.ts": {
+      "max-params": 1
+    },
+    "packages/server-libs/board/src/stages/subagents.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/board/src/stages/works.ts": {
+      "complexity": 3,
+      "guards/long-guard": 1,
+      "max-lines": 1,
+      "max-params": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/board/src/stages/worktrees.ts": {
+      "complexity": 2,
+      "max-lines-per-function": 1
+    },
+    "packages/server-libs/board/src/worktrees/worktree-clean.ts": {
+      "max-lines": 1
+    },
+    "packages/server-libs/board/src/worktrees/worktree-lookup.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/board/src/worktrees/worktree-scanner.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/board/src/worktrees/worktree-verdict.ts": {
+      "complexity": 2
+    },
+    "packages/server-libs/board/test/agent-placement.test.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/board/test/backlog-links.test.ts": {
+      "complexity": 4
+    },
+    "packages/server-libs/board/test/board-cards.test.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/board/test/voice-strip.test.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/backup/backup.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/backup/restore.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/cards/card-keeper.ts": {
+      "complexity": 4,
+      "max-lines": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/core/src/features/cards/ready-facts.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/launch-agent/install.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/launch-agent/status.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/listeners/auto-stop.ts": {
+      "max-lines": 1
+    },
+    "packages/server-libs/core/src/features/listeners/hand-over.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/listeners/relay.ts": {
+      "complexity": 1,
+      "max-lines": 1
+    },
+    "packages/server-libs/core/src/features/listeners/story-ref.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/listeners/wait.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "max-params": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/core/src/features/publishing/publish.ts": {
+      "complexity": 1,
+      "max-lines-per-function": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/core/src/features/publishing/pull-request.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/review/approve-runs.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/review/carry-approval.ts": {
+      "complexity": 3,
+      "max-lines": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/core/src/features/review/default-branch.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/review/drafts.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/core/src/features/review/freshness.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/core/src/features/review/github-checks.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/review/github-watcher.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/review/github-watcher/branch-prs.ts": {
+      "complexity": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/core/src/features/review/github-watcher/local-stories.ts": {
+      "max-lines": 1
+    },
+    "packages/server-libs/core/src/features/review/github-watcher/pr-checks.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/review/lapse-changes.ts": {
+      "complexity": 1,
+      "max-lines-per-function": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/core/src/features/review/merge-rules.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/review/pr-info.ts": {
+      "complexity": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/core/src/features/review/story-lists.ts": {
+      "complexity": 3,
+      "guards/long-guard": 2,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "max-params": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/core/src/features/runs/auto-beat.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/runs/auto-finish.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/features/runs/backfill.ts": {
+      "complexity": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/core/src/features/runs/briefs.ts": {
+      "max-lines": 1
+    },
+    "packages/server-libs/core/src/features/runs/dispatch.ts": {
+      "complexity": 2,
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/core/src/features/runs/handback.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/core/src/features/runs/record-fix.ts": {
+      "complexity": 1,
+      "max-lines-per-function": 1,
+      "no-negated-condition": 1
+    },
+    "packages/server-libs/core/src/features/runs/start-run.ts": {
+      "complexity": 6,
+      "max-lines": 1,
+      "max-params": 2
+    },
+    "packages/server-libs/core/src/orchestration/bridge/compact-logs.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/convert-review-files.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/doctor-joins.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/doctor.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/foundation/src/repos.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/foundation/src/settings.ts": {
+      "complexity": 1,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/backlog-compact.ts": {
+      "complexity": 1,
+      "guards/long-guard": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/backlog/cards.ts": {
+      "complexity": 3,
+      "max-lines": 1,
+      "max-params": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/backlog/fold.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/backlog/store.ts": {
+      "complexity": 1,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/ensure.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/land-merged.ts": {
+      "max-params": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/landing.ts": {
+      "complexity": 1,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/phase.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/queues/requests/build-text.ts": {
+      "complexity": 2
+    },
+    "packages/server-libs/state/src/queues/requests/builds.ts": {
+      "complexity": 4,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/queues/requests/conversation.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-params": 3
+    },
+    "packages/server-libs/state/src/queues/requests/fixes.ts": {
+      "complexity": 5,
+      "max-lines": 1,
+      "max-params": 2
+    },
+    "packages/server-libs/state/src/queues/requests/inbox.ts": {
+      "complexity": 1,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/queues/requests/progress.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/state/src/queues/requests/queue.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/state/src/queues/requests/working.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/state/src/records/agents/compact.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/state/src/records/agents/events.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/records/agents/registry/finish.ts": {
+      "complexity": 3,
+      "max-params": 1
+    },
+    "packages/server-libs/state/src/records/agents/registry/index.ts": {
+      "complexity": 1,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/records/agents/registry/start.ts": {
+      "complexity": 4,
+      "max-lines": 1,
+      "max-params": 3
+    },
+    "packages/server-libs/state/src/records/agents/registry/state.ts": {
+      "complexity": 2,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/records/agents/registry/sweep.ts": {
+      "max-lines": 1
+    },
+    "packages/server-libs/state/src/records/listeners/binding.ts": {
+      "max-params": 1
+    },
+    "packages/server-libs/state/src/records/listeners/history.ts": {
+      "max-params": 1
+    },
+    "packages/server-libs/state/src/records/listeners/listeners.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server-libs/state/test/helpers.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/state/test/phase-rows.test.ts": {
+      "complexity": 4
+    },
+    "packages/server-libs/state/test/ready-column.test.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/stories/scripts/story-eval.ts": {
+      "complexity": 2,
+      "max-lines": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/stories/src/anchors.ts": {
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/stories/src/comments.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/stories/src/commit-hunks.ts": {
+      "complexity": 1,
+      "max-params": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/stories/src/fragments.ts": {
+      "complexity": 2,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "max-params": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/stories/src/hunk-coverage.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/stories/src/hunk-ids.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/stories/src/local-diff.ts": {
+      "complexity": 2,
+      "max-lines": 1
+    },
+    "packages/server-libs/stories/src/local-story.ts": {
+      "complexity": 3,
+      "guards/long-guard": 1,
+      "max-lines": 1,
+      "max-lines-per-function": 1
+    },
+    "packages/server-libs/stories/src/meta.ts": {
+      "max-lines": 1
+    },
+    "packages/server-libs/stories/src/placement.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/stories/src/quality.ts": {
+      "complexity": 2,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/stories/src/reads.ts": {
+      "complexity": 2
+    },
+    "packages/server-libs/stories/src/rebuild.ts": {
+      "complexity": 3,
+      "max-lines": 1,
+      "max-params": 5,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/stories/src/review-record.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/stories/src/same-change.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/stories/src/story-brief.ts": {
+      "complexity": 1,
+      "max-lines-per-function": 1
+    },
+    "packages/server-libs/stories/src/story-build.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/stories/src/story-data.ts": {
+      "max-params": 1
+    },
+    "packages/server-libs/stories/src/story-shoot.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/stories/src/story-state.ts": {
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/stories/src/text-refs.ts": {
+      "complexity": 1
+    },
+    "packages/server-libs/stories/src/validate.ts": {
+      "max-lines": 1,
+      "max-params": 1
+    },
+    "packages/server-libs/usage/src/capture.ts": {
+      "max-lines-per-function": 1
+    },
+    "packages/server-libs/usage/src/counters.ts": {
+      "complexity": 2,
+      "max-params": 1
+    },
+    "packages/server-libs/usage/src/report/counts.ts": {
+      "complexity": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server-libs/usage/src/report/index.ts": {
+      "complexity": 2,
+      "max-params": 1
+    },
+    "packages/server/bridge/scripts/lib/diff.ts": {
+      "complexity": 1
+    },
+    "packages/server/bridge/scripts/lib/normalize.ts": {
+      "complexity": 1
+    },
+    "packages/server/bridge/scripts/lib/predicates.ts": {
+      "complexity": 1
+    },
+    "packages/server/bridge/test/assets-graph.test.ts": {
+      "max-depth": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server/bridge/test/backlog.test.ts": {
+      "complexity": 1
+    },
+    "packages/server/bridge/test/browser/pixels.ts": {
+      "complexity": 1
+    },
+    "packages/server/bridge/test/card-keeper.test.ts": {
+      "complexity": 1
+    },
+    "packages/server/bridge/test/cli-never-calls-server.test.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server/bridge/test/doc-refs.test.ts": {
+      "complexity": 1
+    },
+    "packages/server/bridge/test/editors.test.ts": {
+      "complexity": 1
+    },
+    "packages/server/bridge/test/fixtures/board-worlds/worlds.ts": {
+      "complexity": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server/bridge/test/layer-rules.test.ts": {
+      "complexity": 2
+    },
+    "packages/server/bridge/test/usage-helpers.ts": {
+      "complexity": 1,
+      "max-depth": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server/cli/src/args.ts": {
+      "complexity": 1
+    },
+    "packages/server/cli/src/commands/agent.ts": {
+      "complexity": 2,
+      "max-lines": 1
+    },
+    "packages/server/cli/src/commands/approve.ts": {
+      "complexity": 1
+    },
+    "packages/server/cli/src/commands/backlog.ts": {
+      "complexity": 2,
+      "max-lines": 1
+    },
+    "packages/server/cli/src/commands/backup.ts": {
+      "complexity": 1
+    },
+    "packages/server/cli/src/commands/card.ts": {
+      "complexity": 4,
+      "max-lines": 1
+    },
+    "packages/server/cli/src/commands/editor.ts": {
+      "complexity": 1,
+      "max-lines-per-function": 1
+    },
+    "packages/server/cli/src/commands/fixes.ts": {
+      "complexity": 3
+    },
+    "packages/server/cli/src/commands/inbox.ts": {
+      "complexity": 3,
+      "max-lines": 1
+    },
+    "packages/server/cli/src/commands/repo.ts": {
+      "complexity": 1
+    },
+    "packages/server/cli/src/commands/stories.ts": {
+      "complexity": 2,
+      "max-lines": 1,
+      "max-lines-per-function": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server/cli/src/options.ts": {
+      "complexity": 1,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server/cli/test/card-runs.test.ts": {
+      "complexity": 1
+    },
+    "packages/server/server/src/api-call.ts": {
+      "complexity": 2,
+      "sonarjs/cognitive-complexity": 1
+    },
+    "packages/server/server/src/assets.ts": {
+      "max-params": 1
+    },
+    "packages/server/server/src/index.ts": {
+      "complexity": 1,
+      "max-lines": 1,
+      "max-lines-per-function": 1
+    },
+    "packages/server/server/src/routes/board.ts": {
+      "max-lines": 1
+    },
+    "packages/server/server/src/routes/catalog.ts": {
+      "complexity": 1
+    },
+    "packages/server/server/src/routes/drafts.ts": {
+      "max-params": 1
+    },
+    "packages/server/server/src/routes/local-story.ts": {
+      "complexity": 1
+    },
+    "packages/server/server/src/routes/reads.ts": {
+      "complexity": 1,
+      "max-params": 1
+    },
+    "packages/server/server/src/routes/story.ts": {
+      "max-lines": 1
+    }
+  }
+}
