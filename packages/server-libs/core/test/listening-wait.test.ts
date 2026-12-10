@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -9,6 +9,7 @@ import { CLAUDE_DIR } from '@once-upon-a-diff/test-kit/env';
 
 // a test run inside a Claude session must not wait as that session
 delete process.env.CLAUDE_CODE_SESSION_ID;
+import { fakeClock } from '@once-upon-a-diff/test-kit/wait';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { githubStory } from '@once-upon-a-diff/test-kit/stories';
 import { wasStopped } from '@once-upon-a-diff/state/records/listeners/listeners';
@@ -500,4 +501,41 @@ test('a wait keeps waiting while the session is young, busy, waiting on a prompt
     const { outcome } = await waitOnSession(extra, rewrite);
     assert.deepEqual(outcome, { kind: 'timeout' });
   }
+});
+
+test('an idle wait over a large inbox looks at the stories and the cursor once per several polls, not every poll', async (ctx) => {
+  const home = tmp('home');
+  const inbox = new Inbox(home);
+  for (let index = 0; index < 3000; index += 1) {
+    inbox.append({
+      type: 'question',
+      id: `q_${index}`,
+      story: STORY,
+      repo: 'other/repo',
+      step: 1,
+      text: 'x'.repeat(100),
+    });
+  }
+  const clock = fakeClock(ctx, Date.parse('2026-01-01T00:00:00Z'));
+  const lists = mock.method(StoryStore.prototype, 'list');
+  const cursors = mock.method(Inbox.prototype, 'setCursor');
+  const reads = mock.method(Inbox.prototype, 'readFrom');
+  const idle = new Listening(home).wait({
+    repo: 'acme/widgets',
+    cwd: home,
+    pollSeconds: 2,
+    timeout: '61',
+  });
+  const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+  for (let second = 0; second < 62; second += 2) {
+    await flush();
+    clock.tick(2000);
+  }
+  await flush();
+  const outcome = await idle;
+  assert.deepEqual(outcome, { kind: 'timeout' });
+  // 31 polls: the first pass reads the whole inbox for the new reader and looks at the stories; after that a pass is due once per 30 s
+  assert.ok(lists.mock.callCount() <= 4, `stories listed ${lists.mock.callCount()} times`);
+  assert.ok(cursors.mock.callCount() <= 8, `cursor written ${cursors.mock.callCount()} times`);
+  assert.ok(reads.mock.callCount() <= 16, `inbox read ${reads.mock.callCount()} times`);
 });

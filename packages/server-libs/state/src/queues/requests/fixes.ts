@@ -59,7 +59,7 @@ export const MAX_NOTE_BODY = 8000;
 /** An error the bridge answers with its HTTP status. */
 const failure = (status: number, message: string) => Object.assign(new Error(message), { status });
 
-const fixesFile = (home: string) => path.join(home, 'fixes.json');
+export const fixesFile = (home: string) => path.join(home, 'fixes.json');
 /**
  * fixes.json as a queue: a wait's claim on a fix request lasts until it's reported on or taken back, or until the claimant
  * goes quiet for SESSION_QUIET_MS (terms/liveness). `refreshed_at` is the last sign of life: `once-upon working` and the

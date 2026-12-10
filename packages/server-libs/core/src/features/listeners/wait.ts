@@ -18,6 +18,7 @@
 import { repoListenerName } from '@once-upon-a-diff/terms/ids';
 import { isQuestionExpired } from '@once-upon-a-diff/terms/liveness';
 import { existsSync, watch } from 'node:fs';
+import { fileStamp } from '@once-upon-a-diff/adapters/stores/fs/files';
 import {
   REPO_RE,
   sameRepo,
@@ -36,7 +37,7 @@ import {
 import { isLockRace } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { noteHanded, routeQuestions } from '@once-upon-a-diff/state/queues/requests/conversation';
-import { fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes';
+import { fixesFile, fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { ownSession, type Binding } from '@once-upon-a-diff/state/records/listeners/binding';
 import { beat, listeners, wasStopped } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -47,10 +48,12 @@ import {
   sessionWatch,
   stopReason,
   stopRequested,
+  stopsFile,
 } from './auto-stop.ts';
 import { noteRelayed, relayEntryMessage, relayFallback, relaysOf } from './relay.ts';
 import type { Relayable } from './relay.ts';
 import { handOverLines, relayBlock, type Printable, type StopScope } from './hand-over.ts';
+import { join } from 'node:path';
 import { repoAt, resolveStory } from './story-ref.ts';
 
 /** A flag as the command line parsed it: its text, true for a bare flag, or missing. */
@@ -104,6 +107,8 @@ export type WaitOutcome =
 
 const BEAT_MS = 5000;
 const POLL_MS = 2000;
+/** An idle wait only stats its files each poll; the whole pass (stories, listeners, the queues) runs once per this many polls. */
+const FULL_PASS_EVERY = 15;
 
 /**
  * The poll in ms from a seconds value: only a finite number from 10 ms to an hour counts, anything else (NaN, Infinity,
@@ -437,8 +442,26 @@ export async function wait(home: string, opts: WaitOptions): Promise<WaitOutcome
     fromPid: opts.sessionFromPid,
   });
   let lockRaces = 0;
+  // what a pass reads: when none of these changed since the last pass, nothing new can have arrived, so the pass waits for its turn
+  const watched = [messages.file, fixesFile(home), join(home, 'builds.json'), stopsFile(home)];
+  const stampOf = () => watched.map(fileStamp).join('|');
+  let passedStamp: string | null = null;
+  let passedAt = 0;
   try {
     for (;;) {
+      const stamp = stampOf();
+      const quiet =
+        passedStamp === stamp && !lockRaces && Date.now() - passedAt < pollMs * FULL_PASS_EVERY;
+      if (quiet) {
+        if (Date.now() > deadline) {
+          clearInterval(heartbeat);
+          return { kind: 'timeout' };
+        }
+        await inboxChange(messages.file, pollMs);
+        continue;
+      }
+      passedStamp = stamp;
+      passedAt = Date.now();
       // a lock race on the inbox (many waits at once) reads nothing this round: the deadline and stop checks still run,
       // and the pause before the next look grows with each race
       let fresh: InboxEntry[] = [];

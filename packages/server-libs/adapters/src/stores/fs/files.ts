@@ -83,6 +83,16 @@ export function fileSize(file: string): number {
   }
 }
 
+/** A string that changes when the file does (its mtime and size), empty when it is not there: a cheap look for "did it change". */
+export function fileStamp(file: string): string {
+  try {
+    const { mtimeMs, size } = statSync(file);
+    return `${mtimeMs}:${size}`;
+  } catch {
+    return '';
+  }
+}
+
 /** Empties a file in place: the same inode, so a process that holds it open for appending carries on at the new end. */
 export function truncateFile(file: string): void {
   truncateSync(file, 0);

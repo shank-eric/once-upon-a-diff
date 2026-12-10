@@ -182,6 +182,9 @@ export function repoStopReason({
 
 const STOPS = 'listener-stops.json';
 
+/** The file the board's Stop listening writes (a wait looks at its stamp to know a stop may be asked). */
+export const stopsFile = (home: string) => path.join(home, STOPS);
+
 /** The board's Stop listening: every `wait --repo` for the repo that started before now ends on its next look (within ≈2 s). */
 export function requestStop(home: string, repo: string, now = Date.now()): void {
   ensureDir(home);
