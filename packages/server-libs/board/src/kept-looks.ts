@@ -294,8 +294,17 @@ export class KeptLooks {
       this.repoKept.set(cwd, first);
       return first;
     }
-    this.track(lookup.then(() => this.host.invalidateSoft()).catch(() => undefined));
     const known = lastKnownRepo(cwd) ?? null;
+    // a late answer that is the one already known is no news: it must not drop the board
+    this.track(
+      lookup
+        .then((answer) => {
+          if (answer !== known) {
+            this.host.invalidateSoft();
+          }
+        })
+        .catch(() => undefined),
+    );
     this.repoKept.set(cwd, known);
     return known;
   }

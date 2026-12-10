@@ -4,6 +4,9 @@ import { MONTH_MS } from '@once-upon-a-diff/terms/retention';
 
 /** The board's answers are kept this long, so several open pages cost one round of reads. */
 export const CACHE_MS = 2000;
+
+/** The most a slow build stretches the wait before the next background rebuild (the wait is the last build's duration, at least CACHE_MS). */
+export const MAX_REBUILD_BACKOFF_MS = 30000;
 /**
  * What the bridge passes as `staleMs`: a board older than CACHE_MS is answered, up to this age (Infinity: any age), at once while a build runs
  * behind it (stale-while-revalidate), so a poll never waits out a build that takes seconds under load or after a deploy or an idle

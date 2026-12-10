@@ -1,5 +1,5 @@
 /** BoardCache: the snapshot kept for CACHE_MS, stale-while-revalidate, and the invalidation that drops it. */
-import { BUILD_LIMIT_MS, CACHE_MS } from './constants.ts';
+import { BUILD_LIMIT_MS, CACHE_MS, MAX_REBUILD_BACKOFF_MS } from './constants.ts';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';
 
 /** The error a waiter gets when the build it waits on runs past the limit. */
@@ -53,6 +53,12 @@ export class BoardCache {
   /** The last build's failure message, until a build succeeds: the stale answer carries it so the page can say the refresh failed. */
   private lastError: string | null = null;
 
+  /** How long the last finished build ran: a soft-invalidated board is rebuilt in the background no sooner than this after it landed (see `backoffMs`). */
+  private lastBuildMs = 0;
+
+  /** True from a hard change (a click, a write, a moved tip) until the next build starts: a later soft look cannot undo it, and while it is set the rebuild does not back off. */
+  private hardPending = false;
+
   constructor(deps: CacheDeps) {
     this.deps = deps;
   }
@@ -81,6 +87,18 @@ export class BoardCache {
       return { data: this.cache.data, staleForMs: 0, refreshError: null };
     }
     const stale = allowStale && this.isServable(kept, age) ? kept : null;
+    if (stale && this.isBackingOff(age)) {
+      return { data: stale.data, staleForMs: age, refreshError: this.lastError };
+    }
+    return this.buildFor(stale, age, now);
+  }
+
+  /** Joins or starts the build: a kept answer (`stale`) is returned at once with the build running behind it, otherwise the caller waits for the build. */
+  private async buildFor(
+    stale: { data: BoardData } | null,
+    age: number,
+    now: Date,
+  ): Promise<{ data: BoardData; staleForMs: number; refreshError: string | null }> {
     this.forgetHungBuild(now);
     const building = this.building ?? this.startBuild(now);
     const waited = this.limited(building);
@@ -94,6 +112,16 @@ export class BoardCache {
       return { data: stale.data, staleForMs: age, refreshError: this.lastError };
     }
     return { data: await waited, staleForMs: 0, refreshError: null };
+  }
+
+  /** How long a background rebuild (a look's news, or a board that simply expired) waits after the last build landed: at least CACHE_MS, longer after a slow build (so a 10 s build is not rebuilt every 2 s), capped. */
+  private backoffMs(): number {
+    return Math.min(Math.max(CACHE_MS, this.lastBuildMs), MAX_REBUILD_BACKOFF_MS);
+  }
+
+  /** Whether a poll should serve the kept board without starting a build: no build runs, no hard change waits, and the board landed less than the backoff ago. */
+  private isBackingOff(age: number): boolean {
+    return !this.building && !this.hardPending && age < this.backoffMs();
   }
 
   /** The one way to wait on a build: it answers, or the build's shared "given up" promise (one timer per build, from its start) rejects every waiter together. */
@@ -147,6 +175,7 @@ export class BoardCache {
     const generation = this.generation;
     const hardGeneration = this.hardGeneration;
     this.buildStartedAt = now.getTime();
+    this.hardPending = false;
     const running = this.deps
       .build(now)
       .then(
@@ -157,6 +186,7 @@ export class BoardCache {
           }
           const builtAt = this.deps.now().getTime();
           this.lastError = null;
+          this.lastBuildMs = Math.max(0, builtAt - now.getTime());
           if (generation === this.generation) {
             this.cache = { at: builtAt, data };
           }
@@ -243,6 +273,7 @@ export class BoardCache {
   /** A change nobody is waiting on (a moved tip, a review write, a landing): the last board stays for polls (stale, with its age) until the one rebuild lands; rebuild() still waits for the fresh build. */
   invalidateBackground(): void {
     this.invalidateSoft();
+    this.hardPending = true;
     this.hardGeneration += 1;
   }
 
