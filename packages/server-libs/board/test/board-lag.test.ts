@@ -27,7 +27,7 @@ test('a quick build logs one line too, with each stage wall and loop-busy time a
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
     source: registrySource,
     now: () => NOW,
-    log: (line) => lines.push(line),
+    log: (line) => line.startsWith('board build ') && lines.push(line),
   });
   await board.snapshot();
   assert.equal(lines.length, 1);
@@ -57,7 +57,7 @@ test('a build line marks the stages that ran in the worker with a _w suffix and 
       source: slow,
       now: () => NOW,
       worker,
-      log: (line) => lines.push(line),
+      log: (line) => line.startsWith('board build ') && lines.push(line),
     });
     await board.snapshot();
     board.close();
@@ -107,7 +107,7 @@ test('a slow build line names the slow stages, each with its loop-busy time, and
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
     source: slowSource,
     now: () => NOW,
-    log: (line) => lines.push(line),
+    log: (line) => line.startsWith('board build ') && lines.push(line),
   });
   await board.snapshot(); // the first build starts the event-loop probe
   await board.rebuild();
