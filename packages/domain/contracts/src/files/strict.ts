@@ -186,7 +186,13 @@ const StrictBacklogEvent = variant('op', [
     session: matches(SESSION_RE, 'a session id'),
     branch: maybe(branch),
   }),
-  looseObject({ op: literal('done'), ...stamped, sha: maybe(sha), merged_at: maybe(time) }),
+  looseObject({
+    op: literal('done'),
+    ...stamped,
+    sha: maybe(sha),
+    merged_at: maybe(time),
+    outcome: maybe(text),
+  }),
   looseObject({
     op: literal('claim'),
     ...stamped,
@@ -198,6 +204,7 @@ const StrictBacklogEvent = variant('op', [
   looseObject({ op: literal('hold'), ...stamped, on: boolean(), reason: maybe(text) }),
   looseObject({ op: literal('someday'), ...stamped, on: boolean() }),
   looseObject({ op: literal('skip_critic'), ...stamped, on: boolean() }),
+  looseObject({ op: literal('research'), ...stamped, on: boolean() }),
   looseObject({ op: literal('after'), ...stamped, other: maybe(card) }),
   looseObject({ op: literal('drop'), ...stamped, closed_at: maybe(time) }),
   looseObject({ op: literal('reopen'), ...stamped }),

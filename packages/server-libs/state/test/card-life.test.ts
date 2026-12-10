@@ -57,6 +57,13 @@ const LIFE: Life[] = [
     column: 'checks',
   },
   {
+    facts: 'a research card has its research run running',
+    item: { ...card, research: true },
+    runs: [run({ kind: 'research', name: 'research-x' })],
+    row: '1r',
+    column: 'working',
+  },
+  {
     facts: 'set aside after its runs',
     item: { ...card, reset_at: minutes(10).toISOString() },
     runs: [author()],

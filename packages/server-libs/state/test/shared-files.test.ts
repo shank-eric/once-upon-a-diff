@@ -66,6 +66,9 @@ test('backlog.jsonl: the old-form file folds to its items, and the lines the for
   );
   const done = items[2];
   assert.equal(done.landed_sha, '0123456789abcdef0123456789abcdef01234567');
+  // a research mark and a done carrying an outcome: both read, the outcome kept on the card
+  assert.equal(done.research, true);
+  assert.equal(done.landed_outcome, 'findings in notes/research/x.md');
   // an old hold row, then a done: the landing cleared the hold
   assert.equal(done.hold, false);
   assert.equal(items[1].someday, true);

@@ -74,6 +74,7 @@ function foldAdd({ fold, event, item, when, who }: BacklogStep<'add'>): void {
     dropped_at: null,
     landed_at: null,
     landed_sha: null,
+    landed_outcome: null,
     hold: false,
     critic_skipped: false,
     someday: false,
@@ -98,6 +99,7 @@ function foldStart({ event, item, when, who }: BacklogStep<'start'>): void {
   // a new start is new work: an earlier landing no longer speaks for it
   item.landed_at = null;
   item.landed_sha = null;
+  item.landed_outcome = null;
   item.merge_noticed_at = null;
   item.someday = false;
 }
@@ -113,6 +115,7 @@ function foldDone({ event, item, when }: BacklogStep<'done'>): void {
     item.landed_at = landedAt;
   }
   item.landed_sha = item.landed_sha || event.sha || null;
+  item.landed_outcome = item.landed_outcome || event.outcome || null;
   item.someday = false;
   releaseHold(item);
 }
@@ -164,6 +167,12 @@ function foldHold({ event, item, when }: BacklogStep<'hold'>): void {
 function foldSkipCritic({ event, item }: BacklogStep<'skip_critic'>): void {
   if (notDropped(item)) {
     item.critic_skipped = event.on !== false;
+  }
+}
+
+function foldResearch({ event, item }: BacklogStep<'research'>): void {
+  if (notDropped(item)) {
+    item.research = event.on !== false;
   }
 }
 
@@ -228,6 +237,7 @@ function foldReopen({ fold, item, when }: BacklogStep<'reopen'>): void {
   item.started_by = null;
   item.landed_at = null;
   item.landed_sha = null;
+  item.landed_outcome = null;
   item.branch = fold.added.get(item.id)?.branch ?? null;
   item.repo = fold.added.get(item.id)?.repo ?? null;
   releaseHold(item);
@@ -298,6 +308,7 @@ const BACKLOG_STEPS: { [Op in BacklogEvent['op']]?: (step: BacklogStep<Op>) => v
   claim: foldClaim,
   hold: foldHold,
   skip_critic: foldSkipCritic,
+  research: foldResearch,
   after: foldAfter,
   someday: foldSomeday,
   drop: foldDrop,

@@ -119,7 +119,7 @@ export function handbackRun(
       result,
       findings: input.findings,
       noCommit: input.noCommit,
-      beforeFinish: teachCard(home, name, outcome),
+      beforeFinish: teachCard(home, name, outcome, state),
       sid,
       prefer: input.prefer,
     },

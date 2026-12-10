@@ -3922,6 +3922,65 @@ export function scrubPids(text: string, all: number[]): string {
     }
     await record('53-held-story-parked', boardFor(home));
   }
+
+  // 54. research cards (no code): one with its research run running is Working (row 1r) though it is on a branch (row 5 otherwise);
+  // one whose research run handed back done is landed with its outcome kept: Done (row 7); one whose research run failed is not Done
+  {
+    const at = (hour: number, minute: number) => et(hour, minute).toISOString();
+    const { home } = world([
+      ...rowsFor('bl_rsrchrun001', 'feat/rsrch-run', 'Research under way'),
+      { op: 'research', id: 'bl_rsrchrun001', on: true, at: at(9, 2) },
+      {
+        op: 'add',
+        id: 'bl_rsrchdone01',
+        title: 'Research handed back',
+        note: null,
+        repo: 'acme/widgets',
+        branch: null,
+        at: at(9, 0),
+      },
+      { op: 'research', id: 'bl_rsrchdone01', on: true, at: at(9, 2) },
+      {
+        op: 'done',
+        id: 'bl_rsrchdone01',
+        outcome: 'notes/research/x.md: all fine',
+        at: at(14, 30),
+      },
+      {
+        op: 'add',
+        id: 'bl_rsrchfail001',
+        title: 'Research that failed',
+        note: null,
+        repo: 'acme/widgets',
+        branch: null,
+        at: at(9, 0),
+      },
+      { op: 'research', id: 'bl_rsrchfail001', on: true, at: at(9, 2) },
+    ]);
+    const runs = new AgentRegistry(home);
+    const sid8 = 'abcd0054';
+    for (const [id, name] of [
+      ['bl_rsrchrun001', 'run'],
+      ['bl_rsrchdone01', 'done'],
+      ['bl_rsrchfail001', 'fail'],
+    ] as const) {
+      runs.start({
+        sid: sid8,
+        name: `research-${name}`,
+        kind: 'research',
+        task: 'look into it',
+        card: id,
+        at: et(9, 5),
+      });
+    }
+    runs.finish('research-done', {
+      sid: sid8,
+      outcome: 'notes/research/x.md: all fine',
+      at: et(14, 30),
+    });
+    runs.finish('research-fail', { sid: sid8, state: 'failed', outcome: 'gave up', at: et(9, 30) });
+    await record('54-research-cards', boardFor(home));
+  }
 }
 
 // ---- normalize paths and pids

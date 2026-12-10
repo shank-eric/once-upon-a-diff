@@ -34,7 +34,7 @@ import {
 import { cwdOf } from '../run-context.ts';
 
 const USAGE =
-  'usage: once-upon backlog add ("TITLE" | --title TEXT | --title-file PATH | --title -) [--note TEXT | --note-file PATH | --note -] [--repo owner/name] [--branch NAME] [--by NAME]\n' +
+  'usage: once-upon backlog add ("TITLE" | --title TEXT | --title-file PATH | --title -) [--note TEXT | --note-file PATH | --note -] [--repo owner/name] [--branch NAME] [--research] [--by NAME]\n' +
   '       once-upon backlog list [--all] [--json] [--someday] [--implicit]\n' +
   '       once-upon backlog dump [--json] [ID...]\n' +
   '       once-upon backlog adopt ID [--title TEXT] [--by NAME]\n' +
@@ -43,12 +43,13 @@ const USAGE =
   '       once-upon backlog start ID [--branch NAME] [--repo owner/name] [--by NAME]\n' +
   '       once-upon backlog branch ID NEW-BRANCH [--by NAME]\n' +
   '       once-upon backlog move ID --before ID | --top | --bottom\n' +
-  '       once-upon backlog done ID [--sha SHA] [--by NAME]\n' +
+  '       once-upon backlog done ID [--sha SHA] [--outcome TEXT | --outcome-file PATH] [--by NAME]\n' +
   '       once-upon backlog land [PICKED_SHA...] --from REF --to REF [--by NAME] [--dry-run]\n' +
   '       once-upon backlog ship-check SHA... --from REF\n' +
   '       once-upon backlog hold ID [--reason TEXT | --reason-file PATH] [--off]\n' +
   '       once-upon backlog unhold ID\n' +
   '       once-upon backlog skip-critic ID [--off]\n' +
+  '       once-upon backlog research ID [--off]\n' +
   '       once-upon backlog after ID OTHER-ID | ID --off\n' +
   '       once-upon backlog someday ID [--off]\n' +
   '       once-upon backlog drop ID [--into CARD]\n' +
@@ -197,7 +198,10 @@ function add(call: Call) {
       `${joined.id} added: ${joined.title} (joined the implicit card for ${branch}, so its runs are on it)`,
     );
   }
-  const item = store.add({ title, note: text(opts.note), repo, branch, by: who });
+  let item = store.add({ title, note: text(opts.note), repo, branch, by: who });
+  if (opts.research) {
+    item = store.research(item.id, true, who);
+  }
   return out(`${item.id} added: ${item.title}`);
 }
 
@@ -333,6 +337,11 @@ function startBranch(opts: CliOpts, item: BacklogItem): string | null {
 
 function start({ home, opts, store, who, found }: Call) {
   const item = found();
+  if (item.research) {
+    throw new Error(
+      `${item.id} is a research card (no code): once-upon backlog research ${item.id} --off before starting work on it`,
+    );
+  }
   // the branch the session is on, unless it is a default branch (then the work has no branch yet: say which)
   const branch = startBranch(opts, item);
   if (!branch) {
@@ -403,7 +412,11 @@ function done({ opts, words, store, who, found }: Call) {
   if (!words[0] || opts.branch) {
     throw new Error('mark an item done by ID: once-upon backlog done ID [--sha SHA]');
   }
-  const landed = store.done(found().id, { sha: text(opts.sha), by: who });
+  const landed = store.done(found().id, {
+    sha: text(opts.sha),
+    outcome: text(opts.outcome),
+    by: who,
+  });
   return out(
     `${landed.id} done${landed.landed_sha ? ` at ${landed.landed_sha}` : ''}: ${landed.title}`,
   );
@@ -495,6 +508,15 @@ function skipCritic({ opts, store, who, found }: Call) {
     skipped.critic_skipped
       ? `${skipped.id} critic skipped: once its work is built it reads Ready, with no critic needed`
       : `${skipped.id} critic needed again: once its work is built it waits for a passing critic or a skip`,
+  );
+}
+
+function research({ opts, store, who, found }: Call) {
+  const marked = store.research(found().id, !opts.off, who);
+  return out(
+    marked.research
+      ? `${marked.id} is a research card: its research run's done hand-back lands it (no critic, story or deploy), and the outcome stays on it`
+      : `${marked.id} is a code card again: a research run's hand-back no longer lands it`,
   );
 }
 
@@ -629,6 +651,7 @@ const VERBS: Record<string, Verb> = {
   hold,
   unhold,
   'skip-critic': skipCritic,
+  research,
   after,
   someday,
   drop,
@@ -663,6 +686,7 @@ export const backlogCommands: Command[] = [
       'hold',
       'unhold',
       'skip-critic',
+      'research',
       'after',
       'someday',
       'drop',
@@ -673,12 +697,13 @@ export const backlogCommands: Command[] = [
       '  once-upon backlog edit ID [--title TEXT] [--note TEXT] [--repo owner/name] [--story ID]  change an open card in place (an empty --note, --repo or --story clears it; a long note: --note-file PATH or --note -; --story links its story, for a repair)',
       '  once-upon backlog list [--all] [--json] [--someday] | show ID | drop ID [--into CARD] | reopen ID  the items in board order (open ones, or all), one item, drop one (an implicit card too; a card with an open run needs --into CARD, which moves it first), or bring a dropped one back',
       '  once-upon backlog dump [--json] [ID...]                                          every card as the fold computes it (standing, listed, closed, shipped time), those of agents too; or just those named',
-      '  once-upon backlog done ID [--sha SHA]                                            the work landed: the card goes to Done for an hour',
+      '  once-upon backlog done ID [--sha SHA] [--outcome TEXT]                           the work landed: the card goes to Done for an hour (--outcome keeps what it came to on the card)',
       '  once-upon backlog land [PICKED_SHA...] --from REF --to REF [--dry-run]           a deploy: mark done the cards whose recorded commit (agent finish --commit) is in the range (a repo with no deploy lands by merged PR: the bridge does it)',
       '  once-upon backlog ship-check SHA... --from REF                                   before a deploy: refuse a commit whose card waits (backlog after) for a base that has not landed and is not an earlier commit of the batch',
       '  once-upon backlog adopt ID [--title TEXT]                                        an implicit card (a run that did not start in the backlog; list --implicit shows them) becomes a backlog card with the same id',
       '  once-upon backlog hold ID [--reason TEXT] [--off] | unhold ID                    put the card on hold: paused, moved to the On hold column, its work still counts; no author starts on it until it is released',
       '  once-upon backlog skip-critic ID [--off]                                         the card needs no critic: built with none passing it is Ready for your review, not Agent checks',
+      '  once-upon backlog research ID [--off] | add "TITLE" --research                  a research card (no code): its research run\'s done hand-back lands it, with no critic, story or deploy; the outcome stays on the card (dispatch --role research marks it itself)',
       '  once-upon backlog after ID OTHER-ID | ID --off                                   the card waits for another card: Agent checks or On hold, labeled "waits for <title>", never Waiting; free to review once that card is approved, ships after it lands; clears itself when that card lands or is dropped',
       '  once-upon backlog someday ID [--off]                                             maybe someday: out of the main list into a collapsed Someday section (list --someday shows it)',
       '  once-upon backlog move ID --before ID | --top | --bottom                        reorder: new items go to the bottom',

@@ -1,0 +1,180 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": null,
+                "gate": null,
+                "key": "abcd0054:research-run",
+                "kind": "research",
+                "model": null,
+                "name": "research-run",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "abcd0054",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "running",
+                "status": "working",
+                "summary": null,
+                "task": "look into it"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_rsrchrun001",
+              "start_line": "once-upon backlog start bl_rsrchrun001 --branch feat/rsrch-run",
+              "started": {
+                "at": "2026-10-26T13:01:00.000Z",
+                "branch": "feat/rsrch-run",
+                "links": {
+                  "active": false,
+                  "agent": null,
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/rsrch-run",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "working",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_rsrchrun001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:01:00.000Z",
+            "story": null,
+            "title": "Research under way"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T18:30:00.000Z",
+                "gate": null,
+                "key": "abcd0054:research-done",
+                "kind": "research",
+                "model": null,
+                "name": "research-done",
+                "notes": null,
+                "outcome": "notes/research/x.md: all fine",
+                "review": false,
+                "sid": "abcd0054",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "look into it"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "id": "bl_rsrchdone01",
+              "start_line": "once-upon backlog start bl_rsrchdone01 --branch <branch>",
+              "started": {
+                "at": null,
+                "branch": null,
+                "links": null,
+                "on": null
+              }
+            },
+            "branch": null,
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "done",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_rsrchdone01",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T18:30:00.000Z",
+            "story": null,
+            "title": "Research handed back"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_rsrchfail001",
+              "start_line": "once-upon backlog start bl_rsrchfail001 --branch <branch>",
+              "started": null
+            },
+            "branch": null,
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_rsrchfail001",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T13:00:00.000Z",
+            "story": null,
+            "title": "Research that failed"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": "2026-10-26T19:00:00.000Z",
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": false,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

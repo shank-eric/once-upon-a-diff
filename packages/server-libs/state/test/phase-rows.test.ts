@@ -40,6 +40,10 @@ test('every branch of cardPhase names its row', () => {
     ['1', cardPhase(plain, [run({})], NOW)],
     ['1', cardPhase(plain, [run({ state: 'waiting' })], NOW)],
     ['1', cardPhase(plain, [run({ state: 'plan' })], NOW)],
+    [
+      '1r',
+      cardPhase({ ...plain, research: true }, [run({ kind: 'research', name: 'research-x' })], NOW),
+    ],
     ['1b', cardPhase({ ...plain, reset_at: minutes(10).toISOString() }, [done], NOW)],
     ['2', cardPhase(plain, [done, run({ kind: 'critic', name: 'review' })], NOW)],
     ['3', cardPhase(plain, [run({ state: 'failed', ended: minutes(5) })], NOW)],
@@ -74,7 +78,7 @@ test('every branch of cardPhase names its row', () => {
     assert.equal(phase?.row, row);
     assert.ok(Object.hasOwn(PHASE_ROWS, row));
   }
-  assert.equal(Object.keys(PHASE_ROWS).length, 10);
+  assert.equal(Object.keys(PHASE_ROWS).length, 11);
 });
 
 test('a storyteller silent for 61 minutes holds nothing, one silent for 59 minutes still holds Agent checks; other runs keep the 24 hour cutoff', () => {
@@ -526,4 +530,48 @@ test('findings still open after row 4 stay on the card as a tag: left (marked) o
   // an open fix run: Working, no tag
   const open = run({ name: 'fix', state: 'running', ended: null });
   assert.equal(cardPhase(plain, [author, critic(), open], NOW)?.findings, undefined);
+});
+
+// a card marked research: an open research run is Working (row 1r), its done hand-back lands it (row 7, `done` event), failed or stopped changes nothing
+const researching = run({ kind: 'research', name: 'research-x' });
+const researchCard = { ...plain, branch: null, research: true };
+
+test('row 1r: an open research run on a research card is Working, even on a branch that would read Agent checks', () => {
+  assert.deepEqual(
+    [
+      cardPhase(researchCard, [researching], NOW)?.column,
+      cardPhase(researchCard, [researching], NOW)?.row,
+    ],
+    ['working', '1r'],
+  );
+  const onBranch = cardPhase({ ...plain, research: true }, [researching], NOW);
+  assert.deepEqual([onBranch?.column, onBranch?.row], ['working', '1r']);
+  assert.equal(cardPhase(plain, [researching], NOW)?.row, '5', 'an unmarked card reads as it did');
+});
+
+test('a research run that handed back done lands the card: Done (row 7), with no critic owed', () => {
+  const handedBack = run({
+    kind: 'research',
+    name: 'research-x',
+    state: 'done',
+    ended: minutes(5),
+  });
+  const landed = { ...researchCard, landed_at: minutes(5).toISOString() };
+  const phase = cardPhase(landed, [handedBack], NOW);
+  assert.deepEqual([phase?.column, phase?.row], ['done', '7']);
+});
+
+test('a failed or stopped research run is not Done and the card is as it was', () => {
+  for (const state of ['failed', 'stopped'] as const) {
+    const ended = run({ kind: 'research', name: 'research-x', state, ended: minutes(5) });
+    const phase = cardPhase(researchCard, [ended], NOW);
+    assert.notEqual(phase?.column, 'done');
+    assert.equal(phase, cardPhase({ ...researchCard, research: false }, [ended], NOW));
+  }
+});
+
+test('row 1r: a research run waiting on a question is Waiting, not Backlog', () => {
+  const waiting = run({ kind: 'research', name: 'research-x', state: 'waiting' });
+  const phase = cardPhase(researchCard, [waiting], NOW);
+  assert.deepEqual([phase?.column, phase?.row], ['waiting', '1r']);
 });

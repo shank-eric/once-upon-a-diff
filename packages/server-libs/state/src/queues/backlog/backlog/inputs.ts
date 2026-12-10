@@ -51,6 +51,8 @@ export interface DoneInput {
   sha?: string | null;
   by?: string | null;
   mergedAt?: string | null;
+  /** what the work came to (a research card's findings), kept on the card */
+  outcome?: string | null;
 }
 
 /** Where the items live. Swap the implementation to move them. */
@@ -72,6 +74,7 @@ export interface BacklogStorage {
   done(id: string, input?: DoneInput): BacklogItem;
   hold(id: string, held: boolean, who?: string | null, reason?: string | null): BacklogItem;
   skipCritic(id: string, skipped: boolean, who?: string | null): BacklogItem;
+  research(id: string, marked: boolean, who?: string | null): BacklogItem;
   after(id: string, other: string | null, who?: string | null): BacklogItem;
   someday(id: string, aside: boolean, who?: string | null, agents?: LedgerAgent[]): BacklogItem;
   move(id: string, where: MoveTo, who?: string | null): BacklogItem;

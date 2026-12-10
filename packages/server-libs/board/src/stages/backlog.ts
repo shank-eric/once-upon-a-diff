@@ -16,6 +16,7 @@ import { agentKey, sameAgentView } from '@once-upon-a-diff/state/queues/backlog/
 import {
   cardPhase,
   isWorkRun,
+  hasResearchRun,
   namedByRuns,
   runsOf,
   type CardPhase,
@@ -506,7 +507,10 @@ export function cardPhases({
   for (const item of backlogItems) {
     // a card that a work run names is read by its runs; one no run names is a started or pending card
     const waitsStarted = waits.has(item.id) && isStarted(item);
-    if (!isDropped(item) && (namedByRuns(item, agents) || waitsStarted)) {
+    if (
+      !isDropped(item) &&
+      (namedByRuns(item, agents) || hasResearchRun(item, agents) || waitsStarted)
+    ) {
       const runs = runsOf(item, agents);
       // a built card's PR and push facts (row 6); the PR number its latest work run typed counts once GitHub answered for it
       const latestWork = [...runs].reverse().find((run) => isWorkRun(run));

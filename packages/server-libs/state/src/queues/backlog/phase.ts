@@ -46,6 +46,10 @@ import {
 export const isWorkRun = (run: Pick<LedgerAgent, 'kind'>): boolean =>
   !run.kind || run.kind === 'author';
 
+/** Whether a run is a research run (a lookup run: not a work run, so isWorkRun does not count it): by kind, or by role on an old row. */
+export const isResearchRun = (run: Pick<LedgerAgent, 'kind' | 'role'>): boolean =>
+  run.kind === 'research' || run.role === 'research';
+
 /** One run's start time, for ordering (a run with none sorts first). */
 const startedAt = (run: LedgerAgent): number => run.started?.getTime() ?? 0;
 
@@ -172,6 +176,12 @@ export function isSupersededRun(run: LedgerAgent, runs: LedgerAgent[]): boolean 
 export const namedByRuns = (item: Pick<BacklogItem, 'id'>, agents: LedgerAgent[]): boolean =>
   runsOf(item, agents).some(isWorkRun);
 
+/** Whether a card marked research has a research run: then the board reads the card by its runs too (row 1r, and the landed row 7). */
+export const hasResearchRun = (
+  item: Pick<BacklogItem, 'id' | 'research'>,
+  agents: LedgerAgent[],
+): boolean => !!item.research && runsOf(item, agents).some(isResearchRun);
+
 /** The agent whose run drives the card's column, as that run stood: the latest work run on the card, or null when none names it. */
 export function workAgent(
   item: Pick<BacklogItem, 'id'>,
@@ -225,6 +235,7 @@ export interface CardPhase {
 /** The rows of the table `cardPhase` reads, one line each: the doc comment below and `once-upon card status` both say it from here. */
 export const PHASE_ROWS = {
   '1': 'a work run is open: waiting (a question, unless a later work run finished done) is Waiting, parked on your story review is Ready, plan is Agent checks, running or fixing is Working',
+  '1r': "a card marked research (no code) has a research run open: running is Working, waiting (a question) is Waiting, whatever branch the card has; the run's done hand-back lands it (row 7), failed or stopped leaves it as it was",
   '1b': 'set aside after its last run: a reopen or someday newer than every run on the card (a beat included) is Backlog; a new run after it ends this',
   '2': 'a critic is open (one parked on a question too): Agent checks',
   '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried), unless the card is built on a commit a run recorded (then an acked or stopped run reads rows 4 to 6)',
@@ -253,6 +264,9 @@ export interface PhaseOptions {
  *
  *   1  a work run is open        waiting (a question) is Waiting, parked on your story review (`review`) is Ready; plan is Agent checks (the plan to check); running or fixing is
  *                                Working. A fix round is the card's run, so it is Working here whether or not it was told `fixing`
+ *   1r a research run is open    a card marked research (`backlog research`, or `dispatch --role research`) with a research run running: Working. Read after the landed
+ *                                arm, before the critic and built rows (a branch on the card would make it row 5), and never through isWorkRun. The run's done hand-back
+ *                                lands the card (row 7); failed or stopped leaves it as it was
  *   1b set aside after its runs  a reopen or a someday (`reset_at`; a hold is not one: it keeps the work) newer than the last sign of every run on the card: back in Backlog,
  *                                whatever its runs or story say, until a run, a beat or a rebuilt story comes after the park. Read after row 1
  *                                (an open work run) and the landed arm, before the critic, failure and built rows
@@ -282,7 +296,7 @@ export interface PhaseOptions {
  */
 export function cardPhase(
   item: Pick<BacklogItem, 'state' | 'repo' | 'branch' | 'critic_skipped'> &
-    Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'reset_at' | 'source'>>,
+    Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'reset_at' | 'source' | 'research'>>,
   runs: LedgerAgent[],
   nowMs: number,
   {
@@ -319,7 +333,7 @@ function withFindings(
 /** What the rows read of a card: its runs, how old they are and whether it is built. */
 interface PhaseFacts {
   item: Pick<BacklogItem, 'state' | 'repo' | 'branch' | 'critic_skipped'> &
-    Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'reset_at' | 'source'>>;
+    Partial<Pick<BacklogItem, 'landed_at' | 'someday' | 'reset_at' | 'source' | 'research'>>;
   runs: LedgerAgent[];
   nowMs: number;
   /** how long a landed card, or work that ended, stays Done */
@@ -364,8 +378,12 @@ const onlyPlans = (runs: LedgerAgent[]): boolean => {
  * Whether the card is built: started on a branch, or an open card on a branch whose author finished done with a commit.
  * A dispatch has no `backlog start` (ADR-25), so the finished work stands for it, whoever made the card.
  */
-function isBuilt(item: Pick<BacklogItem, 'state' | 'branch'>, runs: LedgerAgent[]): boolean {
-  if (!item.branch) {
+function isBuilt(
+  item: Pick<BacklogItem, 'state' | 'branch' | 'research'>,
+  runs: LedgerAgent[],
+): boolean {
+  // a research card builds nothing: no critic, story or PR is owed for it, whatever branch it carries
+  if (!item.branch || item.research) {
     return false;
   }
   if (item.state === 'started') {
@@ -440,6 +458,17 @@ function rowLanded({ item, nowMs, doneHours }: PhaseFacts): PhaseVerdict {
     return NEXT_ROW;
   }
   return tooOld(landedMs, nowMs, doneHours) ? null : phaseOf('done', '7', landedMs);
+}
+
+/** Row 1r: a research card with a research run open: running is Working, waiting (a question) is Waiting. */
+function rowOpenResearch({ item, runs }: PhaseFacts): PhaseVerdict {
+  const open = runs.find(
+    (run) => isResearchRun(run) && isOpenRun(run) && !isSupersededRun(run, runs),
+  );
+  if (!item.research || !open) {
+    return NEXT_ROW;
+  }
+  return phaseOf(open.state === 'waiting' ? 'waiting' : 'working', '1r', null);
 }
 
 /** Row 1b: set aside (a reopen or someday) after every run on the card, a beat included: back in Backlog. */
@@ -610,6 +639,7 @@ function rowDone({ item, when, nowMs, doneHours }: PhaseFacts): PhaseVerdict {
 const PHASE_RULES: ((facts: PhaseFacts) => PhaseVerdict)[] = [
   rowOpenWork,
   rowLanded,
+  rowOpenResearch,
   rowParked,
   rowOpenCritic,
   rowFailed,

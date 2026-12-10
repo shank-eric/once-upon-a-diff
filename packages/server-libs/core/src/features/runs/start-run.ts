@@ -236,6 +236,19 @@ function joinCardOfBranch(run: Start): void {
   run.input = { ...input, repo: null, lane: null };
 }
 
+/** An author or fixer (a work run) on a card marked research would leave it unreviewed: its first commit never reaches Agent checks. */
+function refuseCodeOnResearchCard({ card, kind, store }: Start): void {
+  if (kind !== 'author' || !card) {
+    return;
+  }
+  const marked = store.items().find((one) => one.id === card)?.research;
+  if (marked) {
+    throw new Error(
+      `${card} is a research card (no code): once-upon backlog research ${card} --off before an author or fixer works on it`,
+    );
+  }
+}
+
 /** The roles that need work to read, and the run a story agent's name gives away. */
 function refuseNoWork(run: Start): void {
   const { role, card, typedPr, typedBranch, name } = run;
@@ -247,6 +260,7 @@ function refuseNoWork(run: Start): void {
   if (joinsByBranch(run) && !card) {
     throw new Error(`a ${role ?? 'critic'} works on a card: pass --card ID`);
   }
+  refuseCodeOnResearchCard(run);
   // a story run with no role, PR, branch or card is a card of its own that no PR story can match (the board shows two
   // cards for one PR): the skill names story agents story-<id>, so the shape is caught here, by name
   if (!role && !namesWork && /^story-/.test(name)) {

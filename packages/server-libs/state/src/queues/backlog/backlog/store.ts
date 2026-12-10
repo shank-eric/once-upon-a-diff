@@ -363,6 +363,16 @@ export class BacklogStore implements BacklogStorage {
     return this.find(id);
   }
 
+  /** Marks the card as research (no code), or clears that: its research run's done hand-back then lands it. */
+  research(id: string, marked: boolean, who?: string | null): BacklogItem {
+    const item = this.find(id);
+    if (isDropped(item)) {
+      throw new Error(`${id} was dropped`);
+    }
+    this.append({ op: 'research', id, on: marked, by: clean(who, 'the name', BY_MAX) || 'cli' });
+    return this.find(id);
+  }
+
   /**
    * Changes an open card's title, note or repo, appending only what differs from now (nothing appended when nothing does).
    * A started, done or dropped item is refused, except that a started card that has not landed takes its story (a repair).
@@ -394,6 +404,7 @@ export class BacklogStore implements BacklogStorage {
       id,
       sha: optional(input.sha, 'the sha', SHA_RE),
       ...(mergedAt ? { merged_at: mergedAt } : {}),
+      ...(input.outcome?.trim() ? { outcome: clean(input.outcome, 'the outcome') } : {}),
       by: clean(input.by, 'the name', BY_MAX) || 'cli',
     });
     const landed = this.find(id);

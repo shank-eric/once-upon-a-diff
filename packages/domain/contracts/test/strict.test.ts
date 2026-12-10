@@ -144,6 +144,14 @@ const ACCEPTED: [string, unknown, (v: unknown) => string[], (v: unknown) => unkn
   ],
   ['done', backlog('done', { sha: SHA }), strictBacklogEvent, readBacklogEvent],
   [
+    'done with the outcome a research card keeps',
+    backlog('done', { outcome: 'findings in notes/research/x.md' }),
+    strictBacklogEvent,
+    readBacklogEvent,
+  ],
+  ['research on', backlog('research', { on: true }), strictBacklogEvent, readBacklogEvent],
+  ['research off', backlog('research', { on: false }), strictBacklogEvent, readBacklogEvent],
+  [
     'edit clearing a repo',
     backlog('edit', { repo: '', note: '' }),
     strictBacklogEvent,
@@ -270,6 +278,7 @@ const REFUSED: [string, unknown, (v: unknown) => string[], RegExp][] = [
     strictBacklogEvent,
     /sid/,
   ],
+  ['a research mark with no on', backlog('research'), strictBacklogEvent, /on/],
   ['an op nobody knows', backlog('rename'), strictBacklogEvent, /op/],
   ['a type nobody reads', entry('position'), strictInboxEntry, /type/],
   [

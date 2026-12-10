@@ -7,17 +7,50 @@
  */
 import type { FinishInput } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
+import { clean } from '@once-upon-a-diff/foundation/input';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { runRegistry, type MirrorMode } from './registry.ts';
+import { isResearchRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
-/** The finish stamp: a card with no branch takes the branch the run's result names, unless it is a default branch (never stamp `main`). */
+/**
+ * A research run's done finish lands its research card (no code: no critic, story or deploy), keeping the outcome on the card.
+ * Only a card marked research closes (a lookup run on a code card never does), only on done, and the outcome is the record, so a
+ * done with none is refused. Written before the finish row, so a throw leaves the run open. A card already landed or dropped is left.
+ */
+function closeResearchCard(home: string, agent: LedgerAgent, name: string, outcome: string | null) {
+  if (!agent.card || !isResearchRun(agent)) {
+    return;
+  }
+  const store = new BacklogStore(home);
+  const card = store.items().find((one) => one.id === agent.card);
+  if (!card?.research || isClosed(card)) {
+    return;
+  }
+  if (!outcome?.trim()) {
+    throw new Error(
+      `${card.id} is a research card: finish with --outcome TEXT (or --outcome-file PATH) naming the findings, which stay on the card`,
+    );
+  }
+  // cleaned before the card lands: the finish row checks it too, and a throw there would leave a landed card with the run open
+  store.done(card.id, { by: name, outcome: clean(outcome, 'the outcome') });
+}
+
+/** The finish stamp: a card with no branch takes the branch the run's result names, unless it is a default branch (never stamp `main`). A research card lands on a done finish. */
 export const teachCard =
-  (home: string, name: string, outcome?: string | null): NonNullable<FinishInput['beforeFinish']> =>
+  (
+    home: string,
+    name: string,
+    outcome?: string | null,
+    state?: string | null,
+  ): NonNullable<FinishInput['beforeFinish']> =>
   (agent, result) => {
     linkStory(home, agent, outcome);
+    if ((state ?? 'done') === 'done') {
+      closeResearchCard(home, agent, name, outcome ?? null);
+    }
     if (!agent.card || !isFeatureBranch(result.branch)) {
       return;
     }
@@ -57,7 +90,10 @@ export function finishRun(
 ): LedgerAgent {
   return runRegistry(home, options.mirror).finish(
     name,
-    { ...input, beforeFinish: input.beforeFinish ?? teachCard(home, name, input.outcome) },
+    {
+      ...input,
+      beforeFinish: input.beforeFinish ?? teachCard(home, name, input.outcome, input.state),
+    },
     options.warn,
   );
 }

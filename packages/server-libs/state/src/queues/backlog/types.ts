@@ -39,6 +39,8 @@ export interface BacklogItem {
   /** when a `done` event recorded the work as landed (started items only), and the sha it landed as, when given */
   landed_at: string | null;
   landed_sha: string | null;
+  /** what a `done` said it came to (a research card's findings file or summary), kept for the record; the first one wins */
+  landed_outcome?: string | null;
   /** when the bridge first saw the card's work merged with no merge time known (written once by the card keeper); the Done window counts from it */
   merge_noticed_at?: string | null;
   /** on hold: paused by hand. Out of the board's columns (the On hold column), its work still counts, and no author starts on it. A done, a drop or a reopen clears it */
@@ -49,6 +51,8 @@ export interface BacklogItem {
   hold_at?: string | null;
   /** the card's critic is skipped by hand (Eric's call): a built card with no passing critic is Ready, not Agent checks */
   critic_skipped?: boolean;
+  /** a research card (no code): its research run's done hand-back lands it, with no critic, story or deploy */
+  research?: boolean;
   /** the id of a card this one waits for: it shows in Agent checks, or On hold once checked, until that card lands or is dropped (`waitsOn`) */
   waits_for?: string | null;
   /** maybe someday: out of the main list into the Someday section (an open card only; cleared when work starts on it) */

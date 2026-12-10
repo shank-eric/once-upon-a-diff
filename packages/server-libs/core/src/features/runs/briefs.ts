@@ -13,6 +13,7 @@ export type Shape =
   | 'critic'
   | 'storyteller'
   | 'helper'
+  | 'research'
   | 'writer'
   | 'finisher';
 
@@ -64,6 +65,7 @@ export const LAUNCH: Record<Shape, { type: string; model: string; effort: string
   critic: { type: 'once-upon-critic', model: 'opus', effort: 'high' },
   storyteller: { type: 'once-upon-storyteller', model: 'sonnet', effort: 'high' },
   helper: { type: 'once-upon-helper', model: 'sonnet', effort: 'medium' },
+  research: { type: 'once-upon-helper', model: 'sonnet', effort: 'medium' },
   writer: { type: 'once-upon-helper', model: 'sonnet', effort: 'medium' },
   finisher: { type: 'once-upon-storyteller', model: 'sonnet', effort: 'high' },
 };
@@ -77,6 +79,7 @@ const STEPS: Record<Shape, string[]> = {
   critic: ['read', 'review', 'done'],
   storyteller: ['read', 'plan', 'write', 'publish', 'done'],
   helper: ['read', 'work', 'done'],
+  research: ['read', 'research', 'write', 'done'],
   writer: ['read', 'write', 'done'],
   finisher: ['read', 'write', 'publish', 'done'],
 };
@@ -89,6 +92,7 @@ const ROLE_WORD: Record<Shape, string> = {
   critic: 'a critic',
   storyteller: 'a storyteller',
   helper: 'a helper',
+  research: 'a researcher',
   writer: 'a chapter writer',
   finisher: 'a story finisher',
 };
@@ -232,6 +236,20 @@ const helperBody: Body = (facts, { check, task, note, checkout, home }) => [
   STUCK,
 ];
 
+/** A research run: no code, no worktree, no commit. Its findings file is the record, and its done hand-back lands the (research) card. */
+const researchBody: Body = (facts, { task, note, checkout, home }) => [
+  checkout,
+  home,
+  task,
+  note,
+  facts.out
+    ? `Write your findings to ${facts.out}: read-only research, change no code and make no commit or worktree.`
+    : 'Write your findings to your notes file or a file the task names: read-only research, change no code and make no commit or worktree.',
+  beatLine(facts),
+  `Finish with: ${handbackCommand(facts, '--outcome "<one line: the findings file and the answer>"')} (done lands the card: no critic, story or deploy; the outcome stays on it; --state failed or stopped leaves the card open).`,
+  STUCK,
+];
+
 const writerBody: Body = (facts, { task, checkout }) => [
   checkout,
   `You write chapter ${facts.key} of the story for branch ${facts.branch}: read the once-upon skill's chapter-writer.md (skills/once-upon/chapter-writer.md in the once-upon repo, linked at ~/.claude/skills/once-upon/chapter-writer.md): its rules are yours.`,
@@ -260,6 +278,7 @@ const BODIES: Record<Shape, Body> = {
   critic: criticBody,
   storyteller: storytellerBody,
   helper: helperBody,
+  research: researchBody,
   writer: writerBody,
   finisher: finisherBody,
 };

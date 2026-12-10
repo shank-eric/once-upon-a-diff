@@ -7,7 +7,7 @@
 import { readLogText } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { worktreeProblem } from '@once-upon-a-diff/state/queues/backlog/worktree-check';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
-import { runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
+import { namedByRuns, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { readSettings, repoSettings, shipsByPr } from '@once-upon-a-diff/foundation/settings';
 import { checkoutFor, checkoutRoot, remoteNamed } from '@once-upon-a-diff/foundation/repos';
@@ -28,6 +28,7 @@ export const DISPATCH_ROLES = [
   'critic',
   'storyteller',
   'helper',
+  'research',
   'writer',
   'finisher',
 ] as const;
@@ -117,8 +118,22 @@ function refuseBadShape(input: DispatchInput): void {
   }
 }
 
+/** The roles that build, review or tell code: a research card takes none. */
+const CODE_ROLES: DispatchRole[] = [
+  'author',
+  'fixer',
+  'critic',
+  'storyteller',
+  'writer',
+  'finisher',
+];
+
+/** Whether a card has code state: a branch, or a work run naming it. Marking it research would close it with no critic or deploy. */
+const hasCodeState = (home: string, item: Item): boolean =>
+  !!item.branch || namedByRuns(item, readAgents(home).agents);
+
 /** The card, when a run can be launched for it: one that is there and neither dropped, landed, nor (for an author) on hold. */
-function launchableCard(store: BacklogStore, input: DispatchInput): Item {
+function launchableCard(home: string, store: BacklogStore, input: DispatchInput): Item {
   const item = store.items().find((one) => one.id === input.card);
   if (!item) {
     throw new Error(`no backlog item ${input.card}`);
@@ -128,6 +143,16 @@ function launchableCard(store: BacklogStore, input: DispatchInput): Item {
   }
   if (isLanded(item)) {
     throw new Error(`${item.id} already landed (done)`);
+  }
+  if (item.research && CODE_ROLES.includes(input.role)) {
+    throw new Error(
+      `${item.id} is a research card (no code): dispatch --role research, or once-upon backlog research ${item.id} --off first`,
+    );
+  }
+  if (input.role === 'research' && !item.research && hasCodeState(home, item)) {
+    throw new Error(
+      `${item.id} has code (a branch or a work run): a research mark would close it at the hand-back. Use --role helper for a lookup on it`,
+    );
   }
   if (input.role === 'author' && isOnHold(item)) {
     throw new Error(
@@ -139,6 +164,10 @@ function launchableCard(store: BacklogStore, input: DispatchInput): Item {
 
 /** The branch the work is on: the card's, or the one typed for a card with none. */
 function branchOf(item: Item, input: DispatchInput): string {
+  // a research run has no branch: the card's id names its run and notes
+  if (input.role === 'research') {
+    return item.branch ?? text(input.branch) ?? item.id;
+  }
   const branch = item.branch ?? text(input.branch);
   if (!branch) {
     throw new Error(`${item.id} has no branch: pass --branch NAME (the branch the work is on)`);
@@ -211,6 +240,7 @@ function nameOf(input: DispatchInput, shape: Shape, branch: string): string {
     critic: { prefix: 'review-', suffix: '' },
     storyteller: { prefix: 'story-', suffix: '' },
     helper: { prefix: 'check-', suffix: '' },
+    research: { prefix: 'research-', suffix: '' },
     writer: { prefix: 'fw-', suffix: `-${text(input.key) ?? 'x'}` },
     finisher: { prefix: 'finish-', suffix: '' },
   };
@@ -257,7 +287,7 @@ function briefOf(home: string, input: DispatchInput, launching: Launching, now: 
     base: launching.base,
     check: optional(input.check),
     task: optional(input.task),
-    out: text(input.out) ?? reviewFile,
+    out: text(input.out) ?? (shape === 'research' ? undefined : reviewFile),
     findingsFrom: optional(input.findingsFrom),
     fromNotes: optional(input.fromNotes),
     fanOut: !!input.fanOut,
@@ -302,7 +332,7 @@ function startOf(input: DispatchInput, launching: Launching): RunStart {
     effort: launch.effort,
     cwd: launching.main,
     card: item.id,
-    branch: item.branch ? null : branch,
+    branch: item.branch || input.role === 'research' ? null : branch,
     notes: launching.notes,
     by: text(input.by),
     ...(input.deployFix && input.role === 'fixer' ? { deployFix: true } : {}),
@@ -346,7 +376,7 @@ export async function dispatchRun(
   const now = options.now ?? new Date();
   refuseBadShape(input);
   const store = new BacklogStore(home);
-  const item = launchableCard(store, input);
+  const item = launchableCard(home, store, input);
   const branch = branchOf(item, input);
   refuseNoCheck(input);
   const shape = shapeOf(input);
@@ -386,6 +416,10 @@ export async function dispatchRun(
   // a fixer's worktree is where the card's work is (ADR-29); the start was accepted, so nothing is written for a refusal
   if (role === 'fixer') {
     store.link(item.id, { worktree, by: text(input.by) ?? name });
+  }
+  // the research mark is what lets the run's done hand-back land the card (a lookup run on a code card never does)
+  if (role === 'research' && !item.research) {
+    store.research(item.id, true, text(input.by) ?? name);
   }
   return {
     name,
