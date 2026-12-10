@@ -8,7 +8,6 @@ import { git } from '@once-upon-a-diff/test-kit/git';
 import { claimAt, registerRuns, type AgentRun } from '@once-upon-a-diff/state/test/helpers';
 import { Board, noPrWatcher, type PrWatcher } from '../src/board/index.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/backlog/index';
-import type { WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import {
   agentLinks,
   parseWorktrees,
@@ -269,11 +268,11 @@ test('a finished carded author on a branch with no work card: unpushed is Ready 
     info: () => info as never,
     snapshot: () => snapshotSaying('kill-inbox', answer, info),
   });
-  // the scanner fills its memory on a pass (the first snapshot starts it), so the board is read again once it is idle
+  // the scanner fills its memory on a pass (the first snapshot starts it), so the board is read again once it is idle (the kicks that start it come in slices over several loop turns)
   const column = async (review: PrWatcher) => {
     const board = boardOf(home, later, review);
     await board.snapshot();
-    await (board as unknown as { scanner: WorktreeScanner }).scanner.idle();
+    await board.idle();
     return (await backlogCard(board, item.id))?.column;
   };
   const open = { number: 9, state: 'open', merged_at: null };

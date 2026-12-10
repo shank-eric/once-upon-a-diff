@@ -431,7 +431,8 @@ test('the board: a card per branch or PR with its sessions and agents, columns t
   assert.equal(card(`agent:${sid(onStory)}:tagged-one`).parent, 'story-one');
   assert.equal(card(`agent:${sid(onStory)}:tagged-one`).lane, 'acme/widgets');
 
-  // GitHub was asked in the background for what the board needs
+  // GitHub was asked in the background for what the board needs (kicks start in slices over several loop turns)
+  await board.idle();
   assert.deepEqual([...new Set(asked.branches)].sort(), [
     'acme/widgets@feat/y',
     'acme/widgets@old/merged',

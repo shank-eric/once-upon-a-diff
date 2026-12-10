@@ -407,6 +407,9 @@ export function loadFacts(
 /** How long kicks start in one go before the rest wait for the next turn of the loop. */
 const KICK_SLICE_MS = 10;
 
+/** The most kicks one slice starts, whatever the clock says: a load that slows the clock must not let one slice run many. */
+const KICK_SLICE_MAX = 5;
+
 /** What `applyKicks` starts kicks on, and `closed` (the board closing) that stops the drain before its next kick. */
 export type KickTargets = {
   review: PrWatcher;
@@ -415,26 +418,36 @@ export type KickTargets = {
   closed?: () => boolean;
 };
 
-/** What a drain did: kicks started, the main-thread time they took across all slices, and the errors kicks threw. */
-export type KickDrain = { started: number; busyMs: number; errors: unknown[] };
+/** The kick whose start took longest: its `on.call` name and the ms its start call held the loop. */
+export type SlowestKick = { name: string; ms: number };
+
+/** What a drain did: kicks started, the main-thread time they took across all slices, the slowest kick, and the errors kicks threw. */
+export type KickDrain = {
+  started: number;
+  busyMs: number;
+  slowest: SlowestKick | null;
+  errors: unknown[];
+};
 
 /**
  * Starts on the main thread what the build's reads would have started, in the order they were made. A kick forks a git or
  * gh child (`child_process` forks on the loop, 100 ms or more each under load), so starting dozens in one tick held the
- * whole bridge: after `KICK_SLICE_MS` of starting, the rest wait for the loop's next turn. The caller does not wait for
+ * whole bridge: after `KICK_SLICE_MS` of starting (or `KICK_SLICE_MAX` kicks), the rest wait for the loop's next turn. The caller does not wait for
  * the returned drain (it tracks it); a few quick kicks all start before it returns. A kick that throws is recorded in
  * the result and the rest still start; a closed board starts no more.
  */
 export async function applyKicks(kicks: Kick[], targets: KickTargets): Promise<KickDrain> {
   const { closed } = targets;
-  const drain: KickDrain = { started: 0, busyMs: 0, errors: [] };
+  const drain: KickDrain = { started: 0, busyMs: 0, slowest: null, errors: [] };
   const seen = new Set<string>();
   let sliceStart = performance.now();
+  let sliceKicks = 0;
   for (const kick of kicks) {
-    if (performance.now() - sliceStart >= KICK_SLICE_MS) {
+    if (sliceKicks >= KICK_SLICE_MAX || performance.now() - sliceStart >= KICK_SLICE_MS) {
       drain.busyMs += performance.now() - sliceStart;
       await new Promise<void>((resolve) => setImmediate(resolve));
       sliceStart = performance.now();
+      sliceKicks = 0;
     }
     if (closed?.()) {
       break;
@@ -445,15 +458,25 @@ export async function applyKicks(kicks: Kick[], targets: KickTargets): Promise<K
       continue;
     }
     seen.add(key);
+    sliceKicks += 1;
+    const kickStart = performance.now();
     try {
       startKick(kick, targets);
       drain.started += 1;
     } catch (error) {
       drain.errors.push(error);
     }
+    noteSlowest(drain, kick, performance.now() - kickStart);
   }
   drain.busyMs += performance.now() - sliceStart;
   return drain;
+}
+
+/** Keeps the kick whose start held the loop longest. */
+function noteSlowest(drain: KickDrain, kick: Kick, took: number): void {
+  if (!drain.slowest || took > drain.slowest.ms) {
+    drain.slowest = { name: `${kick.on}.${kick.call}`, ms: took };
+  }
 }
 
 function startKick(kick: Kick, { review, looks, scanner }: KickTargets): void {

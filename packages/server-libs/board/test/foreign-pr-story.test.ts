@@ -111,7 +111,7 @@ async function cardWith(
     ...(aheadOf && { aheadOf }),
   });
   await board.snapshot();
-  await new Promise((resolve) => setImmediate(resolve)); // the look at origin runs in the background
+  await board.idle(); // the look at origin runs in the background, in kick slices
   const cards = (await board.snapshot()).lanes.flatMap((lane) => lane.cards);
   return cards.find(
     (card) =>

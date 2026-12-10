@@ -83,3 +83,42 @@ test('no kick starts once the board is closed', async () => {
   await drained;
   assert.deepEqual(started, ['a'], 'only the kick started before close ran');
 });
+
+test('a slice starts at most 5 kicks even when every kick is instant', async () => {
+  const started: string[] = [];
+  const { review, looks, scanner } = stubs(started, 0);
+  const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  const drained = applyKicks(infoKicks(names), { review, looks, scanner });
+  assert.ok(started.length <= 5, 'a slice starts at most 5 kicks');
+  assert.ok(started.length < names.length, 'the rest wait for the loop');
+  const drain = await drained;
+  assert.deepEqual(started, names, 'every kick still starts, in order');
+  assert.equal(drain.started, names.length);
+});
+
+test('the drain names the slowest kick and its ms', async () => {
+  const started: string[] = [];
+  const { review, looks, scanner } = stubs(started, 0);
+  const real = (review.kickInfo as (r: string) => void).bind(review);
+  (review as unknown as Record<string, unknown>).kickInfo = (repo: string) => {
+    if (repo === 'b') {
+      const until = performance.now() + 25;
+      while (performance.now() < until) {
+        // the slow fork
+      }
+    }
+    real(repo);
+  };
+  const drain = await applyKicks(infoKicks(['a', 'b', 'c']), { review, looks, scanner });
+  assert.equal(drain.slowest?.name, 'review.kickInfo');
+  assert.ok(
+    (drain.slowest?.ms ?? 0) >= 25,
+    `slowest ${drain.slowest?.ms} ms covers the 25 ms kick`,
+  );
+});
+
+test('a drain with no kicks has no slowest', async () => {
+  const { review, looks, scanner } = stubs([], 0);
+  const drain = await applyKicks([], { review, looks, scanner });
+  assert.equal(drain.slowest, null);
+});

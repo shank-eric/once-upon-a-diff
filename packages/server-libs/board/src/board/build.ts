@@ -212,19 +212,20 @@ export class BoardBuilder {
   }
 
   /**
-   * Starts the kicks without waiting for them (as many as fit in a 10 ms slice per loop turn); `idle()` still waits for the
+   * Starts the kicks without waiting for them (as many as fit in a 10 ms slice, at most 5, per loop turn); `idle()` still waits for the
    * drain. When it settles it logs the kicks' total main-thread time across slices (what the build's applyKicks stage used
-   * to show) and any kick that threw; a closed builder starts no more.
+   * to show) with the slowest kick, and any kick that threw; a closed builder starts no more.
    */
   private startKicks(kicks: Kick[]): void {
     const { review, looks, scanner, options } = this.deps;
     const targets = { review, looks, scanner, closed: () => this.closed };
     const drained = applyKicks(kicks, targets).then(
-      ({ started, busyMs, errors }) => {
+      ({ started, busyMs, slowest, errors }) => {
         // like the build line's stages, only over the 10 ms floor
         if (busyMs >= 10) {
+          const slow = slowest ? `, slowest ${slowest.name} ${Math.round(slowest.ms)} ms` : '';
           options.log?.(
-            `board kicks: applyKicks ${Math.round(busyMs)} ms busy, ${started} started`,
+            `board kicks: applyKicks ${Math.round(busyMs)} ms busy, ${started} started${slow}`,
           );
         }
         for (const error of errors) {
