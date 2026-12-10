@@ -34,6 +34,7 @@ import { plural } from '@once-upon-a-diff/terms/text';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
 import { noteSkeleton } from './skeleton.ts';
 import { readyPlan } from './validate.ts';
+import { sweepOrphanShots } from './story-shots.ts';
 import { gateCheck, gateRefusal } from './gate.ts';
 import { expandHunksForPublish } from './hunk-ids.ts';
 import type { LocalMeta, StoryMeta } from './types.ts';
@@ -332,7 +333,7 @@ function tellChapters({
   const vetted = vet ? vet({ id, meta: refreshed, diff, before, after }) : null;
   // every chapter has a key and its refs (validate.ts); an older story's chapters kept as they were are let through
   const ready = vetted || after;
-  const assigned = readyPlan(ready, { diff, served: before });
+  const assigned = readyPlan(ready, { diff, served: before, shotsOf: dir });
   const shotsKept = carryShots(ready, before);
   const refusal = gateRefusal(gateCheck(ready, diff, before), gate);
   if (refusal) {
@@ -347,6 +348,7 @@ function tellChapters({
   // what each ref was told over, so a later commit that moves its lines is noticed (anchors.ts); written with a told
   // plan that passed the gate only, so a refusal or telling again with no chapters never takes a new baseline
   writeAnchors(dir, anchorsFor(ready, diff, readAnchors(dir), before));
+  sweepOrphanShots(dir, ready.chapters || []);
   // the commits those chapters were told over: what Update and "Since you read it" count from
   if (refreshed.head_oid && refreshed.base_oid) {
     writeJsonAtomic(metaFile, {

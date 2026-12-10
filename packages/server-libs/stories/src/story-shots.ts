@@ -8,7 +8,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { REF_ID } from '@once-upon-a-diff/terms/line-refs';
 import { copyFileAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
-import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
+import { ensureDir, fileNamesIn, removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 import type { ChapterShot, ShotData } from '@once-upon-a-diff/contracts/types';
 
 /** The shoot step that comes later takes its viewport from here too. */
@@ -172,8 +172,22 @@ function shotProblems(
   return problems.filter((line): line is string => line !== null);
 }
 
-/** What is wrong with the chapter's `shots`, one line each: not a list, too many, and each shot's own problems. */
-export function chapterShotProblems(chapter: ShotsOfChapter, num: number): string[] {
+/** A line for each shot of the chapter whose file is not in the story's shots/ (or is no PNG a shot may be). */
+function missingShotFiles(shots: Partial<ChapterShot>[], num: number, dir: string): string[] {
+  return shots
+    .filter((shot) => SHOT_NAME.test(String(shot?.file ?? '')))
+    .filter((shot) => readShot(dir, String(shot.file)) === null)
+    .map(
+      (shot) =>
+        `chapter ${num}: shot "${shot.id ?? ''}" has no file shots/${shot.file} in the story folder`,
+    );
+}
+
+/**
+ * What is wrong with the chapter's `shots`, one line each: not a list, too many, and each shot's own problems. With `dir`
+ * (the story's folder) a shot whose file is missing there is a problem too.
+ */
+export function chapterShotProblems(chapter: ShotsOfChapter, num: number, dir?: string): string[] {
   const shots = chapter.shots as Partial<ChapterShot>[] | undefined;
   if (shots === undefined) {
     return [];
@@ -192,6 +206,7 @@ export function chapterShotProblems(chapter: ShotsOfChapter, num: number): strin
     ...shots.flatMap((shot) =>
       shotProblems(shot, `chapter ${num}: shot "${shot?.id ?? ''}"`, ids, refIds),
     ),
+    ...(dir ? missingShotFiles(shots, num, dir) : []),
   ];
 }
 
@@ -204,4 +219,19 @@ export function storyShotProblems(chapters: ShotsOfChapter[]): string[] {
   return total > SHOT_LIMITS.perStory
     ? [`the story has ${total} shots, at most ${SHOT_LIMITS.perStory}`]
     : [];
+}
+
+/** Deletes the files in the story's shots/ that no chapter's `shots` names (a retold or dropped shot); a named file stays. */
+export function sweepOrphanShots(dir: string, chapters: ShotsOfChapter[]): void {
+  const named = new Set(
+    chapters.flatMap((chapter) =>
+      Array.isArray(chapter.shots) ? chapter.shots.map((shot) => String(shot?.file ?? '')) : [],
+    ),
+  );
+  const folder = shotsDir(dir);
+  for (const name of fileNamesIn(folder)) {
+    if (!named.has(name)) {
+      removeFile(path.join(folder, name));
+    }
+  }
 }

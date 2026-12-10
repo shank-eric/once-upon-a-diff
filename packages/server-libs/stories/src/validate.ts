@@ -205,7 +205,13 @@ export function answerRefs(raw: unknown, text: string, files?: string[]): Chapte
   return raw.map((ref) => refOf(ref as PlanRef));
 }
 
-type PlanRefsOpts = { diff?: Map<string, DiffFile>; served?: Plan | null; pointers?: boolean };
+type PlanRefsOpts = {
+  diff?: Map<string, DiffFile>;
+  served?: Plan | null;
+  pointers?: boolean;
+  shotsOf?: string;
+};
+// shotsOf: the story's folder, whose shots/ must hold each file a chapter's shots name
 
 const prefixed = (prefix: string, lines: string[]): string[] =>
   lines.map((line) => `${prefix}: ${line}`);
@@ -366,7 +372,7 @@ export function chapterProblems(plan: Plan, opts: PlanRefsOpts = {}): string[] {
         isKept ? goneRefIds(servedByKey.get(chapterKeyOf(chapter)), opts.diff) : new Set(),
       ),
       ...chapterCommentProblems(chapter, num, isKept, opts),
-      ...chapterShotProblems(chapter, num),
+      ...chapterShotProblems(chapter, num, opts.shotsOf),
       ...(storyMapIn(String(chapter.narrative || ''))
         ? [`chapter ${num}'s narrative opens with a story map: put it in \`overview\``]
         : []),
@@ -385,7 +391,7 @@ export function chapterProblems(plan: Plan, opts: PlanRefsOpts = {}): string[] {
  */
 export function readyPlan(
   plan: Plan,
-  opts: { diff?: Map<string, DiffFile>; served?: Plan | null } = {},
+  opts: { diff?: Map<string, DiffFile>; served?: Plan | null; shotsOf?: string } = {},
 ): string[] {
   const assigned = assignKeys(plan);
   const problems = chapterProblems(plan, opts);

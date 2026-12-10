@@ -1734,21 +1734,18 @@ try {
         { title: 'Chapter 2: Nothing to see', narrative: 'No screen.', files: [], refs: [] },
       ],
     });
-    const shotsStory = createLocalStory({
-      home,
-      repo: srepo,
-      base: sbase,
-      head: 'HEAD',
-      chapters: schapters,
-    });
+    // the shot files are in shots/ before the chapters name them: publishing refuses a shot whose file is missing
+    const shotsArgs = { home, repo: srepo, base: sbase, head: 'HEAD' };
+    const shotsDraft = createLocalStory(shotsArgs);
     const shotsSource = tmp('shots-src');
     for (const [id, tint] of [
       ['form-empty', [235, 240, 250]],
       ['form-filled', [70, 150, 110]],
     ] as const) {
       writeFileSync(path.join(shotsSource, `${id}.png`), pngBytes(480, 300, [...tint]));
-      addShot(shotsStory.dir, path.join(shotsSource, `${id}.png`), `${id}.png`);
+      addShot(shotsDraft.dir, path.join(shotsSource, `${id}.png`), `${id}.png`);
     }
+    const shotsStory = createLocalStory({ ...shotsArgs, id: shotsDraft.id, chapters: schapters });
     const spage = await context.newPage();
     const serrors: string[] = [];
     spage.on('pageerror', (e) => serrors.push(e.message));
