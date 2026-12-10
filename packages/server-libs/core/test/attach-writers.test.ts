@@ -46,6 +46,7 @@ test('dispatch records the attach of an open card, once; a hold put on it after 
   const found = store.items()[0]!;
   assert.equal(found.state, 'open', 'dispatch starts no card');
   assert.equal(found.attached?.branch, 'feat/x');
+  fixture.add('feat/x');
   await dispatchRun(home, { ...input, role: 'critic', name: 'review-again', task: 'review it' });
   assert.equal(attachRows(home).length, 1, 'the same attach is not written twice');
   store.hold(item.id, true, 'cli', 'waiting');

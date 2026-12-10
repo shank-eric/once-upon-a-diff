@@ -11,15 +11,28 @@ import { namedByRuns, runsOf } from '@once-upon-a-diff/state/queues/backlog/phas
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { readSettings, repoSettings, shipsByPr } from '@once-upon-a-diff/foundation/settings';
 import { checkoutFor, checkoutRoot, remoteNamed } from '@once-upon-a-diff/foundation/repos';
-import { remoteUrl } from '@once-upon-a-diff/adapters/git';
+import {
+  forgetMissingWorktree,
+  hasLocalBranch,
+  parseWorktreeEntries,
+  remoteUrl,
+  worktreeAdd,
+  worktreeList,
+} from '@once-upon-a-diff/adapters/git';
 import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { LAUNCH, agentCall, namesUiWork, renderBrief, type Shape } from './briefs.ts';
 import { defaultBranch, flat, mainCheckout, workPaths } from './checkout.ts';
 import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
 import { startRun, type RunIo } from './start-run.ts';
-import { isDropped, isLanded, isOnHold } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import {
+  attachedTo,
+  isDropped,
+  isLanded,
+  isOnHold,
+} from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** The roles `dispatch` takes: a run's own roles, and the fan-out chapter writer and finisher (runs of the storyteller role). */
 export const DISPATCH_ROLES = [
@@ -367,6 +380,86 @@ function checkoutDir(home: string, item: Item, cwd: string): string {
   return known;
 }
 
+/**
+ * The roles that run in the card's worktree and are not the author, which makes its own (a plan or build's brief says how): the
+ * fixer and storyteller write there and the critic reads it. A helper is left out: its brief names no worktree.
+ */
+const RUNS_IN_CARD_WORKTREE: ReadonlySet<DispatchRole> = new Set([
+  'fixer',
+  'storyteller',
+  'critic',
+]);
+
+/** The branch and repo the card's work is recorded on (its attach, else what its start recorded). */
+const recordedBranch = (item: Item): string | null =>
+  attachedTo(item)?.branch ?? item.branch ?? null;
+
+/** What the card's record disagrees with `branch` and `item.repo` about, or null: one fact for the path, the brief and the checkout. */
+function recordSplit(item: Item, branch: string): string | null {
+  const recorded = recordedBranch(item);
+  if (!recorded) {
+    return `${item.id} has no recorded branch, so its worktree cannot be recreated: attach the card to its branch first`;
+  }
+  if (recorded !== branch) {
+    return `${item.id}'s recorded branch ${recorded} is not ${branch}, the branch this dispatch names for its path and brief: fix the card's branch (once-upon backlog branch ${item.id} NAME) first`;
+  }
+  const attachedRepo = attachedTo(item)?.repo;
+  if (attachedRepo && attachedRepo !== item.repo) {
+    return `${item.id} is attached to ${attachedRepo} but is a card of ${item.repo}, whose checkout is the one used: fix the card's repo first`;
+  }
+  return null;
+}
+
+/** Where git has the branch checked out, from `git worktree list` (null when nowhere or unreadable). */
+function checkedOutAt(main: string, branch: string): string | null {
+  try {
+    return (
+      parseWorktreeEntries(worktreeList(main)).find((entry) => entry.branch === branch)?.path ??
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A fixer, critic or storyteller (the readers get the same, so the brief's path always exists) whose worktree folder is gone gets
+ * it back: `git worktree add <path> <branch>` from the repo's known checkout, on the same `branch` the path and brief name. Every
+ * input is a recorded fact: no recorded branch, a record that differs from `branch`, or no local branch of that name refuses
+ * before anything is made (no fetch, no new branch from a guessed base). A folder that is there is left alone for the worktree
+ * check to judge; a folder git still registers but that is gone is forgotten first.
+ */
+function recreateMissingWorktree(facts: {
+  item: Item;
+  main: string;
+  worktree: string;
+  branch: string;
+}): void {
+  const { item, main, worktree, branch } = facts;
+  if (existsSync(worktree)) {
+    return;
+  }
+  const split = recordSplit(item, branch);
+  if (split) {
+    throw new Error(split);
+  }
+  if (!hasLocalBranch(main, branch)) {
+    throw new Error(
+      `the worktree ${worktree} is gone and ${item.id}'s recorded branch ${branch} is not a local branch of ${main}: restore the branch (nothing is fetched or guessed)`,
+    );
+  }
+  forgetMissingWorktree(main, worktree);
+  try {
+    worktreeAdd(main, worktree, branch);
+  } catch (err) {
+    const elsewhere = checkedOutAt(main, branch);
+    const where = elsewhere ? ` (git has ${branch} checked out at ${elsewhere})` : '';
+    throw new Error(
+      `could not recreate the worktree ${worktree} on ${branch}${where}: ${(err as Error).message}`,
+    );
+  }
+}
+
 export async function dispatchRun(
   home: string,
   input: DispatchInput,
@@ -384,11 +477,17 @@ export async function dispatchRun(
   refuseNoStory(input);
   const sid = text(input.sid) ?? input.session?.slice(0, 8) ?? '';
   const main = mainCheckout(checkoutDir(home, item, input.cwd));
-  const { worktree, notes } = workPaths(main, branch);
+  const paths = workPaths(main, branch);
+  const { notes } = paths;
+  // the card's recorded worktree when it has one, else the convention
+  const worktree = item.worktree || paths.worktree;
+  if (RUNS_IN_CARD_WORKTREE.has(role)) {
+    recreateMissingWorktree({ item, main, worktree, branch });
+  }
   if (role === 'fixer') {
     const problem = worktreeProblem(worktree, { repo: item.repo, branch });
     if (problem) {
-      throw new Error(`${problem}: recreate the worktree before a fixer starts`);
+      throw new Error(`${problem}: fix the worktree before a fixer starts`);
     }
   }
   // only --general (or a missing lean type) launches general-purpose: a brief-extra.md never switches the type

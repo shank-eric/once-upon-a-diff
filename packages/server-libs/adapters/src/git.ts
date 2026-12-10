@@ -131,6 +131,20 @@ export function unpushedCount(dir: string, branch: string): number | null {
 export const worktreeList = (dir: string): string =>
   runGit(dir, ['worktree', 'list', '--porcelain'], { quiet: true, timeoutMs: 10000 });
 
+/** Whether the repo has a local branch of that name (never asks a remote). */
+export function hasLocalBranch(repo: string, branch: string): boolean {
+  try {
+    runGit(repo, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { quiet: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** `git worktree add <dir> <branch>`: checks an existing local branch out in a new worktree folder (throws when git refuses). */
+export const worktreeAdd = (repo: string, dir: string, branch: string): string =>
+  runGit(repo, ['worktree', 'add', '--quiet', dir, branch], { timeoutMs: 60000 });
+
 /** One linked or main worktree as `git worktree list --porcelain` gives it. */
 export interface WorktreeEntry {
   path: string;
@@ -942,5 +956,16 @@ export function filesChanged(repo: string, from: string, until: string, files: s
     return false;
   } catch {
     return true;
+  }
+}
+
+/**
+ * Forgets the one worktree registered at `dir` whose folder is gone (deleted without `git worktree remove`, which blocks a new
+ * add at that path). Touches no other entry; does nothing when git has none there or its folder exists.
+ */
+export function forgetMissingWorktree(repo: string, dir: string): void {
+  const entry = parseWorktreeEntries(worktreeList(repo)).find((one) => one.path === dir);
+  if (entry?.prunable) {
+    runGit(repo, ['worktree', 'remove', '--force', dir], { quiet: true, timeoutMs: 30000 });
   }
 }

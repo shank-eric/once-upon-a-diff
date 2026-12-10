@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
@@ -235,6 +235,7 @@ test('a plan and --from-notes together are refused', async () => {
 
 test('a helper starts a run; a critic names its findings file and finishes with --findings', async () => {
   const ctx = world();
+  ctx.fixture.add('feat-x');
   const helper = await ctx.dispatch({ role: 'helper', check: undefined, task: 'check the plan' });
   assert.equal(helper.name, 'check-feat-x');
   assert.equal(helper.subagentType, 'once-upon-helper');
@@ -270,6 +271,7 @@ test('fan-out chapter writers and the finisher register as storyteller runs and 
 
 test('the storyteller brief carries Fan-out: yes only when asked', async () => {
   const ctx = world();
+  ctx.fixture.add('feat-x');
   const plain = await ctx.dispatch({ role: 'storyteller', check: undefined });
   assert.equal(plain.name, 'story-feat-x');
   assert.doesNotMatch(plain.prompt, /Fan-out: yes/);
@@ -280,6 +282,7 @@ test('the storyteller brief carries Fan-out: yes only when asked', async () => {
 
 test('a storyteller brief names pr-draft for a PR repo and not for one whose settings skip review', async () => {
   const ctx = world();
+  ctx.fixture.add('feat-x');
   const pr = await ctx.dispatch({ role: 'storyteller', check: undefined });
   assert.match(pr.prompt, /once-upon pr-draft/);
   finishRun(ctx.home, 'story-feat-x', { sid: SID });
@@ -319,6 +322,91 @@ test('a worktree that is gone refuses a fixer and says so, writing nothing', asy
   await refused(ctx.dispatch({ role: 'fixer', check: 'ok' }), /worktree/);
   assert.equal(backlogText(ctx), before);
   assert.deepEqual(ctx.agents(), []);
+});
+
+test('a fixer whose worktree was removed gets it back at the recorded path, on the recorded branch', async () => {
+  const ctx = world('feat-x');
+  const dir = ctx.fixture.add('feat-x');
+  git(ctx.fixture.main, 'worktree', 'remove', dir);
+  assert.ok(!existsSync(dir));
+  const fixer = await ctx.dispatch({ role: 'fixer', check: 'ok' });
+  assert.ok(existsSync(dir), 'recreated');
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'feat-x');
+  assert.ok(fixer.prompt.includes(dir));
+});
+
+test('a critic whose worktree was removed gets it back too', async () => {
+  const ctx = world('feat-x');
+  const dir = ctx.fixture.add('feat-x');
+  git(ctx.fixture.main, 'worktree', 'remove', dir);
+  await ctx.dispatch({ role: 'critic', check: undefined, task: 'review' });
+  assert.ok(existsSync(dir), 'recreated');
+});
+
+test('a card with no recorded branch is refused a recreated worktree and nothing is made', async () => {
+  const ctx = world(null);
+  const before = backlogText(ctx);
+  await refused(
+    ctx.dispatch({ role: 'fixer', check: 'ok', branch: 'feat-typed' }),
+    /no recorded branch/,
+  );
+  assert.ok(!existsSync(path.join(ctx.fixture.trees, 'feat-typed')));
+  assert.equal(backlogText(ctx), before);
+});
+
+test('a recorded branch that is deleted locally is refused, nothing is fetched or made', async () => {
+  const ctx = world('feat-x');
+  const dir = ctx.fixture.add('feat-x');
+  git(ctx.fixture.main, 'worktree', 'remove', dir);
+  git(ctx.fixture.main, 'branch', '-D', 'feat-x');
+  await refused(ctx.dispatch({ role: 'fixer', check: 'ok' }), /not a local branch/);
+  assert.ok(!existsSync(dir));
+  assert.deepEqual(ctx.agents(), []);
+});
+
+test('a recorded branch that differs from the one dispatch names for the path is refused, nothing is made', async () => {
+  const ctx = world('feat-x');
+  const dir = ctx.fixture.add('feat-x');
+  git(ctx.fixture.main, 'worktree', 'remove', dir);
+  ctx.store.attach(ctx.card, { repo: 'acme/widgets', branch: 'feat-other' });
+  git(ctx.fixture.main, 'branch', 'feat-other');
+  await refused(
+    ctx.dispatch({ role: 'critic', check: undefined, task: 'review' }),
+    /feat-other is not feat-x/,
+  );
+  assert.ok(!existsSync(dir));
+  assert.ok(!existsSync(path.join(ctx.fixture.trees, 'feat-other')));
+});
+
+test('an attach to another repo than the card is refused, nothing is made', async () => {
+  const ctx = world('feat-x');
+  const dir = ctx.fixture.add('feat-x');
+  git(ctx.fixture.main, 'worktree', 'remove', dir);
+  ctx.store.attach(ctx.card, { repo: 'acme/other', branch: 'feat-x' });
+  await refused(ctx.dispatch({ role: 'fixer', check: 'ok' }), /attached to acme\/other/);
+  assert.ok(!existsSync(dir));
+});
+
+test('a worktree folder deleted without git worktree remove is forgotten and recreated', async () => {
+  const ctx = world('feat-x');
+  const dir = ctx.fixture.add('feat-x');
+  rmSync(dir, { recursive: true });
+  const fixer = await ctx.dispatch({ role: 'fixer', check: 'ok' });
+  assert.equal(git(dir, 'rev-parse', '--abbrev-ref', 'HEAD').trim(), 'feat-x');
+  assert.ok(fixer.prompt.includes(dir));
+});
+
+test('a branch checked out elsewhere refuses the recreate and names where git found it', async () => {
+  const ctx = world('feat-x');
+  const dir = ctx.fixture.add('feat-x');
+  git(ctx.fixture.main, 'worktree', 'remove', dir);
+  const elsewhere = path.join(ctx.fixture.trees, 'somewhere-else');
+  git(ctx.fixture.main, 'worktree', 'add', '-q', elsewhere, 'feat-x');
+  await refused(
+    ctx.dispatch({ role: 'critic', check: undefined, task: 'review' }),
+    /checked out at .*somewhere-else/,
+  );
+  assert.ok(!existsSync(dir));
 });
 
 test('a general-purpose launch (--general) carries the role’s standing rules in its prompt; a lean type does not', async () => {

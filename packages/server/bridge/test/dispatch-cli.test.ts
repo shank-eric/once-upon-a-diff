@@ -134,6 +134,7 @@ test('handback --plan and --state waiting move the run; critic handback needs --
   assert.equal(ctx.runs()[0].outcome, 'plan written');
   const ask = await ctx.cli(['handback', 'feat-x', '--sid', SID, '--state', 'waiting'], AGENT);
   assert.match(ask.stderr, /needs --outcome/);
+  ctx.fixture.add('feat-x');
   assert.equal((await ctx.cli(['dispatch', ctx.card, '--role', 'critic'])).code, 0);
   const noCount = await ctx.cli(['handback', 'review-feat-x', '--sid', SID], AGENT);
   assert.match(noCount.stderr, /findings count/);
@@ -147,6 +148,7 @@ test('handback --plan and --state waiting move the run; critic handback needs --
 
 test('a storyteller handed back with --state review is parked in review, and the line says review', async () => {
   const ctx = world();
+  ctx.fixture.add('feat-x');
   assert.equal((await ctx.cli(['dispatch', ctx.card, '--role', 'storyteller'])).code, 0);
   const back = await ctx.cli(
     ['handback', 'story-feat-x', '--sid', SID, '--state', 'review', '--outcome', 'story-one'],

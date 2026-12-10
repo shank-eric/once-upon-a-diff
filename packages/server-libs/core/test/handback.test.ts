@@ -124,6 +124,7 @@ test('waiting and review need an outcome; waiting moves the run, review parks it
 
 test('a carded critic finishes with --findings; without it the registry refuses', async () => {
   const ctx = world();
+  ctx.fixture.add('feat-x');
   await ctx.dispatch({ role: 'critic', check: undefined, task: undefined });
   assert.throws(() => handbackRun(ctx.home, 'review-feat-x', {}), /findings count/);
   handbackRun(ctx.home, 'review-feat-x', { findings: '0', outcome: 'none' });
@@ -179,6 +180,7 @@ test('a storyteller parking its story for review links that story to the card; a
   const ctx = world();
   githubStory(path.join(ctx.home, 'story-one'));
   const stored = () => new BacklogStore(ctx.home).items().find((one) => one.id === ctx.card);
+  ctx.fixture.add('feat-x');
   await ctx.dispatch({ role: 'storyteller', check: undefined });
   assert.equal(stored()?.story, null);
   handbackRun(ctx.home, 'story-feat-x', { state: 'waiting', outcome: 'which chapter order?' });
@@ -191,6 +193,7 @@ test('a storyteller finishing (hand-back or agent finish) with the story id link
   const ctx = world();
   githubStory(path.join(ctx.home, 'story-two'));
   const stored = () => new BacklogStore(ctx.home).items().find((one) => one.id === ctx.card);
+  ctx.fixture.add('feat-x');
   await ctx.dispatch({ role: 'storyteller', check: undefined });
   handbackRun(ctx.home, 'story-feat-x', { outcome: 'story-two built' });
   assert.equal(stored()?.story, 'story-two');
@@ -198,6 +201,7 @@ test('a storyteller finishing (hand-back or agent finish) with the story id link
 
   const other = world();
   githubStory(path.join(other.home, 'story-three'));
+  other.fixture.add('feat-x');
   await other.dispatch({ role: 'storyteller', check: undefined });
   finishRun(other.home, 'story-feat-x', { outcome: 'story-three', sid: SID });
   const linked = new BacklogStore(other.home).items().find((one) => one.id === other.card);
