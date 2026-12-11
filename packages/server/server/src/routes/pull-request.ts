@@ -13,6 +13,7 @@ import { HttpError } from '../request.ts';
 import { localOnly, oncePerStory } from './story-guards.ts';
 import { parseBody } from '../validate.ts';
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
+import { requireWorktree } from '@once-upon-a-diff/stories/git-dir';
 import { finishStoryRunsOnPr } from '@once-upon-a-diff/core/features/review/approve-runs';
 import {
   DRAFT_FILE,
@@ -77,7 +78,11 @@ async function push({ app, body: raw, send }: Call, story: ServedStory) {
     let output: string;
     try {
       // a storyless review pushes the very commit the page showed, never whatever the branch holds by then
-      output = await pushBranch(story.meta.repo_path as string, branch, storyless ? shown : null);
+      output = await pushBranch(
+        requireWorktree(story.id, story.meta),
+        branch,
+        storyless ? shown : null,
+      );
     } catch (err) {
       throw new HttpError(502, (err as Error).message);
     }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
@@ -17,10 +17,18 @@ const metaOf = (dir: string): LocalMeta =>
   JSON.parse(readFileSync(path.join(dir, 'meta.json'), 'utf8'));
 const overwrite = (dir: string, meta: object) => writeJson(path.join(dir, 'meta.json'), meta);
 
+/** A story as an older version told it: in <checkout>/.once-upon/<id>, where a branch can overwrite it (meta.ts checks that folder). */
+function toCheckout(home: string, repo: string, made: ReturnType<typeof createLocalStory>) {
+  const dir = storyDirFor(home, made.id, { checkout: repo, kind: 'local' });
+  cpSync(made.dir, dir, { recursive: true });
+  rmSync(made.dir, { recursive: true });
+  return { ...made, dir };
+}
+
 function localStory() {
   const home = tmp('home');
   const { repo, base } = localRepo();
-  const made = createLocalStory({ home, repo, base, head: 'HEAD' });
+  const made = toCheckout(home, repo, createLocalStory({ home, repo, base, head: 'HEAD' }));
   return { home, repo, base, ...made, store: new StoryStore({ home }) };
 }
 
@@ -165,7 +173,16 @@ test('a normal PR story and a normal local story load as before', () => {
 test('a local story in the home folder is served even when the home is named .once-upon, and a checkout story with a foreign repo_path is not', () => {
   const home = path.join(tmp('root'), '.once-upon'); // the default home's name
   const { repo, base } = localRepo();
-  const made = createLocalStory({ home, repo, base, head: 'HEAD' });
+  // told into the home, whose name looks like a checkout's story folder: the home is the settings' one, as the bridge reads it
+  const settingsHome = process.env.ONCE_UPON_HOME;
+  process.env.ONCE_UPON_HOME = home;
+  let told;
+  try {
+    told = createLocalStory({ home, repo, base, head: 'HEAD' });
+  } finally {
+    process.env.ONCE_UPON_HOME = settingsHome;
+  }
+  const made = toCheckout(home, repo, told);
   const store = new StoryStore({ home });
   assert.ok(store.dirOf(made.id), 'the checkout story is served');
   // the same story as a home folder holds it (<home>/<id>): its repo_path is where the story says the repo is

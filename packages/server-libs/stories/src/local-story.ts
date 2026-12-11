@@ -27,7 +27,7 @@ import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { parseUnifiedDiff } from './diff.ts';
 import { refreshLocal, followsHead } from './local-diff.ts';
 import { entryOf } from './chapters.ts';
-import { storyDirFor } from './placement.ts';
+import { mainCheckout, readIndex, storyDirFor } from './placement.ts';
 import { anchorsFor, readAnchors, writeAnchors } from './anchors.ts';
 import { repoOfCheckout, seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { plural } from '@once-upon-a-diff/terms/text';
@@ -167,16 +167,20 @@ export function createLocalStory({
   if (!STORY_ID_RE.test(id)) {
     throw new Error(`bad story id: ${id}`);
   }
-  const dir = storyDirFor(home, id, { checkout: top, kind: 'local' });
+  // the story lives in the home, so it outlives the worktree; one indexed in a checkout by an earlier telling stays there
+  // until `doctor --fix` moves it
+  const indexed = readIndex(home)[id];
+  const dir = indexed && existsSync(indexed) ? indexed : storyDirFor(home, id, { kind: 'local' });
   const origin = repoOfCheckout(top);
+  const checkout = mainCheckout(top); // git's own record of the main checkout, not a name or path match
   if (origin) {
-    seenCheckout(home, origin, top);
+    seenCheckout(home, origin, checkout);
   }
   const metaFile = path.join(dir, 'meta.json');
   const old: Partial<StoryMeta> = existsSync(metaFile)
     ? JSON.parse(readFileSync(metaFile, 'utf8'))
     : {};
-  const meta = freshLocalMeta({ top, base, head, branch, shown, title, old });
+  const meta = freshLocalMeta({ top, origin, checkout, base, head, branch, shown, title, old });
   const restore = folderRestorer(dir);
   writeJsonAtomic(metaFile, meta);
   const refreshed = refreshLocal(dir, meta);
@@ -237,6 +241,8 @@ function shownHead(head: string, branch: string | null | undefined): string {
 /** The meta a local story is (re)written with: the range, and what an earlier telling of the same range keeps. */
 function freshLocalMeta({
   top,
+  origin,
+  checkout,
   base,
   head,
   branch,
@@ -245,6 +251,9 @@ function freshLocalMeta({
   old,
 }: {
   top: string;
+  /** owner/name from the checkout's remote, recorded so the story joins its card without a lookup */
+  origin: string | null;
+  checkout: string;
   base: string;
   head: string;
   branch: string | null | undefined;
@@ -257,9 +266,12 @@ function freshLocalMeta({
   // take the tips as they are now, so its stored commits are dropped and refreshLocal pins the new ones.
   const sameRange =
     old.repo_path === top && old.base === base && old.head === head && followsHead({ head });
+  const repo = origin ?? old.repo; // a retell from a checkout with no remote keeps the repo an earlier telling recorded
   return {
     kind: 'local',
     repo_path: top,
+    ...(repo ? { repo } : {}),
+    checkout,
     repo_name: name,
     base,
     head,

@@ -3,7 +3,6 @@
  * session has claimed a build for, and the local stories (a branch's story before any PR). A work becomes a card in
  * cards.ts; a session on its branch joins it in sessions.ts.
  */
-import { resolve } from 'node:path';
 import { branchKey, branchWorkKey, prWorkKey, storyWorkKey } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
@@ -23,11 +22,9 @@ import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
 import {
   closedAtMs,
-  isClosed,
   isDropped,
   isLanded,
   isListed,
-  isOpenState,
   isShippedPast,
   isShippedWithin,
   shippedAt,
@@ -478,46 +475,6 @@ function startStoredWorks(
   }
 }
 
-/**
- * A local story from a checkout with no GitHub origin has no repo of its own, so no work is placed for it. The stored card that
- * names it (`card.story`), or whose worktree is its checkout, says which repo it is the work of: the story takes the card's.
- */
-/** A card the keeper made from a story and no run ever started: it names the story but says nothing of live work. */
-const isUnstartedStoryStub = (item: BacklogItem): boolean =>
-  item.source === 'story' && isOpenState(item);
-
-/** A card still in play: not dropped, not landed, and not an unstarted story stub. */
-const isLiveCard = (item: BacklogItem): boolean =>
-  !!item.repo && !isClosed(item) && !isUnstartedStoryStub(item);
-
-/**
- * The live card a repo-less story belongs to: the one whose worktree is its checkout (paths compared resolved, no fs reads),
- * else the one naming its id, unless live cards of two repos claim that id (story ids are only unique in one checkout).
- */
-function cardOf(entry: LocalEntry, stored: BacklogItem[]): BacklogItem | undefined {
-  const live = stored.filter(isLiveCard);
-  const where = entry.repo_path ? resolve(entry.repo_path) : '';
-  const byWorktree = where
-    ? live.find((item) => !!item.worktree && resolve(item.worktree) === where)
-    : undefined;
-  if (byWorktree) {
-    return byWorktree;
-  }
-  const named = live.filter((item) => item.story === entry.story.id);
-  return new Set(named.map((item) => item.repo)).size === 1 ? named[0] : undefined;
-}
-
-function namedByCards(entries: LocalEntry[], stored: BacklogItem[]): LocalEntry[] {
-  return entries.map((entry) => {
-    const { story } = entry;
-    if (story.repo) {
-      return entry;
-    }
-    const card = cardOf(entry, stored);
-    return card ? { ...entry, story: { ...story, repo: card.repo } } : entry;
-  });
-}
-
 /** Reads the stories and the PR lists into works. Asks the GitHub watcher about what it reads (kick, kickRequested, kickLocal), in this order. */
 export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): CollectedWorks {
   const { nowMs } = ctx;
@@ -566,12 +523,11 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
   });
   // the GitHub watcher gets the entries as read: a remoteless story named for its card's repo is for placement only
   review.kickLocal(readEntries, nowMs);
-  const localEntryList = namedByCards(readEntries, stored);
-  const localCheckouts = checkoutsOf(localEntryList);
-  const localStoryList = localEntryList.map((entry) => entry.story);
+  const localCheckouts = checkoutsOf(readEntries);
+  const localStoryList = readEntries.map((entry) => entry.story);
   placeLocalStories(works, review, start, { stories: localStoryList, stored });
   const headsOf = new Map(
-    localEntryList.map((entry) => [
+    readEntries.map((entry) => [
       entry.story.id,
       [entry.head_oid, entry.approval?.head_oid].filter((oid): oid is string => !!oid),
     ]),
@@ -579,7 +535,7 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
   linkBranchWorks(works, review, localCheckouts, headsOf, nowMs);
   startStoredWorks(ctx, works, start, stored, localStoryList);
   const toldHeads = new Map(
-    localEntryList.flatMap((entry) =>
+    readEntries.flatMap((entry) =>
       entry.told_head_oid ? [[entry.story.id, entry.told_head_oid] as const] : [],
     ),
   );

@@ -97,7 +97,10 @@ function dropRequiredRef(
   return `${field} is not a ref`;
 }
 
-/** Why a local story's `repo_path` is not to be trusted (it is dropped), or null: an absolute path, the checkout that holds the folder. */
+/**
+ * Why a local story's `repo_path` is not to be trusted (it is dropped), or null: an absolute path, and for a folder in a checkout
+ * (a story told before local stories moved into the home) the checkout that holds it. A folder in the home keeps any absolute path.
+ */
 function repoPathProblem(meta: StoryMeta, dir: string, home: string): string | null {
   if (typeof meta.repo_path !== 'string' || !path.isAbsolute(meta.repo_path)) {
     delete meta.repo_path;

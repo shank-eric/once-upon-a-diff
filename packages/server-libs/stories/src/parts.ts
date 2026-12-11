@@ -23,6 +23,7 @@ import {
 import { storyRepo } from './meta.ts';
 import { checkoutFor } from '@once-upon-a-diff/foundation/repos';
 import type { StoryMeta } from './types.ts';
+import { gitDirOf } from './git-dir.ts';
 
 /** The in-repo file's name, at a checkout's root. */
 export const PARTS_FILE = '.once-upon-parts.json';
@@ -77,7 +78,7 @@ export function partsFileOf(
   if (user) {
     return user;
   }
-  const checkout = meta.kind === 'local' ? meta.repo_path : checkoutFor(home, repo);
+  const checkout = meta.kind === 'local' ? gitDirOf(meta) : checkoutFor(home, repo);
   return checkout ? readParts(path.join(checkout, PARTS_FILE), warn) : null;
 }
 

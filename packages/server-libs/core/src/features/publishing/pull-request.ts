@@ -23,6 +23,7 @@ import {
   gitPush,
   setUpstream,
 } from '@once-upon-a-diff/adapters/git';
+import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
 import type { PrDraft, PrView } from '@once-upon-a-diff/contracts/types';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';
@@ -132,7 +133,7 @@ async function openPull(repo: string, branch: string): Promise<PrView['pull']> {
 
 /** Where a local story's branch stands, for the page's Create pull request box. */
 export async function prView(meta: StoryMeta, draft: PrDraft | null): Promise<PrView> {
-  const repoPath = meta.repo_path as string;
+  const repoPath = gitDirOf(meta);
   const repo = storyRepo(meta);
   const branch = meta.branch || null;
   const base =

@@ -7,6 +7,7 @@
 import { commitOf, commitsBetween, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { refreshLocal } from '@once-upon-a-diff/stories/local-diff';
+import { requireGitDir } from '@once-upon-a-diff/stories/git-dir';
 import { readReads, sinceOf } from '@once-upon-a-diff/stories/reads';
 import type { Reads, Since } from '@once-upon-a-diff/stories/reads';
 import type { LocalMeta, StoryMeta } from '@once-upon-a-diff/stories/types';
@@ -43,7 +44,7 @@ export function sinceReport(home: string, dir: string, id: string, chapters: Cha
   }
   const meta: StoryMeta = refreshLocal(dir, raw as LocalMeta); // the checkout may have moved since the page last polled
   const { reads, since } = localUpdateStart(home, dir, id, chapters);
-  const repo = meta.repo_path as string;
+  const repo = requireGitDir(id, meta);
   const { head, base } = liveRange(meta) as { head: string; base: string }; // a pinned story is still at its told range
   const sinceSha = since.since_sha || (meta.told_head_oid as string);
   const thenBase = baseOfRead(meta, reads, since) || base;

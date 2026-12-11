@@ -22,6 +22,8 @@ export interface StoryMeta {
   source?: string | null;
   // a local story
   repo_path?: string;
+  /** the repo's main checkout, from git's common dir at tell time: where reads go when the worktree is gone */
+  checkout?: string | null;
   base?: string;
   head?: string;
   base_oid?: string | null;

@@ -161,7 +161,7 @@ export class LocalStories extends BranchPrs {
 
   /** Asks whether the story's head is in the default branch, which marks it done. `onFeature` stories take the base as it is. */
   protected kickDelivered(entry: LocalEntry, now: number, onFeature: boolean): void {
-    const { repo_path: checkout, head_oid: head, base_oid: baseOid } = entry;
+    const { git_dir: checkout, head_oid: head, base_oid: baseOid } = entry;
     const hasNewHead = !!checkout && !!head && head !== baseOid && FULL_SHA_RE.test(head);
     if (!hasNewHead || this.askedLately(`${entry.story.id}@${head}`, now)) {
       return;
@@ -185,7 +185,7 @@ export class LocalStories extends BranchPrs {
    * can't resolve (repo gone, branch deleted) leaves it alone.
    */
   protected checkApproval(entry: LocalEntry, now: number): void {
-    const { approval, repo_path: checkout, head_ref: ref } = entry;
+    const { approval, git_dir: checkout, head_ref: ref } = entry;
     if (!approval || !checkout || !ref) {
       return;
     }

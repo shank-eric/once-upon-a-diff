@@ -390,7 +390,7 @@ exit: 0
 --- stdout
 [11/5, 3:00 PM UTC] build request <build>: local story acme-widgets-7
 rebuild from scratch
-Rebuild the story for the local story acme-widgets-7 (/work/widgets-worktrees/ou-cache, main..ou-cache) from scratch on its current diff, keeping its id. The published story: /x/y/chapters.json.
+Rebuild the story for the local story acme-widgets-7 (<DIR>/work/widgets-worktrees/ou-cache, main..ou-cache) from scratch on its current diff, keeping its id. The published story: /x/y/chapters.json.
 It's yours (wait claimed it). Write the story: once-upon renders and publishes it, and publishing finishes the request.
 It's a rebuild: follow once-upon's "Rebuilding a story" path. Re-tell the whole story, keep the id, and publish it again.
 
@@ -412,7 +412,7 @@ builds.json: {
     "told_from": null,
     "story_dir": "/x/y",
     "local": {
-      "repo_path": "/work/widgets-worktrees/ou-cache",
+      "repo_path": "<DIR>/work/widgets-worktrees/ou-cache",
       "base": "main",
       "head": "ou-cache"
     },

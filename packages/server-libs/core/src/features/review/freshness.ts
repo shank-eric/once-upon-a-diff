@@ -9,6 +9,7 @@ import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { commitOf, commitsBetween, diffText, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { contentHash, parseHunkHeader, parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
 import { movedSince } from '@once-upon-a-diff/stories/local-diff';
+import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
 import { github } from '@once-upon-a-diff/foundation/gh';
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { SHA_RE, sameSha, shortSha } from '@once-upon-a-diff/terms/text';
@@ -144,7 +145,7 @@ export async function changesSince(
   }
   if (meta.kind === 'local') {
     return localChanges(
-      meta.repo_path as string,
+      gitDirOf(meta),
       { base: thenBase || meta.told_base_oid || live.base || sha, head: sha },
       { base: live.base || sha, head: live.head },
     );
@@ -193,7 +194,7 @@ const touchedBy = (chapters: FreshnessChapterFiles[], files: Set<string>) =>
  */
 function localFreshness(meta: StoryMeta, chapters: FreshnessChapterFiles[]): Freshness {
   const told = meta.told_head_oid;
-  const repo = meta.repo_path;
+  const repo = meta.repo_path && gitDirOf(meta);
   if (!told || !repo) {
     return { state: 'n/a' };
   }

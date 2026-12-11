@@ -3,9 +3,10 @@
  * checkout, kept out of git by that repo's .git/info/exclude (local-only and
  * never committed, so no .gitignore change and `git status` stays clean).
  *
- *   <worktree>/.once-upon/<id>/           a local story, in the checkout or worktree it diffs
- *   <main checkout>/.once-upon/<id>/      a PR story, in the repo's main checkout (worktrees come and go)
- *   ~/.once-upon/<id>/                    a story whose repo has no known checkout, as before
+ *   ~/.once-upon/<id>/                    a local story (it outlives its worktree: meta.json records its repo, branch and
+ *                                         main checkout, git-dir.ts) and a story whose repo has no known checkout
+ *   <main checkout>/.once-upon/<id>/      a PR story, in the repo's main checkout (worktrees come and go); a local story
+ *                                         told before 12/10 sits in its worktree until `doctor --fix` moves it
  *   ~/.once-upon/kept-stories/<id>/       a story that landed and whose worktree was cleaned up (keptDirOf)
  *   ~/.once-upon/stories.json             the index: {id: folder}
  *

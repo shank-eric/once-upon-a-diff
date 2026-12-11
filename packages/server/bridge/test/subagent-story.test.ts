@@ -1017,11 +1017,13 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     register(home, 'ou-fix-cache');
     registerSession(OWNER);
     writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    const checkout = path.join(home, 'work', 'widgets-worktrees', 'ou-cache');
+    mkdirSync(checkout, { recursive: true });
     new Builds(home).requestRebuild({
       story: STORY,
       meta: {
         kind: 'local',
-        repo_path: '/work/widgets-worktrees/ou-cache',
+        repo_path: checkout,
         base: 'main',
         head: 'ou-cache',
         branch: 'ou-cache',
@@ -1034,9 +1036,10 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
       requested_at: new Date().toISOString(),
     } as never);
     const [rebuild] = await waitAll(home, { CLAUDE_CODE_SESSION_ID: OWNER });
-    assert.match(
-      rebuild.relay!.message,
-      /local --repo "\/work\/widgets-worktrees\/ou-cache" --base "main" --head "ou-cache" --id acme-widgets-7 --agent ou-fix-cache/,
+    assert.ok(
+      rebuild.relay!.message.includes(
+        `local --repo "${checkout}" --base "main" --head "ou-cache" --id acme-widgets-7 --agent ou-fix-cache`,
+      ),
     );
     assert.doesNotMatch(rebuild.relay!.message, /story\.mjs build/);
     assert.match(rebuild.relay!.message, /builds --start \S+ \(no --consumer/);

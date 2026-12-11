@@ -58,6 +58,7 @@ import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { localEntries, type LocalEntry } from './story-lists.ts';
+import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
 import { updateReviewRecord } from './review-record.ts';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
@@ -205,9 +206,9 @@ export function approvableTip(meta: LocalMeta): { tip: string; base: string } | 
   if (!tip) {
     return null;
   }
-  const approved = commitLog(meta.repo_path, [`${meta.base_oid}..${meta.head_oid}`]);
+  const approved = commitLog(gitDirOf(meta), [`${meta.base_oid}..${meta.head_oid}`]);
   const base = rebasedOnto({
-    repo: meta.repo_path,
+    repo: gitDirOf(meta),
     tip,
     approved,
     told: meta.base,

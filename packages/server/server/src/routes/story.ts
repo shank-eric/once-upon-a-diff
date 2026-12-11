@@ -18,6 +18,7 @@ import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import { refreshLocal, movedSince } from '@once-upon-a-diff/stories/local-diff';
 import { storyVersion, localVersion, stateKeyOf, readMeta } from '@once-upon-a-diff/stories/meta';
 import { localUpdateStart } from '@once-upon-a-diff/core/features/review/since';
+import { liveCheckoutOf } from '@once-upon-a-diff/stories/git-dir';
 import { HttpError } from '../request.ts';
 import { parseBody } from '../validate.ts';
 import { questionsOf } from './questions.ts';
@@ -30,7 +31,8 @@ import type { App, Call, StoryRoute } from '../types.ts';
 
 function load({ app, send, readOnly }: Call, story: ServedStory) {
   if (story.meta.kind === 'local' && story.ref.repo) {
-    seenCheckout(app.home, story.ref.repo, story.meta.repo_path); // where to tell a listener to work from
+    // where to tell a listener to work from: the main checkout, never a worktree path (it may be gone)
+    seenCheckout(app.home, story.ref.repo, liveCheckoutOf(story.meta));
   }
   // a page opened with the story's read-only key says so, so Create pull request can point to where it works
   const data = app.stories.load(story.id) as StoryData;

@@ -289,6 +289,10 @@ export function seenCheckout(
   }
 }
 
+/** The checkout recorded for a repo (checkouts.json, keyed by the repo), or null; the folder may be gone. */
+export const recordedCheckout = (home: string, repo: string): string | null =>
+  readAll(home)[repoKey(repo)] ?? null;
+
 /** The repos the bridge has recorded a checkout of (the keys of checkouts.json, lowercase), whether or not the folder is still there. */
 export const seenCheckoutRepos = (home: string): string[] => Object.keys(readAll(home));
 

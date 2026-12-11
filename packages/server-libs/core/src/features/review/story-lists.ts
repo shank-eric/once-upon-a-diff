@@ -14,6 +14,7 @@ import path from 'node:path';
 import { DAY_MS, MONTH_DAYS } from '@once-upon-a-diff/terms/retention';
 import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { readMeta, storyRepo, stateKeyOf } from '@once-upon-a-diff/stories/meta';
+import { gitDirOf, headRefOf } from '@once-upon-a-diff/stories/git-dir';
 import { readReads } from '@once-upon-a-diff/stories/reads';
 import { unwrittenCount } from '@once-upon-a-diff/stories/skeleton';
 import { isStoryless } from '@once-upon-a-diff/stories/local-story';
@@ -114,6 +115,8 @@ export function prStories(
 export interface LocalEntry {
   story: InboxLocalStory;
   repo_path: string | null;
+  /** where a git read of the story goes (`gitDirOf`): its worktree while there, else its main checkout */
+  git_dir: string | null;
   base_oid: string | null;
   head_oid: string | null;
   /** the commit the chapters were told over (meta.json's `told_head_oid`): what you were to review, which `head_oid` follows away from */
@@ -221,10 +224,14 @@ export function localEntries(
         ...(isStoryless(story.dir) && { storyless: true as const }),
       },
       repo_path: story.repo_path,
+      git_dir: story.repo_path ? gitDirOf({ ...meta, repo_path: story.repo_path }) : null,
       base_oid: typeof meta.base_oid === 'string' ? meta.base_oid : null,
       head_oid: typeof meta.head_oid === 'string' ? meta.head_oid : null,
       told_head_oid: typeof meta.told_head_oid === 'string' ? meta.told_head_oid : null,
-      head_ref: typeof meta.head === 'string' ? meta.head : null,
+      head_ref:
+        typeof meta.head === 'string'
+          ? headRefOf({ ...meta, repo_path: story.repo_path ?? undefined })
+          : null,
       approval: isLapsed(record?.approval) ? null : (record?.approval ?? null),
       marked: isDecided(record),
     });

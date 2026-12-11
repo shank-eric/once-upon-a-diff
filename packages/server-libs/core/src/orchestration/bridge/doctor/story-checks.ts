@@ -6,6 +6,7 @@ import { readIndex } from '@once-upon-a-diff/stories/placement';
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
 import { keepLandedStories, landedRootStories } from '../keep-stories.ts';
+import { storiesToHome } from '../story-home.ts';
 import { inboxStoryProblems, stateFolderProblems } from '../doctor-joins.ts';
 import { type Check, type Finding, type DoctorStoryFacts, firstFive, lookAt } from './finding.ts';
 
@@ -145,4 +146,40 @@ export const keptStoriesCheck: Check = ({ home, fix }) => {
         },
       ]
     : [];
+};
+
+/**
+ * Local stories told in a worktree (or kept after one) go into the home with their repo and main checkout recorded (story-home.ts).
+ * A plain doctor is the dry run and lists the ones that would move and the ones that cannot; `--fix` writes.
+ */
+export const storiesHomeCheck: Check = ({ home, fix }) => {
+  const { done, listed } = storiesToHome(home, { write: fix });
+  const found: Finding[] = [];
+  if (done.length) {
+    found.push(
+      fix
+        ? {
+            level: 'PASS',
+            name: 'Stories in the home',
+            detail: `${done.length} local stories moved or filled`,
+          }
+        : {
+            level: 'INFO',
+            name: 'Stories in the home',
+            detail: `${done.length} local stories would move into the home with their repo and checkout recorded`,
+            fix: 'Run: once-upon doctor --fix',
+          },
+    );
+  }
+  if (listed.length) {
+    found.push({
+      level: 'WARN',
+      name: 'Stories not in the home',
+      detail: `${listed.length} local stories lack a recorded field, nothing was attached by guess: ${listed
+        .slice(0, 20)
+        .map((one) => `${one.id} (${one.why})`)
+        .join('; ')}`,
+    });
+  }
+  return found;
 };

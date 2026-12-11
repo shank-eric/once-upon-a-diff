@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, readFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {
@@ -239,6 +239,8 @@ test('agent finish naming another card than its start warns and writes; a start 
 test('a local story with no GitHub remote can still be rebuilt: its build request is written, not refused', () => {
   const home = tmp('write-checks-local-rebuild');
   const builds = new Builds(home);
+  const checkout = path.join(home, 'checkout');
+  mkdirSync(checkout, { recursive: true });
   for (const [story, repo] of [
     ['local-a', null],
     ['local-b', 'my-folder'],
@@ -247,7 +249,7 @@ test('a local story with no GitHub remote can still be rebuilt: its build reques
     const meta = {
       kind: 'local',
       repo,
-      repo_path: '/x',
+      repo_path: checkout,
       base: 'main',
       head: 'feat',
       head_oid: 'abc',

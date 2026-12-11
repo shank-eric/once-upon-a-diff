@@ -31,7 +31,8 @@ import {
   type MarkBy,
   type ReviewRecord,
 } from './review-record.ts';
-import type { StoryStateReader } from './types.ts';
+import type { StoryMeta, StoryStateReader } from './types.ts';
+import { gitDirOf, headRefOf } from './git-dir.ts';
 
 export type { Approval };
 
@@ -180,7 +181,13 @@ function tipOf(repo: string, ref: string): string | null {
 export function approvalAtTip(
   stories: StoryStateReader,
   id: string,
-  meta: { head_oid?: unknown; head?: unknown; repo_path?: unknown },
+  meta: {
+    head_oid?: unknown;
+    head?: unknown;
+    repo_path?: unknown;
+    checkout?: unknown;
+    branch?: unknown;
+  },
   now = Date.now(),
   tipReader: TipReader = tipOf,
 ): Approval | null {
@@ -193,7 +200,7 @@ export function approvalAtTip(
   if (!counted || typeof meta.repo_path !== 'string' || typeof meta.head !== 'string') {
     return counted;
   }
-  const tip = tipReader(meta.repo_path, meta.head);
+  const tip = tipReader(gitDirOf(meta as StoryMeta), headRefOf(meta as StoryMeta));
   return tip && !namesHead(counted, tip) ? null : counted;
 }
 

@@ -6,6 +6,7 @@
 import { commitOf, interdiffText, mergeBase } from '@once-upon-a-diff/adapters/git';
 import { parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
 import { localFilesOf } from '@once-upon-a-diff/stories/local-diff';
+import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { liveRange } from './freshness.ts';
 import { commandFor } from './since.ts';
@@ -64,7 +65,7 @@ export function sinceReadView(
   if (missing) {
     return answer(false, missing, ends);
   }
-  const repo = meta.repo_path as string;
+  const repo = gitDirOf(meta);
   const base =
     thenBase ||
     (commitOf(repo, sha as string) ? baseOfHead(repo, sha as string, now.base as string) : null);

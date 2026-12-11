@@ -16,6 +16,7 @@ import {
 import type { DiffFile, LocalFile, LocalMoved } from '@once-upon-a-diff/contracts/types';
 import type { LocalMeta, StoryMeta } from './types.ts';
 import { checkedMeta } from './meta.ts';
+import { gitDirOf, headRefOf } from './git-dir.ts';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 
 /**
@@ -31,7 +32,7 @@ export function diffIgnoringWhitespace(dir: string, meta: StoryMeta): Map<string
     try {
       writeFileAtomic(
         file,
-        diffText(meta.repo_path, meta.base_oid, meta.head_oid, { ignoreWhitespace: true }),
+        diffText(gitDirOf(meta), meta.base_oid, meta.head_oid, { ignoreWhitespace: true }),
       );
     } catch {
       return null;
@@ -81,7 +82,7 @@ export function fileLinesAt(dir: string, meta: StoryMeta, rel: string): string[]
   if (!diff?.has(rel) || !meta.repo_path || !meta.head_oid || checkedMeta(dir, meta).problem) {
     throw new FileLinesRefusal('not-in-diff');
   }
-  const blob = blobText(meta.repo_path, meta.head_oid, rel, FILE_LINES_MAX_BYTES);
+  const blob = blobText(gitDirOf(meta), meta.head_oid, rel, FILE_LINES_MAX_BYTES);
   if ('refused' in blob) {
     throw new FileLinesRefusal(blob.refused);
   }
@@ -132,7 +133,7 @@ export function refreshLocal(dir: string, given: LocalMeta): LocalMeta {
       try {
         writeFileAtomic(
           path.join(dir, 'local.diff'),
-          diffText(meta.repo_path, meta.base_oid, meta.head_oid),
+          diffText(gitDirOf(meta), meta.base_oid, meta.head_oid),
         );
       } catch {
         // the commits are gone from the repo: nothing to draw
@@ -143,8 +144,8 @@ export function refreshLocal(dir: string, given: LocalMeta): LocalMeta {
   let baseOid;
   let headOid;
   try {
-    headOid = revParse(meta.repo_path, meta.head);
-    baseOid = baseOidOf(meta.repo_path, meta.base, headOid);
+    headOid = revParse(gitDirOf(meta), headRefOf(meta));
+    baseOid = baseOidOf(gitDirOf(meta), meta.base, headOid);
   } catch {
     return meta; // repo or ref gone: keep the last diff
   }
@@ -156,13 +157,13 @@ export function refreshLocal(dir: string, given: LocalMeta): LocalMeta {
   if (baseOid === headOid && headOid === meta.head_oid && meta.base_oid && hasDiff) {
     return meta;
   }
-  writeFileAtomic(path.join(dir, 'local.diff'), diffText(meta.repo_path, baseOid, headOid));
+  writeFileAtomic(path.join(dir, 'local.diff'), diffText(gitDirOf(meta), baseOid, headOid));
   removeFile(path.join(dir, 'local-w.diff')); // remade for the new range when Hide whitespace wants it
   const next = {
     ...meta,
     base_oid: baseOid,
     head_oid: headOid,
-    commits: commitsBetween(meta.repo_path, baseOid, headOid),
+    commits: commitsBetween(gitDirOf(meta), baseOid, headOid),
     updated_at: new Date().toISOString(),
   };
   writeJsonAtomic(path.join(dir, 'meta.json'), next);
@@ -207,12 +208,12 @@ function movedKeptOrNow(meta: LocalMeta, fresh: boolean): LocalMoved | null {
 
 function lookMoved(meta: LocalMeta): LocalMoved | null {
   try {
-    const head = revParse(meta.repo_path, meta.head);
-    const base = baseOidOf(meta.repo_path, meta.base, head);
+    const dir = gitDirOf(meta);
+    const head = revParse(dir, headRefOf(meta));
+    const base = baseOidOf(dir, meta.base, head);
     // a story told before the merge-base stored the base ref's tip: it did not move if that tip has the same merge-base
     const unmoved =
-      base === meta.base_oid ||
-      (!!meta.base_oid && baseOidOf(meta.repo_path, meta.base_oid, head) === base);
+      base === meta.base_oid || (!!meta.base_oid && baseOidOf(dir, meta.base_oid, head) === base);
     if (unmoved && head === meta.head_oid) {
       return null;
     }

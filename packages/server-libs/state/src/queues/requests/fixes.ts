@@ -39,6 +39,7 @@ import type { LocalNote } from '@once-upon-a-diff/contracts/types';
 import type { Inbox } from './inbox.ts';
 import type { Listener } from '../../records/listeners/listeners.ts';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
+import { requireWorktree } from '@once-upon-a-diff/stories/git-dir';
 import type { ServedStory, StoryMeta } from '@once-upon-a-diff/stories/types';
 import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { toSide } from '@once-upon-a-diff/terms/line-refs';
@@ -229,9 +230,10 @@ const fixesGoTo = (
 ) => answeringOf(fixListeners(home, live), { repo, story });
 
 /** What a request says about where the work is, for the session: the PR's branch, or the local checkout. */
-function whereOf(meta: StoryMeta): { branch: string | null; checkout: string | null } {
+function whereOf(id: string, meta: StoryMeta): { branch: string | null; checkout: string | null } {
   if (meta.kind === 'local') {
-    return { branch: meta.branch || null, checkout: meta.repo_path || null };
+    // a fix works in the branch's worktree: with it gone the request is refused, never pointed at the main checkout
+    return { branch: meta.branch || null, checkout: requireWorktree(id, meta) };
   }
   return { branch: meta.head_ref || null, checkout: null };
 }
@@ -265,7 +267,7 @@ export function sendNotes(
       kind: story.meta.kind,
       title: story.ref.title || null,
       url: story.meta.url || null,
-      ...whereOf(story.meta),
+      ...whereOf(story.id, story.meta),
       notes: chosen.map((note) => ({
         id: note.id,
         path: note.path,

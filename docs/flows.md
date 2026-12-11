@@ -80,7 +80,7 @@ flowchart LR
 |---|---|---|---|
 | 19 | `outside` | the once-upon skill gathers the PR with `gh`, writes the chapters and runs `story.mjs build` (`once-upon story build`), which checks them and publishes them itself | `packages/server/cli/src/commands/story-verbs.ts` (`publishStory`) |
 | 20 | `app` | `publish`, run in process by `once-upon story build` | `packages/server/cli/src/commands/stories.ts` (`publish`) |
-| 21 | `service` | places the story's folder: `.once-upon/<id>/` in the repo's checkout when the bridge knows it, else `~/.once-upon/<id>/` | `packages/server-libs/core/src/features/publishing/publish.ts` (`storyDirFor`) |
+| 21 | `service` | places the story's folder: `.once-upon/<id>/` in the repo's checkout when the bridge knows it, else `~/.once-upon/<id>/` (a local story is always in the home) | `packages/server-libs/core/src/features/publishing/publish.ts` (`storyDirFor`) |
 | 22 | `service` | **copies `chapters.json` and `file-map.json`** into that folder, through the adapter's `copyFileAtomic` | `packages/server-libs/core/src/features/publishing/publish.ts` (`copyFileAtomic`) |
 | 23 | `service` | **writes `meta.json`** last, with the head it was told from, through the adapter's `writeJsonAtomic` | `packages/server-libs/core/src/features/publishing/publish.ts` (`writeJsonAtomic`) |
 | 24 | `service` | settles the build request | `packages/server-libs/core/src/features/publishing/publish.ts` (`builds.settle(`) |

@@ -541,12 +541,14 @@ describe('wait', { concurrency: 2 }, () => {
         '1',
       ]);
       const local = homeWith({ local: true });
+      const checkout = path.join(local.home, 'work', 'widgets-worktrees', 'ou-cache');
+      mkdirSync(checkout, { recursive: true });
       new Builds(local.home).requestRebuild({
         story: STORY,
         meta: {
           kind: 'local',
           repo: 'acme/widgets',
-          repo_path: '/work/widgets-worktrees/ou-cache',
+          repo_path: checkout,
           base: 'main',
           head: 'ou-cache',
         } as never,

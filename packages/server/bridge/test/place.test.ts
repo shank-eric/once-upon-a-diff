@@ -10,20 +10,16 @@ import { mainCheckout, excludeStories, readIndex } from '@once-upon-a-diff/stori
 import type { StoryData } from '@once-upon-a-diff/contracts/types';
 
 const status = (repo: string) => git(repo, 'status', '--porcelain');
-const exclude = (repo: string) => readFileSync(path.join(repo, '.git', 'info', 'exclude'), 'utf8');
 
-test('a local story lives in the checkout it diffs, kept out of git by .git/info/exclude', async () => {
+test('a local story lives in the home, and leaves the checkout it diffs untouched', async () => {
   const home = tmp('home');
   const { repo, base } = localRepo();
   const made = createLocalStory({ home, repo, base, head: 'HEAD' });
-  assert.equal(realpathSync(made.dir), realpathSync(path.join(repo, '.once-upon', made.id)));
+  assert.equal(made.dir, path.join(home, made.id));
   assert.ok(existsSync(path.join(made.dir, 'local.diff')));
+  assert.ok(!existsSync(path.join(repo, '.once-upon')), 'nothing written in the checkout');
   assert.equal(status(repo), '', 'git status stays clean');
-  assert.match(exclude(repo), /^\/\.once-upon\/$/m);
-  createLocalStory({ home, repo, base, head: 'HEAD' });
-  assert.equal(exclude(repo).match(/\.once-upon/g)!.length, 1, 'the exclude line is added once');
-  assert.ok(!existsSync(path.join(home, made.id)), 'nothing in ~/.once-upon but state');
-  assert.equal(readIndex(home)[made.id], made.dir, 'the index maps the id to its folder');
+  assert.equal(readIndex(home)[made.id], undefined, 'only a story in a checkout is indexed');
   const bridge = await startBridge({ home });
   try {
     assert.equal(
@@ -40,20 +36,19 @@ test('a local story lives in the checkout it diffs, kept out of git by .git/info
   }
 });
 
-test("in a worktree, the story goes in the worktree and the exclude in the repo's common git dir", () => {
+test("a story told in a worktree is in the home and records the repo's main checkout", () => {
   const home = tmp('home');
   const { repo, base } = localRepo();
   const worktree = path.join(tmp('wts'), 'feature-two');
   git(repo, 'worktree', 'add', '-q', '-b', 'two', worktree);
   const made = createLocalStory({ home, repo: worktree, base, head: 'HEAD' });
-  assert.equal(realpathSync(path.dirname(path.dirname(made.dir))), realpathSync(worktree));
+  assert.equal(made.dir, path.join(home, made.id));
+  assert.ok(!existsSync(path.join(worktree, '.once-upon')));
   assert.equal(status(worktree), '');
   assert.equal(status(repo), '');
-  assert.match(
-    exclude(repo),
-    /\/\.once-upon\//,
-    'one exclude covers the checkout and its worktrees',
-  );
+  const meta = JSON.parse(readFileSync(path.join(made.dir, 'meta.json'), 'utf8'));
+  assert.equal(realpathSync(meta.checkout), realpathSync(repo));
+  assert.equal(realpathSync(meta.repo_path), realpathSync(worktree));
   assert.equal(realpathSync(mainCheckout(worktree)), realpathSync(repo));
 });
 

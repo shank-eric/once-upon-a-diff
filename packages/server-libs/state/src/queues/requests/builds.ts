@@ -31,6 +31,7 @@ import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { isRebuild, REBUILD_MODES } from '@once-upon-a-diff/stories/rebuild';
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
+import { requireWorktree } from '@once-upon-a-diff/stories/git-dir';
 import type { Listener } from '../../records/listeners/listeners.ts';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
@@ -418,7 +419,9 @@ export class Builds {
         story_dir,
         ...(github
           ? {}
-          : { local: { repo_path: meta.repo_path, base: meta.base, head: meta.head } }),
+          : {
+              local: { repo_path: requireWorktree(story, meta), base: meta.base, head: meta.head },
+            }),
       };
       all[key] = build;
       return build;
@@ -474,7 +477,7 @@ export class Builds {
           at: read.at,
         })),
         story_dir,
-        local: { repo_path: meta.repo_path, base: meta.base, head: meta.head },
+        local: { repo_path: requireWorktree(story, meta), base: meta.base, head: meta.head },
       };
       all[key] = build;
       return build;

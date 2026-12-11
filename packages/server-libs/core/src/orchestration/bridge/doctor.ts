@@ -16,7 +16,12 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { DEFAULT_ARCHIVE_DAYS } from './compact-logs.ts';
 import { type Check, type Env, type Finding, lazy } from './doctor/finding.ts';
-import { keptStoriesCheck, readStoryFacts, storyCheck } from './doctor/story-checks.ts';
+import {
+  keptStoriesCheck,
+  storiesHomeCheck,
+  readStoryFacts,
+  storyCheck,
+} from './doctor/story-checks.ts';
 import { gitCheck, nodeCheck, windowsCheck } from './doctor/toolchain.ts';
 import {
   bridgeCheck,
@@ -61,6 +66,7 @@ const CHECKS: Check[] = [
   worktreeFilesCheck,
   storyCheck,
   keptStoriesCheck,
+  storiesHomeCheck,
   repoCheck,
   logsCheck,
   backupCheck,
