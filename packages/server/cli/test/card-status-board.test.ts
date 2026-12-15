@@ -184,3 +184,50 @@ test('a built, checked card held for its base (row 5a) is On hold, labeled "wait
   assert.equal(shown.board_detail, 'waits for The base');
   assert.match(await text(), /column: On hold \(the board's\): waits for The base/);
 });
+
+test('a live helper on a built card is Agent checks whatever its story or PR; silent for an hour it holds nothing', async () => {
+  const quiet = { at: new Date(Date.now() - 61 * 60000) };
+  for (const [story, resting] of [
+    [null, 'Ready for your review'],
+    [false, 'Ready for your review'],
+    [true, 'Ready to ship'],
+  ] as const) {
+    const { home, registry, card, status } = built();
+    if (story !== null) {
+      localStory(home, story);
+    }
+    assert.equal((await status()).column_label, resting);
+    registry.start({ name: 'test-x', sid: SID, kind: 'helper', task: 'test', card: card.id });
+    assert.equal((await status()).column_label, 'Agent checks', `${story}`);
+    registry.finish('test-x', { sid: SID });
+    registry.start({
+      name: 'test-y',
+      sid: SID,
+      kind: 'helper',
+      task: 'test',
+      card: card.id,
+      ...quiet,
+    });
+    assert.equal((await status()).column_label, resting, `${story}: silent`);
+  }
+  const { home, registry, card, status } = built();
+  answered(home, { number: 42, state: 'open' });
+  registry.start({ name: 'test-x', sid: SID, kind: 'helper', task: 'test', card: card.id });
+  assert.equal((await status()).column_label, 'Agent checks', 'open PR');
+});
+
+test('a live helper on a card that is not built changes nothing', async () => {
+  const home = tmp('card-board-home');
+  const store = new BacklogStore(home);
+  const card = store.add({ title: 'Plain', repo: 'acme/widgets' });
+  const before = JSON.parse((await runVerb(home, ['card', 'status', card.id, '--json'])).stdout);
+  new AgentRegistry(home).start({
+    name: 'test-x',
+    sid: SID,
+    kind: 'helper',
+    task: 'look',
+    card: card.id,
+  });
+  const after = JSON.parse((await runVerb(home, ['card', 'status', card.id, '--json'])).stdout);
+  assert.equal(after.board_column, before.board_column);
+});

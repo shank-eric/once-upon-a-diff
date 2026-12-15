@@ -444,7 +444,7 @@ function placeChecks(card: BoardCard, moved?: Moved): void {
   }
   card.since = earliest(
     gated.map((agent) =>
-      agent.gate?.kind === 'review' || agent.gate?.kind === 'story'
+      agent.gate?.kind === 'review' || agent.gate?.kind === 'story' || agent.gate?.kind === 'test'
         ? agent.started_at
         : agent.ended_at,
     ),

@@ -120,9 +120,9 @@ export interface BoardEditor extends BoardAgentEditor {
 /**
  * A gate between "an agent is building" and "ready for your review": a build agent stopped at its plan (`plan`), a
  * critic agent running (`review`, a running agent of kind `critic`), a storyteller writing the story (`story`, a running
- * agent of kind `storyteller`), or the findings being fixed (`fixing`, with the count its state event gives).
+ * agent of kind `storyteller`), a helper testing a built card (`test`), or the findings being fixed (`fixing`, with the count its state event gives).
  */
 export interface BoardGate {
-  kind: 'plan' | 'review' | 'story' | 'fixing';
+  kind: 'plan' | 'review' | 'story' | 'fixing' | 'test';
   findings: number | null;
 }

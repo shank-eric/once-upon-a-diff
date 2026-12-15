@@ -59,6 +59,14 @@ test('every branch of cardPhase names its row', () => {
       ),
     ],
     [
+      '3c',
+      cardPhase(
+        plain,
+        [done, passed, run({ kind: 'helper', name: 'test-x', lastEvent: minutes(1) })],
+        NOW,
+      ),
+    ],
+    [
       '4',
       cardPhase(
         plain,
@@ -78,7 +86,24 @@ test('every branch of cardPhase names its row', () => {
     assert.equal(phase?.row, row);
     assert.ok(Object.hasOwn(PHASE_ROWS, row));
   }
-  assert.equal(Object.keys(PHASE_ROWS).length, 11);
+  assert.equal(Object.keys(PHASE_ROWS).length, 12);
+});
+
+test('a live helper holds a built card in Agent checks (row 3c); finished, silent past its limit or on an unbuilt card it holds nothing', () => {
+  const helper = (over: Partial<LedgerAgent>) =>
+    run({ kind: 'helper', name: 'test-x', started: minutes(300), lastEvent: minutes(1), ...over });
+  assert.equal(cardPhase(plain, [done, passed, helper({})], NOW)?.column, 'checks');
+  assert.equal(cardPhase(plain, [done, passed, helper({})], NOW)?.row, '3c');
+  const finished = helper({ state: 'done', ended: minutes(2) });
+  assert.equal(cardPhase(plain, [done, passed, finished], NOW)?.row, '6');
+  const hourSilent = helper({ lastEvent: minutes(61) });
+  assert.equal(cardPhase(plain, [done, passed, hourSilent], NOW)?.row, '6');
+  const justUnder = helper({ lastEvent: minutes(59) });
+  assert.equal(cardPhase(plain, [done, passed, justUnder], NOW)?.row, '3c');
+  const silent = helper({ lastEvent: minutes(25 * 60) });
+  assert.equal(cardPhase(plain, [done, passed, silent], NOW)?.row, '6');
+  const unbuilt = { ...plain, state: 'open' as const };
+  assert.deepEqual(cardPhase(unbuilt, [helper({})], NOW), cardPhase(unbuilt, [], NOW));
 });
 
 test('a storyteller silent for 61 minutes holds nothing, one silent for 59 minutes still holds Agent checks; other runs keep the 24 hour cutoff', () => {

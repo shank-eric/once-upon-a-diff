@@ -245,6 +245,10 @@ async function statusOf(home: string, id: string) {
 /** The columns a local story moves a work card between: it is Ready, or Ready to ship once approved, whatever the critic still owes. */
 const STORY_COLUMNS: BoardColumn[] = ['checks', 'ready', 'ship'];
 
+/** A storyteller (row 3b) or a helper (row 3c) is running on the card: the board keeps it in Agent checks whatever story it has. */
+const isTesting = (phase: CardPhase | null | undefined): boolean =>
+  phase?.row === '3b' || phase?.row === '3c';
+
 /**
  * The column the board shows: the runs' (`cardPhase`), then what the board's `columnOf` adds that the files hold (the card's local story: unreviewed
  * is Ready, approved is Ready to ship, unless a PR is open), then `placedColumn` for a hold and a wait, the rule the board's work cards use.
@@ -266,7 +270,7 @@ function boardColumnOf(input: {
     return { column: 'done' };
   }
   let column: BoardColumn = phase?.column ?? 'backlog';
-  if (STORY_COLUMNS.includes(column) && ready.facts.pr !== 'open') {
+  if (STORY_COLUMNS.includes(column) && !isTesting(phase) && ready.facts.pr !== 'open') {
     if (stories.some((story) => story.approved_at)) {
       column = 'ship';
     } else if (stories.some((story) => !isReviewedStory(story))) {

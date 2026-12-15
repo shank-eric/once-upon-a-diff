@@ -17,6 +17,7 @@ import {
   runIsLive,
   runIsOpen,
   runIsStale,
+  isTestingHelper,
   runIsWorking,
   runIsWorkingLive,
 } from '../../records/agents/events.ts';
@@ -43,7 +44,7 @@ import {
   shippedHours,
 } from './card-state.ts';
 
-/** A run that changes the card's phase: an author's or fixer's (kind author), or an old row with no kind. A researcher's, a helper's or a storyteller's does not: a lookup is not the work. */
+/** A run that changes the card's phase: an author's or fixer's (kind author), or an old row with no kind. A researcher's, a helper's or a storyteller's does not: a lookup is not the work (a live helper on a built card still holds it in Agent checks, row 3c). */
 export const isWorkRun = (run: Pick<LedgerAgent, 'kind'>): boolean =>
   !run.kind || run.kind === 'author';
 
@@ -243,6 +244,7 @@ export const PHASE_ROWS = {
   '2': 'a critic is open (one parked on a question too): Agent checks',
   '3': 'the latest work run failed (Error) or stopped (back in Backlog, tried), unless the card is built on a commit a run recorded (then an acked or stopped run reads rows 4 to 6)',
   '3b': 'a storyteller is running: Agent checks; one parked on a question of its own (not your story review) is Waiting, unless its session is dead (silent for a day): then it holds nothing',
+  '3c': 'built, and a helper run is running with a beat in the last hour (a test run, a read-only check): Agent checks; a helper alone on a card that is not built, or one finished or silent for an hour, holds nothing',
   '4': 'fixes are due: the latest critic finished with findings after the latest work run: Agent checks until a fix run opens, unless the editor marked the findings left for the reader (`agent left`) or they lapsed (silent past STALE_MS): they then stay on the card as the tag `left` or `lapsed`',
   '5': 'built, and no critic has passed (none yet, or the latest failed, stopped or died), with no skip recorded: Agent checks (the next actor is a session: start an author, start a critic, or rerun it; you may skip the critic), even when the card waits for another card',
   '5a': 'built and checked (a critic passed, or the critic is skipped), and the card is held for another card that is still open and not released for review, i.e. not approved (`backlog after`): On hold, labeled "waits for <title>"; it moves on by itself when that card is approved (then only shipping waits) or lands',
@@ -278,6 +280,8 @@ export interface PhaseOptions {
  *                                A built card (a run recorded a commit on it) is never sent back: acked or stopped, it reads on at rows 4 to 6
  *   3b a storyteller is open     running with a sign of life in the last hour: Agent checks, in every repo (a failed build is read first).
  *                                Parked on a question of its own (not your story review): Waiting, until silent for STALE_MS (a dead session's question holds nothing)
+ *   3c a helper is running      on a built card, with a beat in the last hour: Agent checks (an agent is testing it, so it is not yet Ready for your review). A helper on a card
+ *                                that is not built, or one finished or silent for an hour, holds nothing
  *   4  fixes are due             the latest critic finished with findings above 0, after the latest work run
  *                                ended (and under STALE_MS ago: findings nobody fixed lapse, but stay on the card as the tag `lapsed`): Agent checks until a fix run opens (row 1), unless `agent left` marked
  *                                them left for the reader as 'Agent review:' story comments: the card goes on to row 5a or 6
@@ -392,7 +396,7 @@ const onlyPlans = (runs: LedgerAgent[]): boolean => {
  * Whether the card is built: started on a branch, or an open card on a branch whose author finished done with a commit.
  * A dispatch has no `backlog start` (ADR-25), so the finished work stands for it, whoever made the card.
  */
-function isBuilt(
+export function isBuilt(
   item: Pick<BacklogItem, 'state' | 'branch' | 'research'>,
   runs: LedgerAgent[],
 ): boolean {
@@ -571,6 +575,12 @@ function rowStoryteller({ runs, alive }: PhaseFacts): PhaseVerdict {
   return live.some((run) => run.state === 'running') ? phaseOf('checks', '3b', null) : NEXT_ROW;
 }
 
+/** Row 3c: a built card with a helper running with a beat in the last hour. */
+function rowHelper({ runs, nowMs, built }: PhaseFacts): PhaseVerdict {
+  const testing = runs.some((run) => isTestingHelper(run, nowMs));
+  return built && testing ? phaseOf('checks', '3c', null) : NEXT_ROW;
+}
+
 /** No work run and not started on a branch: nothing to say. */
 function rowNothing({ latestWork, built, runs, item, ready }: PhaseFacts): PhaseVerdict {
   // a card whose only work run is a finished plan has nothing built either: it keeps its own state, unless row 6's open PR holds it
@@ -658,6 +668,7 @@ const PHASE_RULES: ((facts: PhaseFacts) => PhaseVerdict)[] = [
   rowOpenCritic,
   rowFailed,
   rowStoryteller,
+  rowHelper,
   rowNothing,
   rowFixesDue,
   rowNoCritic,

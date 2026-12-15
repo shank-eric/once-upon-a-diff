@@ -84,6 +84,12 @@ const LIFE: Life[] = [
   },
   { facts: 'a storyteller is running', runs: [author(), teller()], row: '3b', column: 'checks' },
   {
+    facts: 'a helper is testing the built card',
+    runs: [author(), run({ kind: 'helper', name: 'test-x', lastEvent: minutes(1) })],
+    row: '3c',
+    column: 'checks',
+  },
+  {
     facts: 'the critic found problems',
     runs: [author(), critic({ findings: 2 })],
     row: '4',

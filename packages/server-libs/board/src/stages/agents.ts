@@ -18,7 +18,9 @@ import { readyFactsFor } from './ready-facts.ts';
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {
   agentsOnCard,
+  cardPhase,
   coveringRun,
+  isBuilt,
   isDeadQuestion,
   isSupersededRun,
   runsOf,
@@ -29,6 +31,7 @@ import { isEndState } from '@once-upon-a-diff/contracts/files/agent-states';
 import { isSilentPast } from '@once-upon-a-diff/terms/run-windows';
 import {
   STALE_MS,
+  isTestingHelper,
   runIsStale,
   runIsWorking,
   runIsWorkingLive,
@@ -155,6 +158,25 @@ const AGENT_COLUMN: Record<LedgerAgent['state'], BoardColumn> = {
   stopped: 'idle',
 };
 
+/** An agent as its card shows it: a helper silent for an hour on a built card is stale; one testing it, with no earlier phase row holding it (row 3c), holds it in Agent checks. */
+function cardView(
+  agent: LedgerAgent,
+  card: { built: boolean; testing: boolean },
+  nowMs: number,
+  editor: BoardAgentEditor | null,
+): BoardAgent {
+  const view = agentOf(agent, nowMs, null, editor);
+  if (!card.built || agent.kind !== 'helper' || !runIsWorking(agent)) {
+    return view;
+  }
+  const live = isTestingHelper(agent, nowMs);
+  return {
+    ...view,
+    stale: !live,
+    gate: live && card.testing ? { kind: 'test', findings: null } : null,
+  };
+}
+
 /**
  * The views of the agents on each card, by the id of the card: what the card shows in place of agent cards of its own
  * (backlog.ts's backlogCards). A card named by runs (`card` on an agent's start) shows each of those agents, its latest run
@@ -180,9 +202,13 @@ export function runViews(
       (agent) => !isAcked(agent) && !isSupersededRun(agent, runs) && !isDeadQuestion(agent, nowMs),
     );
     if (found.length) {
+      const card = {
+        built: isBuilt(item, runs),
+        testing: cardPhase(item, runs, nowMs)?.row === '3c',
+      };
       views.set(
         item.id,
-        found.map((agent) => agentOf(agent, nowMs, null, editorOf(agent))),
+        found.map((agent) => cardView(agent, card, nowMs, editorOf(agent))),
       );
     }
   }

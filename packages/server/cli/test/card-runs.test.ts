@@ -404,7 +404,12 @@ test('G. cardPhase: every row of the table', () => {
   for (const repo of [ONCE, OTHER, LARMOR]) {
     assert.equal(telling(repo, 'storyteller'), 'checks', repo);
   }
-  assert.equal(telling(ONCE, 'helper'), 'ready', 'a lookup helper holds nothing');
+  assert.equal(telling(ONCE, 'helper'), 'checks', 'a live helper is testing the built card');
+  assert.equal(
+    telling(ONCE, 'helper', 'quiet'),
+    'ready',
+    'a helper silent for an hour holds nothing',
+  );
   assert.equal(telling(ONCE, 'storyteller', 'done'), 'ready');
   assert.equal(telling(OTHER, 'storyteller', 'done'), 'ready');
   assert.equal(telling(LARMOR, 'storyteller', 'done'), 'ship');

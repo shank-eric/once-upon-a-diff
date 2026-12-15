@@ -78,6 +78,15 @@ export const runIsStale = (
   nowMs: number,
 ): boolean => isSilentPast(lastActivity(run)?.getTime() ?? nowMs, nowMs, staleAfterMs(run));
 
+/** A helper that is running and has beaten within the storyteller's hour (every subagent beats on tool use, so an hour of silence is a dead one): an agent testing the card. */
+export const isTestingHelper = (
+  run: Parameters<typeof runIsStale>[0] & Pick<LedgerAgent, 'state'>,
+  nowMs: number,
+): boolean =>
+  run.kind === 'helper' &&
+  run.state === 'running' &&
+  !isSilentPast(lastActivity(run)?.getTime() ?? nowMs, nowMs, STORYTELLER_STALE_MS);
+
 /** Open and not stale: a run that is going. The one test every "live run" rule asks. */
 export const runIsLive = (
   run: Parameters<typeof runIsStale>[0] & Pick<LedgerAgent, 'state'>,

@@ -234,7 +234,11 @@ function isWorking({
     (launched?.running ?? 0) > 0 ||
     sessions.some((session) => session.status === 'working' && !session.thinking) ||
     // a storyteller silent for an hour is dead: it is not working, and holds no gate (stages/agents.ts)
-    agents.some((agent) => agent.state === 'running' && !(isStoryteller(agent) && agent.stale))
+    agents.some(
+      (agent) =>
+        agent.state === 'running' &&
+        !((isStoryteller(agent) || agent.kind === 'helper') && agent.stale),
+    )
   );
 }
 
