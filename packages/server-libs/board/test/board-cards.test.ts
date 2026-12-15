@@ -317,6 +317,19 @@ test('the board: a card per branch or PR with its sessions and agents, columns t
     'agent:deadbeef:broke': 'error',
     'agent:deadbeef:stopped-one': 'done',
   });
+  assert.deepEqual(
+    card('pr:acme/widgets#12').story,
+    {
+      id: 'acme-widgets-12',
+      kind: 'pr',
+      url: 'https://github.com/acme/widgets/pull/12/files',
+      reviewed: true,
+      unread: false,
+      unread_answers: 0,
+      approved_at: null,
+    },
+    'a merged PR story: the Done card carries the link, and stays in Done',
+  );
   assert.equal(card('pr:acme/widgets#13'), undefined, 'merged three days ago: gone');
   assert.equal(
     card('pr:acme/widgets#21'),
@@ -417,7 +430,6 @@ test('the board: a card per branch or PR with its sessions and agents, columns t
   assert.equal(ready.column, 'pr_open');
 
   assert.equal(card('pr:acme/widgets#12').since, hoursAgo(0.5));
-  assert.equal(card('pr:acme/widgets#12').story, null);
 
   const main = card(fullId(onMain.pid));
   assert.equal(main.kind, 'session');

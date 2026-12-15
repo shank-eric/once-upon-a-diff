@@ -509,6 +509,7 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
       number: merged.number,
       branch: merged.branch,
       story: null,
+      mergedStory: merged.id,
       mergedAt: merged.merged_at,
       title: merged.title,
       built: true,

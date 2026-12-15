@@ -6,8 +6,8 @@ export interface AnswerBits {
   answers: number;
   /** the chip's text, or null with none */
   chip: string | null;
-  /** the card offers Open story: it is in Ready or Ready to ship, or has an answer to read */
-  openable: boolean;
+  /** Open story as the button (it is the next step), as a quiet link (a story, not the next step), or not at all */
+  tone: 'loud' | 'quiet' | null;
   /** appended to a PR story's link, so the panel opens with the Ask dock open */
   hash: string;
 }
@@ -16,20 +16,41 @@ export interface AnswerBits {
 export const approvedToShip = (card: Pick<BoardCard, 'column' | 'story'>): boolean =>
   !!card.story?.approved_at && card.column === 'ship';
 
-export function answerBits(card: Pick<BoardCard, 'column' | 'story' | 'story_ready'>): AnswerBits {
+/** Is opening the story the card's next step (Ready, Error, a parked story, approved, or an answer to read)? */
+const isNextStep = (
+  card: Pick<BoardCard, 'column' | 'story' | 'story_ready'>,
+  answers: number,
+): boolean =>
+  card.column === 'ready' ||
+  card.column === 'error' ||
+  !!card.story_ready ||
+  approvedToShip(card) ||
+  answers > 0;
+
+/** How a card offers its story. A storyless review is opened by its Review button, unless an answer waits in it. */
+function toneOf(
+  card: Pick<BoardCard, 'column' | 'story' | 'story_ready' | 'review'>,
+  answers: number,
+): AnswerBits['tone'] {
   const story = card.story;
-  const answers = story?.unread_answers ?? 0;
-  const approved = approvedToShip(card);
+  if (!story || (story.storyless && !!card.review && answers === 0)) {
+    return null;
+  }
+  if (isNextStep(card, answers)) {
+    return 'loud';
+  }
+  return story.storyless ? null : 'quiet';
+}
+
+export function answerBits(
+  card: Pick<BoardCard, 'column' | 'story' | 'story_ready' | 'review'>,
+): AnswerBits {
+  const answers = card.story?.unread_answers ?? 0;
   const plural = answers === 1;
   return {
     answers,
     chip: answers > 0 ? `${answers} unread ${plural ? 'answer' : 'answers'}` : null,
-    openable:
-      card.column === 'ready' ||
-      card.column === 'error' ||
-      !!card.story_ready ||
-      approved ||
-      answers > 0,
+    tone: toneOf(card, answers),
     hash: answers > 0 ? '#ou-ask' : '',
   };
 }

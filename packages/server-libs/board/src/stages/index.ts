@@ -48,7 +48,7 @@ import {
   keepWorkWorking,
   readBacklogLinks,
 } from './backlog.ts';
-import { buildCards, placeCards } from './cards.ts';
+import { buildCards, linkMergedStories, placeCards } from './cards.ts';
 import type { CardFacts } from './cards.ts';
 import { isStandingHelper, standingHelpers } from './helpers.ts';
 import { groupLanes } from './lanes.ts';
@@ -313,6 +313,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
       card.can_focus = editor.can_focus;
     }
   }
+  linkMergedStories(cards, works);
   const lanes = groupLanes(cards, labels);
   const data: BoardData = {
     at: now.toISOString(),

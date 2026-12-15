@@ -337,6 +337,8 @@ function CardBody(props: {
     <${CardTrees} card=${card} now=${now} api=${api} />`;
 }
 
+const OPEN_CLASS = { loud: 'ou-board-open', quiet: 'ou-board-story-quiet' } as const;
+
 /** The buttons at the foot of a card. `focus` and `switching` are the card's, so a click on the card and the button share one. */
 function CardActions(props: {
   card: BoardCard;
@@ -360,8 +362,8 @@ function CardActions(props: {
       ${source?.length === 1 && html`<${HoldControl} id=${source[0].id} hold=${source[0].hold} api=${api} />`}
       ${finishable(card) && html`<${ActionButton} class="ou-board-finish" attrs=${{ 'data-finish-agent': card.id }} onClick=${() => finishAgent(api, card)} title="Clears this card now. It comes back only if the agent does something more">Finish</${ActionButton}>`}
       ${card.focus_session && html`<button type="button" class="ou-board-focus" data-focus=${card.focus_session} disabled=${!card.can_focus || switching} onClick=${() => focus(card.focus_session as string)} title=${focusTitle}>${switching ? 'Switching…' : 'Open in iTerm'}</button>`}
-      ${bits.openable && story?.url && html`<a class="ou-board-open" href=${`${story.url}${bits.hash}`} target="_blank" rel="noopener">Open story</a>`}
-      ${bits.openable && story && !story.url && html`<${ActionButton} class="ou-board-open" attrs=${{ 'data-open-local': story.id }} onClick=${() => openStory(api, story.id)} title="Opens the local story's page">Open story</${ActionButton}>`}
+      ${bits.tone && story?.url && html`<a class=${OPEN_CLASS[bits.tone]} data-open-story=${bits.tone} href=${`${story.url}${bits.hash}`} target="_blank" rel="noopener">Open story</a>`}
+      ${bits.tone && story && !story.url && html`<${ActionButton} class=${OPEN_CLASS[bits.tone]} attrs=${{ 'data-open-local': story.id, 'data-open-story': bits.tone }} onClick=${() => openStory(api, story.id)} title="Opens the local story's page">Open story</${ActionButton}>`}
     </div>`;
 }
 

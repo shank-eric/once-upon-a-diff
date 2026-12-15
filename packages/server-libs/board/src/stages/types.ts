@@ -23,6 +23,8 @@ export interface Work {
   /** a local story of the branch, for a branch with no PR story: the card's story then */
   local: InboxLocalStory | null;
   mergedAt: string | null;
+  /** the id of the story built for a merged PR: its Done card links to it, and it takes no part in the column */
+  mergedStory?: string;
   title: string | null;
   /** a story was built for this PR (even one whose PR has since merged) */
   built: boolean;

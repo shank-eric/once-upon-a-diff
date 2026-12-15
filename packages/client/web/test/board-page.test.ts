@@ -3322,3 +3322,87 @@ test('parkedAge: 24 h and 3 d are the thresholds, On hold reads on_hold.at, othe
   assert.ok(parkedAge(held, now) === null);
   assert.ok(parkedAge(card({ column: 'waiting', since: agoIso(300) }), now) === null);
 });
+
+const storyOf = (kind: 'local' | 'pr', extra: Partial<NonNullable<BoardCard['story']>> = {}) => ({
+  id: `st-${kind}`,
+  kind,
+  url: kind === 'pr' ? 'https://github.com/acme/widgets/pull/7/changes' : null,
+  reviewed: false,
+  unread: false,
+  unread_answers: 0,
+  approved_at: null,
+  ...extra,
+});
+const COLUMNS = [
+  'working',
+  'thinking',
+  'checks',
+  'hold',
+  'waiting',
+  'research',
+  'ready',
+  'ship',
+  'pr_open',
+  'back',
+  'done',
+  'idle',
+  'error',
+] as const;
+const toneIn = (column: string, approved: boolean) =>
+  column === 'ready' || column === 'error' || (column === 'ship' && approved) ? 'loud' : 'quiet';
+
+for (const column of COLUMNS) {
+  for (const approved of column === 'ship' ? [false, true] : [false]) {
+    const tone = toneIn(column, approved);
+    const approvedAt = approved ? '2026-01-01T00:00:00Z' : null;
+    test(`${column}${approved ? ' (approved)' : ''}: a card with a local story and one with a PR story offer Open story (${tone}); no story, or a storyless review, none`, async () => {
+      answer = () =>
+        withCards(
+          card({ id: 'x-local', column, story: storyOf('local', { approved_at: approvedAt }) }),
+          card({ id: 'x-pr', column, story: storyOf('pr', { approved_at: approvedAt }) }),
+          card({ id: 'x-none', column, story: null }),
+          card({
+            id: 'x-less',
+            column,
+            story: storyOf('local', { storyless: true }),
+            review: { branch: 'b', path: '/wt/b' },
+          }),
+        );
+      await pollNow();
+      for (const id of ['x-local', 'x-pr']) {
+        const link = $(`[data-card="${id}"] [data-open-story]`);
+        assert.ok(link, `${id} offers Open story`);
+        assert.equal(link.getAttribute('data-open-story'), tone, id);
+      }
+      assert.ok(!$('[data-card="x-none"] [data-open-story]'), 'no story, no link');
+      assert.ok(!$('[data-card="x-less"] [data-open-story]'), 'a storyless review, no link');
+      answer = () => board();
+      await pollNow();
+    });
+  }
+}
+
+for (const column of ['ready', 'error'] as const) {
+  test(`${column}: a storyless review the card does not draw Review for (an open PR) still opens, and with an unread answer links the Ask dock`, async () => {
+    answer = () =>
+      withCards(
+        card({ id: 'x-pr', column, story: storyOf('pr', { storyless: true }) }),
+        card({
+          id: 'x-ans',
+          column,
+          story: storyOf('pr', { storyless: true, unread_answers: 1 }),
+          review: { branch: 'b', path: '/wt/b' },
+        }),
+      );
+    await pollNow();
+    assert.equal(
+      $('[data-card="x-pr"] [data-open-story]')?.getAttribute('data-open-story'),
+      'loud',
+    );
+    const asked = $('[data-card="x-ans"] [data-open-story]');
+    assert.equal(asked?.getAttribute('data-open-story'), 'loud');
+    assert.match(asked?.getAttribute('href') ?? '', /#ou-ask$/);
+    answer = () => board();
+    await pollNow();
+  });
+}

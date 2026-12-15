@@ -516,6 +516,24 @@ function placeCard(
   }
 }
 
+/** A Done card of a merged PR links to its story, once the columns are decided: the link is all the story gives it. */
+export function linkMergedStories(cards: BoardCard[], works: Map<string, Work>): void {
+  for (const card of cards) {
+    const work = card.kind === 'work' && card.column === 'done' ? works.get(card.id) : undefined;
+    if (work?.mergedStory && work.repo && work.number && !card.story) {
+      card.story = {
+        id: work.mergedStory,
+        kind: 'pr',
+        url: prUrl(work.repo, work.number, 'files'),
+        reviewed: true,
+        unread: false,
+        unread_answers: 0,
+        approved_at: null,
+      };
+    }
+  }
+}
+
 /** The cards of the works, after the sessions' own: PR details from what GitHub last said. A work with nothing left to show has none. */
 export function buildCards(
   ctx: BuildContext,
