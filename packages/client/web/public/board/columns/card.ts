@@ -18,6 +18,7 @@ import {
 } from '/assets/board/shared.ts';
 import { HoldControl } from '/assets/board/hold.ts';
 import { act, openStory, reviewCard, typeInto } from '/assets/board/columns/actions.ts';
+import { CardPrText } from '/assets/board/columns/pr-text.ts';
 import { AgentList, AgentNotes } from '/assets/board/columns/agent.ts';
 import { answerBits, type AnswerBits } from '/assets/board/columns/story-answers.ts';
 import { ContextMeter } from '/assets/ui-kit/components/meter.ts';
@@ -364,6 +365,7 @@ function CardActions(props: {
       ${card.focus_session && html`<button type="button" class="ou-board-focus" data-focus=${card.focus_session} disabled=${!card.can_focus || switching} onClick=${() => focus(card.focus_session as string)} title=${focusTitle}>${switching ? 'Switching…' : 'Open in iTerm'}</button>`}
       ${bits.tone && story?.url && html`<a class=${OPEN_CLASS[bits.tone]} data-open-story=${bits.tone} href=${`${story.url}${bits.hash}`} target="_blank" rel="noopener">Open story</a>`}
       ${bits.tone && story && !story.url && html`<${ActionButton} class=${OPEN_CLASS[bits.tone]} attrs=${{ 'data-open-local': story.id, 'data-open-story': bits.tone }} onClick=${() => openStory(api, story.id)} title="Opens the local story's page">Open story</${ActionButton}>`}
+      ${story?.kind === 'local' && story.pr_draft && html`<${CardPrText} story=${story.id} api=${api} />`}
     </div>`;
 }
 
@@ -390,7 +392,9 @@ export function Card(props: { card: BoardCard; now: number; api: Api }) {
   // a click on the card itself (not on one of its links or buttons) raises the session's tab; on a touch screen there is no tab to raise
   const onCard = (event: MouseEvent) => {
     const canRaise = !!card.can_focus && !!card.focus_session && !isTouch();
-    const onControl = !!(event.target as Element).closest('a, button');
+    const onControl = !!(event.target as Element).closest(
+      'a, button, input, textarea, select, label',
+    );
     if (canRaise && !onControl) {
       void focus(card.focus_session as string);
     }

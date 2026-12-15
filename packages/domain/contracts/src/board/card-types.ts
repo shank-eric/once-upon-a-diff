@@ -123,6 +123,8 @@ export interface BoardCard {
     approved_at: string | null;
     /** a storyless review (a by-folder local story): Build story still tells one */
     storyless?: true;
+    /** a local story with a PR title and body to copy (absent: none) */
+    pr_draft?: true;
   } | null;
   /**
    * a work card with an open PR whose local checkout has commits origin's branch lacks (a fix made after review), and

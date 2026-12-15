@@ -33,6 +33,8 @@ export interface InboxLocalStory {
   storyless?: true;
   /** the card the story was told for (absent: none recorded) */
   card?: string;
+  /** a PR title and body were handed over (`once-upon pr-draft`): the board's PR text action reads them (absent: none) */
+  pr_draft?: true;
 }
 
 /** A built PR story: the panel opens on the PR's changes page. It is marked reviewed on GitHub or by Viewed. */

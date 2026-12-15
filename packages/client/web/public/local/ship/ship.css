@@ -21,3 +21,10 @@ button.ou-local-pr { white-space: nowrap; }
 .ou-local-pr-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .ou-local-pr-go:not(:disabled) { background: var(--ou-ok); border-color: var(--ou-ok); color: var(--ou-fg-on-emphasis); font-weight: 600; }
 .ou-local-pr-go:disabled { opacity: .5; cursor: default; }
+/* the popover hangs from the sticky header, not its toggle, so it stays in the window however the header wraps or the panel narrows the page */
+/* inline-flex keeps the PR text beside the PR button when the header is narrow */
+.ou-local-pr-holder { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ou-local-pr-text-arrow { margin-right: 4px; }
+.ou-local-pr-text { display: inline-block; }
+.ou-local-pr-text-toggle { padding: 0; border: 0; background: none; color: var(--ou-fg-muted); font-size: 12px; text-decoration: underline; cursor: pointer; white-space: nowrap; }
+.ou-local-pr-text-pop { position: absolute; right: 16px; top: 100%; z-index: 10; width: min(520px, calc(100% - 32px)); margin-top: 6px; padding: 10px; background: var(--ou-bg); border: 1px solid var(--ou-border); border-radius: 8px; box-shadow: 0 8px 24px var(--ou-local-shadow); --ou-local-shadow: rgba(1, 4, 9, 0.3); }

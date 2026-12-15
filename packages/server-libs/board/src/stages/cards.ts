@@ -259,6 +259,7 @@ function storyView(
     unread_answers: facts.unreadById.get(story.id) ?? 0,
     approved_at: 'number' in story ? null : story.approved_at,
     ...(isStorylessReview(story) ? { storyless: true as const } : {}),
+    ...(!('number' in story) && story.pr_draft ? { pr_draft: true as const } : {}),
   };
 }
 

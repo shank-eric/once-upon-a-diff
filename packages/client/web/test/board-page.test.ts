@@ -162,6 +162,14 @@ const board = (over: Partial<BoardData> = {}): BoardData => ({
 
 const alerts: string[] = [];
 let answer: () => BoardData | Error = () => board();
+let prDraftAnswer: { title: string; body: string } | null = null;
+let prDraftFails = false;
+function prDraftReply() {
+  if (prDraftFails) {
+    throw new Error('bridge restarting');
+  }
+  return { ok: true, status: 200, json: async () => ({ draft: prDraftAnswer }) };
+}
 /** A status the bridge refuses polls with (401 for no key), or 0 for answering. */
 let refuse = 0;
 type Sent = { method: string; path: string; body?: Record<string, unknown> };
@@ -253,6 +261,10 @@ Object.assign(globalThis, {
         status: 200,
         json: async () => ({ ok: true, url: 'http://x/story?k=1', session: 'clarifi-da' }),
       };
+    }
+    if (path.startsWith('/api/board/pr-draft')) {
+      requests.push({ method, path, body: undefined });
+      return prDraftReply();
     }
     boardGets++;
     const headers = {
@@ -3407,3 +3419,127 @@ for (const column of ['ready', 'error'] as const) {
     await pollNow();
   });
 }
+
+test('a local story with a PR text shows a quiet PR text in any column: opened, it asks for the draft and copies title and body; a PR story has none', async () => {
+  const withDraft = { ...storyOf('local'), pr_draft: true as const };
+  answer = () =>
+    withCards(
+      card({ id: 'p-ready', column: 'ready', story: withDraft }),
+      card({ id: 'p-open', column: 'pr_open', story: withDraft }),
+      card({ id: 'p-plain', column: 'ready', story: storyOf('local') }),
+      card({ id: 'p-pr', column: 'ready', story: { ...storyOf('pr'), pr_draft: true as const } }),
+    );
+  await pollNow();
+  assert.ok($('[data-card="p-open"] [data-pr-text-toggle]'));
+  assert.ok($('[data-card="p-ready"] [data-pr-text-toggle]'));
+  assert.ok(!$('[data-card="p-plain"] [data-pr-text-toggle]'), 'no draft, no action');
+  assert.ok(!$('[data-card="p-pr"] [data-pr-text-toggle]'), 'a PR story has its PR');
+  assert.ok(!$('[data-card="p-open"] [data-pr-text-title]'), 'folded until asked');
+
+  prDraftAnswer = { title: 'Fix the tab bounce', body: '## Summary\n\nTabs stay put.' };
+  const copied: string[] = [];
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: async (text: string) => void copied.push(text) },
+  });
+  try {
+    requests.length = 0;
+    await click($('[data-card="p-open"] [data-pr-text-toggle]'));
+    await tick();
+    assert.ok(requests.some((one) => one.path === '/api/board/pr-draft?story=st-local'));
+    await click($('[data-card="p-open"] [data-pr-text-title]'));
+    await click($('[data-card="p-open"] [data-pr-text-body]'));
+    assert.deepEqual(copied, [prDraftAnswer.title, prDraftAnswer.body]);
+    assert.equal(
+      sentTo('/api/board/pr-draft?story=st-local').every((one) => one.method === 'GET'),
+      true,
+    );
+
+    prDraftAnswer = null;
+    await click($('[data-card="p-ready"] [data-pr-text-toggle]'));
+    await tick();
+    assert.match(
+      $('[data-card="p-ready"] [data-pr-text-none]')?.textContent ?? '',
+      /No PR text yet/,
+    );
+  } finally {
+    if (clipboard) {
+      Object.defineProperty(navigator, 'clipboard', clipboard);
+    } else {
+      delete (navigator as { clipboard?: unknown }).clipboard;
+    }
+    answer = () => board();
+    await pollNow();
+  }
+});
+
+test('a failed read of the PR text says so, offers a way to try again and keeps text already loaded', async () => {
+  answer = () =>
+    withCards(
+      card({
+        id: 'p-fail',
+        column: 'ready',
+        story: { ...storyOf('local'), pr_draft: true as const },
+      }),
+    );
+  await pollNow();
+  const toggle = () => $('[data-card="p-fail"] [data-pr-text-toggle]');
+  try {
+    prDraftFails = true;
+    await click(toggle());
+    await tick();
+    assert.match(
+      $('[data-card="p-fail"] [data-pr-text-failed]')?.textContent ?? '',
+      /Couldn't read.*reopen/,
+    );
+    assert.ok(!$('[data-card="p-fail"] [data-pr-text-none]'), 'a failure is not "no PR text"');
+    await click(toggle());
+
+    prDraftFails = false;
+    prDraftAnswer = { title: 'T1', body: 'B1' };
+    await click(toggle());
+    await tick();
+    assert.ok(!$('[data-card="p-fail"] [data-pr-text-failed]'));
+    assert.ok($('[data-card="p-fail"] [data-pr-text-title]'));
+
+    prDraftFails = true;
+    await click(toggle());
+    await click(toggle());
+    await tick();
+    assert.ok($('[data-card="p-fail"] [data-pr-text-failed]'));
+    assert.equal(($('[data-card="p-fail"] .ou-ui-pr-text-title') as HTMLInputElement).value, 'T1');
+  } finally {
+    prDraftFails = false;
+    prDraftAnswer = null;
+    answer = () => board();
+    await pollNow();
+  }
+});
+
+test('a click in the PR text fields on a card that can focus does not raise the session tab', async () => {
+  answer = () =>
+    withCards(
+      card({
+        id: 'p-focus',
+        column: 'waiting',
+        focus_session: 'tab-9',
+        can_focus: true,
+        story: { ...storyOf('local'), pr_draft: true as const },
+      }),
+    );
+  await pollNow();
+  prDraftAnswer = { title: 'T', body: 'B' };
+  try {
+    await click($('[data-card="p-focus"] [data-pr-text-toggle]'));
+    await tick();
+    requests.length = 0;
+    await click($('[data-card="p-focus"] .ou-ui-pr-text-title'));
+    await click($('[data-card="p-focus"] .ou-ui-pr-text-body'));
+    assert.equal(sentTo('/api/board/focus').length, 0);
+  } finally {
+    prDraftAnswer = null;
+    answer = () => board();
+    await pollNow();
+  }
+});

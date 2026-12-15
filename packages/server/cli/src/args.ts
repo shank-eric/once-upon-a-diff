@@ -33,6 +33,7 @@ const BOOLEAN_FLAGS = new Set([
   'uninstall',
   'if-due',
   'force',
+  'show',
   'rewrite-paths',
   'no-rewrite-paths',
 ]);

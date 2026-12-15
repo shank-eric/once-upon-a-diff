@@ -6,10 +6,12 @@
  * branch has an open PR, the header's button is a link to it, with how many commits the local branch is ahead of GitHub's
  * and a Push for them (push-ahead.ts), or, when history was rewritten, a chip and a force-push line to copy.
  */
-import { html as vdom } from '/assets/preact.mjs';
+import { html as vdom, useState } from '/assets/preact.mjs';
 import { plural } from '/assets/terms/text.ts';
 import { forceLeaseLine } from '/assets/terms/git-lines.ts';
 import { CopyButton } from '/assets/ui-kit/components/copy-button.ts';
+import { Disclosure } from '/assets/ui-kit/components/disclosure.ts';
+import { PrText } from '/assets/ui-kit/components/pr-text.ts';
 import { CommitList, type ActionSpec } from './action-dialog.ts';
 import { ROUTES } from '/assets/contracts/routes.ts';
 import { bridge, PARAMS } from '/assets/local/page.ts';
@@ -64,8 +66,28 @@ function pushParts(view: PrView) {
   return vdom`<span class="ou-local-ahead ou-local-rewritten" title="GitHub's copy has commits this checkout doesn't, or this branch was rewritten. The app never force-pushes: run the copied line yourself in this branch's checkout, after looking at git fetch and the remote's commits.">rewritten, needs force-push</span>${copy}`;
 }
 
-/** The header's button: a link to the open PR once there is one, else Create pull request (on a branch other than its base). */
+/** The PR title and body a session handed over, to read and copy whatever the PR's state (a popover under a quiet "PR text"). */
+function PrTextControl(props: { draft: { title: string; body: string } }) {
+  const [open, setOpen] = useState(false);
+  return vdom`<span class="ou-local-pr-text">
+    <${Disclosure} open=${open} onToggle=${() => {
+      setOpen(!open);
+      if (!open) {
+        void lookForPull(true);
+      }
+    }} class="ou-local-pr-text-toggle" arrowClass="ou-local-pr-text-arrow" attrs=${{ 'data-pr-text-toggle': true }} title="The PR title and body a session handed over: copy them, nothing is sent">PR text</${Disclosure}>
+    ${open && vdom`<div class="ou-local-pr-text-pop"><${PrText} title=${props.draft.title} body=${props.draft.body} /></div>`}
+  </span>`;
+}
+
+/** The header's PR controls: the button or link, and the PR text when a session handed it over. */
 export function PrButtons(props: { story: LocalStoryData; ship: ShipState }) {
+  const draft = props.ship.prView?.draft;
+  return vdom`${PrButton(props)}${draft && vdom`<${PrTextControl} draft=${draft} />`}`;
+}
+
+/** The header's button: a link to the open PR once there is one, else Create pull request (on a branch other than its base). */
+function PrButton(props: { story: LocalStoryData; ship: ShipState }) {
   const { story, ship } = props;
   const view = ship.prView;
   // a PR from the base branch into itself makes no sense, and its push would send the whole default branch

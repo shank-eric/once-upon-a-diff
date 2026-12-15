@@ -1,7 +1,15 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { request, type IncomingHttpHeaders } from 'node:http';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import {
   tmp,
@@ -753,6 +761,44 @@ test('the bridge lists local stories beside the PR stories: Mark reviewed, a sto
       )
     ).status,
     404,
+  );
+});
+
+test('GET /api/board/pr-draft reads a local story’s saved PR text, null with none, 404 for an unlisted story, and writes nothing', async () => {
+  const home = tmp('board-pr-draft');
+  const widgets = checkoutOf('widgets', 'feat/x');
+  const draft = {
+    title: 'Fix the tab bounce',
+    body: '## Summary\n\nTabs stay put.',
+    base: null,
+    at: 'x',
+  };
+  localStory(home, 'local-with', widgets, 'feat/x', {}, { 'pr-draft.json': draft });
+  localStory(home, 'local-without', widgets, 'feat/y');
+  localStory(home, 'turn-abc', widgets, null, { turn: 'abc' });
+  const file = path.join(home, 'state', 'local-with', 'pr-draft.json');
+  const before = [readFileSync(file, 'utf8'), statSync(file).mtimeMs];
+  const bridge = await startBridge({ home });
+  open.push(bridge);
+  const get = (story: string, key = boardKey(TOKEN)) =>
+    bridge.call<{ draft: unknown }>('GET', `/api/board/pr-draft?story=${story}`, undefined, {
+      Authorization: `Bearer ${key}`,
+    });
+  const found = await get('local-with');
+  assert.equal(found.status, 200);
+  assert.deepEqual(found.body, { draft });
+  assert.deepEqual((await get('local-without')).body, { draft: null });
+  assert.equal((await get('turn-abc')).status, 404);
+  assert.equal((await get('nope')).status, 404);
+  assert.equal((await get('local-with', pageKey(TOKEN, 'local-with'))).status, 403);
+  assert.deepEqual([readFileSync(file, 'utf8'), statSync(file).mtimeMs], before);
+  assert.equal(
+    storyList(bridge).local_stories.find((story) => story.id === 'local-with')?.pr_draft,
+    true,
+  );
+  assert.equal(
+    storyList(bridge).local_stories.find((story) => story.id === 'local-without')?.pr_draft,
+    undefined,
   );
 });
 

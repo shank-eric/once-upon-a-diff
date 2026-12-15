@@ -105,6 +105,14 @@
    "token+board"
   ],
   [
+   "boardPrDraft",
+   "GET",
+   "/api/board/pr-draft",
+   null,
+   null,
+   "token+board"
+  ],
+  [
    "boardListenQueue",
    "POST",
    "/api/board/listen-queue",

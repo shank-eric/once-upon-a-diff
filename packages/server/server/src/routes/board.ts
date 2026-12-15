@@ -17,6 +17,7 @@
  *   POST /api/board/stop-listening  {repo}: end the repo's listener
  *   POST /api/board/focus       {session}: bring that session's iTerm tab to the front (the tab is found server-side)
  *   POST /api/board/open-story  {story}: a local story's page link (a card's Open story), with that story's full key
+ *   GET /api/board/pr-draft?story=  {draft}: a local story's saved PR title and body (null when none), for a card's PR text
  *   POST /api/board/review      {card}: Review on a card with a branch and no story: a storyless review (a by-folder local
  *                               story over the branch's own commits) made in the branch's checkout, and its page link with
  *                               its full key. The branch and folder are the card's as the bridge built it, never the body's
@@ -49,11 +50,13 @@ import { HttpError } from '../request.ts';
 import { parseBody } from '../validate.ts';
 import { isListedLocalStory } from '@once-upon-a-diff/core/features/review/story-lists';
 import { reviewBranch } from '@once-upon-a-diff/stories/local-story';
+import { PR_DRAFT_FILE } from '@once-upon-a-diff/stories/pr-draft';
 import { recordFix } from '@once-upon-a-diff/core/features/runs/service';
 import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { recordStoryCard } from '@once-upon-a-diff/core/features/cards/story-card';
 import type { MoveTo } from '@once-upon-a-diff/state/queues/backlog/index';
+import type { PrDraft } from '@once-upon-a-diff/contracts/types';
 import type { ApiRoute, Call } from '../types.ts';
 
 /**
@@ -137,6 +140,15 @@ function openStory({ app, body, send }: Call) {
     throw new HttpError(404, 'no local story with that id');
   }
   return send(200, { url: app.links.story(id) });
+}
+
+/** GET ?story=: a local story's saved PR title and body (null when none), for the board's PR text. Reads only. */
+function prDraft({ app, url, send }: Call) {
+  const id = url.searchParams.get('story') ?? '';
+  if (!isListedLocalStory(app.stories, id)) {
+    throw new HttpError(404, 'no local story with that id');
+  }
+  return send(200, { draft: app.stories.readState<PrDraft | null>(id, PR_DRAFT_FILE, null) });
 }
 
 /** POST {card}: Review, a storyless review of the card's branch, and its page link. */
@@ -318,6 +330,7 @@ export const boardRoutes: ApiRoute[] = [
   { route: ROUTES.boardAgentFinish, handle: finishAgent },
   { route: ROUTES.boardFocus, handle: focus },
   { route: ROUTES.boardOpenStory, handle: openStory },
+  { route: ROUTES.boardPrDraft, handle: prDraft },
   { route: ROUTES.boardReview, handle: review },
   { route: ROUTES.boardRecordFix, handle: recordFixOf },
   { route: ROUTES.boardBacklogMove, handle: moveBacklog },

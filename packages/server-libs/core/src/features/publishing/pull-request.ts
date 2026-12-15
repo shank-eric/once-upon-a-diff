@@ -28,7 +28,6 @@ import { storyRepo } from '@once-upon-a-diff/stories/meta';
 import type { PrDraft, PrView } from '@once-upon-a-diff/contracts/types';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';
 
-export const DRAFT_FILE = 'pr-draft.json';
 const LS_REMOTE_MS = 20000;
 
 /** A git ref for this checkout's branch, or null when it has none. */

@@ -1,7 +1,6 @@
 /* Which feature area (terms/usage-actions.ts AREAS) a file, route, CLI command or UI action belongs to, for the report's per-area totals.
  * A route is typed by RouteName and a command is checked against the CLI's table in a test, so adding one without an area fails. */
 import type { Area } from '@once-upon-a-diff/terms/usage-actions';
-import type { RouteName } from '@once-upon-a-diff/contracts/routes';
 
 export type AreaOrNone = Area | 'Unassigned';
 
@@ -102,78 +101,7 @@ export function areaOfPath(file: string): AreaOrNone {
   return PATHS.find(([prefix]) => file.startsWith(prefix))?.[1] ?? 'Unassigned';
 }
 
-/** The area of each route in the contracts package's table. */
-export const ROUTE_AREAS: Record<RouteName, Area> = {
-  health: 'Server shell',
-  status: 'Listeners and sessions',
-  prefsRead: 'Settings, config and doctor',
-  prefsWrite: 'Settings, config and doctor',
-  stories: 'Review',
-  statusMany: 'Review',
-  buildRequest: 'Inbox, Q&A, fix and build requests',
-  usageCount: 'Server shell',
-  githubRefresh: 'Review',
-  board: 'Board backend',
-  boardLink: 'Board backend',
-  boardType: 'Listeners and sessions',
-  boardListenSessions: 'Listeners and sessions',
-  boardListenQueue: 'Listeners and sessions',
-  boardVoicePause: 'Voice',
-  boardVoiceLines: 'Voice',
-  boardVoiceStart: 'Voice',
-  boardVoiceStop: 'Voice',
-  boardStopListening: 'Listeners and sessions',
-  boardAgentFinish: 'Ledger and agent registry',
-  boardFocus: 'Board backend',
-  boardOpenStory: 'Board backend',
-  boardReview: 'Review',
-  boardRecordFix: 'Review',
-  boardBacklogAdd: 'Backlog',
-  boardBacklogMove: 'Backlog',
-  boardBacklogEdit: 'Backlog',
-  boardBacklogDrop: 'Backlog',
-  boardBacklogSomeday: 'Backlog',
-  boardBacklogHold: 'Backlog',
-  boardWorktreeClean: 'Worktrees',
-  authSession: 'Server shell',
-  authHandshake: 'Server shell',
-  story: 'Story pipeline',
-  storyVersion: 'Story pipeline',
-  storyPulse: 'Panel',
-  storySeen: 'Panel',
-  storyUiRead: 'Panel',
-  storyUiWrite: 'Panel',
-  storyPosition: 'Panel',
-  storyFreshness: 'Story pipeline',
-  storyRebuildWrite: 'Story pipeline',
-  storyUpdateWrite: 'Story pipeline',
-  storyStatus: 'Listeners and sessions',
-  storyPrefsRead: 'Settings, config and doctor',
-  storyPrefsWrite: 'Settings, config and doctor',
-  questionsRead: 'Inbox, Q&A, fix and build requests',
-  questionAsk: 'Inbox, Q&A, fix and build requests',
-  questionMarks: 'Inbox, Q&A, fix and build requests',
-  draftsRead: 'Review',
-  draftsAct: 'Review',
-  readRead: 'Panel',
-  readNote: 'Panel',
-  sinceRead: 'Local story page',
-  viewed: 'Panel',
-  storyShot: 'Local story page',
-  fileLines: 'Local story page',
-  noteAdd: 'Local story page',
-  noteUpdate: 'Local story page',
-  fixesRead: 'Inbox, Q&A, fix and build requests',
-  fixesAct: 'Inbox, Q&A, fix and build requests',
-  working: 'Inbox, Q&A, fix and build requests',
-  prView: 'Review',
-  storyUsageCount: 'Server shell',
-  storyListenSessions: 'Listeners and sessions',
-  storyListen: 'Listeners and sessions',
-  storyListenQueue: 'Listeners and sessions',
-  approve: 'Review',
-  prPush: 'Review',
-};
+export { ROUTE_AREAS } from './route-areas.ts';
 
 /** Routes a page polls on a timer: a count here is not a person using the feature. */
 export const POLLED_ROUTES: ReadonlySet<string> = new Set([

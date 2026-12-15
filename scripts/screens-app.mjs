@@ -118,6 +118,17 @@ const { viewKey, boardKey } = await import('@once-upon-a-diff/state/records/page
 const { createLocalStory } = await import('@once-upon-a-diff/stories/local-story');
 const { createBridge } = await import('@once-upon-a-diff/server/index');
 createLocalStory({ home, repo, base, head: 'HEAD', chapters, id: STORY_ID });
+// a PR title and body a session handed over, so the page's and the board card's PR text have something to show
+mkdirSync(path.join(home, 'state', STORY_ID), { recursive: true });
+writeFileSync(
+  path.join(home, 'state', STORY_ID, 'pr-draft.json'),
+  JSON.stringify({
+    title: 'Change the greeting to a brave new world',
+    body: '## Summary\n\nThe greeting now says hello to a brave new world.\n\n## Test plan\n\n- Read greeting.txt',
+    base: null,
+    at: new Date().toISOString(),
+  }),
+);
 const { seedBoard } = await import('./screens-board-seed.mjs');
 await seedBoard(home, sessions);
 

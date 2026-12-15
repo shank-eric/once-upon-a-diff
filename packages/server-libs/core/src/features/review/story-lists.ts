@@ -31,6 +31,7 @@ import { updateReviewRecord } from './review-record.ts';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { StoryStateReader } from '@once-upon-a-diff/stories/types';
 import type { InboxLocalStory, InboxStory } from '@once-upon-a-diff/contracts/types';
+import { PR_DRAFT_FILE } from '@once-upon-a-diff/stories/pr-draft';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import { shippedAtMs, shippedPast } from '@once-upon-a-diff/terms/shipped';
 
@@ -191,6 +192,7 @@ export function localEntries(
     const record = readReviewRecord(stories, story.id);
     const reads = readReads(stories.home, stateKeyOf(story.id, meta));
     const position = stories.readState<{ at?: string } | null>(story.id, 'position.json', null);
+    const hasDraft = stories.readState(story.id, PR_DRAFT_FILE, null) !== null;
     const builtAt = new Date(built).toISOString();
     const unwritten = unwrittenCount(story.dir);
     const approved = approvalAtTip(
@@ -226,6 +228,7 @@ export function localEntries(
         ...(approved?.via && { approved_via: approved.via }),
         ...(unwritten && { unwritten }),
         ...(isStoryless(story.dir) && { storyless: true as const }),
+        ...(hasDraft && { pr_draft: true as const }),
       },
       dir: story.dir,
       repo_path: story.repo_path,

@@ -4,6 +4,7 @@
  */
 import { api, type In } from '../route-kit.ts';
 import type { ListenQueued, ListenSessions, Ok } from '../bridge/types.ts';
+import type { PrDraft } from '../story/types.ts';
 import type { BoardData, BoardVoiceLine, WorktreeCleaned } from './types.ts';
 
 export const BOARD_ROUTES = {
@@ -13,6 +14,11 @@ export const BOARD_ROUTES = {
   boardListenSessions: api<undefined, ListenSessions, { repo?: string; story?: string }>(
     'GET',
     '/api/board/listen-sessions',
+    'token+board',
+  ),
+  boardPrDraft: api<undefined, { draft: PrDraft | null }, { story: string }>(
+    'GET',
+    '/api/board/pr-draft',
     'token+board',
   ),
   boardListenQueue: api<In<'boardListenQueue'>, ListenQueued>(

@@ -14,6 +14,7 @@ import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { StoryStateReader } from '@once-upon-a-diff/stories/types';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import { isLocalStory } from '@once-upon-a-diff/core/features/review/story-lists';
+import { PR_DRAFT_FILE } from '@once-upon-a-diff/stories/pr-draft';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { repoOfCheckoutKnown } from '@once-upon-a-diff/foundation/repos';
 import { landingKey, movedAnswer } from './looks-rules.ts';
@@ -25,7 +26,7 @@ import type { SessionSources } from './sessions/session-sources.ts';
 import type { Scan, WorktreeScanner } from './worktrees/worktrees.ts';
 
 /** The state files of a story the build reads (story-lists.ts and the review record). */
-const STORY_STATE_FILES = ['merged.json', 'position.json', 'review.json'];
+const STORY_STATE_FILES = ['merged.json', 'position.json', 'review.json', PR_DRAFT_FILE];
 
 /** The stories a build reads: their list and the state files it asks for, read once. A file not read here answers its fallback. */
 export interface StoryRecords extends StoryStateReader {

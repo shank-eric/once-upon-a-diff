@@ -13,11 +13,11 @@ import { HttpError } from '../request.ts';
 import { localOnly, oncePerStory } from './story-guards.ts';
 import { parseBody } from '../validate.ts';
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
+import { PR_DRAFT_FILE } from '@once-upon-a-diff/stories/pr-draft';
 import { requireWorktree } from '@once-upon-a-diff/stories/git-dir';
 import { finishStoryRunsOnPr } from '@once-upon-a-diff/core/features/review/approve-runs';
 import { lookForPush } from '@once-upon-a-diff/core/features/review/approve-on-push';
 import {
-  DRAFT_FILE,
   prView,
   pushBlocker,
   pushBranch,
@@ -30,7 +30,7 @@ import type { App, Call, StoryRoute } from '../types.ts';
 const NOT_LOCAL = 'a PR story already has its pull request';
 
 const draftOf = (app: App, story: ServedStory) =>
-  app.stories.readState<PrDraft | null>(story.id, DRAFT_FILE, null);
+  app.stories.readState<PrDraft | null>(story.id, PR_DRAFT_FILE, null);
 
 /** A view that shows an open PR the reviewer opened: the story's bound storyteller, parked for its review, is done. */
 function finishOnPull(app: App, story: ServedStory, seen: PrView) {

@@ -108,6 +108,7 @@ const BOARD_KEY_REACH = [
   // Start listening with nothing to type into: queue it for the hook (the board's Copy has no call; the same route the panel's Queue uses)
   'POST /api/board/listen-queue',
   'POST /api/board/open-story',
+  'GET /api/board/pr-draft',
   // Review: a storyless review of a card's branch, and its page link (the same full key open-story hands out)
   'POST /api/board/review',
   // Record as fix: a branch that moved outside every run, its tip filed as a fixer run (the tip is the card's, never the body's)
