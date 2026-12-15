@@ -86,6 +86,9 @@ test('checkedMeta drops a non-sha oid and an option ref, and refuses a repo_path
   assert.equal(check({ branch: 'a b' }).meta.branch, null);
   assert.equal(check({ branch: 'a..b' }).meta.branch, null);
   assert.equal(check({ head_ref: '--force' }).meta.head_ref, null);
+  assert.equal(check({ card: 'bl_abcdef123456' }).meta.card, 'bl_abcdef123456');
+  assert.equal(check({ card: '../x' }).meta.card, null);
+  assert.equal(check({ card: 7 }).meta.card, null);
   assert.equal(check({ base: '-x' }).problem, 'base is not a ref');
   assert.equal(check({ head: 'a\nb' }).problem, 'head is not a ref');
   assert.equal(check({ kind: 'weird' }).problem?.includes('kind'), true);

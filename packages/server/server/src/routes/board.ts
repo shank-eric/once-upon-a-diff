@@ -51,6 +51,8 @@ import { isListedLocalStory } from '@once-upon-a-diff/core/features/review/story
 import { reviewBranch } from '@once-upon-a-diff/stories/local-story';
 import { recordFix } from '@once-upon-a-diff/core/features/runs/service';
 import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import { recordStoryCard } from '@once-upon-a-diff/core/features/cards/story-card';
 import type { MoveTo } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { ApiRoute, Call } from '../types.ts';
 
@@ -152,6 +154,9 @@ async function review({ app, body, send }: Call) {
   let made: { id: string };
   try {
     made = reviewBranch({ home: app.home, ...card.review });
+    if (new BacklogStore(app.home).items().some((one) => one.id === card.id)) {
+      recordStoryCard(app.home, { story: made.id, card: card.id, takeSlot: false });
+    }
   } catch (err) {
     throw new HttpError(409, (err as Error).message);
   }

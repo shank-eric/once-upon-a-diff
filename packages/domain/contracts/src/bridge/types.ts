@@ -29,6 +29,8 @@ export interface InboxLocalStory {
   unwritten?: number;
   /** a storyless review: the by-folder fallback, no story told (absent: a told story) */
   storyless?: true;
+  /** the card the story was told for (absent: none recorded) */
+  card?: string;
 }
 
 /** A built PR story: the panel opens on the PR's changes page. It is marked reviewed on GitHub or by Viewed. */

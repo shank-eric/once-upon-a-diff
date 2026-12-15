@@ -34,6 +34,8 @@ export interface StoryMeta {
   told_head_oid?: string | null;
   told_base_oid?: string | null;
   branch?: string | null;
+  /** the card this local story is told for, recorded when it is told (core's recordStoryCard) */
+  card?: string | null;
   commits?: LocalCommit[];
   /** when the story was told (`once-upon local`, a rebuild), not when its diff was last refreshed (`updated_at`) */
   built_at?: string;

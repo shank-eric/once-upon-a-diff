@@ -10,6 +10,11 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { AGENT_RE, Listening, ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { supersedeStoryteller } from '@once-upon-a-diff/core/features/runs/service';
 import { storyIdOf } from './inbox.ts';
+import {
+  cardForTold,
+  recordStoryCard,
+  whyNotCard,
+} from '@once-upon-a-diff/core/features/cards/story-card';
 
 import { afterRebuild } from '@once-upon-a-diff/core/features/publishing/after-rebuild';
 import { vetRebuild, vetUpdate } from '@once-upon-a-diff/stories/rebuild';
@@ -114,11 +119,48 @@ function bind(home: string, cfg: Config, opts: CliOpts) {
   }
 }
 
+const textOr = (value: unknown): string | null => (typeof value === 'string' ? value : null);
+const toldFacts = (id: string, meta: Record<string, unknown>) => ({
+  id,
+  title: String(meta.title || id),
+  repo: textOr(meta.repo),
+  branch: textOr(meta.branch),
+  recorded: textOr(meta.card),
+});
+
+/** Records the card a told story is for (core's story-card.ts): `--card`, the run's card, the open card the story names, the branch's one open card, else a new one. */
+function noteCard(home: string, id: string, agent: string | null, opts: CliOpts): void {
+  const dir = new StoryStore({ home }).dirOf(id);
+  const meta = dir ? readMeta(dir) : null;
+  if (!meta) {
+    return;
+  }
+  const warn = (line: string) => err(`${line}\n`);
+  const session = typeof opts.session === 'string' && opts.session ? opts.session : ownSession();
+  const card = cardForTold(
+    home,
+    toldFacts(id, meta),
+    { card: typeof opts.card === 'string' ? opts.card : null, agent, session },
+    warn,
+  );
+  if (card) {
+    recordStoryCard(home, { story: id, card, takeSlot: true, warn });
+  }
+}
+
+function checkCardFlag(home: string, opts: CliOpts): void {
+  const why = opts.card === undefined ? null : whyNotCard(home, opts.card);
+  if (why) {
+    throw new Error(why);
+  }
+}
+
 async function local(home: string, cfg: Config, opts: CliOpts) {
   if (!opts.repo || !opts.base) {
     throw new Error('usage: once-upon local --repo DIR --base REF [--head REF] [--chapters FILE]');
   }
   const agent = agentOf(opts);
+  checkCardFlag(home, opts);
   const builds = new Builds(home);
   let rebuilt = null as Rebuilt | null; // set by vet, when it publishes a rebuild
   let updated = null as string | null; // set by vet, when it publishes a local story's Update: the story's id
@@ -195,6 +237,7 @@ async function local(home: string, cfg: Config, opts: CliOpts) {
     err(`${note}\n`);
   }
   bindStory(home, made.id, agent);
+  noteCard(home, made.id, agent, opts);
   err(`Story ${made.id}: ${made.files} files, ${made.chapters} chapters (${made.dir})\n`);
   if (made.ambiguous.length) {
     err(
@@ -306,7 +349,7 @@ export const storyCommands: Command[] = [
     name: 'local',
     needsConfig: true,
     usage: [
-      '  once-upon local   --repo DIR --base REF [--head REF] [--chapters FILE] [--id ID] [--title T] [--agent NAME] [--no-open] [--with-key] [--allow-uncovered] [--allow-missing]',
+      '  once-upon local   --repo DIR --base REF [--head REF] [--chapters FILE] [--id ID] [--title T] [--agent NAME] [--card ID] [--no-open] [--with-key] [--allow-uncovered] [--allow-missing]',
       '                                                                 story over local commits, served at /local/<id>/; with a Rebuild',
       '                                                                 pending, the chapters must keep what it keeps and tell every file and hunk',
     ],

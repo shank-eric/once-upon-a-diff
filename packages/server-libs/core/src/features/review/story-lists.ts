@@ -215,6 +215,7 @@ export function localEntries(
         title: story.title || story.id,
         branch: story.branch,
         built_at: builtAt,
+        ...(typeof meta.card === 'string' && { card: meta.card }),
         seen_at: seen,
         reviewed_at: shown?.at ?? null,
         reviewed_by: shown?.by ?? null,

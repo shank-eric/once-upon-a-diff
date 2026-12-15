@@ -7,6 +7,7 @@ import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
 import { keepLandedStories, landedRootStories } from '../keep-stories.ts';
 import { storiesToHome } from '../story-home.ts';
+import { storiesToCard } from '../story-card-migration.ts';
 import { inboxStoryProblems, stateFolderProblems } from '../doctor-joins.ts';
 import { type Check, type Finding, type DoctorStoryFacts, firstFive, lookAt } from './finding.ts';
 
@@ -179,6 +180,48 @@ export const storiesHomeCheck: Check = ({ home, fix }) => {
         .slice(0, 20)
         .map((one) => `${one.id} (${one.why})`)
         .join('; ')}`,
+    });
+  }
+  return found;
+};
+
+/**
+ * A local story records its card (story-card-migration.ts): only where exactly one card's `story` slot names it. A plain doctor
+ * lists what would be written and what is left alone; `--fix` writes (and journals it: `doctor --undo-story-cards` takes it back).
+ */
+export const storiesCardCheck: Check = ({ home, fix }) => {
+  const { done, listed, disagree } = storiesToCard(home, { write: fix });
+  const found: Finding[] = [];
+  if (done.length) {
+    found.push(
+      fix
+        ? {
+            level: 'PASS',
+            name: 'Stories name their card',
+            detail: `${done.length} local stories now record their card; undo: once-upon doctor --undo-story-cards`,
+          }
+        : {
+            level: 'INFO',
+            name: 'Stories name their card',
+            detail: `${done.length} local stories would record the one card whose story slot names them`,
+            fix: 'Run: once-upon doctor --fix',
+          },
+    );
+  }
+  if (listed.length) {
+    found.push({
+      level: 'INFO',
+      name: 'Stories with no card recorded',
+      detail: `${listed.length} local stories left alone: ${firstFive(
+        listed.map((one) => `${one.id} (${one.why})`),
+      )}`,
+    });
+  }
+  if (disagree.length) {
+    found.push({
+      level: 'WARN',
+      name: 'Story and card disagree',
+      detail: firstFive(disagree),
     });
   }
   return found;

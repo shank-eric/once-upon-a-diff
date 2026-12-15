@@ -19,6 +19,7 @@ import { type Check, type Env, type Finding, lazy } from './doctor/finding.ts';
 import {
   keptStoriesCheck,
   storiesHomeCheck,
+  storiesCardCheck,
   readStoryFacts,
   storyCheck,
 } from './doctor/story-checks.ts';
@@ -67,6 +68,7 @@ const CHECKS: Check[] = [
   storyCheck,
   keptStoriesCheck,
   storiesHomeCheck,
+  storiesCardCheck,
   repoCheck,
   logsCheck,
   backupCheck,

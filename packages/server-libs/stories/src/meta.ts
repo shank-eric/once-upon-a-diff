@@ -14,7 +14,7 @@ import type { StoryMeta } from './types.ts';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
-import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
+import { BACKLOG_ID_RE, FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
 import { inCheckout, realPathOf, recordKind, recordedKind } from './placement.ts';
 import { homeDir } from '@once-upon-a-diff/foundation/settings';
 
@@ -85,6 +85,16 @@ function dropBadRefs(meta: StoryMeta): void {
   }
 }
 
+/** A `card` that is not a card id becomes null. */
+export const isCardId = (card: unknown): card is string =>
+  typeof card === 'string' && BACKLOG_ID_RE.test(card);
+
+function dropBadCard(meta: StoryMeta): void {
+  if (meta.card != null && !isCardId(meta.card)) {
+    meta.card = null;
+  }
+}
+
 /** Drops a `base` or `head` that is not a safe ref, and says so. */
 function dropRequiredRef(
   meta: StoryMeta,
@@ -144,6 +154,7 @@ export function checkedMeta(
   const meta: StoryMeta = { ...fields, kind: badKind ? 'github' : (kind as StoryMeta['kind']) };
   dropBadOids(meta);
   dropBadRefs(meta);
+  dropBadCard(meta);
   // every check runs, since each cleans its fields; the first problem found is the one reported
   const problems = [
     fields ? null : 'meta.json is not an object',

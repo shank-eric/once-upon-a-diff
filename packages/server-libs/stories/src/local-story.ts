@@ -37,6 +37,7 @@ import { readyPlan } from './validate.ts';
 import { sweepOrphanShots } from './story-shots.ts';
 import { gateCheck, gateRefusal } from './gate.ts';
 import { expandHunksForPublish } from './hunk-ids.ts';
+import { isCardId } from './meta.ts';
 import type { LocalMeta, StoryMeta } from './types.ts';
 import type { Plan, PlanChapter } from './chapters.ts';
 
@@ -281,6 +282,7 @@ function freshLocalMeta({
     // what the chapters were told over stays through a told-again with no chapters (a refused one never takes a new one)
     ...(old.told_head_oid ? { told_head_oid: old.told_head_oid } : {}),
     ...(old.told_base_oid ? { told_base_oid: old.told_base_oid } : {}),
+    ...(isCardId(old.card) ? { card: old.card } : {}),
     built_at: new Date().toISOString(), // a publish or a rebuild: refreshLocal keeps it, so a moved HEAD is not one
     title:
       title ||
