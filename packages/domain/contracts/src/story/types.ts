@@ -231,7 +231,7 @@ export interface LocalStory {
   files: LocalFile[];
   notes: LocalNote[];
   /** Approve was clicked for this head and nothing has moved it since; null otherwise */
-  approved: { at: string; head_oid: string } | null;
+  approved: { at: string; head_oid: string; via?: 'push' } | null;
   /** a story pinned to a branch (not HEAD) whose branch or base has moved since it was told: the current commit of each ref that did, else null; null when nothing moved */
   moved: LocalMoved | null;
   /** what changed on the branch after it was approved, when the approval lapsed and the commits could be compared; absent otherwise */
@@ -333,7 +333,7 @@ export interface StoryData {
 
 /** A story's Approve (POST .../approve): when it was, and for which commit; null when it isn't approved. */
 export interface ApprovalAnswer {
-  approved: { at: string; head_oid: string } | null;
+  approved: { at: string; head_oid: string; via?: 'push' } | null;
 }
 
 /** The question's note on a fix-before-push note, as POST .../notes answers: the note with its state. */

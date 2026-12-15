@@ -114,6 +114,8 @@ export function prStories(
 /** A local story with what the checks that need git or GitHub (`AutoReview.kickLocal`) look at, which the inbox does not send. */
 export interface LocalEntry {
   story: InboxLocalStory;
+  /** the story's folder */
+  dir: string;
   repo_path: string | null;
   /** where a git read of the story goes (`gitDirOf`): its worktree while there, else its main checkout */
   git_dir: string | null;
@@ -221,9 +223,11 @@ export function localEntries(
         reviewed_by: shown?.by ?? null,
         approved_at: approved?.at ?? null,
         approved_head: approved?.head_oid ?? null,
+        ...(approved?.via && { approved_via: approved.via }),
         ...(unwritten && { unwritten }),
         ...(isStoryless(story.dir) && { storyless: true as const }),
       },
+      dir: story.dir,
       repo_path: story.repo_path,
       git_dir: story.repo_path ? gitDirOf({ ...meta, repo_path: story.repo_path }) : null,
       base_oid: typeof meta.base_oid === 'string' ? meta.base_oid : null,

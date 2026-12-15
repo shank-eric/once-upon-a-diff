@@ -11,6 +11,7 @@ import { parseBody } from '../validate.ts';
 import { unwrittenCount } from '@once-upon-a-diff/stories/skeleton';
 import { approvalAtTip } from '@once-upon-a-diff/stories/story-state';
 import { approveStory, clearApproval } from '@once-upon-a-diff/core/features/review/approve';
+import { rememberOrigin } from '@once-upon-a-diff/core/features/review/approve-on-push';
 import { approvableTip } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { finishStoryRuns } from '@once-upon-a-diff/core/features/review/approve-runs';
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
@@ -84,10 +85,15 @@ function approve({ app, body: raw, send }: Call, story: ServedStory) {
   const meta = refreshLocal(story.dir, story.meta as LocalMeta);
   const answer = () => {
     const found = approvalAtTip(app.stories, story.id, meta);
-    return { approved: found ? { at: found.at, head_oid: found.head_oid } : null };
+    return {
+      approved: found
+        ? { at: found.at, head_oid: found.head_oid, ...(found.via && { via: found.via }) }
+        : null,
+    };
   };
   if (body.approved === false) {
     clearApproval(app.stories, story.id);
+    rememberOrigin(app, story.id);
     app.board.refresh(); // a click: the page's next poll waits for the build with its card out of Ready to ship
     return send(200, answer());
   }

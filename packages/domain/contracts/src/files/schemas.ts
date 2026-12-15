@@ -164,7 +164,7 @@ const objectOf = <T>() => custom<T>(isObject);
  *   note           a fix-before-push note added, updated or deleted
  *   fix            a fix request sent, fixed or failed (the requests themselves are in fixes.json)
  *   read           a chapter read
- *   approved       Approve was clicked on a local story's page (or `once-upon approve` ran)
+ *   approved       Approve was clicked on a local story's page (or `once-upon approve` ran), or its branch was pushed (`via: 'push'`)
  *   review_comment a comment posted to GitHub
  *   comment        a drafted comment
  */
@@ -218,6 +218,7 @@ const InboxEntrySchema = variant('type', [
     checkout: lenient(string()),
     base: lenient(string()),
     head_sha: string(),
+    via: lenient(string()),
   }),
   inboxEntry('review_comment', {
     story: lenient(string()),

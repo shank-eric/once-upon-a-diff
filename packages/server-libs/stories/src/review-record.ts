@@ -30,21 +30,26 @@ export interface ReviewMark {
   head_oid?: string | null;
 }
 
+/** How a carried approval moved: a rebase, a hand carry, or a plain merge of the default branch on top. */
+export type CarryVia = 'rebase' | 'manual' | 'merge';
+
 /** Approve on a local story. */
 export interface Approval {
   at: string;
   head_oid: string;
   base_oid: string | null;
+  /** the branch was pushed to GitHub, which counted as the approval (absent: Approve or `once-upon approve`) */
+  via?: 'push';
   /** the branch moved on and the background check let go of this approval: it counts for nothing, but a fixer's commit on the card may still carry it */
   lapsed?: boolean;
   /** with `lapsed`: the commits that changed, when they could be compared (never stored with no changes) */
   lapse?: LocalLapse;
   /** a fixer's commit (or its rebase, `via`) carried the approval to `head_oid` from `from`, the commit it was first given for (`at` stays the first approval's time, so APPROVED_DAYS counts from it) */
-  carried?: { from: string; at: string; run: string; via?: 'rebase' | 'manual' };
+  carried?: { from: string; at: string; run: string; via?: CarryVia };
 }
 
-const isCarryVia = (via: unknown): via is 'rebase' | 'manual' =>
-  via === 'rebase' || via === 'manual';
+const isCarryVia = (via: unknown): via is CarryVia =>
+  via === 'rebase' || via === 'manual' || via === 'merge';
 
 export interface ReviewRecord {
   mark?: ReviewMark;
@@ -126,6 +131,7 @@ function readApprovalFacet(raw: unknown): Approval | undefined {
     at: raw.at,
     head_oid: raw.head_oid,
     base_oid: typeof raw.base_oid === 'string' ? raw.base_oid : null,
+    ...(raw.via === 'push' && { via: 'push' as const }),
   };
   if (raw.lapsed === true) {
     approval.lapsed = true;

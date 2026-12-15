@@ -1,7 +1,7 @@
 /*
  * Approve, in the page's header: "this is ready to ship at this commit". One POST .../approve with the head the page
  * shows (the bridge refuses it when the branch has moved), which marks the story reviewed and tells a listening session.
- * Approved, the header shows when and at which commit, with Unapprove. A new commit clears it on the bridge, and the
+ * Approved, the header shows when and at which commit ("by push" when pushing to GitHub was the approval), with Unapprove. A new commit clears it on the bridge, and the
  * page's next reload of the story (its version changed) draws the button again. Not shown once the branch has an open PR with nothing
  * left to push; while the branch has commits GitHub's copy lacks (ahead or rewritten), Approve stays.
  * The read-only link can't approve (the full page key only), so there the button is off and says why. A storyless review
@@ -15,6 +15,15 @@ import type { LocalStoryData } from '/assets/local/page.ts';
 import { isPullDone } from './pull-request.ts';
 import type { ShipState } from '/assets/local/store.ts';
 
+/** The chip's words: a push to GitHub counts as the approval too. */
+const approvedText = (approved: { at: string; via?: 'push' }) =>
+  approved.via === 'push'
+    ? {
+        label: 'Approved by push',
+        title: `Approved by a push to GitHub ${approved.at}. A new commit clears it.`,
+      }
+    : { label: 'Approved', title: `Approved ${approved.at}. A new commit clears it.` };
+
 /** The header's Approve button, or the approved chip with Unapprove. */
 export function ApproveButton(props: { story: LocalStoryData; ship: ShipState }) {
   const { story, ship } = props;
@@ -23,7 +32,8 @@ export function ApproveButton(props: { story: LocalStoryData; ship: ShipState })
   }
   const { approved, head_oid: head } = story.local;
   if (approved) {
-    return html`<span class="ou-local-approved" title=${`Approved ${approved.at}. A new commit clears it.`}>Approved at ${shortSha(approved.head_oid)} · ${shortDateTime(approved.at)}</span> <button type="button" class="ou-local-unapprove" onClick=${() => toggleApprove(false)}>Unapprove</button>`;
+    const { label, title } = approvedText(approved);
+    return html`<span class="ou-local-approved" title=${title}>${label} at ${shortSha(approved.head_oid)} · ${shortDateTime(approved.at)}</span> <button type="button" class="ou-local-unapprove" onClick=${() => toggleApprove(false)}>Unapprove</button>`;
   }
   let off = '';
   if (story.read_only) {

@@ -31,6 +31,10 @@ export interface ApproveInput {
   baseOid: string | null;
   /** the story's own head when `headOid` is its branch's tip after a rebase of the story's commits: the approval is recorded as carried from it */
   rebasedFrom?: string;
+  /** how `rebasedFrom` moved to `headOid`: `merge` for the default branch merged on top (default `rebase`) */
+  carriedVia?: 'rebase' | 'merge';
+  /** `push`: the branch was pushed to GitHub, which counts as the approval */
+  via?: 'push';
 }
 
 /**
@@ -54,6 +58,7 @@ export function approveStory(stories: StoryStore, inbox: Inbox, input: ApproveIn
     checkout: input.checkout,
     base: input.base,
     head_sha: input.headOid,
+    ...(input.via && { via: input.via }),
   };
   inbox.check(entry);
   updateReviewRecord(stories, input.id, (record) => {
@@ -61,8 +66,9 @@ export function approveStory(stories: StoryStore, inbox: Inbox, input: ApproveIn
       at: new Date().toISOString(),
       head_oid: input.headOid,
       base_oid: input.baseOid,
+      ...(input.via && { via: input.via }),
       ...(input.rebasedFrom && {
-        carried: carriedNote(input.rebasedFrom, '', Date.now(), 'rebase'),
+        carried: carriedNote(input.rebasedFrom, '', Date.now(), input.carriedVia ?? 'rebase'),
       }),
     };
   });

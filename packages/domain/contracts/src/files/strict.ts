@@ -289,6 +289,7 @@ const StrictInboxEntry = variant('type', [
     checkout: maybe(text),
     base: maybe(text),
     head_sha: filled,
+    via: maybe(text),
   }),
   entry('review_comment', {
     chapter: maybe(number()),

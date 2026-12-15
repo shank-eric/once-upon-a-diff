@@ -1,4 +1,4 @@
-import { test, describe, before, after } from 'node:test';
+import { test, describe, before, after, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -26,6 +26,7 @@ import {
   namedBase,
   pushBlocker,
 } from '@once-upon-a-diff/core/features/publishing/pull-request';
+import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import type { PrPushAnswer, PrView, StoryData } from '@once-upon-a-diff/contracts/types';
 
 const GITHUB_URL = 'https://github.com/acme/widgets.git';
@@ -45,7 +46,14 @@ function storyWithOrigin(home: string, trunk = 'main') {
   git(repo, 'fetch', '-q', 'origin');
   const chapters = path.join(tmp('ch'), 'chapters.json');
   writeJson(chapters, {
-    chapters: [{ refs: [], title: 'Chapter 1: One', files: ['one.txt', 'lib/two.js', 'gone.txt'] }],
+    chapters: [
+      {
+        refs: [],
+        title: 'Chapter 1: One',
+        narrative: 'Told.',
+        files: ['one.txt', 'lib/two.js', 'gone.txt'],
+      },
+    ],
   });
   const story = createLocalStory({ home, repo, base, head: 'HEAD', chapters });
   const metaFile = path.join(story.dir, 'meta.json');
@@ -413,6 +421,41 @@ describe('Create pull request on a local story', () => {
         ['one more'],
       );
     } finally {
+      await bridge.close();
+    }
+  });
+
+  test("the page's Push approves the story at the head it pushed, via push", async () => {
+    const home = tmp('home');
+    const { id } = storyWithOrigin(home);
+    const bridge = await startBridge({ home });
+    try {
+      const view = (await bridge.call<PrView>('GET', `/api/stories/${id}/pr`)).body;
+      const pushed = await bridge.call('POST', `/api/stories/${id}/pr`, {
+        action: 'push',
+        head_sha: view.head_sha,
+      });
+      assert.equal(pushed.status, 200, pushed.text);
+      const approval = readApproval(bridge.server.stories, id);
+      assert.equal(approval?.head_oid, view.head_sha);
+      assert.equal(approval?.via, 'push');
+    } finally {
+      await bridge.close();
+    }
+  });
+
+  test('the bridge looks for a terminal push on its timer', async () => {
+    const home = tmp('home');
+    const { repo, id } = storyWithOrigin(home);
+    mock.timers.enable({ apis: ['setInterval'] });
+    const bridge = await startBridge({ home, pushWatchMs: 30_000 });
+    try {
+      git(repo, 'push', '-q', 'origin', 'feature');
+      mock.timers.tick(30_000);
+      await bridge.server.autoReview.idle();
+      assert.equal(readApproval(bridge.server.stories, id)?.via, 'push');
+    } finally {
+      mock.timers.reset();
       await bridge.close();
     }
   });

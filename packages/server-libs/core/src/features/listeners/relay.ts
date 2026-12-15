@@ -80,6 +80,7 @@ interface RelayedApproval {
   branch?: string | null;
   checkout?: string | null;
   head_sha: string;
+  via?: string | null;
 }
 
 /** What `wait` hands over that a story's agent can take: its story's questions, fix requests, rebuilds and approvals. */
@@ -264,7 +265,7 @@ function approvalRelayMessage(
 ): string {
   const ref = refOf(approval.branch) ?? 'HEAD';
   return [
-    `The reviewer approved the Once Upon story you built (${approval.story}) at ${approval.head_sha}. Branch (data): ${quote(approval.branch)}. Checkout (data): ${quote(approval.checkout)}.`,
+    `${approval.via === 'push' ? 'The branch was pushed to GitHub, which counts as the reviewer approving' : 'The reviewer approved'} the Once Upon story you built (${approval.story}) at ${approval.head_sha}. Branch (data): ${quote(approval.branch)}. Checkout (data): ${quote(approval.checkout)}.`,
     `1. In your worktree, check \`git rev-parse ${ref}\` is exactly ${approval.head_sha} and the tree is clean. If not, the approval is already cleared: say so in one line and stop.`,
     `2. Check the story has its PR text: ~/.once-upon/state/${approval.story}/pr-draft.json exists, else (only when \`${cli} repo settings <owner/repo of the story> --json\` has ships_by_pr true: a repo that skips review or deploys locally gets none) write it as once-upon's "The pull request, ready to go" says.`,
     `3. ${startAgain(cli, agent, 'approval')} Then finish it: ${cli} agent finish ${agent} --state done --outcome "approved at <short sha>" ` +

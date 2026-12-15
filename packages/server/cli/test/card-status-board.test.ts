@@ -55,7 +55,7 @@ const answered = (home: string, pr: { number: number; state: 'open' | 'merged' }
     requested: null,
   });
 
-function localStory(home: string, approved: boolean) {
+function localStory(home: string, approved: boolean, via?: 'push') {
   writeJson(path.join(home, 'story-x', 'meta.json'), {
     kind: 'local',
     repo_path: '/work/widgets',
@@ -70,7 +70,12 @@ function localStory(home: string, approved: boolean) {
   writeJson(path.join(home, 'story-x', 'chapters.json'), { title: 'X', chapters: [] });
   if (approved) {
     writeJson(path.join(home, 'state', 'story-x', 'review.json'), {
-      approval: { at: new Date().toISOString(), head_oid: HEAD, base_oid: null },
+      approval: {
+        at: new Date().toISOString(),
+        head_oid: HEAD,
+        base_oid: null,
+        ...(via && { via }),
+      },
     });
   }
 }
@@ -138,6 +143,15 @@ test('a built card with an unreviewed local story is Ready even with its critic 
   assert.equal((await status()).column_label, 'Ready for your review');
   localStory(home, true);
   assert.equal((await status()).column_label, 'Ready to ship');
+  assert.equal((await status()).approved_via, null);
+});
+
+test('a card whose story a push approved says so in its status, for the editor to ask before deploying', async () => {
+  const { home, status } = built();
+  localStory(home, true, 'push');
+  const shown = await status();
+  assert.equal(shown.column_label, 'Ready to ship');
+  assert.equal(shown.approved_via, 'push');
 });
 
 test('a failed author is Error, in words', async () => {

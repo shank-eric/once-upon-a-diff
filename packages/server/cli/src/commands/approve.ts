@@ -9,6 +9,7 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
 import { refreshLocal } from '@once-upon-a-diff/stories/local-diff';
 import { approveStory, clearApproval } from '@once-upon-a-diff/core/features/review/approve';
+import { rememberOrigin } from '@once-upon-a-diff/core/features/review/approve-on-push';
 import { finishStoryRuns } from '@once-upon-a-diff/core/features/review/approve-runs';
 import { localStory } from '@once-upon-a-diff/core/features/review/story-lists';
 import { out, err } from '../output.ts';
@@ -34,6 +35,7 @@ function approve(home: string, cfg: Config, opts: CliOpts) {
   if (opts.undo) {
     // false when there was no approval to clear (a shipped story's approval is ended by the background check, which marks it `pr` or `delivered`)
     const cleared = clearApproval(stories, id);
+    rememberOrigin({ home, stories }, id);
     return out(
       `${id} ${cleared ? 'approval cleared' : 'has no approval to clear'}: ${story.title}`,
     );

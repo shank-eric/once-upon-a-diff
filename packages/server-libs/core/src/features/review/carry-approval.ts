@@ -28,7 +28,7 @@
  * carries after a push: the approved commits are the same, on a new base.
  * An undone approval is gone, so there is nothing to carry. A story pinned to the commits it was told over
  * (`--head <branch>`) keeps its head, so `carried.from` is the first approved commit: `approvalOf` counts the approval
- * for the story at that head too. A rebase done outside a fixer run is carried by hand (`carryApprovalByHand`, `via: 'manual'`).
+ * for the story at that head too. The default branch merged on top, every commit a clean merge git itself would make (`isPlainMergeOn`), also carries it (`via: 'merge'`). A rebase done outside a fixer run is carried by hand (`carryApprovalByHand`, `via: 'manual'`).
  */
 import {
   commitLog,
@@ -42,6 +42,8 @@ import {
   mergeBase,
   patchId,
   revParse,
+  mergeChainOf,
+  type MergeChain,
 } from '@once-upon-a-diff/adapters/git';
 import { sameCommitChange } from '@once-upon-a-diff/stories/same-change';
 import { shortSha } from '@once-upon-a-diff/terms/text';
@@ -58,6 +60,7 @@ import {
   readApproval,
   type Approval,
 } from '@once-upon-a-diff/stories/story-state';
+import type { CarryVia } from '@once-upon-a-diff/stories/review-record';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
@@ -232,7 +235,7 @@ interface MoveApprovalOptions {
   rebasedBase: string | null;
   run: string;
   now: number;
-  via?: 'rebase' | 'manual';
+  via?: CarryVia;
 }
 
 /** Moves the story's approval to `tip` (`rebasedBase` is the tip's new base for a rebase), recording where it came from. */
@@ -263,6 +266,35 @@ function moveApproval({
 
 const MAX_REBASED_COMMITS = 30;
 
+/** The branch's tip is the approved commit and more: the approval moves to it only when the default branch was merged on top. */
+function carryPlainMerge({
+  stories,
+  entry,
+  approval,
+  tip,
+  now,
+}: Pick<MoveApprovalOptions, 'stories' | 'entry' | 'approval' | 'tip' | 'now'>): boolean {
+  if (!entry.repo_path || !isPlainMergeOn(entry.repo_path, approval.head_oid, tip)) {
+    return false;
+  }
+  moveApproval({ stories, entry, approval, tip, rebasedBase: null, run: '', now, via: 'merge' });
+  return true;
+}
+
+/** `plain` when `tip` is `approved` with only clean merges of the default branch on top (adapters' `mergeChainOf`); `unknown` when git cannot say. */
+export function plainMergeVerdict(repo: string, approved: string, tip: string): MergeChain {
+  try {
+    const found = defaultBranchRefOf(repo);
+    const bases = (found ? defaultBranchBases(found) : []).filter((ref) => commitOf(repo, ref));
+    return bases.length ? mergeChainOf(repo, approved, tip, bases) : 'not';
+  } catch {
+    return 'unknown';
+  }
+}
+
+export const isPlainMergeOn = (repo: string, approved: string, tip: string): boolean =>
+  plainMergeVerdict(repo, approved, tip) === 'plain';
+
 /**
  * An approved story's branch moved to `tip` with no fixer run: carries the approval when the tip is the approved commits
  * rebased with every patch unchanged (a reworded message is fine; a reordered, dropped, added or edited commit is not).
@@ -279,8 +311,11 @@ export function carryRebasedApproval(
     if (!entry.repo_path || !isRebaseCarriable(approval, now)) {
       return false;
     }
-    if (tip === approval.head_oid || isAncestor(entry.repo_path, approval.head_oid, tip)) {
+    if (tip === approval.head_oid) {
       return false;
+    }
+    if (isAncestor(entry.repo_path, approval.head_oid, tip)) {
+      return carryPlainMerge({ stories, entry, approval, tip, now });
     }
     const approved = commitLog(entry.repo_path, [`${approval.base_oid}..${approval.head_oid}`]);
     if (!approved.length || approved.length > MAX_REBASED_COMMITS) {

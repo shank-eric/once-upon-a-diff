@@ -24,6 +24,7 @@ import {
   defaultBranchRefOf,
 } from '@once-upon-a-diff/adapters/git';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
+import { originTipOf, readPushed, writePushed } from './pushed.ts';
 import { parseUnifiedDiff } from './diff.ts';
 import { refreshLocal, followsHead } from './local-diff.ts';
 import { entryOf } from './chapters.ts';
@@ -201,6 +202,10 @@ export function createLocalStory({
         vet,
         gate: { allowMissing, allowUncovered },
       });
+      // origin as it is now: a push counts as approval only when it moves off this (a retell at the same head keeps it)
+      if (branch && (!readPushed(home, id) || old.told_head_oid !== refreshed.head_oid)) {
+        writePushed(home, id, originTipOf(top, branch));
+      }
     } catch (error) {
       restore(); // any refusal (the plan, a vet, the gate) leaves the folder as it was
       throw error;

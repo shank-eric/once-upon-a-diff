@@ -97,7 +97,7 @@ function describeFix(entry: Entry<'fix'>, when: string): string {
 
 const describeApproved = (entry: Entry<'approved'>, when: string) =>
   [
-    `[${when}] approved ${entry.story}: ready to ship at ${shortSha(entry.head_sha)} (head ${entry.head_sha})`,
+    `[${when}] approved ${entry.story}${entry.via === 'push' ? ' by push' : ''}: ready to ship at ${shortSha(entry.head_sha)} (head ${entry.head_sha})`,
     ...dataLines(entry),
     ...(entry.base ? [`base: ${entry.base}`] : []),
     ...(entry.checkout ? [`checkout: ${entry.checkout}`] : []),

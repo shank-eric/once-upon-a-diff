@@ -99,6 +99,8 @@ export async function startBridge(opts: {
   /** the card keeper writes stored cards from the board's builds: off here, so the tests that read the home's files see none (card-keeper.test.ts turns it on) */
   keeper?: boolean;
   now?: () => number;
+  /** how often the bridge looks for a pushed story branch (0: never, as here by default) */
+  pushWatchMs?: number;
 }) {
   // no test asks GitHub unless it brings its own check
   const server: Bridge = createBridge({

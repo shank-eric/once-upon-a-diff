@@ -61,9 +61,14 @@ export interface BridgeStart {
   token: string;
   log: (line: string) => void;
   extensionIds?: string[];
+  /** how often the bridge looks for a story's branch pushed from a terminal (0: never) */
+  pushWatchMs?: number;
 }
 
 let factory: ((start: BridgeStart) => RunningBridge) | null = null;
+
+/** How often the bridge looks for a push of a story's branch. */
+export const PUSH_WATCH_MS = 30_000;
 
 /** The entry point gives the CLI the HTTP app's `createBridge` here. */
 export function setBridgeFactory(create: (start: BridgeStart) => RunningBridge): void {
@@ -95,6 +100,7 @@ export function serve(
     token: cfg.token,
     log,
     extensionIds: readSettings(home).extensionIds,
+    pushWatchMs: PUSH_WATCH_MS,
   });
   return new Promise((resolve, reject) => {
     server.once('error', reject);

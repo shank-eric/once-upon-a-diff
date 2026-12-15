@@ -96,6 +96,8 @@ interface BridgeOptions {
   checkRequested?: RequestedCheck;
   /** how the board asks GitHub whether a card's branch has a merged PR (the tests' stand-in; the real check by default) */
   checkMerged?: MergedCheck;
+  /** how often to look for a story's branch pushed from a terminal, which approves it (0: never; the tests' bridge does not ask) */
+  pushWatchMs?: number;
   /** whether the board's builds write stored cards (the card keeper, ADR-29); on by default, the tests' bridge turns it off */
   keeper?: boolean;
   /** the clock the GitHub refresh route measures its gaps and per-minute cap by (the tests' stand-in) */
@@ -195,6 +197,7 @@ export function createBridge({
   checkRequested = ghRequestedCheck,
   checkMerged = ghMergedCheck,
   keeper = true,
+  pushWatchMs = 0,
   now = Date.now,
 }: BridgeOptions): Bridge {
   const extensionOrigins = new Set(extensionIds.map((id) => `chrome-extension://${id}`));
@@ -269,6 +272,11 @@ export function createBridge({
     }
   });
   watchLifecycle(server, { home, token, app, board, unhookUsage });
+  if (pushWatchMs > 0) {
+    const timer = setInterval(() => autoReview.kickPushes(now()), pushWatchMs);
+    timer.unref();
+    server.once('close', () => clearInterval(timer));
+  }
   return Object.assign(server, {
     stories,
     inbox,

@@ -170,7 +170,9 @@ function localData({
     commits: local.commits || [],
     files: localFilesOf(rels, diff, shown, viewed as Record<string, { hash?: string }>),
     notes: store.readState<LocalNote[]>(id, 'notes.json', []) as LocalNote[],
-    approved: found ? { at: found.at, head_oid: found.head_oid } : null,
+    approved: found
+      ? { at: found.at, head_oid: found.head_oid, ...(found.via && { via: found.via }) }
+      : null,
     moved: movedSince(local),
     storyless: isStoryless(dir),
   };

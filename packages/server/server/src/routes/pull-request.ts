@@ -15,6 +15,7 @@ import { parseBody } from '../validate.ts';
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
 import { requireWorktree } from '@once-upon-a-diff/stories/git-dir';
 import { finishStoryRunsOnPr } from '@once-upon-a-diff/core/features/review/approve-runs';
+import { lookForPush } from '@once-upon-a-diff/core/features/review/approve-on-push';
 import {
   DRAFT_FILE,
   prView,
@@ -90,6 +91,12 @@ async function push({ app, body: raw, send }: Call, story: ServedStory) {
     const repo = storyRepo(story.meta);
     if (repo) {
       app.autoReview.refresh({ repo, branch });
+    }
+    if (!storyless) {
+      const { home, stories, inbox, log: warn } = app;
+      await lookForPush({ home, stories, inbox, warn }, story.id, { assumeMoved: true }).catch(
+        () => false,
+      );
     }
     app.board.refresh();
     const answer: PrPushAnswer = {

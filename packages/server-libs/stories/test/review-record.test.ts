@@ -143,7 +143,7 @@ test('a lapse note keeps its first 30 well-formed changes, drops the rest, and r
   assert.equal(readLapse({ at: WHEN, tip: sha })?.changes, undefined);
 });
 
-test('a carried approval keeps via manual or rebase when read, and drops any other', () => {
+test('a carried approval keeps via manual, rebase or merge when read, and drops any other', () => {
   const carried = { from: 'd'.repeat(40), at: WHEN, run: '' };
   const viaOf = (via: string) =>
     readReviewRecord(
@@ -152,5 +152,14 @@ test('a carried approval keeps via manual or rebase when read, and drops any oth
     )?.approval?.carried?.via;
   assert.equal(viaOf('manual'), 'manual');
   assert.equal(viaOf('rebase'), 'rebase');
+  assert.equal(viaOf('merge'), 'merge');
+  assert.equal(viaOf('other'), undefined);
+});
+
+test('an approval keeps via push when read, and drops any other', () => {
+  const viaOf = (via: string) =>
+    readReviewRecord(store({ [REVIEW_FILE]: { approval: { ...approval, via } } }), 's1')?.approval
+      ?.via;
+  assert.equal(viaOf('push'), 'push');
   assert.equal(viaOf('other'), undefined);
 });

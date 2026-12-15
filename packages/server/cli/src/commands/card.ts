@@ -201,6 +201,7 @@ async function statusOf(home: string, id: string) {
       runs,
       archivedRuns,
       archivedCard: true,
+      approvedVia: null,
       phase: undefined,
       shipsAfter: undefined,
       ready: undefined,
@@ -227,6 +228,7 @@ async function statusOf(home: string, id: string) {
     runs,
     archivedRuns,
     archivedCard: false,
+    approvedVia: approvedViaOf(stories, item),
     shipsAfter: waitsFor && !held ? waitsFor.title : undefined,
     phase,
     ready,
@@ -302,12 +304,17 @@ function runJson(run: LedgerAgent) {
   };
 }
 
+/** `push` when the card's approved local story was approved by a push, else null. */
+const approvedViaOf = (stories: InboxLocalStory[], item: BacklogItem): 'push' | null =>
+  stories.find((story) => story.approved_at && isStoryOfCard(story, item))?.approved_via ?? null;
+
 function statusJson({
   item,
   stored,
   runs,
   archivedRuns,
   archivedCard,
+  approvedVia,
   phase,
   shipsAfter,
   ready,
@@ -332,6 +339,7 @@ function statusJson({
       board_column: board?.column ?? null,
       column_label: board ? COLUMN_LABELS[board.column] : null,
       board_detail: board?.detail ?? null,
+      approved_via: approvedVia,
       ready: ready
         ? {
             pr: ready.facts.pr,

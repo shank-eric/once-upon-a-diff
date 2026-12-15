@@ -28,6 +28,7 @@ import type {
 import {
   readReviewRecord,
   type Approval,
+  type CarryVia,
   type MarkBy,
   type ReviewRecord,
 } from './review-record.ts';
@@ -246,7 +247,7 @@ export const carriedNote = (
   from: string,
   run: string,
   now: number,
-  via?: 'rebase' | 'manual',
+  via?: CarryVia,
 ): NonNullable<Approval['carried']> => ({
   from,
   at: new Date(now).toISOString(),
@@ -271,7 +272,7 @@ export function carriedApproval(
     base: string | null;
     run: string;
     now: number;
-    via?: 'rebase' | 'manual';
+    via?: CarryVia;
   },
 ): Approval {
   const { lapsed: _lapsed, lapse: _lapse, ...kept } = approval;

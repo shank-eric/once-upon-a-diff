@@ -16,6 +16,9 @@ import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import type { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
+import type { StoryStore } from '@once-upon-a-diff/stories/store';
+import { approveStory, type ApproveInput } from './approve.ts';
 
 /** The story approved: its repo and branch, and its id (the cards that hold it, whatever branch they have now). */
 type ApproveStoryRef = { repo: string | null; branch: string | null; id?: string };
@@ -34,6 +37,20 @@ export function finishStoryRuns(
     finishedBy: 'approve',
     warn,
   });
+}
+
+/** Approves the story (a push does, `via: 'push'`) and finishes its parked storytellers. False when it was already approved at that head. */
+export function approveAtHead(
+  { home, stories, inbox }: { home: string; stories: StoryStore; inbox: Inbox },
+  input: ApproveInput,
+  story: ApproveStoryRef,
+  warn?: (line: string) => void,
+): boolean {
+  if (!approveStory(stories, inbox, input)) {
+    return false;
+  }
+  finishStoryRuns(home, story, input.headOid, warn);
+  return true;
 }
 
 /**

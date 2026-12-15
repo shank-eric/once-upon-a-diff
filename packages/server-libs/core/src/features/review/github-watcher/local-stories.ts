@@ -1,9 +1,11 @@
 import { branchKey } from '@once-upon-a-diff/terms/ids';
+import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
 import { runGitAsync } from '@once-upon-a-diff/adapters/git';
 import { readApproval, stillAt } from '@once-upon-a-diff/stories/story-state';
-import type { MarkBy } from '@once-upon-a-diff/stories/review-record';
+import { readReviewRecord, type MarkBy } from '@once-upon-a-diff/stories/review-record';
 import { clearApproval } from '../approve.ts';
+import { lookForPush, type PushStory } from '../approve-on-push.ts';
 import { carryRebasedApproval } from '../carry-approval.ts';
 import { followKeys, type FollowOutcome } from '../follow-pr.ts';
 import { lapseChangesOf } from '../lapse-changes.ts';
@@ -11,12 +13,22 @@ import { updateReviewRecord } from '../review-record.ts';
 import { inDefaultBranch } from '../default-branch.ts';
 import { type BranchPr } from '../github-checks.ts';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
-import { markStoryReviewed, storyHasState, type LocalEntry } from '../story-lists.ts';
+import {
+  STORY_DAYS,
+  isLocalStory,
+  markStoryReviewed,
+  storyHasState,
+  type LocalEntry,
+} from '../story-lists.ts';
+import { DAY_MS } from '@once-upon-a-diff/terms/retention';
 import { BranchPrs } from './branch-prs.ts';
 
 /** A merged PR whose last commit is the head, or has the head among its commits (GitHub added one since): it shipped that head. */
 const mergedWith = (pr: BranchPr, head: string): boolean =>
   pr.state === 'merged' && (pr.head_oid === head || !!pr.shipped?.includes(head));
+
+/** The least time between two looks at one story's branch on origin. */
+const PUSH_LOOK_GAP_MS = 5000;
 
 export class LocalStories extends BranchPrs {
   /** Makes a local story its branch's open PR's story. Set by the bridge (orchestration/bridge/follow-pr.ts): publishing is not a review feature's to import. */
@@ -25,6 +37,8 @@ export class LocalStories extends BranchPrs {
   protected followRunning = new Set<string>();
   /** the follows that are over (`story id@number`): nothing is left to follow, so the marks below apply */
   protected followSettled = new Set<string>();
+  /** when each story's branch was last looked at on origin for a push */
+  protected pushLooked = new Map<string, number>();
 
   /**
    * Marks the local stories done that are: the branch has a PR on GitHub, open or merged (`pr`), or the story's head is
@@ -52,11 +66,70 @@ export class LocalStories extends BranchPrs {
     if (entry.marked && !entry.approval) {
       return;
     }
+    this.kickPush({ ...story, dir: entry.dir, repo_path: entry.repo_path }, now);
     const onFeature = story.repo && isFeatureBranch(story.branch);
     if (onFeature && entry.repo_path && this.markedByPr(entry, entry.repo_path, now)) {
       return;
     }
     this.kickDelivered(entry, now, !!onFeature);
+  }
+
+  /**
+   * Looks at the story's branch on origin (the local ref) for a push, in the background, a few seconds apart: a push of the
+   * story's head approves it (approve-on-push.ts). The board's build and the bridge's timer (`kickPushes`) both come here,
+   * and a branch with an open PR is left to the PR's story (`canBePushed`).
+   */
+  protected kickPush(story: PushStory & { repo: string | null }, now: number): void {
+    if (!this.canBePushed(story)) {
+      return;
+    }
+    const last = this.pushLooked.get(story.id);
+    if (last !== undefined && now - last < PUSH_LOOK_GAP_MS) {
+      return;
+    }
+    this.pushLooked.set(story.id, now);
+    const { home } = this.stories;
+    const deps = { home, stories: this.stories, inbox: new Inbox(home) };
+    const job = this.forked(() => lookForPush(deps, story.id, { story }))
+      .then((approved) => {
+        if (approved) {
+          this.onWrite?.();
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => this.running.delete(job));
+    this.running.add(job);
+  }
+
+  /** The story has a mark and no approval that counts: nothing a push could still decide. */
+  protected markedOnly(id: string): boolean {
+    return (
+      readReviewRecord(this.stories, id)?.mark !== undefined && !readApproval(this.stories, id)
+    );
+  }
+
+  /** A story with a checkout on a feature branch that has no open PR (a push to that is the PR's story's, not an approval). */
+  protected canBePushed(story: {
+    repo: string | null;
+    branch: string | null;
+    repo_path: string | null;
+  }): boolean {
+    const { repo, branch } = story;
+    if (!story.repo_path || !isFeatureBranch(branch)) {
+      return false;
+    }
+    return !repo || this.branchPr(repo, branch)?.state !== 'open';
+  }
+
+  /** The bridge's timer: every local story with a checkout, with no board build needed (kickLocalStory only runs inside one). */
+  kickPushes(now: number): void {
+    const cutoff = now - STORY_DAYS * DAY_MS;
+    for (const story of this.stories.list()) {
+      const built = Number(story.version);
+      if (isLocalStory(story) && built >= cutoff && !this.markedOnly(story.id)) {
+        this.kickPush(story, now);
+      }
+    }
   }
 
   /**

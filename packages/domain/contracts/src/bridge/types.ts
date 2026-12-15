@@ -25,6 +25,8 @@ export interface InboxLocalStory {
   /** when you approved it for this head (Approve on its page), null when you haven't or a new commit cleared it */
   approved_at: string | null;
   approved_head: string | null;
+  /** `push` when pushing the branch to GitHub was the approval (absent: Approve or `once-upon approve`) */
+  approved_via?: 'push';
   /** chapters published with no text yet: while there are any, the story is still being written (absent: none) */
   unwritten?: number;
   /** a storyless review: the by-folder fallback, no story told (absent: a told story) */

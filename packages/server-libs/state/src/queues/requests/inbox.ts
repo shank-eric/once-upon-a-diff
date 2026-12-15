@@ -9,7 +9,7 @@
  *   {"type":"answer","id":"a_…","question":"q_…","story":"…","text":"markdown","by":"<the consumer that answered>"}
  *   {"type":"note","story":"…","note":{"id":"n_…","path":"…","side":"R","line":12,"body":"…"}}
  *   {"type":"read",…}  (older versions logged a chapter read; it is in state/<key>/read.json now, and a line already here is still read)
- *   {"type":"approved","story":"…","branch":"…","checkout":"…","base":"…","head_sha":"…"}  (Approve on a local story's page)
+ *   {"type":"approved","story":"…","branch":"…","checkout":"…","base":"…","head_sha":"…","via":"push"?}  (Approve on a local story's page; `via` when a push approved it)
  *   {"type":"fix","action":"sent|fixed|failed","story":"…","request":"f_…","notes":["n_…"],"sha":"…"}  (the requests themselves are in fixes.json)
  *
  * Readers keep a cursor (a byte offset) under <home>/cursors/<consumer>.json,
