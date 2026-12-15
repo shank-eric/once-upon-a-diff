@@ -4818,6 +4818,7 @@ async function readStoredCardColumns(): Promise<StoredCardReads> {
             ...built.blank.flatMap((lane: any) => lane.sessions.map((one: any) => one.id)),
           ]),
         }),
+        ...(board.columnProblemsOf(built) ?? ['the build kept no column check']),
       ].map((line) => `${name}: ${line}`),
     );
   }

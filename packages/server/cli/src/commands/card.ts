@@ -7,7 +7,7 @@
  * `cardPhase` reads (state/src/queues/backlog/phase.ts, ADR-25), with the card's own facts and its runs. The board's columns.ts
  * may move the card further by its PR, its story review and its sessions; the page has the final column.
  */
-import { formatTime, readSettings, repoSettings } from '@once-upon-a-diff/foundation/settings';
+import { formatTime } from '@once-upon-a-diff/foundation/settings';
 import { prHeadBranch } from '@once-upon-a-diff/foundation/gh';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
@@ -17,15 +17,11 @@ import {
   PHASE_ROWS,
   cardPhase,
   runsOf,
-  type CardPhase,
 } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { keepsColumn, placedColumn } from '@once-upon-a-diff/state/queues/backlog/cards';
-import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import {
   readyFactsFromFiles,
   type FileReadyFacts,
 } from '@once-upon-a-diff/core/features/cards/ready-facts';
-import type { BoardColumn, InboxLocalStory } from '@once-upon-a-diff/contracts/types';
 import {
   attachLines,
   backfillAttach,
@@ -47,14 +43,13 @@ import type { CliOpts, Command } from '../types.ts';
 import {
   displayStateOf,
   isOnHold,
-  isOpenState,
   isSomeday,
-  holdsFor,
-  waitsOn,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { localStories } from '@once-upon-a-diff/core/features/review/story-lists';
-import { isStoryOfCard, releasedForReview } from '@once-upon-a-diff/core/features/cards/released';
+import type { InboxLocalStory } from '@once-upon-a-diff/contracts/types';
+import { isStoryOfCard } from '@once-upon-a-diff/core/features/cards/released';
+import { fileColumnOf, fileSettingsOf } from '@once-upon-a-diff/core/features/cards/card-column';
 
 const USAGE =
   'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card backfill [--dry-run] [--days N] [--cardless | --attach [--write]] | once-upon card settle [--rule R,...] [--write | --undo]';
@@ -153,27 +148,6 @@ function backfill(home: string, opts: CliOpts) {
 
 type Phase = ReturnType<typeof cardPhase>;
 
-/**
- * The ids of the open cards released for review, as far as the files say (`releasedForReview`, core: the reading the board shares): a
- * card whose branch has a local story approved for its head, or whose run-decided phase is Ready to ship (a repo that skips review). An
- * approving PR review needs GitHub, which is not read here, so a base released only that way still reads as holding in `card status`.
- */
-function releasedFromFiles(
-  home: string,
-  items: BacklogItem[],
-  agents: LedgerAgent[],
-  stories: InboxLocalStory[],
-): Set<string> {
-  return releasedForReview(items, {
-    approvedStory: (item) =>
-      stories.some((story) => story.approved_at && isStoryOfCard(story, item)),
-    readyToShip: (item) =>
-      cardPhase(item, runsOf(item, agents), Date.now(), {
-        skipsReview: !!repoSettings(readSettings(home), item.repo).skips_review,
-      })?.column === 'ship',
-  });
-}
-
 /** What `card status` reports on: the stored card, its runs and the run-decided phase. */
 async function statusOf(home: string, id: string) {
   // a run whose session is gone is closed first, so the column below is the stored one (the board shows the same)
@@ -208,19 +182,19 @@ async function statusOf(home: string, id: string) {
       board: undefined,
     };
   }
-  const skipsReview = !!repoSettings(readSettings(home), item.repo).skips_review;
   const items = store.items();
   const stories = localStories(new StoryStore({ home }));
-  const waitsFor = waitsOn(item, items);
-  // only a card that waits needs the released set
-  const held = waitsFor
-    ? holdsFor(item, items, releasedFromFiles(home, items, agents, stories))
-    : null;
+  const nowMs = Date.now();
   const ready = readyFactsFromFiles(home, item, runs);
-  const phase = cardPhase(item, runs, Date.now(), {
-    skipsReview,
-    waits: !!held,
-    ready: ready.facts,
+  const { phase, board, waitsFor, held } = fileColumnOf({
+    settings: fileSettingsOf(home),
+    item,
+    items,
+    runs,
+    agents,
+    stories,
+    ready,
+    nowMs,
   });
   return {
     item,
@@ -232,64 +206,9 @@ async function statusOf(home: string, id: string) {
     shipsAfter: waitsFor && !held ? waitsFor.title : undefined,
     phase,
     ready,
-    board: boardColumnOf({
-      item,
-      runs,
-      phase,
-      ready,
-      stories: stories.filter((story) => isStoryOfCard(story, item)),
-      waits: waitsFor
-        ? { id: waitsFor.id, title: waitsFor.title, ...(held ? {} : { released: true as const }) }
-        : undefined,
-    }),
+    board,
   };
 }
-
-/** The columns a local story moves a work card between: it is Ready, or Ready to ship once approved, whatever the critic still owes. */
-const STORY_COLUMNS: BoardColumn[] = ['checks', 'ready', 'ship'];
-
-/** A storyteller (row 3b) or a helper (row 3c) is running on the card: the board keeps it in Agent checks whatever story it has. */
-const isTesting = (phase: CardPhase | null | undefined): boolean =>
-  phase?.row === '3b' || phase?.row === '3c';
-
-/**
- * The column the board shows: the runs' (`cardPhase`), then what the board's `columnOf` adds that the files hold (the card's local story: unreviewed
- * is Ready, approved is Ready to ship, unless a PR is open), then `placedColumn` for a hold and a wait, the rule the board's work cards use.
- */
-function boardColumnOf(input: {
-  item: BacklogItem;
-  runs: LedgerAgent[];
-  phase: CardPhase | null | undefined;
-  ready: FileReadyFacts;
-  stories: InboxLocalStory[];
-  waits: Parameters<typeof placedColumn>[0]['waits'];
-}): ReturnType<typeof placedColumn> | null {
-  const { item, runs, phase, ready, stories, waits } = input;
-  if (phase === null || (phase === undefined && !isOpenState(item))) {
-    // off the board, or a started or dropped card with no run: its column comes from the work card it rides on, or it has none
-    return null;
-  }
-  if (ready.merged) {
-    return { column: 'done' };
-  }
-  let column: BoardColumn = phase?.column ?? 'backlog';
-  if (STORY_COLUMNS.includes(column) && !isTesting(phase) && ready.facts.pr !== 'open') {
-    if (stories.some((story) => story.approved_at)) {
-      column = 'ship';
-    } else if (stories.some((story) => !isReviewedStory(story))) {
-      column = 'ready';
-    }
-  }
-  const held = isOnHold(item) && !runs.some(keepsColumn);
-  // a built card (row 5, or 5a held for its base) has nothing running on it: an idle work card, which a wait moves to Agent checks or On hold and labels
-  const idle = waits && isIdleRow(phase, column);
-  const placed = placedColumn({ column: idle ? 'idle' : column, held, waits, phase });
-  return idle && placed.column === 'idle' ? { ...placed, column } : placed;
-}
-
-/** A card nothing runs on that waits for a base's review: row 5 (critic owed) or row 5a (held for its base). */
-const isIdleRow = (phase: Phase, column: BoardColumn): boolean =>
-  (phase?.row === '5' && column === 'checks') || (phase?.row === '5a' && column === 'hold');
 
 type Status = Awaited<ReturnType<typeof statusOf>>;
 

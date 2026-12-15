@@ -88,7 +88,7 @@ export const bridgeCheck: Check = async ({ port, cfg, wait, fetchHealth }) => {
             lookAt(
               'Board invariants',
               health.body.board_problems,
-              'every card shows once, a held card is On hold, every open run shows on its card',
+              'every card shows once, a held card is On hold, every open run shows on its card, and its column is the one card status gives',
             ),
           ]
         : []),

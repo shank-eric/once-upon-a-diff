@@ -48,6 +48,27 @@ import {
 export const isWorkRun = (run: Pick<LedgerAgent, 'kind'>): boolean =>
   !run.kind || run.kind === 'author';
 
+/**
+ * A failed run holds its card in Error unless it is a work run that a later work run replaced (the newest author or fixer run by
+ * start time): a failed critic or storyteller always does. `agents` are the runs as shown (an acknowledged one reads as stopped).
+ */
+export function holdsError<T extends { state: string; kind?: LedgerAgent['kind'] }>(
+  agents: T[],
+  agent: T,
+  startedMs: (one: T) => number,
+): boolean {
+  if (agent.state !== 'failed') {
+    return false;
+  }
+  if (!isWorkRun(agent)) {
+    return true;
+  }
+  const latest = agents
+    .filter(isWorkRun)
+    .reduce((best, one) => (startedMs(one) >= startedMs(best) ? one : best), agent);
+  return latest === agent;
+}
+
 /** Whether a run is a research run (a lookup run: not a work run, so isWorkRun does not count it): by kind, or by role on an old row. */
 export const isResearchRun = (run: Pick<LedgerAgent, 'kind' | 'role'>): boolean =>
   run.kind === 'research' || run.role === 'research';

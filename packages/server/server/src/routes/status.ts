@@ -82,11 +82,14 @@ function boardProblemsOf(app: Call['app']): string[] | undefined {
   if (kept) {
     return kept;
   }
-  const found = boardProblems({
-    cards: board.lanes.flatMap((lane) => lane.cards) as InvariantCard[],
-    items: new BacklogStore(app.home).items(),
-    runs: invariantRunsOf(readAgents(app.home).agents),
-  });
+  const found = [
+    ...boardProblems({
+      cards: board.lanes.flatMap((lane) => lane.cards) as InvariantCard[],
+      items: new BacklogStore(app.home).items(),
+      runs: invariantRunsOf(readAgents(app.home).agents),
+    }),
+    ...(app.board.columnProblemsOf(board) ?? []),
+  ];
   problemsOf.set(board, found);
   return found;
 }

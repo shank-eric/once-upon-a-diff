@@ -286,6 +286,11 @@ export class Board {
     return this.cache.built();
   }
 
+  /** Invariant (c) of ADR-26 for a board `lastBuilt` gave: card status against the board's column, worked out inside the build. */
+  columnProblemsOf(data: BoardData): string[] | undefined {
+    return this.builder.columnProblemsOf(data);
+  }
+
   async snapshot(): Promise<BoardData> {
     return this.cache.snapshot();
   }

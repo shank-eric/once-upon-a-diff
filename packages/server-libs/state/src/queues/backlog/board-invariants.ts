@@ -1,6 +1,6 @@
 /**
  * Facts that hold between the stored cards and the board's cards, one named predicate each, pure over structural types: the board-world
- * tests run them over every world, and `once-upon doctor` runs the ones that need no column rule over the live board (/api/board).
+ * tests run them over every world, and the bridge reports them in its health reply for the board it last built (`once-upon doctor` reads that).
  * Each returns the problems it finds, one line apiece, and changes nothing. A research card is not asked for a link (it has no branch):
  * it shows by its research run.
  */
@@ -55,7 +55,7 @@ export function invariantRunsOf(agents: LedgerAgent[]): InvariantRun[] {
 }
 
 /** The stored card ids a board card carries: its own backlog card and the ones merged onto it. */
-const carriedBy = (card: InvariantCard): string[] => [
+export const carriedBy = (card: InvariantCard): string[] => [
   ...(card.backlog ? [card.backlog.id] : []),
   ...(card.from_backlog ?? []).map((one) => one.id),
 ];
@@ -163,7 +163,7 @@ export function columnAgreementProblems(input: {
   return [...expected].flatMap(([id, column]) =>
     carriersOf(id, cards)
       .filter((card) => card.column !== column && !allowed(card.column, column))
-      .map((card) => `${id} is in ${card.column} on ${card.id}, its record says ${column}`),
+      .map((card) => `${id} is in ${card.column} on ${card.id}, card status says ${column}`),
   );
 }
 

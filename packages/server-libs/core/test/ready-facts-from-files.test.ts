@@ -52,3 +52,21 @@ test('pushed is read from the checkout of the latest work run', () => {
   assert.equal(pushed.unpushed, 0);
   assert.equal(pushed.facts.pushed, true);
 });
+
+test('a PR number only on the latest work run is read as the board reads it', () => {
+  const home = tmp('home');
+  writeJson(path.join(home, 'github-answers.json'), {
+    version: 1,
+    branches: {},
+    prs: {
+      'acme/widgets#7': {
+        at: NOW - 1000,
+        info: { number: 7, state: 'open', merged_at: null },
+      },
+    },
+    requested: null,
+  });
+  const typed = { ...author(null), result: { pr: 7 } } as unknown as LedgerAgent;
+  assert.equal(readyFactsFromFiles(home, item, [typed], NOW).facts.pr, 'open');
+  assert.equal(readyFactsFromFiles(home, item, [author(null)], NOW).facts.pr, 'unknown');
+});

@@ -47,7 +47,8 @@ export function readyFactsFromFiles(
   }
   const answers = readGithubAnswers(home, now);
   const answer = answers.branches[branchKey(item.repo, item.branch)];
-  const typed = item.pr ? answers.prs[prKey(item.repo, item.pr)]?.info : null;
+  const typedPr = item.pr ?? [...runs].reverse().find(isWorkRun)?.result?.pr;
+  const typed = typedPr ? answers.prs[prKey(item.repo, typedPr)]?.info : null;
   const dir = checkoutOf(runs);
   const unpushed = dir ? unpushedCount(dir, item.branch) : null;
   return {

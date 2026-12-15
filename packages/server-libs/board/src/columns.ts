@@ -38,7 +38,7 @@
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { decidesColumn } from '@once-upon-a-diff/terms/listed-sessions';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
-import { holdsWaiting, isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
+import { holdsError, holdsWaiting } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isLaterRound } from '@once-upon-a-diff/state/queues/backlog/round';
 import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
@@ -312,23 +312,8 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
   return null;
 }
 
-/**
- * A failed run holds the card in Error unless it is a work run that a later work run replaced (cardPhase's latestWork: the
- * newest author or fixer run by start time): a failed critic or storyteller always does.
- */
-function holdsError(agents: ColumnInput['agents'], agent: ColumnInput['agents'][number]): boolean {
-  if (agent.state !== 'failed') {
-    return false;
-  }
-  if (!isWorkRun(agent)) {
-    return true;
-  }
-  const startedAt = (one: ColumnInput['agents'][number]) => one.started_at ?? '';
-  const latest = agents
-    .filter(isWorkRun)
-    .reduce((best, one) => (startedAt(one) >= startedAt(best) ? one : best), agent);
-  return latest === agent;
-}
+const startedMs = (agent: ColumnInput['agents'][number]): number =>
+  Date.parse(agent.started_at ?? '') || 0;
 
 export function columnOf(whole: ColumnInput): BoardColumn {
   const input = { ...whole, sessions: whole.sessions.filter(decidesColumn) };
@@ -346,7 +331,7 @@ export function columnOf(whole: ColumnInput): BoardColumn {
   }
   // a failed agent on the card (nested by its branch, PR or card, or the author on the card) is Error, as its own card is
   // (finishedColumn); an acknowledged one is no line on the card (runViews), so it never gets here
-  if (agents.some((agent) => holdsError(agents, agent))) {
+  if (agents.some((agent) => holdsError(agents, agent, startedMs))) {
     return 'error';
   }
   // an ask of you on your own PR beats Ready to ship: the reviewer's word is hidden by nothing
@@ -377,6 +362,8 @@ export interface ColumnDisagreement {
   /** the column `cardPhase` gives the card from its runs: `off` when it returns null (the card is off the board) */
   phase: BoardColumn | 'off';
   why: string;
+  /** still a difference when the files name the card's column (the story, a run, the PR as the board read them), not only its runs */
+  files?: true;
 }
 
 /**
@@ -395,6 +382,7 @@ export const ALLOWED_COLUMN_DISAGREEMENTS: readonly ColumnDisagreement[] = [
     board: 'back',
     phase: 'pr_open',
     why: 'a PR with something asked of you (a review requested, a comment since you last looked) is Back to you; the runs know only that the PR is open',
+    files: true,
   },
   {
     board: 'idle',
@@ -403,10 +391,23 @@ export const ALLOWED_COLUMN_DISAGREEMENTS: readonly ColumnDisagreement[] = [
   },
   {
     board: 'ready',
+    phase: 'hold',
+    why: 'a card held for a base whose approving PR review frees it (world 48): the board reads the review from GitHub, the files (`card status`) do not, so they keep it held',
+    files: true,
+  },
+  {
+    board: 'ready',
     phase: 'checks',
     why: 'a built card with a local story you have not reviewed is Ready for your review whatever its critic owes (world 11): the story is yours to read; only a `backlog after` wait moves it to Agent checks, and a card with no story is in Agent checks',
   },
 ];
+
+/** Whether the board may add this column to the one the files give a stored card (`card status`): only the rows marked `files`. */
+export function isAllowedFileDisagreement(board: BoardColumn, files: BoardColumn): boolean {
+  return ALLOWED_COLUMN_DISAGREEMENTS.some(
+    (row) => row.files && row.board === board && row.phase === files,
+  );
+}
 
 /** Whether the board and the card's runs may put it in these two columns (`ALLOWED_COLUMN_DISAGREEMENTS`). */
 export function isAllowedColumnDisagreement(

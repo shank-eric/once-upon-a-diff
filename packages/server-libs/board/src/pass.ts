@@ -51,6 +51,7 @@ export interface PassReply {
   data: BoardData;
   listening: ListeningInput;
   learned: LearnedCards;
+  columnProblems: string[];
   times: StageTimes;
   kicks: Kick[];
   misses: GitMiss[];
@@ -186,6 +187,7 @@ export class PassRunner {
       data: built.data,
       listening: built.listening,
       learned: built.learned,
+      columnProblems: built.columnProblems,
       times: [...clock.times, ...built.times],
       kicks: facts.kicks,
       misses: facts.git.misses,

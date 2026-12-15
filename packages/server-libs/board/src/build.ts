@@ -65,6 +65,7 @@ export class BoardBuilder {
 
   /** How long the last build took and the machine's one-minute load then, for the page's timing line (/api/board's Server-Timing). */
   private lastBuild: BuildTiming | null = null;
+  private columnProblems = new WeakMap<BoardData, string[]>();
 
   private blank = new BlankSessions();
 
@@ -208,7 +209,13 @@ export class BoardBuilder {
     } catch {
       /* the keeper logs its own failures */
     }
+    this.columnProblems.set(built.data, built.columnProblems);
     return built.data;
+  }
+
+  /** Invariant (c) for a board this builder built (stages/column-check.ts); none for a board it did not. */
+  columnProblemsOf(data: BoardData): string[] | undefined {
+    return this.columnProblems.get(data);
   }
 
   /**
@@ -283,6 +290,7 @@ export class BoardBuilder {
       data: reply.data,
       listening: reply.listening,
       learned: reply.learned,
+      columnProblems: reply.columnProblems,
       // the stages ran on the worker's loop: a `_w` suffix keeps their busy time apart from the main thread's (each thread measures its own loop)
       times: reply.times.map(([stage, spent, busy]) => [`${stage}_w`, spent, busy]),
       seen: new Map(reply.seen),

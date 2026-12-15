@@ -65,6 +65,7 @@ import { addSubagentRows } from './subagents.ts';
 import { assignCards, collectWorks } from './works.ts';
 import { cardHomes } from './homes.ts';
 import { worktreeSection } from './worktrees.ts';
+import { boardReadyOf, columnProblemsOf } from './column-check.ts';
 import { StageClock, type StageTimes } from './clock.ts';
 import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
@@ -94,6 +95,8 @@ export interface BuiltBoard {
   seen: BoardState['seen'];
   /** what the build learned for the card keeper (stages/learned.ts): nothing unless `state.learn` */
   learned: LearnedCards;
+  /** invariant (c) on `data` (column-check.ts): what the health reply reports, kept with the board, never on the page */
+  columnProblems: string[];
   /** how long each stage took (for the slow-build log line) */
   times: StageTimes;
 }
@@ -219,21 +222,17 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   listClaimedSessions({ ctx, homes, works }, placed.claimed, cards);
 
   // the columns, now that every card has its sessions and agents; a Ready card whose branch moved past its story is Working
-  placeCards(
+  const moved = movedCards({
     cards,
-    byStory,
-    movedCards({
-      cards,
-      toldHeads: collected.toldHeads,
-      trees,
-      movedPast: ctx.facts.looks.movedPast,
-      agents,
-      homes,
-      items: backlogItems,
-      nowMs,
-    }),
-    placed.launched,
-  );
+    toldHeads: collected.toldHeads,
+    trees,
+    movedPast: ctx.facts.looks.movedPast,
+    agents,
+    homes,
+    items: backlogItems,
+    nowMs,
+  });
+  placeCards(cards, byStory, moved, placed.launched);
 
   clock.mark('placeCards');
   const { listening, sessionViews } = markListening(ctx, cards, {
@@ -346,5 +345,16 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
       }
     : NOTHING_LEARNED;
   clock.mark('learnCards');
-  return { data, listening, seen: placed.seen, learned, times: clock.times };
+  const columnProblems = columnProblemsOf({
+    data,
+    stored: storedCards,
+    agents,
+    stories: localStoryList,
+    nowMs,
+    settings: { repos: ctx.repos, doneHours: ctx.settings.doneHours },
+    readyOf: boardReadyOf(ctx, trees),
+    only: { moved: new Set(moved.keys()), launched: placed.launched },
+  });
+  clock.mark('columnCheck');
+  return { data, listening, seen: placed.seen, learned, columnProblems, times: clock.times };
 }
