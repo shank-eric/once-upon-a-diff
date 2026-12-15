@@ -158,6 +158,8 @@ function startedAgent(event: AgentEvent, when: Date, earlier: LedgerAgent[]): Le
     role: event.role ?? null,
     standing: event.standing === true,
     ...(event.deploy_fix === true ? { deployFix: true } : {}),
+    ...(event.conflict_fix === true ? { conflictFix: true } : {}),
+    ...(event.rebase === true ? { rebase: true } : {}),
     ...(event.by === HOOK_ROW_BY ? { hookRow: true as const } : {}),
     repo: event.repo ?? null,
     branch: event.branch ?? null,

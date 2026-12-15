@@ -52,6 +52,8 @@ export interface LedgerAgent {
   hookRow?: true;
   /** registered `--deploy-fix`: a fixer run fixing a failed deploy, whose amend keeps the approval */
   deployFix?: boolean;
+  conflictFix?: boolean;
+  rebase?: boolean;
   repo?: string | null;
   branch?: string | null;
   /** the registered branch's tip when the run started (null when the branch did not exist yet), to tell at finish whether it moved */
@@ -84,6 +86,13 @@ export interface LedgerAgent {
   /** its latest event of any kind, a beat included: the sign of life staleness is measured from */
   lastEvent?: Date | null;
 }
+
+/** Whether a fixer's flags are one of the three that keep a story's approval (a rebase, a deploy fix, a conflict fix); any other work clears it. */
+export const keepsApproval = (flags: {
+  rebase?: boolean;
+  deployFix?: boolean;
+  conflictFix?: boolean;
+}): boolean => !!(flags.rebase || flags.deployFix || flags.conflictFix);
 
 /** An acknowledged failed run (`agent ack`). */
 export const isAcked = (agent: Pick<LedgerAgent, 'state' | 'acked'>): boolean =>

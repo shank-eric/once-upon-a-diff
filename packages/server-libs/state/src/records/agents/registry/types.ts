@@ -29,6 +29,8 @@ export interface StartInput extends Target {
   standing?: boolean;
   /** a fixer run fixing a failed deploy: recorded as `deploy_fix` on the start row */
   deployFix?: boolean;
+  conflictFix?: boolean;
+  rebase?: boolean;
   task: string;
   model?: string | null;
   effort?: string | null;

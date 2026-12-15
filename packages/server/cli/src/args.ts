@@ -16,6 +16,8 @@ const BOOLEAN_FLAGS = new Set([
   'no-commit',
   'fan-out',
   'deploy-fix',
+  'conflict-fix',
+  'rebase',
   'general',
   'look',
   'json',

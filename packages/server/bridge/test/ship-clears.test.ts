@@ -51,8 +51,21 @@ function world(told = 'HEAD') {
   };
   const cli = (...args: string[]) => runCli(home, args);
   const runs = () => new AgentRegistry(home).agents();
-  const startRun = (name: string, role: string, card = item.id) =>
-    cli('agent', 'start', name, '--role', role, '--card', card, '--task', 't', '--sid', SID);
+  const startRun = (name: string, role: string, card = item.id, ...flags: string[]) =>
+    cli(
+      'agent',
+      'start',
+      name,
+      '--role',
+      role,
+      '--card',
+      card,
+      '--task',
+      't',
+      '--sid',
+      SID,
+      ...flags,
+    );
   return { home, repo, id, card: item.id, store, head, commit, cli, runs, startRun, backlog };
 }
 
@@ -126,47 +139,13 @@ test('approve finishes the story run of a card that holds the story, though its 
   assert.equal(runs().find((run) => run.name === 'tell-it')?.state, 'done');
 });
 
-test('no finish but a fixer’s own commit at the branch tip carries the approval', async () => {
+test('no finish but a conflict fixer’s own commit at the branch tip carries the approval', async () => {
   const { id, card, store, head, commit, cli, startRun, home } = world();
   assert.equal((await cli('approve', id)).code, 0);
   const first = head();
   const second = commit('two.txt');
   assert.notEqual(first, second);
   assert.equal(approvalOf(store, id, second), null, 'the new head is not approved on its own');
-
-  // an author's commit on the card carries nothing
-  assert.equal(
-    (
-      await cli(
-        'agent',
-        'start',
-        'plain-author',
-        '--role',
-        'author',
-        '--card',
-        card,
-        '--task',
-        't',
-        '--sid',
-        SID,
-      )
-    ).code,
-    0,
-  );
-  const plain = await cli(
-    'agent',
-    'finish',
-    'plain-author',
-    '--commit',
-    second,
-    '--card',
-    card,
-    '--sid',
-    SID,
-  );
-  assert.equal(plain.code, 0, plain.stderr);
-  assert.equal(readApproval(store, id)?.head_oid, first);
-  assert.doesNotMatch(plain.stdout, /carried/);
 
   // a fixer on another card carries nothing
   const elsewhere = new BacklogStore(home).add({ title: 'Else', repo: 'acme/widgets' });
@@ -188,9 +167,44 @@ test('no finish but a fixer’s own commit at the branch tip carries the approva
   assert.equal(readApproval(store, id)?.head_oid, first);
 
   // a fixer's commit that is not the branch tip carries nothing
-  assert.equal((await startRun('fix-stale', 'fixer')).code, 0);
+  assert.equal((await startRun('fix-stale', 'fixer', card, '--conflict-fix')).code, 0);
   await cli('agent', 'finish', 'fix-stale', '--commit', first, '--card', card, '--sid', SID);
   assert.equal(readApproval(store, id)?.head_oid, first);
+});
+
+test('an author’s start clears the approval, so its commit carries nothing', async () => {
+  const { id, card, store, commit, cli } = world();
+  assert.equal((await cli('approve', id)).code, 0);
+  const second = commit('two.txt');
+  const plain = await cli(
+    'agent',
+    'start',
+    'plain-author',
+    '--role',
+    'author',
+    '--card',
+    card,
+    '--task',
+    't',
+    '--sid',
+    SID,
+  );
+  assert.equal(plain.code, 0, plain.stderr);
+  assert.match(plain.stderr, /approval cleared: new work starts on /);
+  const done = await cli(
+    'agent',
+    'finish',
+    'plain-author',
+    '--commit',
+    second,
+    '--card',
+    card,
+    '--sid',
+    SID,
+  );
+  assert.equal(done.code, 0, done.stderr);
+  assert.doesNotMatch(done.stdout, /approval carried/);
+  assert.equal(readApproval(store, id), null);
 });
 
 const finishArgs = (name: string, commit: string, card: string) => [
@@ -206,11 +220,11 @@ const finishArgs = (name: string, commit: string, card: string) => [
 ];
 
 for (const head of ['HEAD', 'feature']) {
-  test(`a fixer’s finish --commit carries the approval to its commit (story told over --head ${head})`, async () => {
+  test(`a conflict fixer’s finish --commit carries the approval to its commit (story told over --head ${head})`, async () => {
     const { id, card, store, head: tipOf, commit, cli, runs, startRun } = world(head);
     assert.equal((await cli('approve', id)).code, 0);
     const first = tipOf();
-    assert.equal((await startRun('fix-it', 'fixer')).code, 0);
+    assert.equal((await startRun('fix-it', 'fixer', card, '--conflict-fix')).code, 0);
     const second = commit('two.txt');
     const fixed = await cli(...finishArgs('fix-it', second, card));
     assert.equal(fixed.code, 0, fixed.stderr);
@@ -227,7 +241,7 @@ for (const head of ['HEAD', 'feature']) {
     assert.match((await cli('approve', id)).stdout, /already approved/);
 
     // a second fixer round on top carries it on again
-    assert.equal((await startRun('fix-again', 'fixer')).code, 0);
+    assert.equal((await startRun('fix-again', 'fixer', card, '--conflict-fix')).code, 0);
     const third = commit('three.txt');
     assert.match((await cli(...finishArgs('fix-again', third, card))).stdout, /approval carried/);
     assert.equal(readApproval(store, id)?.head_oid, third);
@@ -244,14 +258,14 @@ test('a commit made before the fixer’s run is not carried, even when the fixer
   commit('someone-else.txt');
   // git stamps commits to the second: the fixer starts in a later one
   await new Promise((resolve) => setTimeout(resolve, 1100));
-  assert.equal((await startRun('fix-it', 'fixer')).code, 0);
+  assert.equal((await startRun('fix-it', 'fixer', card, '--conflict-fix')).code, 0);
   const second = commit('two.txt');
   const done = await cli(...finishArgs('fix-it', second, card));
-  assert.doesNotMatch(done.stdout, /carried/);
+  assert.doesNotMatch(done.stdout, /approval carried/);
   assert.equal(readApproval(store, id)?.head_oid, first);
 });
 
-test('a fixer on an implicit card (no backlog row) carries by its own repo and branch', async () => {
+test('a conflict fixer on an implicit card (no backlog row) carries by its own repo and branch', async () => {
   const { id, store, head, commit, cli, home, startRun } = world();
   assert.equal((await cli('approve', id)).code, 0);
   const first = head();
@@ -278,7 +292,9 @@ test('a fixer on an implicit card (no backlog row) carries by its own repo and b
     ?.card as string;
   const ended = await cli('agent', 'finish', 'adhoc-author', '--sid', SID);
   assert.equal(ended.code, 0, ended.stderr);
-  const started = await startRun('fix-adhoc', 'fixer', adhoc);
+  // the author's start cleared the approval: approved again for the fixer to carry
+  assert.equal((await cli('approve', id)).code, 0);
+  const started = await startRun('fix-adhoc', 'fixer', adhoc, '--conflict-fix');
   assert.equal(started.code, 0, started.stderr);
   assert.match(adhoc, /^bl_/);
   const second = commit('two.txt');
@@ -329,8 +345,21 @@ function rebaseWorld(extra = 0) {
   claimAt(backlog, item.id, 'ship-author', new Date().toISOString(), SID);
   const store = new StoryStore({ home });
   const cli = (...args: string[]) => runCli(home, args);
-  const startRun = (name: string, role: string) =>
-    cli('agent', 'start', name, '--role', role, '--card', item.id, '--task', 't', '--sid', SID);
+  const startRun = (name: string, role: string, ...flags: string[]) =>
+    cli(
+      'agent',
+      'start',
+      name,
+      '--role',
+      role,
+      '--card',
+      item.id,
+      '--task',
+      't',
+      '--sid',
+      SID,
+      ...flags,
+    );
   /** main moves on: a new commit on it (touching `file`), as a deploy's cherry-pick or another merge would */
   const moveMain = (file: string, text: string) => {
     git(repo, 'checkout', '-q', 'main');
@@ -351,7 +380,7 @@ test('a fixer’s rebase of the approved commit onto a moved main carries the ap
   const approvedAt = readApproval(store, id)?.at;
   moveMain('b.txt', 'b2\n');
   await nextSecond();
-  assert.equal((await startRun('rebase-it', 'fixer')).code, 0);
+  assert.equal((await startRun('rebase-it', 'fixer', '--rebase')).code, 0);
   git(repo, 'rebase', 'main');
   const second = head();
   assert.notEqual(first, second);
@@ -376,7 +405,7 @@ test('a fixer’s rebase onto another unlanded branch (a stack above main) carri
   edit('b.txt', 'other\n', 'other work');
   git(repo, 'checkout', '-q', 'feature');
   await nextSecond();
-  assert.equal((await startRun('rebase-it', 'fixer')).code, 0);
+  assert.equal((await startRun('rebase-it', 'fixer', '--rebase')).code, 0);
   git(repo, 'rebase', 'other');
   const second = head();
   assert.notEqual(first, second);
@@ -395,7 +424,7 @@ test('a fixer’s rebase with a conflict resolved in the commit carries the appr
   const first = head();
   moveMain('a.txt', 'uno\n2\n3\n4\n5\n6\n');
   await nextSecond();
-  assert.equal((await startRun('rebase-it', 'fixer')).code, 0);
+  assert.equal((await startRun('rebase-it', 'fixer', '--rebase')).code, 0);
   assert.throws(() => git(repo, 'rebase', 'main'));
   writeFileSync(path.join(repo, 'a.txt'), 'one\n2\n3\n4\n5\n6\nseven\n');
   git(repo, 'add', '.');
@@ -414,18 +443,18 @@ test('a fixer’s amend in place on the same base with a code change and the sam
   assert.equal((await cli('approve', id)).code, 0);
   const first = head();
   await nextSecond();
-  assert.equal((await startRun('amend-it', 'fixer')).code, 0);
+  assert.equal((await startRun('amend-it', 'fixer', '--rebase')).code, 0);
   writeFileSync(path.join(repo, 'a.txt'), 'one\n2\n3\n4\n5\n6\nseven\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-q', '--amend', '-m', 'edit the top');
   const second = head();
   assert.notEqual(first, second);
   const done = await cli(...finishArgs('amend-it', second, card));
-  assert.doesNotMatch(done.stdout, /carried/);
+  assert.doesNotMatch(done.stdout, /approval carried/);
   assert.equal(readApproval(store, id)?.head_oid, first);
 });
 
-test('a deploy fix’s amend in place with a code change and the same subject carries the approval; a plain fixer’s does not', async () => {
+test('a deploy fix’s amend in place with a code change and the same subject carries the approval; a rebase fixer’s does not', async () => {
   const { id, card, store, cli, repo, head } = rebaseWorld();
   assert.equal((await cli('approve', id)).code, 0);
   const first = head();
@@ -459,7 +488,7 @@ test('a deploy fix’s amend in place with a code change and the same subject ca
   assert.notEqual(first, second);
 });
 
-test('a plain fixer’s code-changing amend after a hand rebase lapsed the approval carries nothing', async () => {
+test('a rebase fixer’s code-changing amend after a hand rebase lapsed the approval carries nothing', async () => {
   const { id, card, store, cli, moveMain, head, repo } = rebaseWorld();
   assert.equal((await cli('approve', id)).code, 0);
   const first = head();
@@ -481,6 +510,7 @@ test('a plain fixer’s code-changing amend after a hand rebase lapsed the appro
     'amend-it',
     '--role',
     'fixer',
+    '--rebase',
     '--card',
     card,
     '--cwd',
@@ -497,7 +527,7 @@ test('a plain fixer’s code-changing amend after a hand rebase lapsed the appro
   const amended = head();
   assert.notEqual(first, amended);
   const done = await cli(...finishArgs('amend-it', amended, card));
-  assert.doesNotMatch(done.stdout, /carried/);
+  assert.doesNotMatch(done.stdout, /approval carried/);
   assert.equal(readApproval(store, id)?.head_oid, first);
 });
 
@@ -510,8 +540,9 @@ test('a rebase by a run that is not a fixer carries nothing', async () => {
   assert.equal((await startRun('rebase-it', 'author')).code, 0);
   git(repo, 'rebase', 'main');
   const done = await cli(...finishArgs('rebase-it', head(), card));
-  assert.doesNotMatch(done.stdout, /carried/);
-  assert.equal(readApproval(store, id)?.head_oid, first);
+  assert.doesNotMatch(done.stdout, /approval carried/);
+  assert.notEqual(first, head());
+  assert.equal(readApproval(store, id), null);
 });
 
 test('a fixer’s rebase that also adds a commit carries nothing', async () => {
@@ -520,11 +551,11 @@ test('a fixer’s rebase that also adds a commit carries nothing', async () => {
   const first = world.head();
   world.moveMain('b.txt', 'b2\n');
   await nextSecond();
-  assert.equal((await world.startRun('rebase-add', 'fixer')).code, 0);
+  assert.equal((await world.startRun('rebase-add', 'fixer', '--rebase')).code, 0);
   git(world.repo, 'rebase', 'main');
   world.edit('extra.txt', 'x\n', 'something else');
   const done = await world.cli(...finishArgs('rebase-add', world.head(), world.card));
-  assert.doesNotMatch(done.stdout, /carried/);
+  assert.doesNotMatch(done.stdout, /approval carried/);
   assert.equal(readApproval(world.store, world.id)?.head_oid, first);
 });
 
@@ -534,11 +565,11 @@ test('a fixer’s rebase that also drops a commit carries nothing', async () => 
   const first = world.head();
   world.moveMain('b.txt', 'b2\n');
   await nextSecond();
-  assert.equal((await world.startRun('rebase-drop', 'fixer')).code, 0);
+  assert.equal((await world.startRun('rebase-drop', 'fixer', '--rebase')).code, 0);
   git(world.repo, 'rebase', 'main');
   git(world.repo, 'reset', '-q', '--hard', 'HEAD~1');
   const done = await world.cli(...finishArgs('rebase-drop', world.head(), world.card));
-  assert.doesNotMatch(done.stdout, /carried/);
+  assert.doesNotMatch(done.stdout, /approval carried/);
   assert.equal(readApproval(world.store, world.id)?.head_oid, first);
 });
 
@@ -584,7 +615,7 @@ test('a lapsed approval (the watcher saw the new tip first) is carried; an undon
   const { id, card, store, commit, cli, startRun, head } = world();
   assert.equal((await cli('approve', id)).code, 0);
   const first = head();
-  assert.equal((await startRun('fix-it', 'fixer')).code, 0);
+  assert.equal((await startRun('fix-it', 'fixer', card, '--conflict-fix')).code, 0);
   const second = commit('two.txt');
   // the background check clears the approval as soon as the branch tip differs from it
   const now = Date.now();
@@ -614,7 +645,7 @@ test('a lapsed approval (the watcher saw the new tip first) is carried; an undon
 
   // undone, then the branch moves and a fixer finishes: nothing to carry
   assert.equal((await cli('approve', id, '--undo')).code, 0);
-  assert.equal((await startRun('fix-two', 'fixer')).code, 0);
+  assert.equal((await startRun('fix-two', 'fixer', card, '--conflict-fix')).code, 0);
   const third = commit('three.txt');
   const none = await cli(
     'agent',
@@ -627,14 +658,14 @@ test('a lapsed approval (the watcher saw the new tip first) is carried; an undon
     '--sid',
     SID,
   );
-  assert.doesNotMatch(none.stdout, /carried/);
+  assert.doesNotMatch(none.stdout, /approval carried/);
   assert.equal(readApproval(store, id), null);
 
   // an approval older than the window is not carried
   assert.equal((await cli('approve', id)).code, 0);
   const old = readApproval(store, id);
   store.writeState(id, REVIEW_FILE, { approval: { ...old, at: '2020-01-01T00:00:00.000Z' } });
-  assert.equal((await startRun('fix-three', 'fixer')).code, 0);
+  assert.equal((await startRun('fix-three', 'fixer', card, '--conflict-fix')).code, 0);
   const fourth = commit('four.txt');
   const expired = await cli(
     'agent',
@@ -647,7 +678,7 @@ test('a lapsed approval (the watcher saw the new tip first) is carried; an undon
     '--sid',
     SID,
   );
-  assert.doesNotMatch(expired.stdout, /carried/);
+  assert.doesNotMatch(expired.stdout, /approval carried/);
   assert.equal(readApproval(store, id)?.head_oid, third);
 });
 

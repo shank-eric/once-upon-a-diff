@@ -339,12 +339,22 @@ const IDLE_WORK_COLUMNS: BoardCard['column'][] = ['ready', 'ship', 'pr_open', 'i
  * says so; with no phase, as before), or keeps its column with "ships after <title>" once the base is released for review (only shipping waits).
  * The one rule the board's work cards and `once-upon card status` share.
  */
-export function placedColumn(input: {
+export function placedColumn(input: PlacedInput): PlacedColumn {
+  const unchecked = input.phase?.uncheckedFix && input.column === 'ship' && !input.held;
+  return unchecked
+    ? { column: 'checks', detail: 'conflict fix not checked by a critic yet' }
+    : placedByMarks(input);
+}
+
+type PlacedInput = {
   column: BoardCard['column'];
   held: boolean;
   waits?: CardWait;
   phase?: CardPhase | null;
-}): { column: BoardCard['column']; detail?: string; story_ready?: true } {
+};
+type PlacedColumn = { column: BoardCard['column']; detail?: string; story_ready?: true };
+
+function placedByMarks(input: PlacedInput): PlacedColumn {
   const { column, held, waits, phase } = input;
   if (held) {
     return { column: HOLD_COLUMN };

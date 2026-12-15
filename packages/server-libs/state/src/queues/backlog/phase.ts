@@ -31,6 +31,7 @@ import {
 import { agentKey } from './claims.ts';
 import { UNKNOWN_READY, readyColumn, type ReadyFacts } from './ready.ts';
 import type { BacklogItem } from './types.ts';
+import { isUncheckedConflictFix } from './unchecked-fix.ts';
 import {
   isClosed,
   isDropped,
@@ -230,6 +231,8 @@ export interface CardPhase {
   criticOwed?: true;
   /** rows 1 (parked Ready), 5a and 6 only: the latest critic's findings are still open, `left` for the reader (`agent left`) or `lapsed` (silent past STALE_MS, never handled) */
   findings?: 'left' | 'lapsed';
+  /** rows 5 and 6 only: the latest fix was a conflict fix that kept the approval and no critic has finished since: an approved story waits in Agent checks, not Ready to ship (`placedColumn`) */
+  uncheckedFix?: true;
 }
 
 /** The rows of the table `cardPhase` reads, one line each: the doc comment below and `once-upon card status` both say it from here. */
@@ -310,7 +313,7 @@ export function cardPhase(
   for (const rule of PHASE_RULES) {
     const verdict = rule(facts);
     if (verdict !== NEXT_ROW) {
-      return withFindings(verdict, facts);
+      return withUncheckedFix(withFindings(verdict, facts), facts);
     }
   }
   return undefined;
@@ -328,6 +331,17 @@ function withFindings(
       (verdict.row === '1' && verdict.column === 'ready'));
   const findings = carries ? openFindings(facts) : undefined;
   return verdict && findings && findings !== 'fresh' ? { ...verdict, findings } : verdict;
+}
+
+/** Rows 5 and 6 carry `uncheckedFix` while the card's latest fix is a conflict fix no critic has checked. */
+function withUncheckedFix(
+  verdict: CardPhase | null | undefined,
+  { latestWork, critics, item }: PhaseFacts,
+): CardPhase | null | undefined {
+  const holds = verdict?.row === '5' || verdict?.row === '6';
+  return verdict && holds && isUncheckedConflictFix(latestWork, critics, item.critic_skipped)
+    ? { ...verdict, uncheckedFix: true }
+    : verdict;
 }
 
 /** What the rows read of a card: its runs, how old they are and whether it is built. */

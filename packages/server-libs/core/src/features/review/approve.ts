@@ -93,3 +93,15 @@ export function clearApproval(
     return true;
   });
 }
+
+/** An Update that tells commits the approval does not name (work was done on the approved story): the approval goes, so the story is reviewed again. */
+export function clearStaleApproval(
+  stories: StoryStore,
+  id: string,
+  told: string | null | undefined,
+): void {
+  const approval = readApproval(stories, id);
+  if (approval && told && !namesHead(approval, told)) {
+    clearApproval(stories, id);
+  }
+}

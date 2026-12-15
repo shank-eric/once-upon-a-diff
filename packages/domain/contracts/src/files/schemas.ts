@@ -70,7 +70,7 @@ const AgentResultSchema = looseObject({
 export type AgentResult = Listed<InferOutput<typeof AgentResultSchema>>;
 
 /**
- *   {op:'start',  v, id, sid8, session, claudePid, name, at, by, run, kind, role, standing, deploy_fix, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes, slots}
+ *   {op:'start',  v, id, sid8, session, claudePid, name, at, by, run, kind, role, standing, deploy_fix, conflict_fix, rebase, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes, slots}
  *   {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes, result: {commit, branch} on a waiting hand-back}
  *   {op:'beat',   ..., n, of, step, note}                 also the heartbeat: it counts as the agent's last sign of life
  *   {op:'branch', ..., run, branch}                       the open run's branch moved (a rename): `backlog branch` writes it with the card's
@@ -102,6 +102,10 @@ const AgentEventSchema = looseObject({
   standing: lenient(boolean()),
   /** start only: a fixer run that fixes a failed deploy (`--deploy-fix`): its code-changing amend keeps the card's approval */
   deploy_fix: lenient(boolean()),
+  /** start only: a fixer run that resolves a conflict with another approved branch (`--conflict-fix`): its delta keeps the card's approval */
+  conflict_fix: lenient(boolean()),
+  /** start only: a fixer run that only replays the commits onto a new base (`--rebase`): it keeps the card's approval while the patches stay the same */
+  rebase: lenient(boolean()),
   task: lenient(string()),
   model: lenient(string()),
   effort: lenient(string()),

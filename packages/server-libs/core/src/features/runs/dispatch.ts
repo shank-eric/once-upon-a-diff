@@ -20,6 +20,7 @@ import {
   worktreeList,
 } from '@once-upon-a-diff/adapters/git';
 import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
+import { shortSha } from '@once-upon-a-diff/terms/text';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -27,6 +28,7 @@ import { LAUNCH, agentCall, namesUiWork, renderBrief, type Shape } from './brief
 import { defaultBranch, flat, mainCheckout, workPaths } from './checkout.ts';
 import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
 import { startRun, type RunIo } from './start-run.ts';
+import { keepsApproval } from '@once-upon-a-diff/state/records/agents/ledger';
 import {
   attachedTo,
   isDropped,
@@ -71,6 +73,10 @@ export interface DispatchInput {
   fanOut?: boolean;
   /** a fixer fixing a failed deploy: its code-changing amend keeps the card's approval */
   deployFix?: boolean;
+  conflictFix?: boolean;
+  rebase?: boolean;
+  /** a critic's brief only: the commit the card's story was approved for, named when the latest fix was a conflict fix */
+  approvedSha?: string;
   /** launch as general-purpose (the lean type is not installed, or the profile wants it): the brief carries the type's standing rules */
   general?: boolean;
   /** add the screenshot step to the brief even when the card names no UI work */
@@ -128,6 +134,13 @@ function refuseBadShape(input: DispatchInput): void {
   }
   if ((input.plan || input.fromNotes) && input.role !== 'author') {
     throw new Error('--plan and --from-notes are for --role author');
+  }
+  refuseKeepFlags(input);
+}
+
+function refuseKeepFlags(input: DispatchInput): void {
+  if (keepsApproval(input) && input.role !== 'fixer') {
+    throw new Error('--rebase, --conflict-fix and --deploy-fix are for --role fixer');
   }
 }
 
@@ -278,6 +291,33 @@ interface Launching {
   base: string;
 }
 
+/** The standing line a kept-approval fix adds to a brief: the conflict fixer must rebase, and the critic of a conflict fix or a rebase checks what it kept. */
+function keptApprovalLine(
+  home: string,
+  input: DispatchInput,
+  item: Item,
+  shape: Shape,
+): string | undefined {
+  if (shape === 'fixer' && input.conflictFix) {
+    return 'This is a conflict fix: resolve the conflict by rebasing onto the other branch, never by merging it (a merge loses the approval it keeps).';
+  }
+  const latest = runsOf(item, readAgents(home).agents)
+    .filter((run) => run.role === 'fixer')
+    .at(-1);
+  if (shape !== 'critic') {
+    return undefined;
+  }
+  if (latest?.rebase) {
+    return 'The latest fix was a rebase that kept the approval: check that each replayed commit has the same patch as the approved one (git range-diff); any difference is a finding.';
+  }
+  if (!latest?.conflictFix) {
+    return undefined;
+  }
+  const approved = input.approvedSha;
+  const task = latest.task ? ` Its task: ${latest.task.slice(0, 200)}` : '';
+  return `The latest fix resolved a conflict with another approved branch and kept the approval${approved ? ` of ${shortSha(approved)}` : ''}: check the delta from the approved commit stays within resolving that conflict, and say whether the conflict is gone; anything else is a finding.${task}`;
+}
+
 /** The brief the editor hands to the Agent call. */
 function briefOf(home: string, input: DispatchInput, launching: Launching, now: Date): string {
   const { item, shape, branch } = launching;
@@ -299,7 +339,10 @@ function briefOf(home: string, input: DispatchInput, launching: Launching, now: 
     branch,
     base: launching.base,
     check: optional(input.check),
-    task: optional(input.task),
+    task:
+      [optional(input.task), keptApprovalLine(home, input, item, shape)]
+        .filter(Boolean)
+        .join('\n') || undefined,
     out: text(input.out) ?? (shape === 'research' ? undefined : reviewFile),
     findingsFrom: optional(input.findingsFrom),
     fromNotes: optional(input.fromNotes),
@@ -349,6 +392,8 @@ function startOf(input: DispatchInput, launching: Launching): RunStart {
     notes: launching.notes,
     by: text(input.by),
     ...(input.deployFix && input.role === 'fixer' ? { deployFix: true } : {}),
+    ...(input.conflictFix && input.role === 'fixer' ? { conflictFix: true } : {}),
+    ...(input.rebase && input.role === 'fixer' ? { rebase: true } : {}),
   };
 }
 

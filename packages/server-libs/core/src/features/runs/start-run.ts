@@ -69,6 +69,8 @@ export interface RunStartInput {
   standing?: boolean;
   /** a fixer run fixing a failed deploy: its start row records `deploy_fix` */
   deployFix?: boolean;
+  conflictFix?: boolean;
+  rebase?: boolean;
   task: string;
   model?: string | null;
   effort?: string | null;
@@ -399,6 +401,8 @@ function startInputOf(
     kind: (run.kind ?? undefined) as AgentKind | undefined,
     standing: input.standing,
     ...(input.deployFix ? { deployFix: true } : {}),
+    ...(input.conflictFix ? { conflictFix: true } : {}),
+    ...(input.rebase ? { rebase: true } : {}),
     task: input.task,
     model: text(input.model),
     effort: text(input.effort),

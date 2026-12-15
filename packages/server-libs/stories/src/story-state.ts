@@ -11,9 +11,9 @@
  *             that counts shows as a derived mark `approved`, which is never stored.
  *   approved  it names the story's head (or, carried, the commit it was first given for), is under APPROVED_DAYS old and has
  *             not lapsed (`approvalOf`); `approvalAtTip` also asks where the ref is now.
- *   lapsed    the background check saw the branch leave the approved commit: it counts for nothing but a fixer's commit may
- *             still carry it (`isCarriableByFixer`), while a rebase carries only one that has not lapsed (`isRebaseCarriable`).
- *   carried   a fixer's commit, or a rebase, moved the approval: `carriedApproval` and `carriedFrom`.
+ *   lapsed    the background check saw the branch leave the approved commit: it counts for nothing but a rebase, deploy fix or
+ *             conflict fix may still carry it (`isCarriableByFixer`), while a rebase carries only one that has not lapsed (`isRebaseCarriable`).
+ *   carried   a rebase, a deploy fix or a conflict fix moved the approval: `carriedApproval` and `carriedFrom`.
  *
  * (Not the same word: the board's `moved.carried` and phase.ts `carriedKeys` are about agents, not approvals.)
  */
@@ -231,7 +231,7 @@ export function isRebaseCarriable(
   return !!approval?.base_oid && !isLapsed(approval) && approvalFresh(approval, now);
 }
 
-/** Whether a fixer's commit may carry the approval: fresh (a lapsed one may still be carried, unlike a rebase's). */
+/** Whether a rebase, deploy fix or conflict fix may carry the approval: fresh (a lapsed one may still be carried, unlike a rebase's). */
 export const isCarriableByFixer = (
   approval: StoredApproval | null | undefined,
   now: number,

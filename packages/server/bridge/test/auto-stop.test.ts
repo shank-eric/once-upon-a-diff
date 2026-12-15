@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { waitFor } from '@once-upon-a-diff/test-kit/wait';
-import { tmp, githubStory, startBridge, runCli, writeJson, TOKEN } from './helpers.ts';
+import {
+  tmp,
+  githubStory,
+  startBridge,
+  runCli,
+  writeJson,
+  recordApproval,
+  TOKEN,
+} from './helpers.ts';
 import { listeners } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { pageKey } from '@once-upon-a-diff/state/records/page-links/page-key';
@@ -68,7 +76,9 @@ describe('a story listener has no idle stop', { concurrency: 6 }, () => {
       1,
       'the story listener is still listening',
     );
-    new Inbox(home).append({
+    const inbox = new Inbox(home);
+    recordApproval(inbox.file, STORY, 'c'.repeat(40));
+    inbox.append({
       type: 'approved',
       id: 'ap_while_waiting',
       at: new Date().toISOString(),

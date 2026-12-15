@@ -13,6 +13,7 @@ import {
   runCli,
   startBridge,
   writeJson,
+  recordApproval,
   CLAUDE_DIR,
 } from './helpers.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
@@ -744,6 +745,18 @@ const waitAll = async (home: string, env: Record<string, string>, ...args: strin
     .map((line) => JSON.parse(line) as Handed);
 };
 
+/** Fix requests and rebuilds are handed while the story is in review and an approval only once it counts, so a story's three kinds come from two waits, in that order. */
+const waitThenApprove = async (
+  home: string,
+  inbox: Inbox,
+  env: Record<string, string>,
+  ...args: string[]
+) => {
+  const before = await waitAll(home, env, ...args);
+  approve(inbox);
+  return [...before, ...(await waitAll(home, env, ...args))];
+};
+
 /** A pending fix request on the story, as the panel's Send makes it. */
 function addFix(home: string, id: string, fromDraft = false): void {
   const file = path.join(home, 'fixes.json');
@@ -797,8 +810,9 @@ const addRebuild = (home: string) =>
     requested_at: new Date().toISOString(),
   } as never);
 
-const approve = (inbox: Inbox) =>
-  inbox.append({
+const approve = (inbox: Inbox) => {
+  recordApproval(inbox.file, STORY, 'b'.repeat(40));
+  return inbox.append({
     type: 'approved',
     story: STORY,
     repo: 'acme/widgets',
@@ -807,6 +821,7 @@ const approve = (inbox: Inbox) =>
     base: 'main',
     head_sha: 'b'.repeat(40),
   });
+};
 
 describe("an author's story: fix requests, rebuilds and approvals go to it too", () => {
   test("a fix request is relayed to the agent that is the branch author, and stays the wait's claim until the agent works on it", async () => {
@@ -883,22 +898,25 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     writeBinding(home, STORY, 'ou-fix-cache', OWNER);
     addFix(home, 'fx_1');
     addRebuild(home);
+    const wait = () =>
+      runCli(
+        home,
+        [
+          'wait',
+          '--story',
+          STORY,
+          '--consumer',
+          'story-x',
+          '--type',
+          'question,build_request,fix_request,approved',
+          '--timeout',
+          '1',
+        ],
+        { CLAUDE_CODE_SESSION_ID: OWNER },
+      );
+    const first = await wait();
     approve(inbox);
-    const result = await runCli(
-      home,
-      [
-        'wait',
-        '--story',
-        STORY,
-        '--consumer',
-        'story-x',
-        '--type',
-        'question,build_request,fix_request,approved',
-        '--timeout',
-        '1',
-      ],
-      { CLAUDE_CODE_SESSION_ID: OWNER },
-    );
+    const result = { stdout: first.stdout + (await wait()).stdout };
     assert.equal(
       result.stdout.match(/SendMessage to "ou-fix-cache", with this message:/g)?.length,
       3,
@@ -932,8 +950,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
       }
       addFix(home, 'fx_1');
       addRebuild(home);
-      approve(inbox);
-      const handed = await waitAll(home, env, ...args);
+      const handed = await waitThenApprove(home, inbox, env, ...args);
       assert.equal(handed.length, 3, name);
       assert.deepEqual(
         handed.map((entry) => entry.relay),
@@ -952,8 +969,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     writeBinding(home, STORY, 'ou-teller', OWNER);
     addFix(home, 'fx_1');
     const build = addRebuild(home);
-    approve(inbox);
-    const handed = await waitAll(home, { CLAUDE_CODE_SESSION_ID: OWNER });
+    const handed = await waitThenApprove(home, inbox, { CLAUDE_CODE_SESSION_ID: OWNER });
     const byType = Object.fromEntries(handed.map((entry) => [entry.type, entry]));
     assert.equal(byType.fix_request.relay, undefined, 'the fix is the listener session, as before');
     assert.equal(byType.approved.relay, undefined, 'its run is over: nothing to finish');
@@ -1052,8 +1068,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     registerSession(OWNER);
     writeBinding(home, STORY, 'ou-fix-cache', OWNER);
     addFix(home, 'fx_1');
-    approve(inbox);
-    const handed = await waitAll(home, { CLAUDE_CODE_SESSION_ID: OWNER });
+    const handed = await waitThenApprove(home, inbox, { CLAUDE_CODE_SESSION_ID: OWNER });
     const approval = handed.find((entry) => entry.type === 'approved')!.relay!.message;
     const fix = handed.find((entry) => entry.type === 'fix_request')!.relay!.message;
     assert.match(

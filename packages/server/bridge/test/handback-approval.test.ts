@@ -8,7 +8,7 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 
-// `handback` ends a run the way `agent finish` does: a fixer's commit on an approved story's card keeps the approval.
+// `handback` ends a run the way `agent finish` does: only a rebase, a deploy fix or a conflict fix keeps an approved story's approval; any other fixer's start clears it.
 const SID = 'abcd1234';
 
 /** An approved story on `feature` (two commits over `base`, `main` at base) with its card, and a fixer started on the card. */
@@ -44,7 +44,7 @@ async function approvedCard(opts: { approve?: boolean; cardBranch?: string } = {
     assert.equal(approved.code, 0, approved.stderr);
   }
   const first = git(repo, 'rev-parse', 'HEAD');
-  const startFixer = async () => {
+  const startFixer = async (...flags: string[]) => {
     const started = await cli(
       'agent',
       'start',
@@ -59,22 +59,43 @@ async function approvedCard(opts: { approve?: boolean; cardBranch?: string } = {
       SID,
       '--cwd',
       repo,
+      ...flags,
     );
     assert.equal(started.code, 0, started.stderr);
+    return started;
   };
   return { home, repo, id, first, cli, startFixer };
 }
 
-test('a fixer’s handback carries the approved story to the commit it made', async () => {
+test('a plain fixer’s start clears the approval, so its commit carries nothing', async () => {
+  const { home, repo, id, cli, startFixer } = await approvedCard();
+  const started = await startFixer();
+  assert.match(started.stderr, /approval cleared: new work starts on .* \(approved /);
+  assert.equal(readApproval(new StoryStore({ home }), id), null);
+  writeFileSync(path.join(repo, 'two.txt'), 'two\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-q', '-m', 'two');
+  const back = await cli('handback', 'fix-it', '--sid', SID);
+  assert.equal(back.code, 0, back.stderr);
+  assert.doesNotMatch(back.stdout, /approval carried/);
+  assert.equal(readApproval(new StoryStore({ home }), id), null);
+});
+
+test('a conflict fix keeps the approval at start and carries it to the commit it made', async () => {
   const { home, repo, id, first, cli, startFixer } = await approvedCard();
-  await startFixer();
+  new BacklogStore(home).skipCritic(cardOf(home), true);
+  const started = await startFixer('--conflict-fix');
+  assert.doesNotMatch(started.stderr, /approval cleared/);
   writeFileSync(path.join(repo, 'two.txt'), 'two\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-q', '-m', 'two');
   const second = git(repo, 'rev-parse', 'HEAD');
   const back = await cli('handback', 'fix-it', '--sid', SID);
   assert.equal(back.code, 0, back.stderr);
-  assert.match(back.stdout, /approval carried/);
+  assert.match(
+    back.stdout,
+    /approval carried \(conflict fix fix-it\): 1 files, \+1\/-0 beyond [0-9a-f]{7}, not checked by a critic$/m,
+  );
   const carried = readApproval(new StoryStore({ home }), id);
   assert.equal(carried?.head_oid, second);
   assert.equal(carried?.carried?.from, first);
@@ -84,7 +105,7 @@ test('once the approved commit is on origin (round 1 was pushed), a fixer’s co
   const { home, repo, id, first, cli, startFixer } = await approvedCard();
   // the push moved the tracking ref to the approved head (no test runs a real push)
   git(repo, 'update-ref', 'refs/remotes/origin/feature', first);
-  await startFixer();
+  await startFixer('--conflict-fix');
   writeFileSync(path.join(repo, 'two.txt'), 'two\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-q', '-m', 'two');
@@ -103,7 +124,7 @@ test('once the approved commit is on origin (round 1 was pushed), a fixer’s co
 test('a rebase after the push still carries: the approved commits are the same, on a new base', async () => {
   const { home, repo, id, first, cli, startFixer } = await approvedCard();
   git(repo, 'update-ref', 'refs/remotes/origin/feature', first);
-  await startFixer();
+  await startFixer('--rebase');
   git(repo, 'checkout', '-q', 'main');
   writeFileSync(path.join(repo, 'other.txt'), 'other\n');
   git(repo, 'add', '.');
@@ -136,7 +157,7 @@ test('a fixer’s handback on an unapproved story it left behind says a retell i
 
 test('a carried approval owes no retell', async () => {
   const { repo, cli, startFixer } = await approvedCard();
-  await startFixer();
+  await startFixer('--conflict-fix');
   commitTwo(repo);
   const back = await cli('handback', 'fix-it', '--sid', SID);
   assert.match(back.stdout, /approval carried/);
@@ -163,4 +184,57 @@ test('a card whose branch was renamed still finds its story by the story it hold
   commitTwo(repo);
   const back = await cli('handback', 'fix-it', '--sid', SID);
   assert.match(back.stdout, /retell owed: dispatch bl_\w+ --role storyteller/);
+});
+
+/** `dispatch` on the approved card: whether it prints the clear line, and whether the approval is still there. */
+async function dispatched(role: string, ...flags: string[]) {
+  const { home, cli, id, repo } = await approvedCard();
+  // a fixer works in the card's own worktree: free the branch in the main checkout and add it
+  git(repo, 'checkout', '-q', 'main');
+  git(repo, 'worktree', 'add', '-q', `${repo}-worktrees/feature`, 'feature');
+  const out = await cli(
+    'dispatch',
+    cardOf(home),
+    '--role',
+    role,
+    '--check',
+    'ok',
+    '--task',
+    't',
+    '--sid',
+    SID,
+    ...flags,
+  );
+  const cleared = /approval cleared: new work starts on /.test(out.stderr);
+  return { out, cleared, kept: readApproval(new StoryStore({ home }), id) !== null };
+}
+const cardOf = (home: string) => new BacklogStore(home).items()[0].id;
+
+test('dispatch clears the approval for a build author, and not for a plan author', async () => {
+  const build = await dispatched('author');
+  assert.equal(build.out.code, 0, build.out.stderr);
+  assert.ok(build.cleared && !build.kept);
+  const plan = await dispatched('author', '--plan');
+  assert.equal(plan.out.code, 0, plan.out.stderr);
+  assert.ok(!plan.cleared && plan.kept);
+});
+
+test('dispatch clears the approval for a plain fixer, and keeps it for --rebase, --deploy-fix and --conflict-fix', async () => {
+  const plain = await dispatched('fixer');
+  assert.equal(plain.out.code, 0, plain.out.stderr);
+  assert.ok(plain.cleared && !plain.kept);
+  for (const flag of ['--rebase', '--deploy-fix', '--conflict-fix']) {
+    const kept = await dispatched('fixer', flag);
+    assert.equal(kept.out.code, 0, kept.out.stderr);
+    assert.ok(!kept.cleared && kept.kept, flag);
+  }
+});
+
+test('dispatch of another role leaves the approval, and a keep flag on a non-fixer is refused without a clear', async () => {
+  const helper = await dispatched('helper');
+  assert.equal(helper.out.code, 0, helper.out.stderr);
+  assert.ok(!helper.cleared && helper.kept);
+  const refused = await dispatched('author', '--rebase');
+  assert.notEqual(refused.out.code, 0);
+  assert.ok(!refused.cleared && refused.kept);
 });

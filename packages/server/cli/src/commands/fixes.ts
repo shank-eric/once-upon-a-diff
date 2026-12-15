@@ -17,14 +17,17 @@ import {
   ownSession,
 } from '@once-upon-a-diff/core/features/listeners/service';
 import { recordFix, type RecordedFix } from '@once-upon-a-diff/core/features/runs/service';
-import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
+import {
+  carryReport,
+  clearForNewWork,
+} from '@once-upon-a-diff/core/features/review/carry-approval';
 import { clearMark, parseFiles, setMark } from '@once-upon-a-diff/state/queues/requests/working';
 import { refreshFixClaims } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { storyIdOf } from './inbox.ts';
 import { out, err } from '../output.ts';
 import { cwdOf } from '../run-context.ts';
 import { given } from '../options.ts';
-import { plural, shortSha } from '@once-upon-a-diff/terms/text';
+import { plural } from '@once-upon-a-diff/terms/text';
 import type { FixRequest } from '@once-upon-a-diff/state/queues/requests/fixes';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
@@ -141,14 +144,17 @@ async function recordedRun({
   if (found.covered) {
     return { run: found.run, said: ` Covered by run ${found.run ?? 'already on the card'}.` };
   }
-  const carried = found.finished ? carryApproval(home, found.finished) : null;
+  const report = found.finished ? carryReport(home, found.finished) : null;
+  const cleared =
+    !report?.carried && found.card
+      ? clearForNewWork(home, { card: found.card, role: 'fixer', reported: sha })
+      : null;
+  const said = report?.said ?? cleared;
   return {
     run: found.run,
     said:
       ` Recorded as a fixer run on ${found.card}${found.madeCard ? ` (no open card on ${request.branch}: made it)` : ''}` +
-      (carried
-        ? `; approval carried ${shortSha(carried.from)} -> ${shortSha(carried.to)}${carried.via ? ` (${carried.via})` : ''}.`
-        : '.'),
+      (said ? `; ${said}.` : '.'),
   };
 }
 

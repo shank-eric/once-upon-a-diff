@@ -9,7 +9,11 @@ import { agentId } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { sweepStatusLines } from '@once-upon-a-diff/core/features/sessions/status-lines';
-import { lastActivity, stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
+import {
+  keepsApproval,
+  lastActivity,
+  stateWord,
+} from '@once-upon-a-diff/state/records/agents/ledger';
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import { sessionGone } from '@once-upon-a-diff/state/records/agents/registry/sweep';
@@ -26,8 +30,11 @@ import {
   roundNote,
   beatingClaudePid,
 } from '@once-upon-a-diff/core/features/runs/service';
-import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
-import { shortSha } from '@once-upon-a-diff/terms/text';
+import {
+  carryReport,
+  clearForNewWork,
+} from '@once-upon-a-diff/core/features/review/carry-approval';
+import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { SID_RE } from '@once-upon-a-diff/terms/patterns';
 import { out, err } from '../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
@@ -35,7 +42,7 @@ import type { CliOpts, Command } from '../types.ts';
 import { cwdOf } from '../run-context.ts';
 
 const USAGE =
-  'usage: once-upon agent start NAME [--kind author|critic|helper|research|storyteller | --role author|fixer|critic|storyteller|helper|research] [--standing] [--deploy-fix] --task TEXT|--task-file PATH [--sid SID8] [--model M] [--effort E]\n' +
+  'usage: once-upon agent start NAME [--kind author|critic|helper|research|storyteller | --role author|fixer|critic|storyteller|helper|research] [--standing] [--deploy-fix|--rebase|--conflict-fix] --task TEXT|--task-file PATH [--sid SID8] [--model M] [--effort E]\n' +
   '                             [--repo owner/name] [--branch NAME] [--pr N (its head branch, read through gh)] [--cwd DIR] [--card ID | --new-card] [--notes PATH]\n' +
   '                             [--resume  another pass of this session’s finished run of NAME: same card, a new run, no --task; refused on a landed or dropped card and with --self]\n' +
   '                             [--replaces NAME  the earlier run of this session this one retries: once this one finishes done, that one, if it failed, leaves the board]\n' +
@@ -203,6 +210,22 @@ function startText(started: Started, line: string, another: string): string {
   return started.round ? `${joined}\n${roundNote(started.round)}` : joined;
 }
 
+/** Clears the card's approval when the run the start registered is new work, read from what the ledger holds for it (a resume takes its role from the earlier run, a `--kind author` start has none). */
+function clearedByStart(home: string, started: Started): string | null {
+  const run = started.card
+    ? readAgents(home).agents.find((one) => one.run === started.run)
+    : undefined;
+  if (!run || !started.card) {
+    return null;
+  }
+  return clearForNewWork(home, {
+    card: started.card,
+    role: run.role ?? (run.kind === 'author' ? 'author' : null),
+    plan: run.earlier?.at(-1)?.planned === true,
+    keeps: keepsApproval(run),
+  });
+}
+
 async function start({ home, opts, mirror, warn, sid, who, name, words }: Call) {
   const started = await startRun(
     home,
@@ -216,6 +239,8 @@ async function start({ home, opts, mirror, warn, sid, who, name, words }: Call) 
       // absent carries over from the earlier run; `--standing` or `--standing true` sets it, `--standing false` clears it
       standing: opts.standing === undefined ? undefined : opts.standing !== 'false',
       ...(opts['deploy-fix'] ? { deployFix: true } : {}),
+      ...(opts['conflict-fix'] ? { conflictFix: true } : {}),
+      ...(opts.rebase ? { rebase: true } : {}),
       task: text(opts.task) ?? words.join(' '),
       model: text(opts.model),
       effort: text(opts.effort),
@@ -236,6 +261,10 @@ async function start({ home, opts, mirror, warn, sid, who, name, words }: Call) 
   );
   // the day-old status line files of gone sessions go with a start that was accepted (housekeeping, not part of the run)
   await sweepStatusLines(home);
+  const cleared = clearedByStart(home, started);
+  if (cleared) {
+    warn(cleared);
+  }
   const hint = relatedHint(started);
   if (hint) {
     warn(hint); // stderr: stdout stays the id line (callers split it on spaces)
@@ -311,10 +340,8 @@ function finish({ home, opts, mirror, warn, name, sid, run, prefer, who }: Call)
     { warn, mirror },
   );
   // a fixer's commit on an approved story's card keeps the approval (carry-approval.ts)
-  const carried = carryApproval(home, finished);
-  const approval = carried
-    ? `, approval carried ${shortSha(carried.from)} -> ${shortSha(carried.to)}${carried.via ? ` (${carried.via})` : ''}`
-    : '';
+  const carried = carryReport(home, finished);
+  const approval = carried ? `, ${carried.said}` : '';
   return out(`${name} finished${approval}`);
 }
 

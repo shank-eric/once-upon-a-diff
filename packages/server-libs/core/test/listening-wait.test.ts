@@ -123,7 +123,8 @@ test('wait returns a timeout when nothing arrives, and a story wait stays past t
   const home = tmp('home');
   // the old no-page window (a second here): a story wait now ignores it, and a repo wait is not the story's
   writeJson(path.join(home, 'config.json'), { story_listener_idle_minutes: 1 / 60 });
-  githubStory(path.join(home, STORY));
+  const head = 'b'.repeat(40);
+  githubStory(path.join(home, STORY), { meta: { head_oid: head } });
   const service = new Listening(home);
   assert.deepEqual(await service.wait({ repo: 'acme/widgets', timeout: '1', cwd: home }), {
     kind: 'timeout',
@@ -136,15 +137,14 @@ test('wait returns a timeout when nothing arrives, and a story wait stays past t
   });
   await new Promise((resolve) => setTimeout(resolve, 2500));
   assert.equal(ended, false, 'a story wait with no page showing it is still waiting');
-  new Inbox(home).append({
-    type: 'approved',
-    id: 'ap_late',
-    story: STORY,
-    repo: 'acme/widgets',
+  approveStory(new StoryStore({ home }), new Inbox(home), {
+    id: STORY,
+    ref: { story: STORY, kind: 'github', title: undefined, repo: 'acme/widgets' },
     branch: 'ou-cache',
     checkout: '/work/widgets-worktrees/ou-cache',
     base: 'main',
-    head_sha: 'b'.repeat(40),
+    headOid: head,
+    baseOid: null,
   });
   const outcome = await waiting;
   assert.equal(outcome.kind, 'handed');

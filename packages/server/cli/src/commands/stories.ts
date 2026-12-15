@@ -14,6 +14,8 @@ import { storyIdOf } from './inbox.ts';
 import { afterRebuild } from '@once-upon-a-diff/core/features/publishing/after-rebuild';
 import { vetRebuild, vetUpdate } from '@once-upon-a-diff/stories/rebuild';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { readMeta } from '@once-upon-a-diff/stories/meta';
+import { clearStaleApproval } from '@once-upon-a-diff/core/features/review/approve';
 import { noteTiming } from '@once-upon-a-diff/stories/timings';
 import { findingsSummary, localStoryFindings } from '@once-upon-a-diff/stories/story-report';
 
@@ -187,6 +189,7 @@ async function local(home: string, cfg: Config, opts: CliOpts) {
     err(`${note}\n`);
   }
   if (updated) {
+    clearStaleApproval(new StoryStore({ home }), made.id, readMeta(made.dir).told_head_oid);
     const note = 'Added a "Since you read it" chapter for what changed since it was read.';
     builds.settleStory(made.id, { note });
     err(`${note}\n`);

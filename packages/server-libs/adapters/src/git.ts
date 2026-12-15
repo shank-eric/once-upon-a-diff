@@ -510,6 +510,78 @@ export function isAncestor(repo: string, ancestor: string, descendant: string): 
   }
 }
 
+/** The changed lines of `base..head` per file (the `+` and `-` lines of a no-context diff). */
+function changedLines(repo: string, base: string, head: string): Map<string, string[]> {
+  const files = new Map<string, string[]>();
+  let lines: string[] | undefined;
+  for (const line of runGit(repo, [
+    'diff',
+    '-U0',
+    '--no-color',
+    '--no-ext-diff',
+    '--end-of-options',
+    base,
+    head,
+  ]).split('\n')) {
+    if (line.startsWith('diff --git ')) {
+      lines = [];
+      files.set(line, lines);
+    } else if (/^[+-]/.test(line) && !/^(\+\+\+|---) /.test(line)) {
+      lines?.push(line);
+    }
+  }
+  return files;
+}
+
+/** How many of `lines` are not in `other` (as a multiset). */
+function missingFrom(lines: string[], other: string[]): number {
+  const left = new Map<string, number>();
+  for (const line of other) {
+    left.set(line, (left.get(line) ?? 0) + 1);
+  }
+  let missing = 0;
+  for (const line of lines) {
+    const count = left.get(line) ?? 0;
+    if (count) {
+      left.set(line, count - 1);
+    } else {
+      missing += 1;
+    }
+  }
+  return missing;
+}
+
+/**
+ * What a change is beyond another: the files whose changed lines differ between `oldBase..oldHead` and `newBase..newHead`,
+ * the lines the new change adds that the old lacks (`added`) and the old change's lines it dropped (`deleted`). Each change is
+ * read over its own base, so what the base gained between them is not counted. Zeros when git can't say.
+ */
+export function changeDelta(
+  repo: string,
+  old: { base: string; head: string },
+  now: { base: string; head: string },
+): { files: number; added: number; deleted: number } {
+  const delta = { files: 0, added: 0, deleted: 0 };
+  try {
+    const before = changedLines(repo, old.base, old.head);
+    const after = changedLines(repo, now.base, now.head);
+    for (const key of new Set([...before.keys(), ...after.keys()])) {
+      const was = before.get(key) ?? [];
+      const later = after.get(key) ?? [];
+      const added = missingFrom(later, was);
+      const deleted = missingFrom(was, later);
+      if (added || deleted) {
+        delta.files += 1;
+        delta.added += added;
+        delta.deleted += deleted;
+      }
+    }
+  } catch {
+    return { files: 0, added: 0, deleted: 0 };
+  }
+  return delta;
+}
+
 /** Whether main (`upstream`) has every commit of `head` as a cherry-pick or the commit itself (`git cherry` shows no `+` line); false when git can't say. */
 export function isCherryPicked(repo: string, upstream: string, head: string): boolean {
   try {

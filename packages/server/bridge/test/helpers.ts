@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
+import { writeJson } from '@once-upon-a-diff/test-kit/files';
 import { createBridge, type Bridge } from '@once-upon-a-diff/server/index';
 import type {
   BranchCheck,
@@ -53,6 +54,22 @@ export { CLAUDE_DIR } from '@once-upon-a-diff/test-kit/env';
 export { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 export { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 export { githubStory } from '@once-upon-a-diff/test-kit/stories';
+
+/** What Approve leaves behind an `approved` row: the story's meta names the head and its review record holds the approval for it (a listener hands the row over only while that counts). A story with no folder is left alone. */
+export function recordApproval(inboxFile: string, story: string, head: string): void {
+  const home = path.dirname(inboxFile);
+  const metaFile = path.join(home, story, 'meta.json');
+  let meta: Record<string, unknown>;
+  try {
+    meta = JSON.parse(readFileSync(metaFile, 'utf8'));
+  } catch {
+    return;
+  }
+  writeFileSync(metaFile, JSON.stringify({ ...meta, head_oid: head }));
+  writeJson(path.join(home, 'state', story, 'review.json'), {
+    approval: { at: new Date().toISOString(), head_oid: head, base_oid: null },
+  });
+}
 export { claimAt, registerRuns } from '@once-upon-a-diff/state/test/helpers';
 export type { AgentRun } from '@once-upon-a-diff/state/test/helpers';
 

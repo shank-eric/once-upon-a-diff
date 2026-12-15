@@ -11,9 +11,13 @@ import {
   handbackRun,
   roundNote,
 } from '@once-upon-a-diff/core/features/runs/service';
-import { carryApproval, retellOwed } from '@once-upon-a-diff/core/features/review/carry-approval';
-import { stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
-import { shortSha } from '@once-upon-a-diff/terms/text';
+import {
+  approvedCommitOf,
+  carryReport,
+  clearForNewWork,
+  retellOwed,
+} from '@once-upon-a-diff/core/features/review/carry-approval';
+import { keepsApproval, stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
 import { given } from '../options.ts';
 import { out, err } from '../output.ts';
 import type { DispatchRole } from '@once-upon-a-diff/core/features/runs/service';
@@ -22,7 +26,7 @@ import { cwdOf } from '../run-context.ts';
 
 const DISPATCH_USAGE =
   'usage: once-upon dispatch CARD --role author|fixer|critic|storyteller|helper|writer|finisher [--check TEXT] [--task TEXT|--task-file PATH] [--name NAME] [--branch NAME]\n' +
-  '                           [--plan | --from-notes PATH] [--base REF] [--findings-from PATH] [--out PATH] [--fan-out] [--deploy-fix] [--general] [--look] [--key K --dir D --story ID --failed K1,K2] [--json]';
+  '                           [--plan | --from-notes PATH] [--base REF] [--findings-from PATH] [--out PATH] [--fan-out] [--deploy-fix|--rebase|--conflict-fix] [--general] [--look] [--key K --dir D --story ID --failed K1,K2] [--json]';
 
 async function dispatch(home: string, _cfg: unknown, opts: CliOpts) {
   const [card] = opts._ || [];
@@ -50,6 +54,9 @@ async function dispatch(home: string, _cfg: unknown, opts: CliOpts) {
       out: given(opts.out),
       fanOut: !!opts['fan-out'],
       deployFix: !!opts['deploy-fix'],
+      conflictFix: !!opts['conflict-fix'],
+      rebase: !!opts.rebase,
+      approvedSha: role === 'critic' ? (approvedCommitOf(home, card) ?? undefined) : undefined,
       general: !!opts.general,
       look: !!opts.look,
       dir: given(opts.dir),
@@ -59,6 +66,19 @@ async function dispatch(home: string, _cfg: unknown, opts: CliOpts) {
     },
     { warn: (line) => err(line + '\n'), mirror: 'both' },
   );
+  const cleared = clearForNewWork(home, {
+    card,
+    role,
+    plan: !!opts.plan,
+    keeps: keepsApproval({
+      rebase: !!opts.rebase,
+      deployFix: !!opts['deploy-fix'],
+      conflictFix: !!opts['conflict-fix'],
+    }),
+  });
+  if (cleared) {
+    err(`${cleared}\n`);
+  }
   await sweepStatusLines(home);
   if (opts.json) {
     return out(
@@ -110,13 +130,11 @@ async function handback(home: string, _cfg: unknown, opts: CliOpts) {
     return out(`${name} ${stateWord(done.run)}`);
   }
   // a fixer's commit on an approved story's card keeps the approval, as `agent finish` does
-  const carried = carryApproval(home, done.run);
+  const carried = carryReport(home, done.run);
   const retell = await retellOwed(home, done.run);
   return out(
     `${name} finished` +
-      (carried
-        ? `, approval carried ${shortSha(carried.from)} -> ${shortSha(carried.to)}${carried.via ? ` (${carried.via})` : ''}`
-        : '') +
+      (carried ? `, ${carried.said}` : '') +
       (retell ? `\nretell owed: dispatch ${retell} --role storyteller` : ''),
   );
 }
@@ -129,7 +147,7 @@ export const dispatchCommands: Command[] = [
       '                                                                                   --check TEXT: the success check (an author and a fixer need one); --task TEXT|--task-file PATH: the goal and file:line pointers',
       '                                                                                   --plan: an author that stops at its plan; --from-notes PATH: the fresh build from a checked plan',
       '                                                                                   --name NAME (default by role), --branch NAME (a card with no branch), --base REF, --findings-from PATH (a fixer), --out PATH (a critic’s file)',
-      '                                                                                   --fan-out (a storyteller of a story the user reviews); --deploy-fix (a fixer of a failed deploy: its amend keeps the approval); --key K --dir D (a chapter writer), --story ID --dir D [--failed K1,K2] (the finisher)',
+      '                                                                                   --fan-out (a storyteller of a story the user reviews); --deploy-fix (a fixer of a failed deploy: its amend keeps the approval), --rebase (a fixer that only replays the commits onto a new base) and --conflict-fix (a fixer resolving a conflict with another approved branch) keep it too, any other author or fixer clears it; --key K --dir D (a chapter writer), --story ID --dir D [--failed K1,K2] (the finisher)',
       '                                                                                   --general: a general-purpose call (its lean type is not installed): the brief carries the type’s standing rules',
       '                                                                                   --look: add the screenshot step (a card naming UI work gets it anyway)',
       '                                                                                   --json: the call as JSON. <home>/editor/brief-extra.md, when it exists, is appended to a --general brief only',

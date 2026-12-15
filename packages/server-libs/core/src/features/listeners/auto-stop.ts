@@ -30,7 +30,7 @@ import {
   sessionStatus,
 } from '@once-upon-a-diff/adapters/claude-sessions/registry-process';
 import { SEEN_WRITE_MS } from '@once-upon-a-diff/terms/timing';
-import { approvalOf } from '@once-upon-a-diff/stories/story-state';
+import { approvalAtTip, type TipReader } from '@once-upon-a-diff/stories/story-state';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -102,16 +102,17 @@ const windowText = (windowMs: number) => {
 export function stopReason({
   stories,
   story,
+  tipReader,
 }: {
   stories: StoryStore;
   story: string;
+  tipReader?: TipReader;
 }): string | null {
   const dir = stories.dirOf(story);
   if (!dir) {
     return 'the story is no longer there';
   }
-  const headOid = readMeta(dir).head_oid;
-  return approvalOf(stories, story, typeof headOid === 'string' ? headOid : null)
+  return approvalAtTip(stories, story, readMeta(dir), Date.now(), tipReader)
     ? 'the story is approved'
     : null;
 }

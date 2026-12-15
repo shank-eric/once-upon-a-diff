@@ -1,7 +1,8 @@
 /**
- * A fixer's commit, or its rebase, carries the approval. Approving a local story names the head it approved, and a new
- * commit or a rebase changes that, so a fixer run's commit (a fix round after the approval) or its rebase onto a moved
- * main would send the card back to Ready for your review. When a fixer's run on the card finishes `--commit` at the tip of
+ * A rebase, a deploy fix or a conflict fix carries the approval; new work clears it. Approving a local story names the
+ * head it approved, and a rebase changes that. A start of an author's build or of a fixer without `--rebase`, `--deploy-fix`
+ * or `--conflict-fix` deletes the card's story approval (`clearForNewWork`, called by dispatch, `agent start` and `fixed`),
+ * so a fix on top of an approved story is reviewed again. When a fixer's run on the card finishes `--commit` at the tip of
  * the story's branch, the approval moves to that commit, with `carried` recording where it came from (`via: 'rebase'`
  * when it was a rebase). The approval is the one you gave: `at` stays, so APPROVED_DAYS counts from it.
  *
@@ -9,18 +10,19 @@
  * carries), it is done, it names a card with a branch and repo, that card's newest local story has an approval
  * (current, or `lapsed` because the background check saw the new tip first) under APPROVED_DAYS, and the commit is the
  * tip of the ref the story follows and not the commit approved, and one of these:
- * - a fix: the approved commit is behind the tip and every commit between them was made since the run started (a commit
- *   by someone else is not the fixer's to carry);
+ * - a conflict fix (`conflict_fix` on the run: it resolves a conflict with another approved branch; a deploy fix does the
+ *   same for a failed deploy): the approved commit is behind the tip and every commit between them was made since the run
+ *   started (a commit by someone else is not the fixer's to carry). A plain fixer's commit on top carries nothing;
  * - a rebase: the approved commit is not behind the tip, and the commits from the tip's new base (its merge-base with the
  *   story's base ref: the `base` the story was told over when that is a branch or ref, else origin's default branch or
  *   main/master) to the tip, all made since the run started, are the approved commits (those between the approval's
  *   `base_oid` and its `head_oid`) one for one, in order: the same change for each (stories/src/same-change.ts, the follow's and
  *   landing's rule too: a lockfile both commits modify is not compared), or, when a conflict
  *   was resolved and a patch-id differs, the same number of commits with the same subjects, but only when the base moved
- *   (the new base is not the approval's `base_oid`) in the run's own rebase (it started at the approved commit or past it): an amend in place on the same base that changes the code carries nothing, except for a `deploy_fix` run, which a failed deploy's fix amends and keeps its approval. A rebase that drops, adds or
+ *   (the new base is not the approval's `base_oid`) in the run's own rebase (it started at the approved commit or past it): an amend in place on the same base that changes the code carries nothing, except for a deploy fix or conflict fix run, which amends and keeps its approval. A rebase that drops, adds or
  *   rewords a commit carries nothing. A branch stacked on another unlanded branch has its own commits at the top of the
  *   tip, whatever lies under them: the approved count of commits below the tip counts as the new base too.
- * A fix carries only while the approval is unspent: once the approved commit is on origin (`origin/<branch>`, the push of
+ * A conflict fix carries only while the approval is unspent: once the approved commit is on origin (`origin/<branch>`, the push of
  * that round), a commit after it is a later round of the card (state/queues/backlog/round.ts) and is approved on its own, so
  * nothing carries. The rules (what counts, lapsed, carried, pushed) are stories/src/story-state.ts; this file moves the approval. A rebase still
  * carries after a push: the approved commits are the same, on a new base.
@@ -35,18 +37,21 @@ import {
   commitOf,
   defaultBranchBases,
   defaultBranchRefOf,
+  changeDelta,
   isAncestor,
   mergeBase,
   patchId,
   revParse,
 } from '@once-upon-a-diff/adapters/git';
 import { sameCommitChange } from '@once-upon-a-diff/stories/same-change';
+import { shortSha } from '@once-upon-a-diff/terms/text';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { movedNow, refreshLocal } from '@once-upon-a-diff/stories/local-diff';
 import {
   carriedApproval,
+  carriedFrom,
   isApprovalPushed,
   isCarriableByFixer,
   isRebaseCarriable,
@@ -56,10 +61,11 @@ import {
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
+import { keepsApproval, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { localEntries, type LocalEntry } from './story-lists.ts';
 import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
 import { updateReviewRecord } from './review-record.ts';
+import { clearApproval } from './approve.ts';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 const SHA_RE = /^[0-9a-f]{7,40}$/i;
@@ -386,20 +392,12 @@ export function carryApprovalByHand(
   return { from: approval.head_oid, to: tip, via: 'manual', byPatch };
 }
 
-/** Whether the run began with the branch at the approved commit or past it (an unknown start counts): a rebase the run made itself starts there. */
-const startedOnApproved = (repo: string, run: LedgerAgent, approved: string): boolean =>
-  !run.tip || run.deployFix === true || isAncestor(repo, approved, run.tip);
-
-/** Carries the approval of the finished fixer run's story to its commit; returns where from and to, and `via: 'rebase'` for a rebase, or null when nothing carried. */
-export function carryApproval(
+/** The card's newest local story on its branch (else the story the card holds, a branch renamed since it was told) and its stored approval; null for a card that is dropped or has no repo or branch. */
+function approvedStoryOf(
   home: string,
-  run: LedgerAgent,
-  now = Date.now(),
-): { from: string; to: string; via?: 'rebase' } | null {
-  const commit = run.result?.commit;
-  if (run.role !== 'fixer' || run.state !== 'done' || !run.card || !commit) {
-    return null;
-  }
+  run: Pick<LedgerAgent, 'card' | 'repo' | 'branch'>,
+  now: number,
+) {
   // found by id among every stored card (an agent's, ADR-29, included); a run whose card nothing stores has the run's own repo and branch
   const found = new BacklogStore(home).items().find((one) => one.id === run.card);
   const item = found ?? { repo: run.repo, branch: run.branch, state: 'started', story: null };
@@ -407,54 +405,239 @@ export function carryApproval(
     return null;
   }
   const stories = new StoryStore({ home });
-  // the newest local story on the card's branch, else the story the card holds (a branch renamed or edited since it was told)
   const entries = localEntries(stories, { now });
   const entry =
     entries.find(
       (one) => one.story.branch === item.branch && sameRepo(one.story.repo, item.repo),
     ) ?? (item.story ? entries.find((one) => one.story.id === item.story) : undefined);
-  const approval = entry && readApproval(stories, entry.story.id);
-  if (!entry?.repo_path || !entry.head_ref || !isCarriableByFixer(approval, now)) {
+  return entry
+    ? { stories, branch: item.branch, entry, approval: readApproval(stories, entry.story.id) }
+    : null;
+}
+
+/** Whether the run amends the approved commits and keeps the approval: a failed deploy's fix, or a fix that resolves a conflict with another approved branch. */
+const amendsApproved = (run: Pick<LedgerAgent, 'deployFix' | 'conflictFix'>): boolean =>
+  run.deployFix === true || run.conflictFix === true;
+
+/**
+ * Deletes the approval of the card's newest local story when new work starts on it (an author's build or a fixer without
+ * `--rebase`, `--deploy-fix` or `--conflict-fix`); returns the line to print, or null when nothing was cleared. A plan
+ * author and every other role never touch it. With `reported` (a fix recorded after the fact), an approval that already
+ * names that commit or the branch tip stays: it was given for this very work.
+ */
+export function clearForNewWork(
+  home: string,
+  start: {
+    card: string;
+    role: string | null;
+    plan?: boolean;
+    keeps?: boolean;
+    reported?: string;
+    repo?: string | null;
+    branch?: string | null;
+  },
+  now = Date.now(),
+): string | null {
+  const isNewWork =
+    (start.role === 'author' && !start.plan) || (start.role === 'fixer' && !start.keeps);
+  const found = isNewWork ? approvedStoryOf(home, start, now) : null;
+  if (!found?.approval || namesReported(found, start.reported)) {
     return null;
   }
-  const tip = commitOf(entry.repo_path, entry.head_ref);
-  if (!tip || tip !== commitOf(entry.repo_path, commit) || tip === approval.head_oid) {
+  if (!clearApproval(found.stories, found.entry.story.id)) {
     return null;
+  }
+  return `approval cleared: new work starts on ${found.entry.story.id} (approved ${found.approval.head_oid.slice(0, 7)})`;
+}
+
+/** Whether the approval already names the reported commit or the tip of the story's branch. */
+function namesReported(
+  found: NonNullable<ReturnType<typeof approvedStoryOf>>,
+  reported: string | undefined,
+): boolean {
+  const { entry, approval } = found;
+  if (!reported || !approval || !entry.repo_path) {
+    return false;
+  }
+  const names = [commitOf(entry.repo_path, reported) ?? reported];
+  if (entry.head_ref) {
+    names.push(commitOf(entry.repo_path, entry.head_ref) ?? '');
+  }
+  return names.includes(approval.head_oid);
+}
+
+/** Whether the run began with the branch at the approved commit or past it (an unknown start counts): a rebase the run made itself starts there. */
+const startedOnApproved = (repo: string, run: LedgerAgent, approved: string): boolean =>
+  !run.tip || isAncestor(repo, approved, run.tip);
+
+/** What a carry reports: where the approval went from and to, `via: 'rebase'` for a rebase, and the delta of a conflict fix or a rebase whose patches changed. */
+export interface Carried {
+  from: string;
+  to: string;
+  via?: 'rebase';
+  delta?: Delta;
+}
+
+type Carry = { carried: Carried } | { why: string } | null;
+
+/**
+ * Whether an amending run began at the approved commit, or at a rebase of it with the same patches: earlier work nobody
+ * approved is not the run's to carry. An unknown start (or an approval with no base) is let through.
+ */
+function startedFromApproved(
+  repo: string,
+  run: LedgerAgent,
+  approval: Approval,
+  told: string | undefined,
+): boolean {
+  if (!run.tip || run.tip === approval.head_oid || !approval.base_oid) {
+    return true;
+  }
+  const approved = commitLog(repo, [`${approval.base_oid}..${approval.head_oid}`]);
+  return !!rebasedOnto({ repo, tip: run.tip, approved, told, since: 0, patchesOnly: true });
+}
+
+/** The change an approval was given for, and the change at `tip` over `base`: what a carry compares. */
+function deltaOf(
+  repo: string,
+  approval: Approval,
+  now: { base: string | null; tip: string },
+): Delta {
+  const was = { base: approval.base_oid ?? approval.head_oid, head: approval.head_oid };
+  return changeDelta(repo, was, { base: now.base ?? was.base, head: now.tip });
+}
+
+/** The carry of a finished fixer run, or why a run that asked to keep the approval did not carry it (null: nothing to say). */
+function tryCarry(home: string, run: LedgerAgent, now: number): Carry {
+  const commit = run.result?.commit;
+  if (run.role !== 'fixer' || run.state !== 'done' || !run.card || !commit) {
+    return null;
+  }
+  const found = approvedStoryOf(home, run, now);
+  if (!found) {
+    return null;
+  }
+  const { stories, branch, entry, approval } = found;
+  if (!entry.repo_path || !entry.head_ref || !isCarriableByFixer(approval, now)) {
+    return null;
+  }
+  const repo = entry.repo_path;
+  const tip = commitOf(repo, entry.head_ref);
+  if (!tip || tip !== commitOf(repo, commit) || tip === approval.head_oid) {
+    return null;
+  }
+  const refuse = (why: string): Carry => (keepsApproval(run) ? { why } : null);
+  const told = toldBase(stories, entry.story.id);
+  if (amendsApproved(run) && !startedFromApproved(repo, run, approval, told)) {
+    return refuse(
+      `the run started at ${shortSha(run.tip ?? '')}, not at the approved ${shortSha(approval.head_oid)}: earlier work nobody approved came first`,
+    );
   }
   // only what the fixer's run committed: the approved commit is behind the tip, and nothing between was made before the run
   const since = Math.floor((run.started?.getTime() ?? Infinity) / 1000) * 1000;
   let rebasedBase: string | null = null;
-  if (isAncestor(entry.repo_path, approval.head_oid, tip)) {
-    if (isApprovalPushed(entry.repo_path, item.branch, approval.head_oid)) {
-      return null;
+  if (isAncestor(repo, approval.head_oid, tip)) {
+    if (!amendsApproved(run)) {
+      return refuse('the tip adds commits on the approved ones: that is new work, not a rebase');
     }
-    const made = commitLog(entry.repo_path, [`${approval.head_oid}..${tip}`]);
+    if (isApprovalPushed(repo, branch, approval.head_oid)) {
+      return refuse('the approved commit is already pushed, so a commit after it is a later round');
+    }
+    const made = commitLog(repo, [`${approval.head_oid}..${tip}`]);
     if (!made.length || made.some((one) => !(Date.parse(one.at) >= since))) {
-      return null;
+      return refuse(
+        'commits older than the run lie between the approved commit and the tip (a merge brings in the other branch’s history): rebase onto the other branch, do not merge it',
+      );
     }
   } else {
     // or the tip is the approved commits rebased (onto a moved main, a conflict resolved or not)
-    const told = toldBase(stories, entry.story.id);
     const approved = approval.base_oid
-      ? commitLog(entry.repo_path, [`${approval.base_oid}..${approval.head_oid}`])
+      ? commitLog(repo, [`${approval.base_oid}..${approval.head_oid}`])
       : [];
     rebasedBase = rebasedOnto({
-      repo: entry.repo_path,
+      repo,
       tip,
       approved,
       told,
       since,
-      // a deploy fix keeps the approval through an amend that changed the code: the subjects are enough for it
-      unmovedBase: run.deployFix ? null : approval.base_oid,
-      // the base moved before the run (a hand rebase that lapsed the approval) is not the fixer's rebase: same patches only
-      patchesOnly: !startedOnApproved(entry.repo_path, run, approval.head_oid),
+      // a deploy fix or conflict fix keeps the approval through an amend that changed the code, and a `--rebase` through a resolved conflict: the subjects are enough for those
+      unmovedBase: amendsApproved(run) ? null : approval.base_oid,
+      // a run with no keep flag, or one whose base moved before it started (a hand rebase that lapsed the approval), carries the same patches only
+      patchesOnly: !(
+        amendsApproved(run) ||
+        (run.rebase && startedOnApproved(repo, run, approval.head_oid))
+      ),
     });
     if (!rebasedBase) {
-      return null;
+      return refuse(
+        'the tip is not the approved commits rebased (same count, same patches or subjects)',
+      );
     }
   }
   moveApproval({ stories, entry, approval, tip, rebasedBase, run: run.run ?? '', now });
-  return { from: approval.head_oid, to: tip, ...(rebasedBase && { via: 'rebase' as const }) };
+  const changed =
+    run.conflictFix ||
+    (run.rebase && !!rebasedBase && !samePatches(repo, approval, rebasedBase, tip));
+  return {
+    carried: {
+      from: approval.head_oid,
+      to: tip,
+      ...(rebasedBase && { via: 'rebase' as const }),
+      ...(changed && { delta: deltaOf(repo, approval, { base: rebasedBase, tip }) }),
+    },
+  };
+}
+
+/** Whether the commits from `base` to `tip` have the approved commits' patches one for one. */
+function samePatches(repo: string, approval: Approval, base: string, tip: string): boolean {
+  const approved = commitLog(repo, [`${approval.base_oid}..${approval.head_oid}`]);
+  const made = commitLog(repo, [`${base}..${tip}`]);
+  return made.every((one, place) => sameCommitChange(repo, approved[place].sha, one.sha));
+}
+
+/** Carries the approval of the finished fixer run's story to its commit; returns where from and to, and `via: 'rebase'` for a rebase, or null when nothing carried. */
+export function carryApproval(home: string, run: LedgerAgent, now = Date.now()): Carried | null {
+  const carry = tryCarry(home, run, now);
+  return carry && 'carried' in carry ? carry.carried : null;
+}
+
+type Delta = { files: number; added: number; deleted: number };
+
+/** What a finished fixer run's caller says about its approval, and whether it carried: where it went, or why a run that asked to keep it did not; null when there is nothing to say. Moves the approval, so ask once. */
+export function carryReport(
+  home: string,
+  run: LedgerAgent,
+  now = Date.now(),
+): { said: string; carried: boolean } | null {
+  const carry = tryCarry(home, run, now);
+  if (!carry) {
+    return null;
+  }
+  return 'carried' in carry
+    ? { said: carriedText(run, carry.carried), carried: true }
+    : { said: `approval not carried (${run.name}): ${carry.why}`, carried: false };
+}
+
+/** What a caller says about a carry: where it went, and the delta beyond the approved change for a conflict fix (always unchecked by a critic then) or a rebase that changed the patches. */
+export function carriedText(
+  run: Pick<LedgerAgent, 'name' | 'conflictFix'>,
+  carried: Carried,
+): string {
+  const route = `${shortSha(carried.from)} -> ${shortSha(carried.to)}`;
+  if (!carried.delta) {
+    return `approval carried ${route}${carried.via ? ` (${carried.via})` : ''}`;
+  }
+  const { files, added, deleted } = carried.delta;
+  const beyond = `${files} files, +${added}/-${deleted} beyond ${shortSha(carried.from)}`;
+  return run.conflictFix
+    ? `approval carried (conflict fix ${run.name}): ${beyond}, not checked by a critic`
+    : `approval carried ${route} (rebase ${run.name}): the patches differ from the approved ones, ${beyond}`;
+}
+
+/** The commit a card's story was first approved for (through any carries): the sha a critic of a kept-approval fix checks the delta from. */
+export function approvedCommitOf(home: string, card: string, now = Date.now()): string | null {
+  const approval = approvedStoryOf(home, { card, repo: null, branch: null }, now)?.approval;
+  return approval ? carriedFrom(approval) : null;
 }
 
 /**

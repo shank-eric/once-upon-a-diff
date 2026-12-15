@@ -181,7 +181,7 @@ test('a lapsed approval is carried by hand and its lapse is cleared', async () =
 });
 
 /** A session's own run on the story's card (`agent start --self`), a rebase, then `finish --self --commit`: what the approval becomes. */
-async function selfRebase(role: string) {
+async function selfRebase(role: string, ...flags: string[]) {
   const { home, repo, id, stories, first } = await approved('main');
   const store = new BacklogStore(home);
   const card = store.add({ title: 'A job', repo: 'acme/widgets' });
@@ -189,7 +189,7 @@ async function selfRebase(role: string) {
   const env = { CLAUDE_CODE_SESSION_ID: 'abcdef01-1111-4222-8333-444444444444' };
   const started = await runVerb(
     home,
-    ['agent', 'start', '--self', '--role', role, '--card', card.id, '--task', 't'],
+    ['agent', 'start', '--self', '--role', role, '--card', card.id, '--task', 't', ...flags],
     env,
   );
   assert.equal(started.code, 0, started.stderr);
@@ -206,13 +206,13 @@ async function selfRebase(role: string) {
 }
 
 test('a --self fixer run that records a rebase carries the approval, as a dispatched fixer run does', async () => {
-  const { approval, first, tip } = await selfRebase('fixer');
+  const { approval, first, tip } = await selfRebase('fixer', '--rebase');
   assert.equal(approval?.head_oid, tip);
   assert.equal(approval?.carried?.via, 'rebase');
   assert.equal(approval?.carried?.from, first);
 });
 
-test('a --self author run that records a rebase carries nothing', async () => {
-  const { approval, first } = await selfRebase('author');
-  assert.equal(approval?.head_oid, first);
+test('a --self author run clears the approval at its start, so its rebase carries nothing', async () => {
+  const { approval } = await selfRebase('author');
+  assert.equal(approval, null);
 });

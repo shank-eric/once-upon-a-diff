@@ -18,7 +18,15 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { waitFor } from '@once-upon-a-diff/test-kit/wait';
-import { tmp, githubStory, writeJson, TOKEN, CLAUDE_DIR, FAST_CLI_ENV } from './helpers.ts';
+import {
+  tmp,
+  githubStory,
+  writeJson,
+  recordApproval,
+  TOKEN,
+  CLAUDE_DIR,
+  FAST_CLI_ENV,
+} from './helpers.ts';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
@@ -216,8 +224,9 @@ const ask = (inbox: Inbox, id: string, extra: object = {}) =>
     text: `Why ${id}?`,
     ...extra,
   });
-const approve = (inbox: Inbox, story = STORY) =>
-  inbox.append({
+const approve = (inbox: Inbox, story = STORY) => {
+  recordApproval(inbox.file, story, 'b'.repeat(40));
+  return inbox.append({
     type: 'approved',
     id: `ap_${story}`,
     at: ASKED_AT,
@@ -228,6 +237,7 @@ const approve = (inbox: Inbox, story = STORY) =>
     base: 'main',
     head_sha: 'b'.repeat(40),
   });
+};
 
 const FIX = (id: string, extra: object = {}, note: object = {}) => ({
   id,
@@ -659,17 +669,15 @@ describe('wait', { concurrency: 2 }, () => {
         FIX('fx_1', { kind: 'local', url: null, to: 'story-x' }, { from_draft: true }),
       );
       rebuild(all.home);
-      approve(all.inbox);
       ask(all.inbox, 'q_one');
-      runs.push(
-        section(
-          'all four, owner session',
-          await cli(all.home, [...STORY_WAIT, '--consumer', 'story-x', ...ALL, '--timeout', '1'], {
-            env: { CLAUDE_CODE_SESSION_ID: OWNER },
-          }),
-          all.home,
-        ),
-      );
+      const allWait = () =>
+        cli(all.home, [...STORY_WAIT, '--consumer', 'story-x', ...ALL, '--timeout', '1'], {
+          env: { CLAUDE_CODE_SESSION_ID: OWNER },
+        });
+      runs.push(section('question, fix, rebuild, owner session', await allWait(), all.home));
+      // an approval is handed only while it counts, and then no fix request is: a second wait
+      approve(all.inbox);
+      runs.push(section('approval, owner session', await allWait(), all.home));
       for (const [label, env, extra] of [
         ['another session', { CLAUDE_CODE_SESSION_ID: OTHER }, []],
         ['--no-relay', { CLAUDE_CODE_SESSION_ID: OWNER }, ['--no-relay']],
@@ -678,19 +686,16 @@ describe('wait', { concurrency: 2 }, () => {
         const world = make(true);
         addFixes(world.home, FIX('fx_1', { kind: 'local', url: null, to: 'story-x' }));
         rebuild(world.home);
-        approve(world.inbox);
         ask(world.inbox, 'q_one');
-        runs.push(
-          section(
-            label,
-            await cli(
-              world.home,
-              [...STORY_WAIT, '--consumer', 'story-x', ...ALL, '--timeout', '1', ...extra],
-              { env },
-            ),
+        const worldWait = () =>
+          cli(
             world.home,
-          ),
-        );
+            [...STORY_WAIT, '--consumer', 'story-x', ...ALL, '--timeout', '1', ...extra],
+            { env },
+          );
+        runs.push(section(label, await worldWait(), world.home));
+        approve(world.inbox);
+        runs.push(section(`${label}, approval`, await worldWait(), world.home));
       }
       // a stale binding is not used, a PR story's fix is not relayed, and a helper (not an author) does not get a fix
       const stale = make(true);

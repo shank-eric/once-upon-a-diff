@@ -17,7 +17,7 @@ const AUTHOR = 'cafe0001';
 const IMPLICIT = 'ic_mwlegacy000001';
 
 /** A local story of `feature` in acme/widgets, with a card on the branch and a fix request claimed (the queue's claim) a moment ago. */
-function scene(options: { card?: boolean; squash?: boolean } = {}) {
+function scene(options: { card?: boolean; squash?: boolean; told?: string } = {}) {
   const home = tmp('home');
   writeJson(path.join(home, 'config.json'), { board_sessions_dir: tmp('sessions') });
   const { repo, base } = localRepo();
@@ -27,6 +27,11 @@ function scene(options: { card?: boolean; squash?: boolean } = {}) {
     git(repo, 'reset', '-q', '--soft', base);
     git(repo, 'commit', '-q', '-m', 'the work');
   }
+  if (options.told) {
+    writeFileSync(path.join(repo, options.told), `${options.told}\n`);
+    git(repo, 'add', '.');
+    git(repo, 'commit', '-q', '-m', options.told);
+  }
   const chapters = path.join(tmp('ch'), 'chapters.json');
   writeJson(chapters, {
     title: 'Two commits',
@@ -35,7 +40,7 @@ function scene(options: { card?: boolean; squash?: boolean } = {}) {
         refs: [],
         title: 'Chapter 1',
         narrative: 'Told.',
-        files: ['one.txt', 'lib/two.js', 'gone.txt'],
+        files: ['one.txt', 'lib/two.js', 'gone.txt', ...(options.told ? [options.told] : [])],
       },
     ],
   });
@@ -149,40 +154,29 @@ describe('fixed --sha records the fix as a run on the branch’s card', () => {
     assert.equal(readFixes(again.home)[again.request].status, 'pending');
   });
 
-  test('an approved story keeps its approval through a new commit; an amend on a branch with older commits lapses it', async () => {
+  test('a fix on top of an approved story is new work: the approval is cleared and the output says so', async () => {
     const fixture = scene();
     assert.equal((await fixture.cli('approve', fixture.story)).code, 0);
-    const first = git(fixture.repo, 'rev-parse', 'HEAD');
     const sha = fixture.commit('fix.txt');
     const done = await fixture.cli('fixed', '--request', fixture.request, '--sha', sha);
     assert.equal(done.code, 0, done.stderr);
-    assert.match(done.stdout, /approval carried/);
-    const carried = readApproval(new StoryStore({ home: fixture.home }), fixture.story);
-    assert.equal(carried?.head_oid, sha);
-    assert.equal(carried?.carried?.from, first);
-    // a second request, fixed by amending the commit: the branch's older commits were made before the fix began (before the run's
-    // start), so the amended branch is not one carry accepts and the approval does not follow
-    writeFileSync(path.join(fixture.repo, 'fix.txt'), 'changed\n');
-    git(fixture.repo, 'commit', '-q', '-a', '--amend', '-m', 'fix.txt');
-    const amended = git(fixture.repo, 'rev-parse', 'HEAD');
-    const second = readFixes(fixture.home);
-    writeJson(path.join(fixture.home, 'fixes.json'), {
-      ...second,
-      f_test000002: {
-        ...second[fixture.request],
-        id: 'f_test000002',
-        status: 'pending',
-        sha: undefined,
-        run: undefined,
-        claimed_at: new Date().toISOString(),
-      },
-    });
-    const lapsed = await fixture.cli('fixed', '--request', 'f_test000002', '--sha', amended);
-    assert.equal(lapsed.code, 0, lapsed.stderr);
-    assert.doesNotMatch(lapsed.stdout, /approval carried/);
-    assert.match(lapsed.stdout, /Recorded as a fixer run/);
+    assert.doesNotMatch(done.stdout, /approval carried/);
+    assert.match(done.stdout, /approval cleared: new work starts on /);
+    assert.equal(readApproval(new StoryStore({ home: fixture.home }), fixture.story), null);
   });
-  test('an amend of a one-commit branch does not carry the approval when the patch changed (same base, same subject)', async () => {
+  test('a fix reported after the story was approved at that very commit keeps the approval', async () => {
+    const fixture = scene({ told: 'fix.txt' });
+    const sha = git(fixture.repo, 'rev-parse', 'HEAD');
+    assert.equal((await fixture.cli('approve', fixture.story)).code, 0);
+    const done = await fixture.cli('fixed', '--request', fixture.request, '--sha', sha);
+    assert.equal(done.code, 0, done.stderr);
+    assert.doesNotMatch(done.stdout, /approval cleared/);
+    assert.equal(
+      readApproval(new StoryStore({ home: fixture.home }), fixture.story)?.head_oid,
+      sha,
+    );
+  });
+  test('an amend of a one-commit branch does not carry the approval when the patch changed (same base, same subject): it is cleared', async () => {
     const fixture = scene({ squash: true });
     assert.equal((await fixture.cli('approve', fixture.story)).code, 0);
     const first = git(fixture.repo, 'rev-parse', 'HEAD');
@@ -193,8 +187,7 @@ describe('fixed --sha records the fix as a run on the branch’s card', () => {
     const done = await fixture.cli('fixed', '--request', fixture.request, '--sha', amended);
     assert.equal(done.code, 0, done.stderr);
     assert.doesNotMatch(done.stdout, /approval carried/);
-    const approval = readApproval(new StoryStore({ home: fixture.home }), fixture.story);
-    assert.equal(approval?.head_oid, first);
+    assert.equal(readApproval(new StoryStore({ home: fixture.home }), fixture.story), null);
     assert.notEqual(amended, first);
   });
 

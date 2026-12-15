@@ -173,14 +173,22 @@ function approvalsToTake(
   scope: WaitScope,
   fresh: InboxEntry[],
 ): InboxEntry[] {
-  if (!fresh.length || scope.story) {
-    return fresh;
+  const counting = fresh.filter((entry) => stillApproved(home, entry));
+  if (!counting.length || scope.story) {
+    return counting;
   }
   const storyListeners = listeners(home).filter(
     (listener) => listener.live && listener.story && listener.consumer !== consumer,
   );
-  return fresh.filter(
+  return counting.filter(
     (entry) => !storyListeners.some((listener) => listener.story === entry.story),
+  );
+}
+
+/** Whether the approval a row reports still counts at the branch tip (the row itself is past the cursor, so a dropped one does not come back). A story that is gone keeps its row. */
+function stillApproved(home: string, entry: InboxEntry): boolean {
+  return (
+    !entry.story || stopReason({ stories: new StoryStore({ home }), story: entry.story }) !== null
   );
 }
 
