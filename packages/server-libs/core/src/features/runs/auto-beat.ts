@@ -18,6 +18,7 @@ import {
 } from '@once-upon-a-diff/adapters/subagent-meta';
 import { runIsOpen, HOOK_ROW_BY } from '@once-upon-a-diff/state/records/agents/events';
 import { AGENT_NAME_RE, SID_RE } from '@once-upon-a-diff/terms/patterns';
+import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { hookRegistry } from './registry.ts';
 
 /** Longest slug a hook row's name takes from the description, so the name with its `-id6` fits RUN_NAME_MAX (40). */
@@ -94,6 +95,36 @@ export interface AutoBeatInput {
   detail?: string | null;
 }
 
+const taskOf = (meta: SubagentMeta | null, agentType: string | null | undefined): string =>
+  meta?.description ?? meta?.agentType ?? agentType ?? 'subagent';
+
+const isOpenRow = (one: LedgerAgent, row: { sid: string; name: string }): boolean =>
+  one.sid === row.sid && one.name === row.name && runIsOpen(one);
+
+function openHookRow(
+  registry: ReturnType<typeof hookRegistry>,
+  input: AutoBeatInput,
+  meta: SubagentMeta | null,
+  row: { sid: string; name: string },
+): void {
+  const existing = registry.agents().some((one) => isOpenRow(one, row));
+  // SubagentStart with no meta yet: the first PostToolUse decides (the run may be registered under a name the meta will give)
+  const undecided = !input.tool && !meta;
+  if (existing || undecided || !AGENT_NAME_RE.test(row.name)) {
+    return;
+  }
+  registry.start({
+    name: row.name,
+    sid: row.sid,
+    session: input.session,
+    kind: 'helper',
+    standing: false,
+    task: taskOf(meta, input.agentType),
+    by: HOOK_ROW_BY,
+    claudePid: input.claudePid ?? null,
+  });
+}
+
 /**
  * One subagent event: opens the hook row of an unregistered subagent when it has none, then writes the progress line (when a
  * tool ran). Returns the name it wrote under, or null when the transcript is not a subagent's.
@@ -105,24 +136,10 @@ export function autoBeat(home: string, input: AutoBeatInput): string | null {
   }
   const found = nameFor(home, where, input.transcript, input.agentType ?? null);
   const registry = hookRegistry(home);
-  const existing = registry
-    .agents()
-    .find((one) => one.sid === where.sid && one.name === found.name && runIsOpen(one));
-  const meta = readSubagentMeta(input.transcript);
-  // SubagentStart with no meta yet: the first PostToolUse decides (the run may be registered under a name the meta will give)
-  const undecided = !input.tool && !meta;
-  if (!existing && !undecided && AGENT_NAME_RE.test(found.name)) {
-    registry.start({
-      name: found.name,
-      sid: where.sid,
-      session: input.session,
-      kind: 'helper',
-      standing: false,
-      task: meta?.description ?? meta?.agentType ?? input.agentType ?? 'subagent',
-      by: HOOK_ROW_BY,
-      claudePid: input.claudePid ?? null,
-    });
-  }
+  openHookRow(registry, input, readSubagentMeta(input.transcript), {
+    sid: where.sid,
+    name: found.name,
+  });
   if (input.tool) {
     const step = /^\w+$/.test(found.step ?? '') ? (found.step as string) : 'working';
     registry.progressNote(found.name, step, noteOf(input.tool, input.detail ?? null));

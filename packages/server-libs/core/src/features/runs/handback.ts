@@ -50,11 +50,86 @@ function sessionOf(runs: LedgerAgent[], input: HandbackInput): string | undefine
   return open.length === 1 ? open[0] : undefined;
 }
 
+type Warn = (line: string) => void;
+
+function moveRun(
+  { home, registry, runs, sid, input }: Handing,
+  name: string,
+  state: string,
+  warn: Warn,
+): LedgerAgent {
+  const outcome = outcomeOf(input);
+  if (!outcome) {
+    throw new Error(`--state ${state} needs --outcome TEXT (the question, or the story id)`);
+  }
+  // a waiting author that built a commit holds it, so a finish (or the board's) keeps it; a question before any code holds none
+  const open = openRunOf(runs, sid);
+  const held = state === 'waiting' && open?.kind === 'author' ? madeAboveBase(open) : null;
+  const moved = registry.state(
+    name,
+    {
+      state: state as 'waiting',
+      outcome,
+      findings: input.findings,
+      sid,
+      prefer: input.prefer,
+      result: held,
+    },
+    warn,
+  );
+  linkStory(home, moved, outcome);
+  return moved;
+}
+
+function commitResult(run: LedgerAgent, branch: string, name: string, warn: Warn): AgentResult {
+  // a branch fast-forwarded into main (or gone) shows no commit above base: the commit a waiting hand-back held stands
+  const made = madeAboveBase(run) ?? (run.heldCommit ? { commit: run.heldCommit, branch } : null);
+  if (!made?.commit) {
+    warn(
+      `once-upon: ${branch} has no commit of its own since ${name} started: finishing with the card only`,
+    );
+    return {};
+  }
+  warnIfNotOne(run.cwd ?? '', branch, made.commit, warn);
+  return made;
+}
+
+function authorResult(
+  run: LedgerAgent,
+  name: string,
+  input: HandbackInput,
+  warn: Warn,
+): AgentResult {
+  const card = run.card && !isImplicitCard(run.card) ? run.card : null;
+  const result: AgentResult = card ? { card } : {};
+  // a planner (its last state was plan) and an author told --no-commit made no commit to record
+  if (run.state === 'plan' || input.noCommit || !run.branch) {
+    return result;
+  }
+  return Object.assign(result, commitResult(run, run.branch, name, warn));
+}
+
+interface Handing {
+  home: string;
+  registry: ReturnType<typeof runRegistry>;
+  runs: LedgerAgent[];
+  sid: string | undefined;
+  input: HandbackInput;
+}
+
+const outcomeOf = (input: HandbackInput) => input.outcome || (input.plan ? 'plan written' : null);
+
+const openRunOf = (runs: LedgerAgent[], sid: string | undefined) =>
+  runs.filter((one) => !sid || one.sid === sid).find(runIsOpen);
+
+const isAuthorDone = (run: LedgerAgent | undefined, state: string): run is LedgerAgent =>
+  !!run && state === 'done' && run.kind === 'author';
+
 export function handbackRun(
   home: string,
   name: string,
   input: HandbackInput = {},
-  options: { mirror?: MirrorMode; warn?: (line: string) => void } = {},
+  options: { mirror?: MirrorMode; warn?: Warn } = {},
 ): HandedBack {
   const registry = runRegistry(home, options.mirror);
   const warnings: string[] = [];
@@ -65,52 +140,13 @@ export function handbackRun(
   const runs = registry.agents().filter((one) => one.name === name);
   const sid = sessionOf(runs, input);
   const state = input.plan ? 'plan' : (input.state ?? 'done');
-  const outcome = input.outcome || (input.plan ? 'plan written' : null);
   if (MOVES.includes(state)) {
-    if (!outcome) {
-      throw new Error(`--state ${state} needs --outcome TEXT (the question, or the story id)`);
-    }
-    // a waiting author that built a commit holds it, so a finish (or the board's) keeps it; a question before any code holds none
-    const open = runs.filter((one) => !sid || one.sid === sid).find(runIsOpen);
-    const held = state === 'waiting' && open?.kind === 'author' ? madeAboveBase(open) : null;
-    const moved = registry.state(
-      name,
-      {
-        state: state as 'waiting',
-        outcome,
-        findings: input.findings,
-        sid,
-        prefer: input.prefer,
-        result: held,
-      },
-      warn,
-    );
-    linkStory(home, moved, outcome);
+    const moved = moveRun({ home, registry, runs, sid, input }, name, state, warn);
     return { run: moved, ended: false, warnings };
   }
-  const run = runs.filter((one) => !sid || one.sid === sid).find(runIsOpen);
-  const result: AgentResult = {};
-  if (run && state === 'done' && run.kind === 'author') {
-    const card = run.card && !isImplicitCard(run.card) ? run.card : null;
-    if (card) {
-      result.card = card;
-    }
-    // a planner (its last state was plan) and an author told --no-commit made no commit to record
-    if (run.state !== 'plan' && !input.noCommit && run.branch) {
-      // a branch fast-forwarded into main (or gone) shows no commit above base: the commit a waiting hand-back held stands
-      const made =
-        madeAboveBase(run) ??
-        (run.heldCommit ? { commit: run.heldCommit, branch: run.branch } : null);
-      if (made?.commit) {
-        Object.assign(result, made);
-        warnIfNotOne(run.cwd ?? '', run.branch, made.commit, warn);
-      } else {
-        warn(
-          `once-upon: ${run.branch} has no commit of its own since ${name} started: finishing with the card only`,
-        );
-      }
-    }
-  }
+  const outcome = outcomeOf(input);
+  const run = openRunOf(runs, sid);
+  const result = isAuthorDone(run, state) ? authorResult(run, name, input, warn) : {};
   const finished = registry.finish(
     name,
     {

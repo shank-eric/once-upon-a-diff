@@ -131,38 +131,47 @@ function stage(staging: string, contents: Map<string, Buffer>, maps: PathMap[]):
   }
 }
 
+function refuseLiveBridge(home: string): void {
+  const live = liveBridge(home);
+  if (live) {
+    throw new Error(`${live}: stop it first`);
+  }
+}
+
+function refuseUsedHome(home: string, force: boolean): void {
+  if (homeInUse(home) && !force) {
+    throw new Error(
+      `${home} is not empty: restore with --force to move it aside and restore over it`,
+    );
+  }
+}
+
+function moveHomeAside(home: string, staging: string, now: Date): string {
+  const movedAside = `${home}.before-restore-${now.toISOString().replaceAll(/[-:.]/g, '').slice(0, 15)}`;
+  if (!moveDir(home, movedAside)) {
+    removeDir(staging);
+    throw new Error(`could not move ${home} aside to ${movedAside}`);
+  }
+  if (pathExists(tokenFile(movedAside))) {
+    copyFile(tokenFile(movedAside), tokenFile(staging));
+    restrictFile(tokenFile(staging), 0o600);
+  }
+  return movedAside;
+}
+
 /** Restores the copy as `home`. Returns where the old home went, when there was one. */
 export function runRestore(
   copy: string,
   home: string,
   { force = false, rewrite = false, map = [], now = new Date() }: RestoreOptions = {},
 ): { movedAside: string | null; files: number } {
-  const live = liveBridge(home);
-  if (live) {
-    throw new Error(`${live}: stop it first`);
-  }
+  refuseLiveBridge(home);
   const { manifest, contents } = readCopy(copy);
-  const inUse = homeInUse(home);
-  if (inUse && !force) {
-    throw new Error(
-      `${home} is not empty: restore with --force to move it aside and restore over it`,
-    );
-  }
+  refuseUsedHome(home, force);
   const maps = rewrite ? mapsFor(manifest, home, map) : [];
   const staging = `${home}.restoring`;
   stage(staging, contents, maps);
-  let movedAside: string | null = null;
-  if (pathExists(home)) {
-    movedAside = `${home}.before-restore-${now.toISOString().replaceAll(/[-:.]/g, '').slice(0, 15)}`;
-    if (!moveDir(home, movedAside)) {
-      removeDir(staging);
-      throw new Error(`could not move ${home} aside to ${movedAside}`);
-    }
-    if (pathExists(tokenFile(movedAside))) {
-      copyFile(tokenFile(movedAside), tokenFile(staging));
-      restrictFile(tokenFile(staging), 0o600);
-    }
-  }
+  const movedAside = pathExists(home) ? moveHomeAside(home, staging, now) : null;
   if (!moveDir(staging, home)) {
     const kept = movedAside ? `; the old home is at ${movedAside}` : '';
     throw new Error(`could not move ${staging} to ${home}${kept}`);

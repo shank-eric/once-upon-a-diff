@@ -50,20 +50,36 @@ function mainBridgeDir(entry: string): string {
   return path.join(realpathSync(first.slice('worktree '.length)), 'packages/server/bridge');
 }
 
+function hostDefaults(options: LaunchAgentOptions) {
+  const {
+    agentsDir = defaultAgentsDir(),
+    uid = process.getuid?.() ?? 0,
+    execPath = process.execPath,
+    nodeVersion = process.versions.node,
+    installPath = process.env.PATH ?? '',
+  } = options;
+  return { agentsDir, uid, execPath, nodeVersion, installPath };
+}
+
+function withDefaults(options: LaunchAgentOptions) {
+  const { port = 4823, run = runCommand, onceUponHome = process.env.ONCE_UPON_HOME } = options;
+  return { ...options, ...hostDefaults(options), port, run, onceUponHome };
+}
+
 /** The lines to print. Throws a plain message when it cannot install. */
 export async function installLaunchAgent(options: LaunchAgentOptions): Promise<string[]> {
   const {
     home,
     entry,
-    port = 4823,
-    agentsDir = defaultAgentsDir(),
-    uid = process.getuid?.() ?? 0,
-    run = runCommand,
-    execPath = process.execPath,
-    nodeVersion = process.versions.node,
-    installPath = process.env.PATH ?? '',
-    onceUponHome = process.env.ONCE_UPON_HOME,
-  } = options;
+    port,
+    agentsDir,
+    uid,
+    run,
+    execPath,
+    nodeVersion,
+    installPath,
+    onceUponHome,
+  } = withDefaults(options);
   if (Number(nodeVersion.split('.')[0]) < MIN_NODE_MAJOR) {
     throw new Error(
       `the LaunchAgent runs the bridge on the Node running this command, and that is v${nodeVersion}: run it on Node ${MIN_NODE_MAJOR} or newer (fnm exec --using=${MIN_NODE_MAJOR} once-upon install-launch-agent)`,

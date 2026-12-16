@@ -45,32 +45,36 @@ export interface BackfillCounts {
 
 const startedAt = (run: LedgerAgent): number => run.started?.getTime() ?? 0;
 
+const repoOf = (runs: LedgerAgent[]): string | null =>
+  runs.find((run) => run.repo && REPO_RE.test(run.repo))?.repo ?? null;
+
+const isWorkBranch = (branch: string | null | undefined): boolean =>
+  !!branch && CARD_BRANCH_RE.test(branch) && !NON_WORK_BRANCHES.has(branch);
+
+const branchOf = (runs: LedgerAgent[]): string | null =>
+  [...runs].reverse().find((run) => isWorkBranch(run.branch))?.branch ?? null;
+
+const sessionOf = (run: LedgerAgent): string | null =>
+  run.session && SESSION_RE.test(run.session) ? run.session : null;
+
+const startedFields = (run: LedgerAgent): { at?: string } =>
+  run.started && run.started.getTime() <= Date.now() ? { at: run.started.toISOString() } : {};
+
 /** The card's `add` as its first run tells it: title and note from the task, repo and branch only where the store would take them. */
 function addFor(id: string, runs: LedgerAgent[]): AddInput {
   const first = runs[0];
   const task = runs.find((run) => run.task)?.task?.trim() ?? '';
   const title = implicitTitle(task) || first.name;
-  const repo = runs.find((run) => run.repo && REPO_RE.test(run.repo))?.repo ?? null;
-  const branch =
-    [...runs]
-      .reverse()
-      .find(
-        (run) =>
-          run.branch && CARD_BRANCH_RE.test(run.branch) && !NON_WORK_BRANCHES.has(run.branch),
-      )?.branch ?? null;
-  const session = first.session && SESSION_RE.test(first.session) ? first.session : null;
   return {
     id,
     title,
     note: task && task !== title ? task.slice(0, BACKLOG_NOTE_MAX) : null,
-    repo,
-    branch,
-    session,
+    repo: repoOf(runs),
+    branch: branchOf(runs),
+    session: sessionOf(first),
     source: 'agent',
     by: first.name.slice(0, RUN_NAME_MAX),
-    ...(first.started && first.started.getTime() <= Date.now()
-      ? { at: first.started.toISOString() }
-      : {}),
+    ...startedFields(first),
   };
 }
 
@@ -84,20 +88,16 @@ const inScope = (run: LedgerAgent, nowMs: number, days: number): boolean =>
   !run.standing &&
   (runIsOpen(run) || nowMs - (run.ended ?? run.started ?? new Date(0)).getTime() <= days * DAY_MS);
 
-export function backfillCards(
-  home: string,
-  {
-    dryRun = false,
-    cardless = false,
-    days = BACKFILL_DAYS,
-    now = new Date(),
-  }: { dryRun?: boolean; cardless?: boolean; days?: number; now?: Date } = {},
-): BackfillCounts {
-  const store = new BacklogStore(home);
-  const counts: BackfillCounts = { added: 0, moved: 0, unmovable: 0, skipped: 0 };
-  const stored = new Set(store.items().map((one) => one.id));
-  /** one `add`, unless the id is stored (a dry run reads and takes no lock) */
-  const storeCard = (input: AddInput, count = true): void => {
+type StoreCard = (input: AddInput, count?: boolean) => void;
+
+/** One `add`, unless the id is stored (a dry run reads and takes no lock). */
+function cardStorer(
+  store: BacklogStore,
+  stored: Set<string>,
+  counts: BackfillCounts,
+  dryRun: boolean,
+): StoreCard {
+  return (input, count = true) => {
     const add = () => {
       if (stored.has(input.id as string) || store.items().some((one) => one.id === input.id)) {
         counts.skipped += count ? 1 : 0;
@@ -117,9 +117,49 @@ export function backfillCards(
     }
     withLock(store.file, add);
   };
-  const { agents } = readAgents(home);
-  const runsOf = (agent: LedgerAgent) => [...(agent.earlier ?? []), agent];
+}
 
+const runsOf = (agent: LedgerAgent) => [...(agent.earlier ?? []), agent];
+
+function cardlessGroups(agents: LedgerAgent[], nowMs: number, days: number) {
+  const groups = new Map<string, LedgerAgent[]>();
+  for (const run of agents.flatMap(runsOf)) {
+    if (inScope(run, nowMs, days)) {
+      groups.set(agentKey(run), [...(groups.get(agentKey(run)) ?? []), run]);
+    }
+  }
+  return groups;
+}
+
+function moveCardless(
+  groups: Map<string, LedgerAgent[]>,
+  storeCard: StoreCard,
+  counts: BackfillCounts,
+  registry: ReturnType<typeof runRegistry> | null,
+): void {
+  for (const [key, found] of groups) {
+    const movable = found
+      .filter((run) => run.run)
+      .sort((first, second) => startedAt(first) - startedAt(second));
+    counts.unmovable += found.length - movable.length;
+    if (!movable.length) {
+      continue;
+    }
+    const id = backfillCardId(key);
+    storeCard(addFor(id, movable), false);
+    for (const run of movable) {
+      counts.moved++;
+      registry?.setCard(run, id, { by: 'backfill' });
+    }
+  }
+}
+
+function storeImplicitCards(
+  agents: LedgerAgent[],
+  stored: Set<string>,
+  counts: BackfillCounts,
+  storeCard: StoreCard,
+): void {
   for (const card of implicitCards(agents)) {
     if (!BACKLOG_ID_RE.test(card.id) || stored.has(card.id)) {
       counts.skipped++;
@@ -127,30 +167,28 @@ export function backfillCards(
     }
     storeCard(addFor(card.id, card.runs));
   }
+}
+
+export function backfillCards(
+  home: string,
+  {
+    dryRun = false,
+    cardless = false,
+    days = BACKFILL_DAYS,
+    now = new Date(),
+  }: { dryRun?: boolean; cardless?: boolean; days?: number; now?: Date } = {},
+): BackfillCounts {
+  const store = new BacklogStore(home);
+  const counts: BackfillCounts = { added: 0, moved: 0, unmovable: 0, skipped: 0 };
+  const stored = new Set(store.items().map((one) => one.id));
+  const storeCard = cardStorer(store, stored, counts, dryRun);
+  const { agents } = readAgents(home);
+
+  storeImplicitCards(agents, stored, counts, storeCard);
 
   if (cardless) {
-    const groups = new Map<string, LedgerAgent[]>();
-    for (const run of agents.flatMap(runsOf)) {
-      if (inScope(run, now.getTime(), days)) {
-        groups.set(agentKey(run), [...(groups.get(agentKey(run)) ?? []), run]);
-      }
-    }
     const registry = dryRun ? null : runRegistry(home, 'none');
-    for (const [key, found] of groups) {
-      const movable = found
-        .filter((run) => run.run)
-        .sort((first, second) => startedAt(first) - startedAt(second));
-      counts.unmovable += found.length - movable.length;
-      if (!movable.length) {
-        continue;
-      }
-      const id = backfillCardId(key);
-      storeCard(addFor(id, movable), false);
-      for (const run of movable) {
-        counts.moved++;
-        registry?.setCard(run, id, { by: 'backfill' });
-      }
-    }
+    moveCardless(cardlessGroups(agents, now.getTime(), days), storeCard, counts, registry);
   }
   return counts;
 }

@@ -296,12 +296,6 @@
     "packages/server-libs/board/test/voice-strip.test.ts": {
       "complexity": 1
     },
-    "packages/server-libs/core/src/features/backup/backup.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/backup/restore.ts": {
-      "complexity": 1
-    },
     "packages/server-libs/core/src/features/cards/card-keeper.ts": {
       "complexity": 4,
       "max-lines": 1,
@@ -310,31 +304,12 @@
     "packages/server-libs/core/src/features/cards/ready-facts.ts": {
       "complexity": 1
     },
-    "packages/server-libs/core/src/features/launch-agent/install.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/launch-agent/status.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/listeners/auto-stop.ts": {
-      "max-lines": 1
-    },
-    "packages/server-libs/core/src/features/listeners/hand-over.ts": {
-      "complexity": 1
-    },
     "packages/server-libs/core/src/features/listeners/relay.ts": {
       "complexity": 1,
       "max-lines": 1
     },
     "packages/server-libs/core/src/features/listeners/story-ref.ts": {
       "complexity": 1
-    },
-    "packages/server-libs/core/src/features/listeners/wait.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-lines-per-function": 1,
-      "max-params": 1,
-      "sonarjs/cognitive-complexity": 1
     },
     "packages/server-libs/core/src/features/publishing/publish.ts": {
       "complexity": 1,
@@ -366,28 +341,6 @@
       "max-params": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/server-libs/core/src/features/runs/auto-beat.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/runs/auto-finish.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/runs/backfill.ts": {
-      "complexity": 2,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/core/src/features/runs/briefs.ts": {
-      "max-lines": 1
-    },
-    "packages/server-libs/core/src/features/runs/dispatch.ts": {
-      "complexity": 2,
-      "max-lines": 1,
-      "max-params": 1
-    },
-    "packages/server-libs/core/src/features/runs/handback.ts": {
-      "complexity": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server-libs/core/src/features/runs/record-fix.ts": {
       "complexity": 1,
       "max-lines-per-function": 1,
@@ -397,15 +350,6 @@
       "complexity": 6,
       "max-lines": 1,
       "max-params": 2
-    },
-    "packages/server-libs/core/src/orchestration/bridge/compact-logs.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-lines-per-function": 1,
-      "max-params": 1
-    },
-    "packages/server-libs/core/src/orchestration/bridge/convert-review-files.ts": {
-      "complexity": 1
     },
     "packages/server-libs/core/src/orchestration/bridge/doctor-joins.ts": {
       "complexity": 1

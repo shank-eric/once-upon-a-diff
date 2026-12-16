@@ -19,6 +19,23 @@ function sessionOf(transcript: string): string | null {
   return path.basename(folder) === 'subagents' ? path.basename(path.dirname(folder)) : null;
 }
 
+function sidOf(input: { transcript: string | null; session: string | null }): string | undefined {
+  return [input.transcript ? sessionOf(input.transcript) : null, input.session]
+    .map((session) => session?.slice(0, 8) ?? '')
+    .find((one) => SID_RE.test(one));
+}
+
+/** A subagent's hook row (auto-beat.ts) ends with it too, whatever its description gave, even beside a registered run. */
+function finishHookRow(
+  home: string,
+  input: { transcript: string | null; session: string | null },
+  sid: string,
+): string | undefined {
+  const where = input.transcript ? whereOf(input.transcript, input.session) : null;
+  const hook = where ? hookRowOf(home, where) : null;
+  return hook ? runRegistry(home).autoFinish(sid, hook)?.name : undefined;
+}
+
 /**
  * Ends the run of the subagent whose transcript this is. `session` is the hook's own `session_id`, used only when the path
  * names no session. Returns the run's name when it ended one, else null.
@@ -27,17 +44,12 @@ export function autoFinishRun(
   home: string,
   input: { transcript: string | null; session: string | null },
 ): string | null {
-  const sid = [input.transcript ? sessionOf(input.transcript) : null, input.session]
-    .map((session) => session?.slice(0, 8) ?? '')
-    .find((one) => SID_RE.test(one));
+  const sid = sidOf(input);
   const name = input.transcript ? runNameOf(readSubagentMeta(input.transcript)) : null;
   if (!sid) {
     return null;
   }
   const ended = name ? runRegistry(home).autoFinish(sid, name)?.name : null;
-  // a subagent's hook row (auto-beat.ts) ends with it too, whatever its description gave, even beside a registered run
-  const where = input.transcript ? whereOf(input.transcript, input.session) : null;
-  const hook = where ? hookRowOf(home, where) : null;
-  const hookEnded = hook ? runRegistry(home).autoFinish(sid, hook)?.name : null;
+  const hookEnded = finishHookRow(home, input, sid);
   return ended ?? hookEnded ?? null;
 }

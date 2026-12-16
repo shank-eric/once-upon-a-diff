@@ -30,46 +30,47 @@ function fixGuidance(entry: Extract<Printable, { type: 'fix_request' }>): string
   ].join('\n');
 }
 
-/**
- * The lines printed after `describe(entry)` for an entry handed over to this session (one print call each, then a blank line),
- * when it is the session's own to handle. A relayed entry has its own block instead (see relayBlock).
- */
-export function handOverLines(entry: Printable): string[] {
-  const lines: string[] = [];
-  if (entry.type === 'question') {
-    lines.push(
-      `Tell the panel what you're doing as you go: once-upon asking --question ${entry.id} --note "<few words>"`,
-      `Answer with: once-upon answer --question ${entry.id} --text "…"`,
-    );
-  }
-  if (entry.type === 'build_request') {
-    lines.push(
-      `It's yours (wait claimed it). Write the story: once-upon renders and publishes it, and publishing finishes the request.`,
-    );
-  }
-  if (entry.type === 'build_request' && entry.mode === 'rebuild') {
+function buildGuidance(entry: Extract<Printable, { type: 'build_request' }>): string[] {
+  const lines = [
+    `It's yours (wait claimed it). Write the story: once-upon renders and publishes it, and publishing finishes the request.`,
+  ];
+  if (entry.mode === 'rebuild') {
     lines.push(
       `It's a rebuild: follow once-upon's "Rebuilding a story" path. Re-tell the whole story, keep the id, and publish it again.`,
     );
   }
-  if (entry.type === 'build_request' && entry.mode === 'rebuild_from') {
+  if (entry.mode === 'rebuild_from') {
     lines.push(
       `It's a rebuild from chapter ${entry.from_step}: follow once-upon's "Rebuilding a story" path. Chapters 1-${(entry.from_step as number) - 1} stay exactly as published.`,
     );
   }
-  if (entry.type === 'fix_request') {
-    lines.push(fixGuidance(entry));
-  }
-  if (entry.type === 'build_request' && entry.mode === 'update' && entry.kind === 'local') {
+  if (entry.mode === 'update' && entry.kind === 'local') {
     lines.push(
       `It's an update of a local story: follow once-upon's "Since you read it" path for a local story. \`once-upon since --story ${entry.story}\` says what changed since ${entry.since_sha} (the commits, the files, and the git command that shows them, amended or rebased branches included). Publish with \`once-upon local --chapters\` (the new chapter first, the others as they were); that finishes the request.`,
     );
-  } else if (entry.type === 'build_request' && entry.mode === 'update' && !entry.retell) {
+  } else if (entry.mode === 'update' && !entry.retell) {
     lines.push(
       `It's an update: follow once-upon's "Since you read it" path from ${entry.since_sha}, unless the PR was rebased past it.`,
     );
   }
   return lines;
+}
+
+/**
+ * The lines printed after `describe(entry)` for an entry handed over to this session (one print call each, then a blank line),
+ * when it is the session's own to handle. A relayed entry has its own block instead (see relayBlock).
+ */
+export function handOverLines(entry: Printable): string[] {
+  if (entry.type === 'question') {
+    return [
+      `Tell the panel what you're doing as you go: once-upon asking --question ${entry.id} --note "<few words>"`,
+      `Answer with: once-upon answer --question ${entry.id} --text "…"`,
+    ];
+  }
+  if (entry.type === 'fix_request') {
+    return [fixGuidance(entry)];
+  }
+  return entry.type === 'build_request' ? buildGuidance(entry) : [];
 }
 
 /** The block printed for an entry that goes on to the agent that built its story, and what to do if the agent can't be reached. */

@@ -48,6 +48,15 @@ function recordOfPair(reviewed: unknown, approved: unknown) {
   return parseReviewRecord({ mark, approval });
 }
 
+type ReviewRecord = ReturnType<typeof parseReviewRecord>;
+
+function facetsOf(stored: ReviewRecord, legacy: ReviewRecord) {
+  return {
+    mark: stored?.mark ?? legacy?.mark,
+    approval: stored?.approval ?? legacy?.approval,
+  };
+}
+
 /**
  * Converts every state folder that has the old pair: review.json gets the record they make (review.json is the newer record, so the old
  * files only fill a facet it lacks), then they are removed. Returns how many folders
@@ -63,8 +72,7 @@ export function convertReviewFiles(home: string): number {
         stories.readState<unknown>(key, REVIEWED_FILE, null),
         stories.readState<unknown>(key, APPROVED_FILE, null),
       );
-      const mark = stored?.mark ?? legacy?.mark;
-      const approval = stored?.approval ?? legacy?.approval;
+      const { mark, approval } = facetsOf(stored, legacy);
       if (legacy && (mark || approval)) {
         stories.writeState(key, REVIEW_FILE, {
           ...(mark && { mark }),

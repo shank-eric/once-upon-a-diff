@@ -125,6 +125,22 @@ export interface BackupResult {
   pruned: string[];
 }
 
+function copyHomeFiles(home: string, partial: string): BackupManifest['files'] {
+  const files: BackupManifest['files'] = [];
+  for (const relative of archiveLast(backupSources(home))) {
+    let bytes: Buffer;
+    try {
+      bytes = readStable(path.join(home, relative));
+    } catch {
+      continue; // gone since the listing (a compaction moved it): not part of this copy
+    }
+    ensureDir(path.dirname(path.join(partial, relative)), 0o700);
+    writeBytes(path.join(partial, relative), bytes);
+    files.push({ path: relative, bytes: bytes.length, sha256: sha256Of(bytes) });
+  }
+  return files;
+}
+
 /** Copies the home into a new dated folder under `dir`, then removes all but the `keep` newest copies. */
 export function runBackup(
   home: string,
@@ -145,18 +161,7 @@ export function runBackup(
   removeStalePartials(dir, now);
   ownerOnly(dir);
   ensureDir(partial, 0o700);
-  const files: BackupManifest['files'] = [];
-  for (const relative of archiveLast(backupSources(home))) {
-    let bytes: Buffer;
-    try {
-      bytes = readStable(path.join(home, relative));
-    } catch {
-      continue; // gone since the listing (a compaction moved it): not part of this copy
-    }
-    ensureDir(path.dirname(path.join(partial, relative)), 0o700);
-    writeBytes(path.join(partial, relative), bytes);
-    files.push({ path: relative, bytes: bytes.length, sha256: sha256Of(bytes) });
-  }
+  const files = copyHomeFiles(home, partial);
   const manifest: BackupManifest = {
     version: 1,
     createdAt: now.toISOString(),

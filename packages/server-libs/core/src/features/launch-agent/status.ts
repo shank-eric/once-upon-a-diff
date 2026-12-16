@@ -23,6 +23,13 @@ export interface LaunchAgentFacts {
   uid: number;
 }
 
+function plistFacts(plist: { workingDirectory?: string | null; program?: string | null } | null) {
+  return {
+    workingDirectory: plist?.workingDirectory ?? null,
+    program: plist?.program ?? null,
+  };
+}
+
 export async function readLaunchAgentFacts(
   agentsDir: string = defaultAgentsDir(),
   uid: number = process.getuid?.() ?? 0,
@@ -32,12 +39,5 @@ export async function readLaunchAgentFacts(
   const job = await launchJob(uid, run);
   const fileExists = launchAgentFileExists(file);
   const plist = fileExists ? await readLaunchAgent(file, run) : null;
-  return {
-    ...job,
-    file,
-    fileExists,
-    workingDirectory: plist?.workingDirectory ?? null,
-    program: plist?.program ?? null,
-    uid,
-  };
+  return { ...job, file, fileExists, ...plistFacts(plist), uid };
 }
