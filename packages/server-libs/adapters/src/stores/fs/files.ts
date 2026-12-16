@@ -144,6 +144,17 @@ export function fileNamesIn(dir: string): string[] {
   }
 }
 
+/** The paths of the folders directly in a folder, [] when it is not there. */
+export function folderPathsIn(dir: string): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.join(dir, entry.name));
+  } catch {
+    return [];
+  }
+}
+
 /** Moves a folder to a new path on the same filesystem (a rename), making the parent first; false when the path is taken or the move failed. */
 export function moveDir(source: string, target: string): boolean {
   if (existsSync(target)) {

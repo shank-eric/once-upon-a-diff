@@ -17,7 +17,7 @@ A story is a folder: `chapters.json` (the once-upon skill's format), `meta.json`
 - **No known checkout** means `~/.once-upon/<id>/`, as before.
 - The checkout comes from `checkouts.json` (last seen by `wait --repo`, `once-upon local`, or a local page load), else `<checkout_dirs>/<name>` with the same origin.
 - `.once-upon/` is kept out of git by one line in the common `.git/info/exclude`, written by `excludeStories`. Nothing is committed and `git status` stays clean.
-- Every placed story is recorded in `~/.once-upon/stories.json` (`{id: folder}`). `StoryStore.dirs()` reads the index first, then every child folder of `~/.once-upon`.
+- Every placed story is recorded in `~/.once-upon/stories.json` (`{id: folder}`). `StoryStore.dirs()` reads only the index (since 12/16, no scan of `~/.once-upon`'s child folders; `doctor --fix` indexes a home folder the index does not name).
 - `once-upon publish` and `once-upon local` are the only ways a story is placed.
 - **The state about a story stays in `~/.once-upon/state/<key>/`**, not in its folder (ADR-04).
 

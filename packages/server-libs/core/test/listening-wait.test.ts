@@ -25,6 +25,7 @@ import { approveStory } from '../src/features/review/approve.ts';
 import { Listening } from '../src/features/listeners/service.ts';
 import { pollMsOf } from '../src/features/listeners/wait.ts';
 import { handOverLines, stoppedEvent, stoppedLines } from '../src/features/listeners/hand-over.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 // `wait` as the service returns it, with no process to run: what it took, or why it stopped. The text a session reads
 // (byte for byte, through the CLI) is pinned by packages/server/bridge/test/wait-golden.test.ts.
@@ -85,6 +86,7 @@ test("a question asked before a new consumer's first wait is handed over then, o
 test('a first wait hands over only the unanswered, undismissed, unhanded, day-fresh questions, oldest first', async () => {
   const home = tmp('home');
   githubStory(path.join(home, STORY));
+  indexStory(home, STORY, path.join(home, STORY));
   const inbox = new Inbox(home);
   ask(inbox, 'q_old', 25);
   ask(inbox, 'q_answered', 3);
@@ -125,6 +127,7 @@ test('wait returns a timeout when nothing arrives, and a story wait stays past t
   writeJson(path.join(home, 'config.json'), { story_listener_idle_minutes: 1 / 60 });
   const head = 'b'.repeat(40);
   githubStory(path.join(home, STORY), { meta: { head_oid: head } });
+  indexStory(home, STORY, path.join(home, STORY));
   const service = new Listening(home);
   assert.deepEqual(await service.wait({ repo: 'acme/widgets', timeout: '1', cwd: home }), {
     kind: 'timeout',
@@ -153,6 +156,7 @@ test('wait returns a timeout when nothing arrives, and a story wait stays past t
 test('a story wait stops, with its reason, when the story is deleted', async () => {
   const home = tmp('home');
   githubStory(path.join(home, STORY));
+  indexStory(home, STORY, path.join(home, STORY));
   const waiting = new Listening(home).wait({ story: STORY, cwd: home, pollSeconds: 0.05 });
   await new Promise((resolve) => setTimeout(resolve, 300));
   rmSync(path.join(home, STORY), { recursive: true });
@@ -167,6 +171,7 @@ test('a story wait stops once an approval that counts is on its story, and hands
   const home = tmp('home');
   const head = 'b'.repeat(40);
   githubStory(path.join(home, STORY), { meta: { head_oid: head } });
+  indexStory(home, STORY, path.join(home, STORY));
   const stories = new StoryStore({ home });
   const inbox = new Inbox(home);
   const service = new Listening(home);
@@ -195,6 +200,7 @@ test('--keep and --no-auto-stop keep a story wait going after its story is delet
   for (const flags of [{ keep: true }, { noAutoStop: true }]) {
     const home = tmp('home');
     githubStory(path.join(home, STORY));
+    indexStory(home, STORY, path.join(home, STORY));
     const waiting = new Listening(home).wait({
       story: STORY,
       cwd: home,
@@ -356,6 +362,7 @@ test('a wait whose Claude process ended stops with that reason and logs it, --ke
   for (const flags of [{ repo: 'acme/widgets' }, { story: STORY, keep: true }, {}]) {
     const home = tmp('home');
     githubStory(path.join(home, STORY));
+    indexStory(home, STORY, path.join(home, STORY));
     const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)']);
     registerSession('sess-gone', child.pid);
     process.env.CLAUDE_CODE_SESSION_ID = 'sess-gone';

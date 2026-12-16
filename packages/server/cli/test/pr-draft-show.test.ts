@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { runVerb, tmp, writeJson } from './helpers.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 function localStory(home: string) {
   writeJson(path.join(home, 'story-x', 'meta.json'), {
@@ -16,6 +17,7 @@ function localStory(home: string) {
     built_at: new Date().toISOString(),
   });
   writeJson(path.join(home, 'story-x', 'chapters.json'), { title: 'X', chapters: [] });
+  indexStory(home, 'story-x', path.join(home, 'story-x'));
 }
 
 const stateDir = (home: string) => path.join(home, 'state', 'story-x');

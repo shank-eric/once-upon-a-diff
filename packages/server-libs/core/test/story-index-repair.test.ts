@@ -15,14 +15,17 @@ import {
 import path from 'node:path';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { indexStory, keptDirOf, readIndex } from '@once-upon-a-diff/stories/placement';
+import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { storiesToIndex } from '../src/orchestration/bridge/story-index-repair.ts';
 import { storiesIndexCheck } from '../src/orchestration/bridge/doctor/story-index-check.ts';
 import { keepLandedStories } from '../src/orchestration/bridge/keep-stories.ts';
 
-function storyAt(dir: string) {
+const NOT_FOUND = 'Recorded stories with no index entry and no home folder';
+
+function storyAt(dir: string, extra: object = {}) {
   mkdirSync(dir, { recursive: true });
   writeJson(path.join(dir, 'chapters.json'), { title: 't', chapters: [] });
-  writeJson(path.join(dir, 'meta.json'), { kind: 'local', base: 'main', head: 'HEAD' });
+  writeJson(path.join(dir, 'meta.json'), { kind: 'local', base: 'main', head: 'HEAD', ...extra });
   return dir;
 }
 const indexBytes = (home: string) => readFileSync(path.join(home, 'stories.json'), 'utf8');
@@ -33,7 +36,8 @@ function world() {
   const missingKept = storyAt(keptDirOf(home, 'local-kept'));
   const deadRoot = storyAt(path.join(home, 'local-dead'));
   indexStory(home, 'local-dead', '/gone/worktree/.once-upon/local-dead');
-  const live = storyAt(path.join(tmp('index-checkout'), '.once-upon', 'local-live'));
+  const top = tmp('index-checkout');
+  const live = storyAt(path.join(top, '.once-upon', 'local-live'), { repo_path: top });
   indexStory(home, 'local-live', live);
   storyAt(path.join(home, 'local-live')); // a stale home copy of a story whose live entry is in a checkout
   indexStory(home, 'local-gone', '/gone/local-gone'); // no folder anywhere: left alone
@@ -136,7 +140,7 @@ test('a stories.json that cannot be read is a WARN, never set aside, and doctor 
   assert.equal(readFileSync(file, 'utf8'), '{"local-b":"/x"}');
 });
 
-test('a landed root story that moves to kept-stories/ has its entry follow it, indexed or not', () => {
+test('a landed root story that moves to kept-stories/ has its entry follow it, and one the index does not name stays', () => {
   const home = tmp('index-keep');
   const unindexed = storyAt(path.join(home, 'local-one'));
   const indexed = storyAt(path.join(home, 'local-two'));
@@ -144,8 +148,98 @@ test('a landed root story that moves to kept-stories/ has its entry follow it, i
   for (const id of ['local-one', 'local-two']) {
     writeJson(path.join(home, 'state', id, 'merged.json'), { why: 'merged' });
   }
-  assert.deepEqual(keepLandedStories(home).sort(), ['local-one', 'local-two']);
-  assert.equal(readIndex(home)['local-one'], keptDirOf(home, 'local-one'));
+  assert.deepEqual(keepLandedStories(home), ['local-two']);
   assert.equal(readIndex(home)['local-two'], keptDirOf(home, 'local-two'));
-  assert.ok(!existsSync(unindexed));
+  assert.ok(existsSync(unindexed));
+});
+
+test('a home folder missing from stories.json is not served, and the repair finds it and adds it', () => {
+  const home = tmp('index-repair-scan');
+  const root = storyAt(path.join(home, 'local-root'));
+  const kept = storyAt(keptDirOf(home, 'local-kept'));
+  const store = new StoryStore({ home });
+  assert.deepEqual(store.list(), []);
+  const before = storiesToIndex(home);
+  assert.deepEqual(before.missing.sort(), ['local-kept', 'local-root']);
+  assert.deepEqual(store.list(), [], 'a dry run indexes nothing');
+  storiesToIndex(home, { write: true });
+  assert.deepEqual(
+    store
+      .dirs()
+      .map(({ dir }) => dir)
+      .sort(),
+    [kept, root].sort(),
+  );
+});
+
+test('a lost or damaged stories.json is rebuilt from the home folders only, and the warning counts the recorded stories it cannot find', () => {
+  for (const lose of [(file: string) => writeFileSync(file, '{"local-a":'), () => undefined]) {
+    const home = tmp('index-repair-lost');
+    const root = storyAt(path.join(home, 'local-a'));
+    const checkout = storyAt(path.join(tmp('index-lost-checkout'), '.once-upon', 'local-co'));
+    writeJson(path.join(home, 'story-kinds.json'), {
+      'local-a': 'local',
+      'local-co': 'local',
+      'local-gone': 'local',
+    });
+    lose(path.join(home, 'stories.json'));
+    const plain = storiesIndexCheck({ home, fix: false } as never) as Line[];
+    const warn = plain.find((one) => one.name === NOT_FOUND);
+    assert.ok(warn);
+    assert.match(warn.detail, /2 stories recorded/);
+    const fixed = storiesIndexCheck({ home, fix: true } as never) as Line[];
+    assert.match(fixed.find((one) => one.name === NOT_FOUND)?.detail ?? '', /2 stories recorded/);
+    assert.deepEqual(readIndex(home), { 'local-a': root });
+    assert.equal(new StoryStore({ home }).dirOf('local-co'), null);
+    assert.ok(existsSync(checkout), 'the checkout story is left where it is');
+  }
+});
+
+test('the recorded-but-unplaced warning outlives the first write to a lost index, and --fix', () => {
+  const home = tmp('index-repair-outlives');
+  storyAt(path.join(home, 'local-a'));
+  const checkout = storyAt(path.join(tmp('index-outlives-checkout'), '.once-upon', 'local-co'));
+  writeJson(path.join(home, 'story-kinds.json'), { 'local-a': 'local', 'local-gone': 'local' });
+  indexStory(home, 'local-co', checkout); // a writer recreates stories.json before doctor runs
+  const plain = storiesIndexCheck({ home, fix: false } as never) as Line[];
+  assert.match(plain.find((one) => one.name === NOT_FOUND)?.detail ?? '', /1 stories recorded/);
+  storiesIndexCheck({ home, fix: true } as never);
+  const again = storiesIndexCheck({ home, fix: false } as never) as Line[];
+  assert.match(again.find((one) => one.name === NOT_FOUND)?.detail ?? '', /1 stories recorded/);
+});
+
+test('an entry the store refuses is dead: --fix repoints it to the home copy', () => {
+  const home = tmp('index-repair-refused');
+  const copy = storyAt(path.join(home, 'local-r'));
+  const checkout = storyAt(path.join(tmp('index-refused-checkout'), '.once-upon', 'local-r'));
+  writeJson(path.join(home, 'story-kinds.json'), { 'local-r': 'github' }); // the checkout's meta says local
+  indexStory(home, 'local-r', checkout);
+  assert.equal(new StoryStore({ home }).dirOf('local-r'), null);
+  assert.deepEqual(storiesToIndex(home).dead, ['local-r']);
+  storiesIndexCheck({ home, fix: true } as never);
+  assert.equal(new StoryStore({ home }).dirOf('local-r'), copy);
+});
+
+test('a restored index naming the old home is repaired by --fix from the home folders', () => {
+  const home = tmp('index-repair-restored');
+  const root = storyAt(path.join(home, 'local-a'));
+  const kept = storyAt(keptDirOf(home, 'local-k'));
+  indexStory(home, 'local-a', '/old/home/local-a');
+  indexStory(home, 'local-k', '/old/home/kept-stories/local-k');
+  assert.deepEqual(new StoryStore({ home }).list(), []);
+  storiesIndexCheck({ home, fix: true } as never);
+  assert.deepEqual(readIndex(home), { 'local-a': root, 'local-k': kept });
+});
+
+test('a damaged stories.json is never overwritten as empty: --fix keeps its bytes and the rebuilt file lists the home stories', () => {
+  const home = tmp('index-repair-keep-bytes');
+  const root = storyAt(path.join(home, 'local-a'));
+  const damaged = '{"local-a": "' + root;
+  writeFileSync(path.join(home, 'stories.json'), damaged);
+  assert.deepEqual(new StoryStore({ home }).list(), []);
+  assert.equal(indexBytes(home), damaged, 'reading a damaged file writes nothing');
+  storiesIndexCheck({ home, fix: true } as never);
+  const [aside] = brokenIn(home);
+  assert.equal(readFileSync(path.join(home, aside), 'utf8'), damaged);
+  assert.equal(new StoryStore({ home }).dirOf('local-a'), root);
 });

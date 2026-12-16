@@ -22,6 +22,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const REPO = 'acme/widgets';
 const NOW = new Date('2026-11-18T15:00:00Z');
@@ -107,6 +108,7 @@ function prStory(home: string, number: number, branch: string | null) {
     ...(branch ? { head_ref: branch } : {}),
   });
   writeJson(path.join(home, id, 'chapters.json'), { title: `Story ${number}`, chapters: [] });
+  indexStory(home, id, path.join(home, id));
   return id;
 }
 
@@ -122,6 +124,7 @@ function localStory(home: string, id: string, checkout: string, branch: string) 
     built_at: new Date(NOW.getTime() - HOUR).toISOString(),
   });
   writeJson(path.join(home, id, 'chapters.json'), { title: `Story of ${id}`, chapters: [] });
+  indexStory(home, id, path.join(home, id));
 }
 
 /** A Board with a keeper over a fresh home, a repo `acme/widgets` with worktrees, live sessions, and a fake GitHub. */

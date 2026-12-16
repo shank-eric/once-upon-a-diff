@@ -7,6 +7,7 @@ import { CLAUDE_DIR } from '@once-upon-a-diff/test-kit/env';
 import { setVoiceWaits } from '@once-upon-a-diff/adapters/larmor';
 import { fakeLarmorIn } from '@once-upon-a-diff/test-kit/fake-larmor';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { readReviewRecord } from '@once-upon-a-diff/stories/review-record';
 
 export const NOW = new Date('2026-10-26T19:00:00Z');
@@ -116,6 +117,7 @@ export function prStory(
     ...(branch ? { head_ref: branch } : {}),
   });
   writeJson(path.join(dir, 'chapters.json'), { title: `Story ${number}`, chapters: [] });
+  indexStory(home, id, dir);
   for (const [name, value] of Object.entries(state)) {
     writeJson(path.join(home, 'state', id, name), value);
   }
@@ -185,6 +187,7 @@ export function localStory(
     ...extra,
   });
   writeJson(path.join(home, id, 'chapters.json'), { title: `Story of ${id}`, chapters: [] });
+  indexStory(home, id, path.join(home, id));
   for (const [name, value] of Object.entries(state)) {
     writeJson(path.join(home, 'state', id, name), value);
   }

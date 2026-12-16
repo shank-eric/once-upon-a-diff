@@ -16,6 +16,7 @@ import {
   undoStoryCards,
 } from '../src/orchestration/bridge/story-card-migration.ts';
 import { storiesCardCheck } from '../src/orchestration/bridge/doctor/story-checks.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 function storyIn(home: string, id: string, extra: object = {}): string {
   const dir = path.join(home, id);
@@ -29,6 +30,7 @@ function storyIn(home: string, id: string, extra: object = {}): string {
     branch: 'feat/x',
     ...extra,
   });
+  indexStory(home, id, dir);
   return path.join(dir, 'meta.json');
 }
 const cardOf = (file: string) => JSON.parse(readFileSync(file, 'utf8')).card;
@@ -357,9 +359,9 @@ test('step branch: a story with no repo matches the card whose repo name is the 
   noRepoStory(storyIn(home, 'local-nopath'), undefined, 'fix/lint');
   noRepoStory(storyIn(home, 'local-cardnorepo'), '/dev/anything', 'fix/other');
   assert.deepEqual(dryOf(home).done, [
-    { id: 'local-cardnorepo', card: noRepoCard.id, step: 'branch' },
-    { id: 'local-t', card: widgets.id, step: 'branch' },
     { id: 'local-w', card: widgets.id, step: 'branch' },
+    { id: 'local-t', card: widgets.id, step: 'branch' },
+    { id: 'local-cardnorepo', card: noRepoCard.id, step: 'branch' },
   ]);
   assert.match(whyOf(home, 'local-x') ?? '', /^no card's story slot names it$/);
   assert.match(whyOf(home, 'local-nopath') ?? '', /2 cards are on its branch/);

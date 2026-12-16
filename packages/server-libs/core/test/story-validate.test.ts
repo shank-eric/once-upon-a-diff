@@ -173,6 +173,7 @@ test('a story published before refs still reads, and can be republished with its
     path.join(dest, 'chapters.json'),
     JSON.parse(readFileSync(path.join(dir, 'chapters.json'), 'utf8')),
   );
+  indexStory(home, 'acme-widgets-7', dest);
   const data = new StoryStore({ home }).load('acme-widgets-7')!;
   assert.equal(data.chapters[0].key, 'old', 'the key the panel always derived');
   assert.deepEqual(data.chapters[0].refs, []);

@@ -14,7 +14,7 @@ import type { StoryMeta } from './types.ts';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
-import { BACKLOG_ID_RE, FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
+import { BACKLOG_ID_RE, FULL_SHA_RE, STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 import { inCheckout, realPathOf, recordKind, recordedKind } from './placement.ts';
 import { homeDir } from '@once-upon-a-diff/foundation/settings';
 
@@ -191,6 +191,10 @@ export function refusalOf(home: string, id: string, dir: string): string | null 
   }
   return null;
 }
+
+/** The one test of a folder the readers serve: a story id, a story folder, and not refused. */
+export const isServableStoryDir = (home: string, id: string, dir: string): boolean =>
+  STORY_ID_RE.test(id) && isStoryDir(dir) && !refusalOf(home, id, dir);
 
 /** The key of the chapter at 1-based `step` in the story's chapters.json, or null when the story or the chapter can't be read. */
 export function chapterKeyAt(dir: string, step: number): string | null {

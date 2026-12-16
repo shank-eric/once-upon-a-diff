@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runVerb, tmp, writeJson } from './helpers.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const storyIn = (home: string, id: string, branch: string) => {
   writeJson(path.join(home, id, 'chapters.json'), { title: 't', chapters: [] });
@@ -18,6 +19,7 @@ const storyIn = (home: string, id: string, branch: string) => {
     head: 'HEAD',
     branch,
   });
+  indexStory(home, id, path.join(home, id));
   return file;
 };
 

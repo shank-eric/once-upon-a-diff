@@ -10,6 +10,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
 import { dispatchRun, finishRun, handbackRun, startRun } from '../src/features/runs/service.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 /*
  * handbackRun records what a run made from the run's branch ref, never the HEAD of the folder it was registered in (the main
@@ -179,6 +180,7 @@ test('handback runs the finish stamp: a branchless card takes the branch the run
 test('a storyteller parking its story for review links that story to the card; a non-story outcome links nothing', async () => {
   const ctx = world();
   githubStory(path.join(ctx.home, 'story-one'));
+  indexStory(ctx.home, 'story-one', path.join(ctx.home, 'story-one'));
   const stored = () => new BacklogStore(ctx.home).items().find((one) => one.id === ctx.card);
   ctx.fixture.add('feat-x');
   await ctx.dispatch({ role: 'storyteller', check: undefined });
@@ -192,6 +194,7 @@ test('a storyteller parking its story for review links that story to the card; a
 test('a storyteller finishing (hand-back or agent finish) with the story id links it to the card', async () => {
   const ctx = world();
   githubStory(path.join(ctx.home, 'story-two'));
+  indexStory(ctx.home, 'story-two', path.join(ctx.home, 'story-two'));
   const stored = () => new BacklogStore(ctx.home).items().find((one) => one.id === ctx.card);
   ctx.fixture.add('feat-x');
   await ctx.dispatch({ role: 'storyteller', check: undefined });
@@ -201,6 +204,7 @@ test('a storyteller finishing (hand-back or agent finish) with the story id link
 
   const other = world();
   githubStory(path.join(other.home, 'story-three'));
+  indexStory(other.home, 'story-three', path.join(other.home, 'story-three'));
   other.fixture.add('feat-x');
   await other.dispatch({ role: 'storyteller', check: undefined });
   finishRun(other.home, 'story-feat-x', { outcome: 'story-three', sid: SID });
@@ -211,6 +215,7 @@ test('a storyteller finishing (hand-back or agent finish) with the story id link
 test('an author naming a story in its outcome does not link it: only a storyteller does', async () => {
   const ctx = world();
   githubStory(path.join(ctx.home, 'story-four'));
+  indexStory(ctx.home, 'story-four', path.join(ctx.home, 'story-four'));
   await ctx.dispatch();
   handbackRun(ctx.home, 'feat-x', { state: 'review', outcome: 'story-four' });
   const card = new BacklogStore(ctx.home).items().find((one) => one.id === ctx.card);

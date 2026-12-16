@@ -44,3 +44,17 @@ test('backup writes a copy without the token, --if-due then skips, and restore -
   assert.equal(readFileSync(path.join(home, 'token'), 'utf8'), 'T\n');
   assert.equal(readFileSync(path.join(home, 'backlog.jsonl'), 'utf8'), '{"id":"a"}\n');
 });
+
+test('restore into another home without a rewrite says the stories wait for doctor --fix', async () => {
+  const dir = tmp('backup-verb-out3');
+  const from = tmp('backup-verb-home3');
+  seed(from, dir);
+  const made = await runVerb(from, ['backup']);
+  const copy = made.stdout.trim().split(' to ')[1] as string;
+  const elsewhere = tmp('backup-verb-home4');
+  const plain = await runVerb(elsewhere, ['restore', copy, '--force', '--no-rewrite-paths']);
+  assert.equal(plain.code, 0, plain.stderr);
+  assert.match(plain.stdout, /stories are not served until `once-upon doctor --fix`/);
+  const same = await runVerb(from, ['restore', copy, '--force', '--no-rewrite-paths']);
+  assert.doesNotMatch(same.stdout, /not served until/);
+});

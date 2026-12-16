@@ -3,7 +3,7 @@ import { storiesToIndex } from '../story-index-repair.ts';
 import { type Check, type Finding, firstFive } from './finding.ts';
 
 export const storiesIndexCheck: Check = ({ home, fix }) => {
-  const { missing, dead, unreadable, readError } = storiesToIndex(home, { write: fix });
+  const { missing, dead, unreadable, readError, notFound } = storiesToIndex(home, { write: fix });
   const ids = [...missing, ...dead];
   const found: Finding[] = [];
   if (readError) {
@@ -22,6 +22,13 @@ export const storiesIndexCheck: Check = ({ home, fix }) => {
         ? 'stories.json was not a plain object: it was set aside as stories.json.broken-*, and the index was rebuilt from the story folders'
         : 'stories.json is not a plain object (bad JSON, [] or a scalar): `--fix` sets it aside as stories.json.broken-* and rebuilds it from the story folders',
       fix: fix ? null : 'Run: once-upon doctor --fix',
+    });
+  }
+  if (notFound) {
+    found.push({
+      level: 'WARN',
+      name: 'Recorded stories with no index entry and no home folder',
+      detail: `${notFound} stories recorded in story-kinds.json are neither in stories.json nor in a folder of ${home}: they may live in a checkout (not served until each is indexed with \`once-upon stories index ID DIR\`, ID the story id and DIR its .once-upon/ID folder) or be gone`,
     });
   }
   const aside = brokenIndexFiles(home);

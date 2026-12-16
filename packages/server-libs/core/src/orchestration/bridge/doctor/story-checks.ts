@@ -6,6 +6,7 @@ import { readIndex } from '@once-upon-a-diff/stories/placement';
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
 import { keepLandedStories, landedRootStories } from '../keep-stories.ts';
+import { homeStoryFolders } from '../story-index-repair.ts';
 import { storiesToHome } from '../story-home.ts';
 import { storiesToCard } from '../story-card-migration.ts';
 import { STEP_WORDS, type LinkStep } from '../story-card-rule.ts';
@@ -67,6 +68,7 @@ export function readStoryFacts(home: string): DoctorStoryFacts {
     .dirs()
     .map(({ id, dir }) => ({ id, meta: readMeta(dir) }));
   const indexed = Object.keys(readIndex(home));
+  const onDisk = homeStoryFolders(home).map(({ id, dir }) => ({ id, meta: readMeta(dir) }));
   const builds = Object.values(new Builds(home).all());
   const prKeys = builds.flatMap((build) =>
     build.repo && build.number ? [stateKeyForPr(build.repo, build.number)] : [],
@@ -74,9 +76,16 @@ export function readStoryFacts(home: string): DoctorStoryFacts {
   return {
     stories,
     indexed,
-    storyIds: new Set([...indexed, ...stories.map((story) => story.id)]),
+    storyIds: new Set([
+      ...indexed,
+      ...stories.map((story) => story.id),
+      ...onDisk.map((story) => story.id),
+    ]),
     builds,
-    stateKeys: new Set([...stories.map((story) => stateKeyOf(story.id, story.meta)), ...prKeys]),
+    stateKeys: new Set([
+      ...[...stories, ...onDisk].map((story) => stateKeyOf(story.id, story.meta)),
+      ...prKeys,
+    ]),
   };
 }
 

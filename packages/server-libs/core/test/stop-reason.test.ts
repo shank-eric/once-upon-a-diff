@@ -5,6 +5,7 @@ import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { forgetTips } from '@once-upon-a-diff/stories/story-state';
 import { stopReason } from '../src/features/listeners/auto-stop.ts';
 
@@ -16,6 +17,7 @@ function approvedStory() {
   const dir = path.join(home, 's1');
   writeJson(path.join(dir, 'chapters.json'), { title: 't', chapters: [] });
   writeJson(path.join(dir, 'meta.json'), { head_oid: head, head: 'HEAD', repo_path: repo });
+  indexStory(home, 's1', dir);
   writeJson(path.join(home, 'state', 's1', 'review.json'), {
     approval: { at: new Date().toISOString(), head_oid: head, base_oid: null },
   });

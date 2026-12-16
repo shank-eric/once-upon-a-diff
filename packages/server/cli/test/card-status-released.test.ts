@@ -5,6 +5,7 @@ import path from 'node:path';
 import { runVerb, tmp, writeJson } from './helpers.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const SID = 'abcdef02';
 const HEAD = 'a'.repeat(40);
@@ -59,6 +60,7 @@ test('card status frees a card whose base has a local story approved at its head
     built_at: new Date().toISOString(),
   });
   writeJson(path.join(home, 'story-base', 'chapters.json'), { title: 'Base', chapters: [] });
+  indexStory(home, 'story-base', path.join(home, 'story-base'));
   writeJson(path.join(home, 'state', 'story-base', 'review.json'), {
     approval: { at: new Date().toISOString(), head_oid: HEAD, base_oid: null },
   });

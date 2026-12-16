@@ -14,6 +14,7 @@ import { githubStory } from '@once-upon-a-diff/test-kit/stories';
 import { Builds } from '../src/queues/requests/builds.ts';
 import { readHanded } from '../src/queues/requests/conversation.ts';
 import { fixesView, readFixes, readNotes } from '../src/queues/requests/fixes.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { FixRequest } from '../src/queues/requests/fixes.ts';
 import type { LocalNote } from '@once-upon-a-diff/contracts/types';
@@ -160,6 +161,7 @@ test('race 1: four waits at once hand each queued build to one of them', async (
 test('race 2: notes added by two processes at once all survive', async () => {
   const home = tmp('home');
   githubStory(path.join(home, STORY));
+  indexStory(home, STORY, path.join(home, STORY));
   await race(
     `const store = new StoryStore({ home: args[0] });
 const story = ${JSON.stringify(story)};
@@ -268,6 +270,7 @@ const request = (id: string, notes: string[], fields: Partial<FixRequest>): FixR
 test('race 2: a crash between the two writes never leaves a note stuck', () => {
   const home = tmp('home');
   githubStory(path.join(home, STORY));
+  indexStory(home, STORY, path.join(home, STORY));
   const store = new StoryStore({ home });
   // n1: sent to a request that never made it into fixes.json (an old home, or a crash before the request was saved)
   // n2: in a pending request, but notes.json was not written yet

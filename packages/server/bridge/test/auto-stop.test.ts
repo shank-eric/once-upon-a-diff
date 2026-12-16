@@ -16,6 +16,7 @@ import { listeners } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { pageKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import type { Pulse } from '@once-upon-a-diff/contracts/types';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const STORY = 'acme-widgets-7';
 const CONSUMER = `story-${STORY}`;
@@ -148,6 +149,7 @@ describe("the pages' signal that a story is shown", { concurrency: 6 }, () => {
   test("the panel's pulse notes that a page shows the story", async () => {
     const home = homeWith();
     githubStory(path.join(home, 'other')); // another story that exists, so its key is a good key out of place
+    indexStory(home, 'other', path.join(home, 'other'));
     const bridge = await startBridge({ home });
     try {
       assert.equal(existsSync(seenFile(home)), false);
@@ -162,6 +164,7 @@ describe("the pages' signal that a story is shown", { concurrency: 6 }, () => {
   test("a hidden tab's still-open signal notes the story as seen, and nothing else", async () => {
     const home = homeWith();
     githubStory(path.join(home, 'other')); // another story that exists, so its key is a good key out of place
+    indexStory(home, 'other', path.join(home, 'other'));
     const bridge = await startBridge({ home });
     try {
       assert.equal(existsSync(seenFile(home)), false);

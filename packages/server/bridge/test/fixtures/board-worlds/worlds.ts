@@ -25,6 +25,7 @@ import { dirOf } from '../../../../../../configs/layers.mjs';
 import { fileURLToPath } from 'node:url';
 import { voiceState } from '@once-upon-a-diff/adapters/larmor';
 import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { settled } from './settled.ts';
 import { fakeLarmorIn } from '@once-upon-a-diff/test-kit/fake-larmor';
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
@@ -331,6 +332,7 @@ function prStory(
   });
   writeJson(path.join(dir, 'chapters.json'), { title: `Story ${number}`, chapters: [] });
   stamp(dir, number);
+  indexStory(home, id, dir);
   for (const [name, value] of Object.entries(state)) {
     writeJson(path.join(home, 'state', id, name), value);
   }
@@ -356,6 +358,7 @@ function localStory(
   });
   writeJson(path.join(home, id, 'chapters.json'), { title: `Story of ${id}`, chapters: [] });
   stamp(path.join(home, id), 100 + id.length);
+  indexStory(home, id, path.join(home, id));
   for (const [name, value] of Object.entries(state)) {
     writeJson(path.join(home, 'state', id, name), value);
   }

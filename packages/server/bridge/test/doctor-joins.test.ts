@@ -8,6 +8,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 // `once-upon doctor` joins the stores by the keys the id module builds: a state folder to a story, an inbox entry to a
 // story, a repo on a card or a cardless run to a repo something other than a typed repo vouches for. Report only.
@@ -26,7 +27,9 @@ function world() {
   const home = tmp('doctor-joins-home');
   githubStory(path.join(home, 'acme-widgets-7'));
   githubStory(path.join(home, 'local-thing'), { meta: { kind: 'local' } });
-  writeJson(path.join(home, 'stories.json'), { 'gone-story-1': path.join(home, 'gone-story-1') });
+  indexStory(home, 'acme-widgets-7', path.join(home, 'acme-widgets-7'));
+  indexStory(home, 'local-thing', path.join(home, 'local-thing'));
+  indexStory(home, 'gone-story-1', path.join(home, 'gone-story-1'));
   for (const folder of ['acme-widgets-7', 'pr-acme-widgets-7', 'local-thing', 'gone-story-1']) {
     mkdirSync(path.join(home, 'state', folder), { recursive: true });
     writeJson(path.join(home, 'state', folder, 'position.json'), {});
@@ -69,6 +72,14 @@ test('state folders that match no story are listed; per-PR folders, story ids an
   assert.match(found, /ghost-3/);
   assert.match(found, /pr-acme-gadgets-9/);
   assert.doesNotMatch(found, /acme-widgets-7|local-thing|gone-story-1|pr-acme-bolts-4/);
+});
+
+test('the pr-<repo>-<n> state folder of a home PR story that stories.json lacks is not an orphan', async () => {
+  const home = tmp('doctor-joins-unindexed');
+  githubStory(path.join(home, 'acme-widgets-7'));
+  mkdirSync(path.join(home, 'state', 'pr-acme-widgets-7'), { recursive: true });
+  writeJson(path.join(home, 'state', 'pr-acme-widgets-7', 'drafts.json'), {});
+  assert.match(line((await lines(home)).lines, 'State folders'), /^PASS/);
 });
 
 test('inbox story ids with no story are listed with their event counts', async () => {

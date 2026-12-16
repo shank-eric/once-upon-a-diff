@@ -34,6 +34,7 @@ import type {
   Question,
   StoryData,
 } from '@once-upon-a-diff/contracts/types';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 /** A local story's data: the panel's, with its diff. */
 type LocalData = StoryData & { local: LocalStory };
@@ -387,15 +388,14 @@ describe('GitHub stories', () => {
 });
 
 describe('story discovery', () => {
-  test('finds a story in the index or in home, and the indexed folder wins', () => {
+  test('finds a story in the index, and the indexed folder wins', () => {
     const home = tmp('home');
     const checkout = tmp('checkout');
     githubStory(path.join(home, 'acme-widgets-7'));
     githubStory(path.join(checkout, '.once-upon', 'acme-widgets-7'));
     githubStory(path.join(home, 'widgets-9'));
-    writeJson(path.join(home, 'stories.json'), {
-      'acme-widgets-7': path.join(checkout, '.once-upon', 'acme-widgets-7'),
-    });
+    indexStory(home, 'acme-widgets-7', path.join(checkout, '.once-upon', 'acme-widgets-7'));
+    indexStory(home, 'widgets-9', path.join(home, 'widgets-9'));
     const store = new StoryStore({ home });
     const list = store.list();
     assert.deepEqual(list.map((story) => story.id).sort(), ['acme-widgets-7', 'widgets-9']);

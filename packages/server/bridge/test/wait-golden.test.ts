@@ -32,6 +32,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { writeBinding } from '@once-upon-a-diff/state/records/listeners/binding';
 import { beat } from '@once-upon-a-diff/state/records/listeners/listeners';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 /*
  * What `once-upon wait` prints, returns and leaves behind, recorded as golden text from the code before `wait` moved into
@@ -206,6 +207,7 @@ function homeWith({
         }
       : {},
   );
+  indexStory(home, STORY, path.join(home, STORY));
   const inbox = new Inbox(home);
   writeFileSync(inbox.file, '');
   return { home, inbox };

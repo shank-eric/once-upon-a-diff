@@ -13,6 +13,7 @@ import {
   moveBranch,
   startRun,
 } from '../src/features/runs/service.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 /*
  * The writers of a card's recorded link to its work (`attach`, ADR-25): dispatch, `agent start --card` and `backlog branch` each write one
@@ -131,6 +132,7 @@ test('backfill --attach: a dry run by default says what each card would attach a
     JSON.stringify({ kind: 'local', branch: 'feat/told', title: 'Story told' }),
   );
   writeFileSync(`${home}/story-told/chapters.json`, JSON.stringify({ title: 'T', chapters: [] }));
+  indexStory(home, 'story-told', `${home}/story-told`);
   const runs = new AgentRegistry(home);
   for (const [name, card] of [
     ['ou-ran', ran.id],

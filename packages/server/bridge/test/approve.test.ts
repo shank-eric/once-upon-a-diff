@@ -25,6 +25,7 @@ import { columnOf } from '@once-upon-a-diff/board/columns';
 import { boardKey, pageKey, viewKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import type { Printable } from '@once-upon-a-diff/cli/output';
 import type { BoardData, StoryData } from '@once-upon-a-diff/contracts/types';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 /** A local story on a real checkout, and a bridge serving it. */
 async function setup(options: { checkBranch?: BranchCheck; head?: string } = {}) {
@@ -198,6 +199,7 @@ test('only the full page key approves: not the read-only key, the board key, ano
   try {
     const url = `/api/stories/${id}/approve`;
     githubStory(path.join(home, 'other')); // another story that exists, so its key is a good key out of place
+    indexStory(home, 'other', path.join(home, 'other'));
     for (const key of [viewKey(TOKEN, id), boardKey(TOKEN), pageKey(TOKEN, 'other')]) {
       const refused = await post(key, url, { head_sha: head() });
       assert.equal(refused.status, 403, refused.text);
@@ -208,6 +210,7 @@ test('only the full page key approves: not the read-only key, the board key, ano
     });
     assert.equal(missing.status, 404);
     githubStory(path.join(home, 'acme-widgets-7'));
+    indexStory(home, 'acme-widgets-7', path.join(home, 'acme-widgets-7'));
     const pr = await bridge.call('POST', '/api/stories/acme-widgets-7/approve', { head_sha: 'x' });
     assert.equal(pr.status, 400, 'a PR story is approved on GitHub');
   } finally {

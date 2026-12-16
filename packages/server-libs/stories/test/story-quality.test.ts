@@ -17,6 +17,7 @@ import {
   type Check,
   type Finding,
 } from '../src/quality.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES = path.join(HERE, 'fixtures', 'story-evals');
@@ -228,6 +229,7 @@ test('build and check leave an unchanged published chapter alone, whatever its r
     repo: 'shank-eric/inbox-in-gmail',
     number: 91,
   });
+  indexStory(home, 'shank-eric-inbox-in-gmail-91', served);
   const env = { ...process.env, ONCE_UPON_HOME: home };
   const build = (dir: string) =>
     run(process.execPath, [STORY, 'build', '--dir', dir, '--no-bridge'], { env }).then(

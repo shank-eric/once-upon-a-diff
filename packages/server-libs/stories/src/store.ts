@@ -6,29 +6,18 @@
  * folders. What it records (viewed files, notes, position, the panel's step)
  * goes under <home>/state/<story id>/.
  *
- * A story lives in one place (placement.ts): <checkout>/.once-upon/<id>/,
- * recorded in the index, or <home>/<id>/ when its repo has no known checkout.
- * The index is read first, so its folder wins for an id.
+ * A story lives in one place (placement.ts), and stories.json says where: it is
+ * the only map from a story id to its folder, so a folder the index does not name
+ * is not served (`doctor --fix` indexes a home folder it finds).
  */
-import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { readJsonCached, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
-import { KEPT_STORIES, readIndex } from './placement.ts';
+import { readIndex } from './placement.ts';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
-import { isStoryDir, readMeta, refusalOf, storyVersion } from './meta.ts';
+import { isServableStoryDir, readMeta, storyVersion } from './meta.ts';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 import { storyData } from './story-data.ts';
 import type { StoryData } from '@once-upon-a-diff/contracts/types';
-
-function childDirs(dir: string): string[] {
-  try {
-    return readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => path.join(dir, entry.name));
-  } catch {
-    return [];
-  }
-}
 
 /** What `list` says of one story: its meta's headline fields, its folder, and its version. */
 function entryOf(id: string, dir: string) {
@@ -61,18 +50,12 @@ export class StoryStore {
     const seen = new Map<string, string>();
     const add = (dir: string) => {
       const id = path.basename(dir);
-      if (STORY_ID_RE.test(id) && !seen.has(id) && !refusalOf(this.home, id, dir)) {
+      if (!seen.has(id) && isServableStoryDir(this.home, id, dir)) {
         seen.set(id, dir);
       }
     };
     for (const dir of Object.values(readIndex(this.home))) {
-      if (typeof dir === 'string' && isStoryDir(dir)) {
-        add(dir);
-      }
-    }
-    // kept-stories/ first: a move is a rename, so a folder in both places is an old root copy the newer kept one replaced
-    for (const dir of [...childDirs(path.join(this.home, KEPT_STORIES)), ...childDirs(this.home)]) {
-      if (isStoryDir(dir)) {
+      if (typeof dir === 'string') {
         add(dir);
       }
     }

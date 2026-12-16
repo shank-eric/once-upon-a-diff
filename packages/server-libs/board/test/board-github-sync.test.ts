@@ -22,6 +22,7 @@ import type {
   RequestedCheck,
 } from '@once-upon-a-diff/core/features/review/github-checks';
 import type { BoardCard, PrInfo } from '@once-upon-a-diff/contracts/types';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const START = Date.parse('2026-11-03T20:50:00Z');
 const HEAD = '7c3010541aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -88,6 +89,7 @@ function world(
     head_oid: HEAD,
   });
   writeJson(path.join(home, id, 'chapters.json'), { title: 'dot-prop', chapters: [] });
+  indexStory(home, id, path.join(home, id));
   writeJson(path.join(home, 'state', id, 'review.json'), {
     approval: { at: new Date(START - 600000).toISOString(), head_oid: HEAD, base_oid: null },
   });
@@ -105,6 +107,7 @@ function world(
       head_oid: OLDER,
     });
     writeJson(path.join(home, 'local-older', 'chapters.json'), { title: 'older', chapters: [] });
+    indexStory(home, 'local-older', path.join(home, 'local-older'));
   }
   if (prStory) {
     // a PR story that doesn't say which branch the PR is from
@@ -115,6 +118,7 @@ function world(
       pr_title: 'PR 3092',
     });
     writeJson(path.join(home, 'pr-3092', 'chapters.json'), { title: 'pr', chapters: [] });
+    indexStory(home, 'pr-3092', path.join(home, 'pr-3092'));
     if (mergedStory) {
       // the PR's story is marked merged a few minutes ago (a stale mark when GitHub says the PR is open again)
       writeJson(path.join(home, 'state', 'pr-3092', 'merged.json'), {

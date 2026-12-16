@@ -196,6 +196,7 @@ test('a local story in the home folder is served even when the home is named .on
   const meta = { ...metaOf(made.dir), repo_path: repo };
   writeJson(path.join(homed, 'chapters.json'), { title: 'T', chapters: [] });
   overwrite(homed, meta);
+  indexStory(home, 'local-legacy-x', homed);
   assert.equal(checkedMeta(homed, meta, home).problem, null);
   assert.equal(store.dirOf('local-legacy-x'), homed);
   assert.ok(store.load('local-legacy-x'), 'it loads through the route path');

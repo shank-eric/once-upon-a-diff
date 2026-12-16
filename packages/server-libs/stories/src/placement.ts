@@ -8,7 +8,7 @@
  *   <main checkout>/.once-upon/<id>/      a PR story, in the repo's main checkout (worktrees come and go); a local story
  *                                         told before 12/10 sits in its worktree until `doctor --fix` moves it
  *   ~/.once-upon/kept-stories/<id>/       a story that landed and whose worktree was cleaned up (keptDirOf)
- *   ~/.once-upon/stories.json             the index: {id: folder}
+ *   ~/.once-upon/stories.json             the index: {id: folder}, the only map from a story id to its folder (no scan)
  *
  * Everything bridge-wide stays in ~/.once-upon: config, prefs, the inbox,
  * builds, and each story's state (viewed files, notes, the panel's step).
@@ -34,7 +34,7 @@ import { updateJson, withLock } from '@once-upon-a-diff/adapters/stores/fs/lock'
 import { readStoryKinds, type StoryKind } from '@once-upon-a-diff/contracts/files/story-kinds';
 import { runGit } from '@once-upon-a-diff/adapters/git';
 
-const STORY_FOLDER = '.once-upon';
+export const STORY_FOLDER = '.once-upon';
 /** The folder in the home that holds the stories of landed work, so the home's root keeps only what the bridge itself writes. */
 export const KEPT_STORIES = 'kept-stories';
 /** Names in the home that belong to the bridge: a story id equal to one would take its place. */
@@ -156,25 +156,35 @@ export function setAsideBrokenIndex(home: string): string | null {
 }
 export const brokenIndexFiles = (home: string): string[] =>
   fileNamesIn(home).filter((name) => name.startsWith('stories.json.broken-'));
+/** Records where a story is. With no scan, a failed write hides the story, so it throws a message that names the repair. */
 export function indexStory(home: string, id: string, dir: string): void {
   if (readIndex(home)[id] === dir) {
     return;
   }
-  ensureDir(home);
-  withLock(indexFile(home), () => {
-    setAsideBrokenIndex(home);
-    updateJson(indexFile(home), {} as Record<string, string>, (all) => {
-      all[id] = dir;
+  try {
+    ensureDir(home);
+    withLock(indexFile(home), () => {
+      setAsideBrokenIndex(home);
+      updateJson(indexFile(home), {} as Record<string, string>, (all) => {
+        all[id] = dir;
+      });
     });
-  });
+  } catch (error) {
+    throw new Error(
+      `story ${id} is at ${dir} but could not be recorded in stories.json (${(error as Error).message}); it is not served until you run: once-upon stories index ${id} ${dir}`,
+      { cause: error },
+    );
+  }
 }
 
 // ---------- the kinds
 // What kind each story was made as, kept in the bridge's own folder: a story folder in a checkout can be overwritten by a branch
 // that tracks files there, so its meta.json cannot be the one to say what it is (meta.ts refusalOf).
 const kindsFile = (home: string) => path.join(home, 'story-kinds.json');
+export const recordedKinds = (home: string): Record<string, string> =>
+  readStoryKinds(readJson<unknown>(kindsFile(home), {})) ?? {};
 export const recordedKind = (home: string, id: string): string | null =>
-  (readStoryKinds(readJson<unknown>(kindsFile(home), {})) ?? {})[id] ?? null;
+  recordedKinds(home)[id] ?? null;
 /** Written under the file's lock: the bridge and the CLI both record kinds, and two at once must both land. */
 export function recordKind(home: string, id: string, kind: string): void {
   if (recordedKind(home, id) === kind) {

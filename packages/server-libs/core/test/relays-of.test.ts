@@ -12,6 +12,7 @@ import {
   writeBinding,
 } from '@once-upon-a-diff/state/records/listeners/binding';
 import { noteRelayed, relaysOf } from '../src/features/listeners/relay.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const STORY = 'acme-widgets-7';
 const OTHER_STORY = 'acme-widgets-8';
@@ -32,7 +33,9 @@ function registerSession(session: string): void {
 test('relaysOf maps the entries of bound stories to their binding, skips the rest and touches a used binding', () => {
   const home = tmp('home');
   githubStory(path.join(home, STORY));
+  indexStory(home, STORY, path.join(home, STORY));
   githubStory(path.join(home, OTHER_STORY));
+  indexStory(home, OTHER_STORY, path.join(home, OTHER_STORY));
   registerSession(OWNER);
   const old = Date.now() - 3600 * 1000;
   writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER }, old);
@@ -53,6 +56,7 @@ test('relaysOf maps the entries of bound stories to their binding, skips the res
 test('relaysOf is empty for another session, and for no session or no entries', () => {
   const home = tmp('home');
   githubStory(path.join(home, STORY));
+  indexStory(home, STORY, path.join(home, STORY));
   registerSession(OWNER);
   writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
   const entries = [{ type: 'question', id: 'q1', story: STORY }];

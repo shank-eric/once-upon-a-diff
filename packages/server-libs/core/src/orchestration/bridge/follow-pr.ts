@@ -48,6 +48,7 @@ import {
   type Begun,
 } from './follow-state.ts';
 import { carriedBase, toldOf, type Told } from './follow-told.ts';
+import { heldUnindexed } from './follow-unindexed.ts';
 
 /** What the follow asks of the outside: GitHub's last word on the PR, and where to say what went wrong. */
 export interface FollowDeps {
@@ -180,6 +181,19 @@ async function publishAndFinish(
   return 'followed';
 }
 
+/** Finishes our own earlier follow when the PR has its story, leaves an unindexed one alone, else publishes. */
+async function followOrPublish(
+  deps: FollowDeps,
+  told: Told,
+  pr: { number: number; info: PrInfo; headOid: string; now: Date },
+): Promise<FollowOutcome> {
+  const there = deps.stories.find(told.repo, pr.number);
+  if (there) {
+    return finishOwn(deps, told, there, pr);
+  }
+  return heldUnindexed(deps, told, pr.number) ? 'retry' : publishAndFinish(deps, told, pr);
+}
+
 /**
  * Makes the local story the PR's story when the branch's PR carries what it was told over. Resolves `followed` when the PR
  * has the story and the local one is retired, `settled` when there is nothing to follow (the PR has a story of its own, or
@@ -206,10 +220,7 @@ export async function followPr(
     return 'settled';
   }
   try {
-    const there = stories.find(told.repo, number);
-    return there
-      ? finishOwn(deps, told, there, { number, now })
-      : await publishAndFinish(deps, told, { number, info, headOid, now });
+    return await followOrPublish(deps, told, { number, info, headOid, now });
   } catch (error) {
     deps.log?.(
       `story ${told.id} did not follow ${told.repo}#${number}: ${(error as Error).message}`,

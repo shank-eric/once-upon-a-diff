@@ -11,7 +11,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { storiesToHome } from '../src/orchestration/bridge/story-home.ts';
 
-function storyAt(dir: string, repoPath: string, branch: string | null) {
+function storyAt(home: string, dir: string, repoPath: string, branch: string | null) {
   mkdirSync(dir, { recursive: true });
   writeJson(path.join(dir, 'chapters.json'), { title: 't', chapters: [] });
   writeJson(path.join(dir, 'meta.json'), {
@@ -21,6 +21,7 @@ function storyAt(dir: string, repoPath: string, branch: string | null) {
     head: 'HEAD',
     ...(branch ? { branch } : {}),
   });
+  indexStory(home, path.basename(dir), dir);
 }
 
 test('a story with a card that records its id and branch moves into the home; one with no card is listed and stays', () => {
@@ -31,11 +32,10 @@ test('a story with a card that records its id and branch moves into the home; on
   const card = store.add({ title: 'Has card', repo: 'acme/widgets', story: 'local-with-card' });
   store.start(card.id, { branch: 'feat/with-card' });
   const inWorktree = path.join(worktree, '.once-upon', 'local-with-card');
-  storyAt(inWorktree, worktree, 'feat/with-card');
-  indexStory(home, 'local-with-card', inWorktree);
+  storyAt(home, inWorktree, worktree, 'feat/with-card');
   // kept after its worktree was cleaned up: no card records it, so nothing says which repo it is
   const kept = path.join(home, 'kept-stories', 'local-no-card');
-  storyAt(kept, path.join(fixture.trees, 'gone'), 'feat/orphan');
+  storyAt(home, kept, path.join(fixture.trees, 'gone'), 'feat/orphan');
 
   const dry = storiesToHome(home);
   assert.deepEqual(
@@ -67,7 +67,7 @@ test('a kept story is filled once (a second run reports nothing); two cards on o
   const one = store.add({ title: 'A', repo: 'acme/widgets', story: 'local-kept' });
   store.start(one.id, { branch: 'feat/kept' });
   const kept = path.join(home, 'kept-stories', 'local-kept');
-  storyAt(kept, worktree, 'feat/kept');
+  storyAt(home, kept, worktree, 'feat/kept');
   indexStory(home, 'local-kept', kept);
   assert.deepEqual(
     storiesToHome(home, { write: true }).done.map((one) => [one.id, one.action]),
@@ -82,12 +82,12 @@ test('a kept story is filled once (a second run reports nothing); two cards on o
   const dup = store.add({ title: 'B again', repo: 'acme/widgets', story: 'local-two' });
   store.start(dup.id, { branch: 'feat/two' });
   const two = path.join(home, 'kept-stories', 'local-two');
-  storyAt(two, worktree, 'feat/two');
+  storyAt(home, two, worktree, 'feat/two');
   indexStory(home, 'local-two', two);
   const bare = store.add({ title: 'C', story: 'local-bare' });
   store.start(bare.id, { branch: 'feat/bare' });
   const none = path.join(home, 'kept-stories', 'local-bare');
-  storyAt(none, worktree, 'feat/bare');
+  storyAt(home, none, worktree, 'feat/bare');
   indexStory(home, 'local-bare', none);
   const run = storiesToHome(home, { write: true });
   assert.deepEqual(run.done, []);

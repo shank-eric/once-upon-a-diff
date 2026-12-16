@@ -21,6 +21,7 @@ import {
 import { storyIdOf } from '@once-upon-a-diff/cli/commands/inbox';
 import type { StatusMany } from './helpers.ts';
 import type { Pulse, Question, QuestionMarksAnswer } from '@once-upon-a-diff/contracts/types';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 type Taken = Parameters<typeof questionStatus>[0];
 const statusOf = (
@@ -211,6 +212,7 @@ describe('one story, one session', () => {
   test('--story takes an id, owner/name#N, a PR URL or a PR number in this checkout', () => {
     const home = tmp('home');
     githubStory(path.join(home, 'acme-widgets-7-v2'));
+    indexStory(home, 'acme-widgets-7-v2', path.join(home, 'acme-widgets-7-v2'));
     const here = () => 'acme/widgets';
     assert.equal(storyIdOf(home, 'local-x', here), 'local-x');
     assert.equal(storyIdOf(home, 'acme/widgets#7', here), 'acme-widgets-7-v2', 'the story it has');

@@ -99,6 +99,11 @@ async function runRestoreVerb(home: string, _cfg: unknown, opts: CliOpts) {
   if (done.movedAside) {
     out(`the old home is at ${done.movedAside} (its token was kept)`);
   }
+  if (!rewrite && path.resolve(plan.manifest.home) !== path.resolve(home)) {
+    out(
+      'the stories are not served until `once-upon doctor --fix`: stories.json still names the old home',
+    );
+  }
   out('the token is not part of a backup: `once-upon setup` makes one when the home has none.');
   out('config.json came back as it was: check backup_dir and checkout_dirs for this machine.');
   out(

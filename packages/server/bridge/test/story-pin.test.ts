@@ -10,6 +10,7 @@ import { pageKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { prStories, localStories } from '@once-upon-a-diff/core/features/review/story-lists';
 import { approvableTip } from '@once-upon-a-diff/core/features/review/carry-approval';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const metaOf = (dir: string) =>
   JSON.parse(readFileSync(path.join(dir, 'meta.json'), 'utf8')) as LocalMeta;
@@ -23,6 +24,7 @@ const diffOf = (dir: string) => readFileSync(path.join(dir, 'local.diff'), 'utf8
 test('a mark with no `by` was made by hand: the inbox says manual, not null', () => {
   const home = tmp('home');
   githubStory(path.join(home, 'acme-widgets-7'));
+  indexStory(home, 'acme-widgets-7', path.join(home, 'acme-widgets-7'));
   writeJson(path.join(home, 'state', 'acme-widgets-7', 'review.json'), {
     mark: { at: '2026-10-26T14:00:00Z' },
   });

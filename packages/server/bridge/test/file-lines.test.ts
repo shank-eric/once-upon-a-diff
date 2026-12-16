@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmp, git, githubStory, startBridge, localRepo, writeJson, TOKEN } from './helpers.ts';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { pageKey, viewKey, boardKey } from '@once-upon-a-diff/state/records/page-links/page-key';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 /** A local story on a real checkout (one.txt, lib/two.js and gone.txt in its diff), and a bridge serving it. */
 async function setup() {
@@ -107,6 +108,7 @@ test('lines is 404 for a file the head no longer has, 409 for a stale head, 400 
     );
     assert.equal(missing.status, 404);
     githubStory(path.join(home, 'acme-widgets-7'));
+    indexStory(home, 'acme-widgets-7', path.join(home, 'acme-widgets-7'));
     const pr = await bridge.call('POST', '/api/stories/acme-widgets-7/lines', {
       path: 'a.txt',
       head_oid: 'x',

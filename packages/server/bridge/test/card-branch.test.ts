@@ -15,6 +15,7 @@ import { cardBranchProblems, cardRunProblems } from '@once-upon-a-diff/state/que
 import { parseWorktrees, startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import { strictAgentEvent } from '@once-upon-a-diff/contracts/files/strict';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 after(idleBoards);
 // A card always carries its branch (bl_mw57dztcc38e9d): `backlog branch` moves a card and its open runs together, and
@@ -59,6 +60,7 @@ function localStory(home: string, id: string, repoPath: string, branch: string) 
     title: `Local ${id}`,
   });
   writeJson(path.join(home, id, 'chapters.json'), { title: `Story of ${id}`, chapters: [] });
+  indexStory(home, id, path.join(home, id));
 }
 
 function prStory(home: string, id: string, number: number, branch: string) {
@@ -70,6 +72,7 @@ function prStory(home: string, id: string, number: number, branch: string) {
     head_ref: branch,
   });
   writeJson(path.join(home, id, 'chapters.json'), { title: `Story ${number}`, chapters: [] });
+  indexStory(home, id, path.join(home, id));
 }
 
 /** A fake gh that answers `gh api repos/acme/widgets/pulls/91` with a head branch (or fails when `head` is null). */

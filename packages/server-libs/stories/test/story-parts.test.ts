@@ -10,6 +10,7 @@ import { StoryStore } from '../src/store.ts';
 import { createLocalStory } from '../src/local-story.ts';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { PARTS_FILE, MAX_PARTS_BYTES, partsFileOf, userPartsFile } from '../src/parts.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const parts = (name: string) => ({
   version: 1,
@@ -25,6 +26,7 @@ function prStory() {
   const home = tmp('home');
   const checkout = tmp('checkout');
   githubStory(path.join(home, 'acme-widgets-7'));
+  indexStory(home, 'acme-widgets-7', path.join(home, 'acme-widgets-7'));
   seenCheckout(home, 'acme/widgets', checkout);
   return { home, checkout, store: new StoryStore({ home }) };
 }

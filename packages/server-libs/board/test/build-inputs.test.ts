@@ -27,6 +27,7 @@ import type { KeptLooks } from '../src/kept-looks.ts';
 import type { PrWatcher } from '../src/stages/pr-watcher.ts';
 import type { WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import type { BuildContext } from '../src/stages/types.ts';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const NOW = Date.parse('2026-11-03T15:30:00Z');
 
@@ -118,6 +119,7 @@ test('the stories a build reads come from the records loaded before it, with the
   const home = tmp('facts-stories');
   const store = new StoryStore({ home });
   githubStory(path.join(home, 'acme-widgets-7'));
+  indexStory(home, 'acme-widgets-7', path.join(home, 'acme-widgets-7'));
   store.writeState('acme-widgets-7', 'merged.json', {
     at: new Date(NOW - 60000).toISOString(),
     why: 'merged',

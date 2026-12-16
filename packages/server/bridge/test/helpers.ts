@@ -11,6 +11,8 @@ import type {
   PrCheck,
   RequestedCheck,
 } from '@once-upon-a-diff/core/features/review/github-checks';
+import { homeStoryFolders } from '@once-upon-a-diff/core/orchestration/bridge/story-index-repair';
+import { indexStory, readIndex } from '@once-upon-a-diff/stories/placement';
 import type { MergedCheck } from '@once-upon-a-diff/core/features/review/merged-pr';
 import {
   localEntries,
@@ -21,6 +23,15 @@ import {
 import type { InboxLocalStory, InboxStory } from '@once-upon-a-diff/contracts/types';
 import type { Build } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { listeningOf } from '@once-upon-a-diff/state/records/listeners/listeners';
+
+/** The story folders a test made by hand in `home` get their stories.json entries, as `doctor --fix` would give them. */
+function indexByHand(home: string): void {
+  for (const { id, dir } of homeStoryFolders(home)) {
+    if (!readIndex(home)[id]) {
+      indexStory(home, id, dir);
+    }
+  }
+}
 
 /** A build request as the bridge answers with it: the request and its state. */
 export type BuildView = Build & { state: string };
@@ -102,6 +113,7 @@ export async function startBridge(opts: {
   /** how often the bridge looks for a pushed story branch (0: never, as here by default) */
   pushWatchMs?: number;
 }) {
+  indexByHand(opts.home);
   // no test asks GitHub unless it brings its own check
   const server: Bridge = createBridge({
     token: TOKEN,
@@ -155,6 +167,7 @@ export const runCli = (
   input?: string,
 ): Promise<{ code: number | string | null | undefined; stdout: string; stderr: string }> =>
   new Promise((resolve) => {
+    indexByHand(home);
     // a run inside a Claude session must not be that session: a wait would stop when its registry entry is missing
     const { CLAUDE_CODE_SESSION_ID: _inherited, ...inherited } = process.env;
     const child = execFile(

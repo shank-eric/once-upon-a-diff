@@ -6,6 +6,7 @@ import { runVerb, tmp, writeJson } from './helpers.ts';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const SID = 'abcdef03';
 const HEAD = 'a'.repeat(40);
@@ -68,6 +69,7 @@ function localStory(home: string, approved: boolean, via?: 'push') {
     built_at: new Date().toISOString(),
   });
   writeJson(path.join(home, 'story-x', 'chapters.json'), { title: 'X', chapters: [] });
+  indexStory(home, 'story-x', path.join(home, 'story-x'));
   if (approved) {
     writeJson(path.join(home, 'state', 'story-x', 'review.json'), {
       approval: {

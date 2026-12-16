@@ -26,6 +26,7 @@ import {
   writeGithubAnswers,
 } from '@once-upon-a-diff/adapters/stores/github-answers';
 import type { BoardCard, PrInfo } from '@once-upon-a-diff/contracts/types';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const START = Date.now();
 const HEAD = '7c3010541aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -114,6 +115,7 @@ function world(home: string, hub: Fake, { approved = true, check = noPr as PrChe
       head_oid: HEAD,
     });
     writeJson(path.join(home, id, 'chapters.json'), { title: 'dot-prop', chapters: [] });
+    indexStory(home, id, path.join(home, id));
     if (approved) {
       writeJson(path.join(home, 'state', id, 'review.json'), {
         approval: { at: new Date(START - 600000).toISOString(), head_oid: HEAD, base_oid: null },

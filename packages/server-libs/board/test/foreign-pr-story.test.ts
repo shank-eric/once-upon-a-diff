@@ -13,6 +13,7 @@ import { registrySource } from '../src/sessions/sources.ts';
 import { fakeWatcher, prInfo } from './board-fixtures.ts';
 import { storyIdForPr } from '@once-upon-a-diff/terms/ids';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 /*
  * A started card whose branch has an open PR by someone else (Dependabot #7170's shape) and a local story that waits for your
@@ -81,6 +82,7 @@ async function cardWith(
       title: 'Rollup removal',
       chapters: [],
     });
+    indexStory(home, PR_STORY, path.join(home, PR_STORY));
     // the follow stamps the carried position now, so the story it publishes is not "built after you looked"
     writeJson(path.join(home, 'state', PR_STORY, 'position.json'), {
       step: 0,

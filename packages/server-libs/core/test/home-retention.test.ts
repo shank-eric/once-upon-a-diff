@@ -96,6 +96,7 @@ function rootStory(home: string, id: string) {
   mkdirSync(dir, { recursive: true });
   writeJson(file(dir, 'meta.json'), { kind: 'local', title: id });
   writeJson(file(dir, 'chapters.json'), { title: id, chapters: [] });
+  indexStory(home, id, dir);
 }
 
 test('doctor --fix moves landed root stories under kept-stories/, rewrites the index, and leaves open ones; readers find both places', () => {

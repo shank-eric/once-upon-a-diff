@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { git, localRepo, tmp, writeJson, githubStory } from './helpers.ts';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
@@ -21,6 +21,7 @@ import { updateReviewRecord } from '@once-upon-a-diff/core/features/review/revie
 import { followPr } from '@once-upon-a-diff/core/orchestration/bridge/follow-pr';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import type { BranchPr } from '@once-upon-a-diff/core/features/review/github-checks';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 const PR_STORY = 'acme-widgets-7';
 const DAY = 24 * 60 * 60 * 1000;
@@ -170,6 +171,7 @@ test('a PR that changes a file the story was not told over is not followed', asy
 test('a PR that has a story already keeps it', async () => {
   const { id, store, pass } = await world(1);
   githubStory(path.join(store.home, PR_STORY), { meta: { pr_title: 'Told on its own' } });
+  indexStory(store.home, PR_STORY, path.join(store.home, PR_STORY));
   await pass();
   assert.equal(toldFrom(store), undefined, 'the story told on its own is untouched');
   assert.equal(readMeta(store.dirOf(PR_STORY) as string).pr_title, 'Told on its own');
@@ -338,3 +340,26 @@ test('a follow that stopped after publishing finishes on the next pass: the stat
   assert.equal(readApproval(store, id), null);
   assert.equal(readReviewRecord(store, id)?.mark?.by, 'pr');
 });
+
+/** a story for the PR's id that stories.json does not name, in the home or in the checkout's .once-upon */
+for (const where of ['home', 'checkout']) {
+  test(`a PR story in the ${where} that stories.json does not name is never published over or beside; the follow retries`, async () => {
+    const { repo, id, store, home, pass } = await world(1);
+    const dir =
+      where === 'home' ? path.join(home, PR_STORY) : path.join(repo, '.once-upon', PR_STORY);
+    writeJson(path.join(dir, 'chapters.json'), { title: 'Hand edited', chapters: [] });
+    writeJson(path.join(dir, 'meta.json'), { kind: 'github', repo: 'acme/widgets', number: 7 });
+    await pass();
+    assert.equal(published(store), null);
+    assert.equal(
+      JSON.parse(readFileSync(path.join(dir, 'chapters.json'), 'utf8')).title,
+      'Hand edited',
+    );
+    assert.ok(
+      !existsSync(
+        where === 'home' ? path.join(repo, '.once-upon', PR_STORY) : path.join(home, PR_STORY),
+      ),
+    );
+    assert.equal(readReviewRecord(store, id)?.mark?.by === 'manual', false);
+  });
+}

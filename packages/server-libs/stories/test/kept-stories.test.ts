@@ -8,21 +8,22 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
-import { keptDirOf, storyDirFor } from '../src/placement.ts';
+import { indexStory, keptDirOf, storyDirFor } from '../src/placement.ts';
 import { StoryStore } from '../src/store.ts';
 
-function story(dir: string, title: string) {
+function story(home: string, dir: string, title: string) {
   mkdirSync(dir, { recursive: true });
   writeJson(path.join(dir, 'meta.json'), { kind: 'local', title });
   writeJson(path.join(dir, 'chapters.json'), { title, chapters: [] });
+  indexStory(home, path.basename(dir), dir);
 }
 
-test('a story is found at the root, under kept-stories/, and in both (kept-stories/ wins)', () => {
+test('a story is found at the root and under kept-stories/, and where the index says when a folder is in both', () => {
   const home = tmp('kept-home');
-  story(path.join(home, 'local-root'), 'root');
-  story(keptDirOf(home, 'local-kept'), 'kept');
-  story(path.join(home, 'local-both'), 'root copy');
-  story(keptDirOf(home, 'local-both'), 'kept copy');
+  story(home, path.join(home, 'local-root'), 'root');
+  story(home, keptDirOf(home, 'local-kept'), 'kept');
+  story(home, path.join(home, 'local-both'), 'root copy');
+  story(home, keptDirOf(home, 'local-both'), 'kept copy');
   const store = new StoryStore({ home });
   assert.equal(store.dirOf('local-root'), path.join(home, 'local-root'));
   assert.equal(store.dirOf('local-kept'), keptDirOf(home, 'local-kept'));
@@ -57,6 +58,6 @@ test('a story id equal to a folder of the bridge is refused', () => {
 
 test('a story already moved to kept-stories/ is written there, not into a new root folder', () => {
   const home = tmp('kept-republish');
-  story(keptDirOf(home, 'local-moved'), 'moved');
+  story(home, keptDirOf(home, 'local-moved'), 'moved');
   assert.equal(storyDirFor(home, 'local-moved'), keptDirOf(home, 'local-moved'));
 });

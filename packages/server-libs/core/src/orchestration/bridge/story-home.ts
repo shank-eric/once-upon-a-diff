@@ -68,7 +68,7 @@ function checkoutOf(home: string, meta: StoryMeta, repo: string): string | null 
   return recorded && isMainCheckout(recorded) ? recorded : null;
 }
 
-/** The local stories in a checkout's folder or under kept-stories/, never a disk scan: the index and the two home folders. */
+/** The local stories in a checkout's folder or under kept-stories/, never a disk scan: the index only. */
 function candidates(home: string): { id: string; dir: string; kept: boolean }[] {
   const keptRoot = path.join(home, 'kept-stories');
   return new StoryStore({ home })
