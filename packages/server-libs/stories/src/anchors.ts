@@ -40,21 +40,29 @@ const placeOf = (ref: ChapterRef) =>
 /** A line of the diff's text (normalised) by its number on `side`, or null when no hunk shows that line. */
 export function lineTextAt(file: DiffFile, side: Side, line: number): string | null {
   for (const hunk of file.hunks) {
-    let oldLine = hunk.oldStart;
-    let newLine = hunk.newStart;
-    for (const text of hunk.lines) {
-      const mark = text[0];
-      if (mark === '\\') {
-        continue; // "No newline at end of file": on neither side
-      }
-      const onOld = mark !== '+';
-      const onNew = mark !== '-';
-      if (side === 'L' ? onOld && oldLine === line : onNew && newLine === line) {
-        return normalise(text.slice(1));
-      }
-      oldLine += onOld ? 1 : 0;
-      newLine += onNew ? 1 : 0;
+    const found = lineTextInHunk(hunk, side, line);
+    if (found !== null) {
+      return found;
     }
+  }
+  return null;
+}
+
+function lineTextInHunk(hunk: DiffFile['hunks'][number], side: Side, line: number): string | null {
+  let oldLine = hunk.oldStart;
+  let newLine = hunk.newStart;
+  for (const text of hunk.lines) {
+    const mark = text[0];
+    if (mark === '\\') {
+      continue; // "No newline at end of file": on neither side
+    }
+    const onOld = mark !== '+';
+    const onNew = mark !== '-';
+    if (side === 'L' ? onOld && oldLine === line : onNew && newLine === line) {
+      return normalise(text.slice(1));
+    }
+    oldLine += onOld ? 1 : 0;
+    newLine += onNew ? 1 : 0;
   }
   return null;
 }

@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFileAtomic, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import path from 'node:path';
-import { parseUnifiedDiff, pathSha } from './diff.ts';
+import { parseUnifiedDiff } from './diff.ts';
 import {
   revParse,
   diffText,
@@ -13,11 +13,13 @@ import {
   blobText,
   mergeBase,
 } from '@once-upon-a-diff/adapters/git';
-import type { DiffFile, LocalFile, LocalMoved } from '@once-upon-a-diff/contracts/types';
+import type { DiffFile, LocalMoved } from '@once-upon-a-diff/contracts/types';
 import type { LocalMeta, StoryMeta } from './types.ts';
 import { checkedMeta } from './meta.ts';
 import { gitDirOf, headRefOf } from './git-dir.ts';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
+
+export { localFilesOf } from './local-files.ts';
 
 /**
  * The same range with -w, for Hide whitespace. Made the first time it's wanted and kept in local-w.diff
@@ -109,6 +111,29 @@ export function baseOidOf(repo: string, baseRef: string, headOid: string): strin
 /** Whether a story follows its checkout's HEAD (`--head HEAD`, the default) rather than being pinned to the commits it was told over. */
 export const followsHead = (meta: Pick<LocalMeta, 'head'>): boolean => meta.head === 'HEAD';
 
+/** Makes the diff of a pinned story that has none; the commits may be gone from the repo, and then there is nothing to draw. */
+function writePinnedDiff(dir: string, meta: LocalMeta, baseOid: string, headOid: string): void {
+  try {
+    writeFileAtomic(path.join(dir, 'local.diff'), diffText(gitDirOf(meta), baseOid, headOid));
+  } catch {
+    // the commits are gone from the repo: nothing to draw
+  }
+}
+
+/**
+ * Whether the stored diff is still the one for these tips. A head the base now holds (the branch landed in it) has the
+ * merge-base at itself: the story keeps its range, so it is not taken for one with no commits of its own, which the
+ * delivered check leaves alone.
+ */
+function isUpToDate(meta: LocalMeta, baseOid: string, headOid: string, hasDiff: boolean): boolean {
+  if (!hasDiff) {
+    return false;
+  }
+  const sameTips = baseOid === meta.base_oid && headOid === meta.head_oid;
+  const landedHead = baseOid === headOid && headOid === meta.head_oid && !!meta.base_oid;
+  return sameTips || landedHead;
+}
+
 /**
  * `meta` is the raw meta.json. A story over `--head HEAD` follows the checkout: when HEAD (or the base ref) has
  * moved since the diff was made, remake local.diff. Viewed marks are kept per file diff, so a file whose diff
@@ -130,14 +155,7 @@ export function refreshLocal(dir: string, given: LocalMeta): LocalMeta {
   const hasDiff = existsSync(path.join(dir, 'local.diff'));
   if (!followsHead(meta) && meta.base_oid && meta.head_oid) {
     if (!hasDiff) {
-      try {
-        writeFileAtomic(
-          path.join(dir, 'local.diff'),
-          diffText(gitDirOf(meta), meta.base_oid, meta.head_oid),
-        );
-      } catch {
-        // the commits are gone from the repo: nothing to draw
-      }
+      writePinnedDiff(dir, meta, meta.base_oid, meta.head_oid);
     }
     return meta;
   }
@@ -149,12 +167,7 @@ export function refreshLocal(dir: string, given: LocalMeta): LocalMeta {
   } catch {
     return meta; // repo or ref gone: keep the last diff
   }
-  if (baseOid === meta.base_oid && headOid === meta.head_oid && hasDiff) {
-    return meta;
-  }
-  // a head the base now holds (the branch landed in it) has the merge-base at itself: the story keeps its range, so it is not
-  // taken for one with no commits of its own, which the delivered check leaves alone
-  if (baseOid === headOid && headOid === meta.head_oid && meta.base_oid && hasDiff) {
+  if (isUpToDate(meta, baseOid, headOid, hasDiff)) {
     return meta;
   }
   writeFileAtomic(path.join(dir, 'local.diff'), diffText(gitDirOf(meta), baseOid, headOid));
@@ -224,43 +237,4 @@ function lookMoved(meta: LocalMeta): LocalMoved | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Each file as the local page draws it. Hide whitespace changes what's drawn (hunks, stats) but not what a file
- * is: the file list and the hash that viewed marks are checked against always come from the full diff, so the
- * toggle never flips them.
- */
-export function localFilesOf(
-  rels: string[],
-  diff: Map<string, DiffFile> | null,
-  shown: Map<string, DiffFile> | null,
-  viewed: Record<string, { hash?: string }>,
-): LocalFile[] {
-  return rels.map((rel) => {
-    const file = diff && diff.get(rel);
-    const mark = viewed[rel];
-    const withoutWhitespace =
-      shown && file && !file.binary
-        ? shown.get(rel) || { stats: { added: 0, removed: 0 }, hunks: [] }
-        : null;
-    const drawn = withoutWhitespace || file;
-    return {
-      rel,
-      sha: pathSha(rel),
-      kind: file ? file.kind : 'modified',
-      stats: drawn ? drawn.stats : { added: 0, removed: 0 },
-      hunks: drawn ? drawn.hunks : [],
-      renamed_from: file && file.renamed_from ? file.renamed_from : null,
-      binary: !!(file && file.binary),
-      hash: file ? file.hash : null,
-      whitespace_only: !!(
-        withoutWhitespace &&
-        file!.hunks.length && // withoutWhitespace is only made for a file of the diff
-        !withoutWhitespace.hunks.length
-      ),
-      viewed: !!(mark && file && mark.hash === file.hash),
-      viewed_changed: !!(mark && file && mark.hash !== file.hash),
-    };
-  });
 }

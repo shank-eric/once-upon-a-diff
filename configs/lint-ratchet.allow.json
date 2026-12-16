@@ -534,36 +534,8 @@
       "max-lines": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/server-libs/stories/src/anchors.ts": {
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server-libs/stories/src/comments.ts": {
       "complexity": 1
-    },
-    "packages/server-libs/stories/src/commit-hunks.ts": {
-      "complexity": 1,
-      "max-params": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/stories/src/fragments.ts": {
-      "complexity": 2,
-      "max-lines": 1,
-      "max-lines-per-function": 1,
-      "max-params": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/stories/src/hunk-coverage.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/stories/src/hunk-ids.ts": {
-      "complexity": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/stories/src/local-diff.ts": {
-      "complexity": 2,
-      "max-lines": 1
     },
     "packages/server-libs/stories/src/local-story.ts": {
       "complexity": 3,
@@ -586,16 +558,7 @@
     "packages/server-libs/stories/src/reads.ts": {
       "complexity": 2
     },
-    "packages/server-libs/stories/src/rebuild.ts": {
-      "complexity": 3,
-      "max-lines": 1,
-      "max-params": 5,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server-libs/stories/src/review-record.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/stories/src/same-change.ts": {
       "complexity": 1
     },
     "packages/server-libs/stories/src/story-brief.ts": {

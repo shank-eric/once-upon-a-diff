@@ -46,6 +46,47 @@ function labelOf(entry: HunkEntry): string {
   return entry.hunk.header || `${name} ${entry.start}-${entry.end}`;
 }
 
+/** Why a hunk id a chapter lists cannot be linked: not in the diff, or in a file the chapter does not list; null when it can. */
+function hunkIdProblem(input: {
+  where: string;
+  id: string;
+  entry: HunkEntry | undefined;
+  listed: string[];
+  total: number;
+}): string | null {
+  const { where, id, entry, listed, total } = input;
+  if (!entry) {
+    return `${where}: hunk ${id} is not in the diff (it has ${total ? `h1-h${total}` : 'no hunks'})`;
+  }
+  return listed.includes(entry.rel)
+    ? null
+    : `${where}: hunk ${id} is in ${entry.rel}, which the chapter does not list`;
+}
+
+/** Links a hunk the chapter listed by id (hunk-coverage.ts counts that as linking it), replacing an old ref with the same id (a leftover of an earlier telling). */
+function putHunkRef(
+  refs: PlanRef[],
+  id: string,
+  entry: HunkEntry,
+  own: { start: number; end: number } | undefined,
+): void {
+  const ref: PlanRef = {
+    id,
+    path: entry.rel,
+    side: entry.side,
+    start: own ? own.start : entry.start,
+    end: own ? own.end : entry.end,
+    label: labelOf(entry),
+    hunk: true,
+  };
+  const old = refs.findIndex((other) => other.id === id);
+  if (old < 0) {
+    refs.push(ref);
+  } else {
+    refs[old] = ref;
+  }
+}
+
 /**
  * Turns each chapter's `hunks` ids into refs (id = the hunk id, so the text can link `ref:h7`), then drops `hunks`.
  * Changes the plan in place. A plan with no `hunks` is left as it is. Problems, one line each: an id not in the diff, a
@@ -77,32 +118,14 @@ export function expandHunks(
     const refs = chapter.refs || [];
     for (const id of ids) {
       const entry = byId.get(id);
-      if (!entry) {
-        problems.push(
-          `${where}: hunk ${id} is not in the diff (it has ${entries.length ? `h1-h${entries.length}` : 'no hunks'})`,
-        );
-      } else if (listed.includes(entry.rel)) {
-        const own = owners?.get(id)?.find((part) => isCommitOf(commitOfChapter(chapter), part));
-        const ref: PlanRef = {
-          id,
-          path: entry.rel,
-          side: entry.side,
-          start: own ? own.start : entry.start,
-          end: own ? own.end : entry.end,
-          label: labelOf(entry),
-          hunk: true, // the chapter listed the hunk by id, which counts as linking it (hunk-coverage.ts)
-        };
-        // an old ref with the hunk's id (a leftover of an earlier telling) is replaced by the hunk's own
-        const old = refs.findIndex((other) => other.id === id);
-        if (old < 0) {
-          refs.push(ref);
-        } else {
-          refs[old] = ref;
-        }
-        expanded++;
-      } else {
-        problems.push(`${where}: hunk ${id} is in ${entry.rel}, which the chapter does not list`);
+      const problem = hunkIdProblem({ where, id, entry, listed, total: entries.length });
+      if (problem !== null) {
+        problems.push(problem);
+        continue;
       }
+      const own = owners?.get(id)?.find((part) => isCommitOf(commitOfChapter(chapter), part));
+      putHunkRef(refs, id, entry!, own);
+      expanded++;
     }
     chapter.refs = refs;
     delete chapter.hunks;

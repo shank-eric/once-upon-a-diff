@@ -10,14 +10,11 @@
  *
  * Pure: it reads parsed diffs. A hunk with both added and removed lines is owned by the commits that added its lines.
  */
-import type { Chapter, DiffFile, DiffHunk } from '@once-upon-a-diff/contracts/types';
-import type { Side } from '@once-upon-a-diff/terms/line-refs';
-import { toSide } from '@once-upon-a-diff/terms/line-refs';
-import { LOCKFILES, SMALL_FILE_LINES, sidesOf, countedRefs } from './hunk-coverage.ts';
-import type { CoverageOptions } from './hunk-coverage.ts';
+import type { DiffFile, DiffHunk } from '@once-upon-a-diff/contracts/types';
 import { hunkIdsOf } from './hunk-ids.ts';
-import { commitOfChapter, isCommitOf, type HunkOwner, type HunkOwners } from './commit-owner.ts';
+import type { HunkOwner, HunkOwners } from './commit-owner.ts';
 export type { HunkOwner, HunkOwners };
+export { commitProblems } from './commit-problems.ts';
 
 /** One commit's own diff (-U0). */
 export interface CommitDiff {
@@ -163,81 +160,4 @@ export function hunkOwners(commits: CommitDiff[], diff: Map<string, DiffFile>): 
     }
   }
   return owners;
-}
-
-const sameSide = (ref: { side?: unknown }, side: Side) => toSide(ref.side as string) === side;
-
-/**
- * The commit chapters' problems, one line each, in two lists. `wrong`: a ref or hunk of a chapter sits on a hunk its
- * commit did not make ("chapter 3: src/a.ts:7-9 is made by commit 4, not commit 3"). `missing`: a part of a hunk its
- * commit made that the chapter has no pointer on ("chapter 2: no ref on src/a.ts:5-5, which commit 2 made"). A chapter
- * with no `commit` is left alone, and a file the chapter tells whole (listed with `whole`, or small, deleted or a
- * lockfile and listed with no line refs) needs no pointer.
- */
-export function commitProblems(
-  plan: { chapters?: { commit?: unknown }[] },
-  chapters: Chapter[],
-  diff: Map<string, DiffFile>,
-  owners: HunkOwners,
-  options: CoverageOptions,
-): { wrong: { chapter: number; line: string }[]; missing: { chapter: number; line: string }[] } {
-  const wrong: { chapter: number; line: string }[] = [];
-  const missing: { chapter: number; line: string }[] = [];
-  const entries = hunkIdsOf(diff);
-  (plan.chapters || []).forEach((planned, index) => {
-    const commit = commitOfChapter(planned);
-    const chapter = chapters[index];
-    if (commit === undefined || !chapter || chapter.auto || chapter.since) {
-      return;
-    }
-    const number = index + 1;
-    const refs = countedRefs(chapter, index, options).filter((ref) => ref.start !== undefined);
-    for (const entry of entries) {
-      const parts = owners.get(entry.id);
-      const file = diff.get(entry.rel);
-      const listed = chapter.files.find((one) => one.rel === entry.rel);
-      if (!parts || !file) {
-        continue;
-      }
-      const own = parts.find((part) => isCommitOf(commit, part));
-      const sides = sidesOf(entry.hunk);
-      const touching = refs.filter(
-        (ref) =>
-          ref.path === entry.rel &&
-          ref.start! <= sides[toSide(ref.side)].end &&
-          (ref.end as number) >= sides[toSide(ref.side)].start,
-      );
-      const where = `${entry.rel}:${entry.side === 'L' ? 'L' : ''}${entry.start}-${entry.end}`;
-      const small = file.stats.added + file.stats.removed <= SMALL_FILE_LINES;
-      const tellsWhole =
-        !!listed &&
-        (listed.whole ||
-          (!refs.some((ref) => ref.path === entry.rel) &&
-            (small || file.kind === 'deleted' || LOCKFILES.test(entry.rel))));
-      if (!own) {
-        if (touching.length || tellsWhole) {
-          const makers = parts.map((part) => part.commit).join(', ');
-          wrong.push({
-            chapter: number,
-            line: `${where} (hunk ${entry.id}) is made by commit ${makers}, not commit ${commit}`,
-          });
-        }
-        continue;
-      }
-      const pointed = refs.some(
-        (ref) =>
-          ref.path === entry.rel &&
-          sameSide(ref, own.side) &&
-          ref.start! <= own.end &&
-          (ref.end as number) >= own.start,
-      );
-      if (!tellsWhole && !pointed) {
-        missing.push({
-          chapter: number,
-          line: `no ref on ${entry.rel}:${own.side === 'L' ? 'L' : ''}${own.start}-${own.end} (hunk ${entry.id}), which commit ${own.commit} made`,
-        });
-      }
-    }
-  });
-  return { wrong, missing };
 }

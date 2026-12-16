@@ -48,7 +48,7 @@ test('an update keeps a chapter whose refs and files on a removed file are dropp
   const kept = published();
   kept.files = ['src/a.js'];
   kept.refs = kept.refs!.filter((ref) => ref.path === 'src/a.js');
-  assert.deepEqual(updateProblems(before, updateWith(kept), HEAD, diff), []);
+  assert.deepEqual(updateProblems(before, updateWith(kept), HEAD, { diff }), []);
 });
 
 test('an update still refuses a kept chapter that changed in any other way', () => {
@@ -56,21 +56,24 @@ test('an update still refuses a kept chapter that changed in any other way', () 
   kept.files = ['src/a.js'];
   kept.refs = kept.refs!.filter((ref) => ref.path === 'src/a.js');
   kept.narrative = 'It does another thing, [here](ref:here).';
-  assert.match(updateProblems(before, updateWith(kept), HEAD, diff).join('\n'), /changed/);
+  assert.match(updateProblems(before, updateWith(kept), HEAD, { diff }).join('\n'), /changed/);
 
   const movedRef = published();
   movedRef.files = ['src/a.js'];
   movedRef.refs = [{ id: 'here', path: 'src/a.js', side: 'R', start: 11, end: 12 }];
-  assert.match(updateProblems(before, updateWith(movedRef), HEAD, diff).join('\n'), /changed/);
+  assert.match(updateProblems(before, updateWith(movedRef), HEAD, { diff }).join('\n'), /changed/);
 
   const droppedLive = published();
   droppedLive.files = ['src/a.js'];
   droppedLive.refs = [{ id: 'old', path: 'src/gone.js', side: 'R', start: 1, end: 5 }];
-  assert.match(updateProblems(before, updateWith(droppedLive), HEAD, diff).join('\n'), /changed/);
+  assert.match(
+    updateProblems(before, updateWith(droppedLive), HEAD, { diff }).join('\n'),
+    /changed/,
+  );
 });
 
 test('an update that keeps the removed file byte for byte is told only that the file is not in the diff', () => {
-  const problems = updateProblems(before, updateWith(published()), HEAD, diff);
+  const problems = updateProblems(before, updateWith(published()), HEAD, { diff });
   assert.equal(problems.length, 1);
   assert.match(problems[0]!, /names src\/gone\.js, which is not in the diff/);
 });
@@ -79,14 +82,14 @@ test('a refused kept chapter names what changed', () => {
   const kept = published();
   kept.files = ['src/a.js', 'src/gone.js', 'src/extra.js'];
   kept.narrative = 'It does another thing, [here](ref:here).';
-  const text = updateProblems(before, updateWith(kept), HEAD, diff).join('\n');
+  const text = updateProblems(before, updateWith(kept), HEAD, { diff }).join('\n');
   assert.match(text, /changed \(narrative, files it did not list\)/);
   assert.doesNotMatch(text, /copy them from/);
 });
 
 // the whole publish: the update gate, then readyPlan's chapterProblems over the same diff
 const publishProblems = (plan: Plan) => [
-  ...updateProblems(before, plan, HEAD, diff),
+  ...updateProblems(before, plan, HEAD, { diff }),
   ...chapterProblems(plan, { diff, served: before }),
 ];
 
@@ -98,7 +101,7 @@ test('a kept chapter whose text links the dropped ref publishes', () => {
   kept.files = ['src/a.js'];
   kept.refs = kept.refs!.filter((ref) => ref.path === 'src/a.js');
   const plan = updateWith(kept);
-  assert.deepEqual(updateProblems(served, plan, HEAD, diff), []);
+  assert.deepEqual(updateProblems(served, plan, HEAD, { diff }), []);
   assert.deepEqual(chapterProblems(plan, { diff, served }), []);
   // a link to a ref the chapter never had is still refused
   kept.narrative += ' And [nowhere](ref:nope).';
@@ -122,7 +125,7 @@ test('a kept chapter that lost only the removed file still counts as kept as pub
     /in no hunk/,
   );
   assert.match(
-    updateProblems(wasServed, updateWith(kept), HEAD, diff).join('\n'),
+    updateProblems(wasServed, updateWith(kept), HEAD, { diff }).join('\n'),
     /changed \(refs\)/,
   );
 });

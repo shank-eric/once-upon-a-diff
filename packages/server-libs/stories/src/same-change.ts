@@ -41,6 +41,13 @@ const fileKey = (file: DiffFile): string =>
     ? `${file.rel}|regenerated`
     : `${file.rel}|${contentHash(file)}|${placesOf(file).join('\n')}`;
 
+const fingerprintOf = (files: DiffFile[], lockOnlyIsSame: boolean): string | null => {
+  const lockOnly = files.length > 0 && files.every(isModifiedLockfile);
+  return files.length && (lockOnlyIsSame || !lockOnly)
+    ? files.map(fileKey).sort().join('\n')
+    : null;
+};
+
 /** Fingerprints already computed, by repo, base and head (a commit never changes). Failures are not kept. */
 const prints = new Map<string, string | null>();
 
@@ -57,9 +64,7 @@ export function changeFingerprint(
   let print: string | null = null;
   try {
     const files = [...parseUnifiedDiff(diffText(repo, range.base, range.head)).values()];
-    const lockOnly = files.length > 0 && files.every(isModifiedLockfile);
-    print =
-      files.length && (lockOnlyIsSame || !lockOnly) ? files.map(fileKey).sort().join('\n') : null;
+    print = fingerprintOf(files, lockOnlyIsSame);
   } catch {
     return null;
   }

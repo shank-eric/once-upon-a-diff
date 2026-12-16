@@ -156,11 +156,11 @@ test('a rebuild keeps a published chapter with an unlinked ref, and refuses a ne
   const after = structuredClone(before);
   after.chapters![1].narrative = 'Re-told.';
   const build = { mode: 'rebuild_from', from_step: 2 };
-  assert.deepEqual(rebuildProblems(build, before, after, big), []);
+  assert.deepEqual(rebuildProblems(build, before, after, { diff: big }), []);
   // a whole rebuild keeps a chapter it leaves as it was, and checks one it re-tells
-  assert.deepEqual(rebuildProblems({ mode: 'rebuild' }, before, after, big), []);
+  assert.deepEqual(rebuildProblems({ mode: 'rebuild' }, before, after, { diff: big }), []);
   after.chapters![0].narrative = 'Re-told, still with no link.';
-  const problems = rebuildProblems({ mode: 'rebuild' }, before, after, big);
+  const problems = rebuildProblems({ mode: 'rebuild' }, before, after, { diff: big });
   assert.equal(problems.length, 1);
   assert.match(problems[0], /hunks not covered: src\/big\.js:10-91 \(a ref counts when/);
 });

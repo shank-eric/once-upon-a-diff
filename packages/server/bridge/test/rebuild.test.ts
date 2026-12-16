@@ -117,7 +117,7 @@ describe('the rebuild rules', () => {
   const fromTwo = { mode: 'rebuild_from', from_step: 2 };
 
   test('chapters before the rebuild point must stay exactly as published (key order aside)', () => {
-    assert.deepEqual(rebuildProblems(fromTwo, published(), retoldFromTwo(), diff), []);
+    assert.deepEqual(rebuildProblems(fromTwo, published(), retoldFromTwo(), { diff }), []);
     const reordered = retoldFromTwo();
     const [first] = reordered.chapters;
     reordered.chapters[0] = {
@@ -128,27 +128,27 @@ describe('the rebuild rules', () => {
       title: first.title,
     };
     assert.deepEqual(
-      rebuildProblems(fromTwo, published(), reordered, diff),
+      rebuildProblems(fromTwo, published(), reordered, { diff }),
       [],
       'the same chapter with its keys in another order',
     );
     const edited = retoldFromTwo();
     edited.chapters[0].narrative = 'A better telling';
     assert.match(
-      rebuildProblems(fromTwo, published(), edited, diff).join('\n'),
+      rebuildProblems(fromTwo, published(), edited, { diff }).join('\n'),
       /chapter 1 .*changed/,
     );
     const dropped = retoldFromTwo();
     dropped.chapters[0].comments = [];
     assert.equal(
-      rebuildProblems(fromTwo, published(), dropped, diff).length,
+      rebuildProblems(fromTwo, published(), dropped, { diff }).length,
       1,
       "a kept chapter's drafts are part of it",
     );
     const none = published();
     none.chapters = [none.chapters[0]];
     assert.match(
-      rebuildProblems(fromTwo, published(), none, diff).join('\n'),
+      rebuildProblems(fromTwo, published(), none, { diff }).join('\n'),
       /there's no chapter 2/,
     );
   });
@@ -156,28 +156,28 @@ describe('the rebuild rules', () => {
   test('a whole rebuild may change every chapter', () => {
     const plan = retoldFromTwo();
     plan.chapters[0] = { title: 'Chapter 1: Begin again', files: ['src/a.js'], refs: [] };
-    assert.deepEqual(rebuildProblems({ mode: 'rebuild' }, published(), plan, diff), []);
+    assert.deepEqual(rebuildProblems({ mode: 'rebuild' }, published(), plan, { diff }), []);
   });
 
   test('every file and hunk of the diff is told somewhere in the whole story', () => {
     const unplaced = retoldFromTwo();
     unplaced.chapters.splice(1, 1); // b.js was only in the old chapter 2
     assert.match(
-      rebuildProblems(fromTwo, published(), unplaced, diff).join('\n'),
+      rebuildProblems(fromTwo, published(), unplaced, { diff }).join('\n'),
       /1 files are in no chapter: src\/b.js/,
     );
     const half = retoldFromTwo();
     half.chapters[2].refs = [{ id: 'first', path: 'src/big.js', side: 'R', start: 1, end: 27 }];
-    const problems = rebuildProblems(fromTwo, published(), half, diff);
+    const problems = rebuildProblems(fromTwo, published(), half, { diff });
     assert.match(problems.join('\n'), /hunks not covered: src\/big.js:125-151/);
     assert.deepEqual(
-      rebuildProblems(fromTwo, published(), half, diff, { allowUncovered: true }),
+      rebuildProblems(fromTwo, published(), half, { diff, allowUncovered: true }),
       [],
     );
     const stray = retoldFromTwo();
     stray.chapters[1].files!.push('src/nope.js');
     assert.match(
-      rebuildProblems(fromTwo, published(), stray, diff).join('\n'),
+      rebuildProblems(fromTwo, published(), stray, { diff }).join('\n'),
       /chapter 2 names src\/nope.js, which is not in the diff/,
     );
   });

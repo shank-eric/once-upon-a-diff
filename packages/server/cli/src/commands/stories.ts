@@ -202,7 +202,8 @@ async function local(home: string, cfg: Config, opts: CliOpts) {
               replaced = id;
               return null;
             }
-            vetUpdate(before, after, meta.head_oid, diff, {
+            vetUpdate(before, after, meta.head_oid, {
+              diff,
               allowUncovered: !!opts['allow-uncovered'],
             });
             updated = id;
@@ -210,7 +211,8 @@ async function local(home: string, cfg: Config, opts: CliOpts) {
           }
           return null;
         }
-        const counts = vetRebuild(build, before, after, diff, {
+        const counts = vetRebuild(build, before, after, {
+          diff,
           allowUncovered: !!opts['allow-uncovered'],
         });
         rebuilt = { build, before, after, counts };

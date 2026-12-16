@@ -402,7 +402,7 @@ function commitFindings(
       ),
     ];
   }
-  const { wrong, missing } = commitProblems(plan, chapters, diff, owners, options);
+  const { wrong, missing } = commitProblems(plan, chapters, diff, { owners, options });
   return [
     ...wrong.map((one) => fail('hunk-commit', `chapter ${one.chapter}: ${one.line}`, one.chapter)),
     ...missing.map((one) => fail('hunks', `chapter ${one.chapter}: ${one.line}`, one.chapter)),

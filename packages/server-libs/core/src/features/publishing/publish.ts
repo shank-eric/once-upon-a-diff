@@ -71,9 +71,7 @@ export function publishPrStory(
     }
     const diff = parseUnifiedDiff(readFileSync(path.join(source, 'pr.diff'), 'utf8'));
     const { changed: expanded } = expandHunksForPublish(after, diff); // a chapter's `hunks` ids become refs before the rebuild is vetted
-    const counts = vetRebuild(rebuild, before, after, diff, {
-      allowUncovered,
-    });
+    const counts = vetRebuild(rebuild, before, after, { diff, allowUncovered });
     if (counts.carried || counts.unmapped || expanded) {
       writeJsonAtomic(path.join(source, 'chapters.json'), after); // so the next build keeps them
     }

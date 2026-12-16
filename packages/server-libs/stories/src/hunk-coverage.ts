@@ -23,26 +23,25 @@
  */
 import type {
   Chapter,
-  ChapterFile,
   DiffFile,
   DiffHunk,
   LineSpan,
   UncoveredFile,
 } from '@once-upon-a-diff/contracts/types';
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
-import { formatLineRef, refIdsIn, toSide } from '@once-upon-a-diff/terms/line-refs';
-import { textOf } from './text-refs.ts';
+import { formatLineRef, toSide } from '@once-upon-a-diff/terms/line-refs';
+import { pointersOf } from './pointer-ranges.ts';
+import type { CoverageOptions } from './pointer-ranges.ts';
 
-export const SMALL_FILE_LINES = 40;
+export { SMALL_FILE_LINES, LOCKFILES, countedRefs } from './pointer-ranges.ts';
+export type { CoverageOptions };
+
 /** A file an entry marks `"whole"` past this many changed lines is told thinly: one chapter says all of it. */
 export const WHOLE_WARN_LINES = 300;
 /** A hunk this long (on the side its ref names) that the chapter's pointers barely touch is told thinly. */
 export const BIG_HUNK_LINES = 60;
 /** The least a big hunk's pointers should cover, as a share of its lines. */
 const THIN_SHARE = 0.1;
-export const LOCKFILES =
-  /(^|\/)(yarn\.lock|package-lock\.json|npm-shrinkwrap\.json|pnpm-lock\.yaml|Gemfile\.lock|Cargo\.lock|poetry\.lock|composer\.lock|go\.sum|Podfile\.lock|bun\.lockb?)$/;
-
 /** A hunk's lines on each side, context included: {L: {start, end}, R: {start, end}}. An empty side is its one anchor line. */
 export function sidesOf(
   hunk: Pick<DiffHunk, 'oldStart' | 'oldLines' | 'newStart' | 'newLines'>,
@@ -60,93 +59,6 @@ function hunkRef(rel: string, hunk: DiffHunk): string {
   const side = removesOnly ? 'L' : 'R';
   const { start, end } = sidesOf(hunk)[side];
   return formatLineRef(rel, { side, start, end });
-}
-
-/** Does listing this file, with no line refs, cover all of it? */
-function coveredByListing(file: DiffFile, entry: ChapterFile, chapter: Chapter): boolean {
-  return (
-    !!chapter.since ||
-    file.kind === 'deleted' ||
-    LOCKFILES.test(file.rel) ||
-    file.stats.added + file.stats.removed <= SMALL_FILE_LINES
-  );
-}
-
-/** The path a drafted comment names when it is on a line of a file of the diff (its full path), or null. */
-function commentRel(
-  comment: { path?: string; line?: number | string },
-  rels: string[],
-): string | null {
-  const name = String(comment.path || '');
-  return name && Number(comment.line) > 0 && rels.includes(name) ? name : null;
-}
-
-/** How a story's pointers are counted: `linked` counts a ref only when its chapter links it; `kept` marks (by index) the chapters left as published, which count every ref. */
-export interface CoverageOptions {
-  linked?: boolean;
-  kept?: boolean[];
-}
-
-/** The refs of a chapter that count as pointers: all of them, or (linked) the ones its text links. */
-export function countedRefs(
-  chapter: Chapter,
-  index: number,
-  options: CoverageOptions,
-): Chapter['refs'] {
-  const noLinkedText = chapter.since || chapter.auto || !chapter.narrative.trim();
-  if (!options.linked || options.kept?.[index] || noLinkedText) {
-    return chapter.refs;
-  }
-  const linked = new Set(refIdsIn(textOf(chapter)));
-  // a hunk the chapter lists by id (`hunks`) was named by the chapter, so it counts without a link
-  return chapter.refs.filter((ref) => ref.hunk || linked.has(ref.id));
-}
-
-/** What the chapters point at, per file: the entries that tell all of it, and the line ranges of the pointers. */
-function pointersOf(chapters: Chapter[], diff: Map<string, DiffFile>, options: CoverageOptions) {
-  const rels = [...diff.keys()];
-  const listed = new Set<string>();
-  const whole = new Set<string>();
-  const marked = new Set<string>(); // the entries that say "whole": true
-  const ranges = new Map<string, LineSpan[]>(rels.map((rel) => [rel, []]));
-  const addRange = (rel: string, range: LineSpan) => ranges.get(rel)?.push(range);
-  chapters.forEach((chapter, index) => {
-    if (chapter.auto) {
-      return; // the bridge's "Not in a chapter yet" tells nothing
-    }
-    const refs = countedRefs(chapter, index, options);
-    for (const entry of chapter.files) {
-      const file = diff.get(entry.rel);
-      if (!file) {
-        continue;
-      }
-      listed.add(entry.rel);
-      const pointed = refs.some((ref) => ref.path === entry.rel && ref.start !== undefined);
-      if (entry.whole) {
-        marked.add(entry.rel);
-      }
-      if (entry.whole || (!pointed && coveredByListing(file, entry, chapter))) {
-        whole.add(entry.rel);
-      }
-    }
-    for (const ref of refs) {
-      if (ref.start !== undefined) {
-        addRange(ref.path, {
-          side: toSide(ref.side),
-          start: ref.start,
-          end: ref.end as number,
-        });
-      }
-    }
-    for (const comment of chapter.comments || []) {
-      const rel = commentRel(comment, rels);
-      if (rel) {
-        const line = Number(comment.line);
-        addRange(rel, { side: toSide(comment.side), start: line, end: line });
-      }
-    }
-  });
-  return { listed, whole, marked, ranges };
 }
 
 /**
@@ -218,16 +130,14 @@ export function thinHunks(
         out.push(place);
       }
     } else if (!whole.has(file.rel)) {
-      for (const hunk of file.hunks) {
-        const place = thinHunkOf(file.rel, hunk, ranges.get(file.rel)!);
-        if (place) {
-          out.push(place);
-        }
-      }
+      out.push(...thinHunksOf(file, ranges.get(file.rel)!));
     }
   }
   return out;
 }
+
+const thinHunksOf = (file: DiffFile, fileRanges: LineSpan[]): ThinPlace[] =>
+  file.hunks.flatMap((hunk) => thinHunkOf(file.rel, hunk, fileRanges) ?? []);
 
 /** A file marked whole that is more than WHOLE_WARN_LINES changed lines, as a thin place. */
 function thinWholeFile(file: DiffFile): ThinPlace | null {
