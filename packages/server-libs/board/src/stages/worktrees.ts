@@ -48,37 +48,27 @@ export interface WorktreeInput {
   homes?: Homes;
 }
 
-/**
- * The worktrees section: what the scanner has (it is kicked here and never waited for), each judged. A worktree tied to
- * a card (its branch, a session in it, or a started backlog item that lists it) goes on that card; the rest are returned.
- */
-export function worktreeSection({
-  scanner,
-  seenCheckouts,
-  review,
-  cards,
-  live,
-  sessionViews,
-  agents,
-  keepBranches,
-  nowMs,
-  stored = [],
-  homes = NO_HOMES,
-}: WorktreeInput): BoardWorktrees {
-  // where to look: the folders of live sessions and of registered agents (never the text of a task), and the checkouts seen
-  const seeds = [
+type WorktreeScan = ReturnType<WorktreeInput['scanner']['read']>;
+
+// where to look: the folders of live sessions and of registered agents (never the text of a task), and the checkouts seen
+function seedsOf({ live, agents, seenCheckouts }: WorktreeInput): string[] {
+  return [
     ...live.map((session) => session.cwd),
     ...agents.map((agent) => agent.cwd ?? ''),
     ...seenCheckouts,
   ].filter(Boolean);
-  scanner.kick(seeds);
-  const scan = scanner.read();
+}
+
+function judgeAll(
+  { live, sessionViews, agents, review, keepBranches, nowMs }: WorktreeInput,
+  items: WorktreeFacts[],
+): BoardWorktree[] {
   const sessions = live.map((session) => ({
     id: session.session,
     title: sessionViews.get(session.session)?.title ?? session.name ?? path.basename(session.cwd),
     cwd: session.cwd,
   }));
-  const judged = scan.items.map((facts) =>
+  return items.map((facts) =>
     judge(facts, {
       inUse: workingIn(facts.path, sessions, agents, facts),
       pr: prOfFacts(review, facts, nowMs),
@@ -86,10 +76,15 @@ export function worktreeSection({
       now: nowMs,
     }),
   );
-  const inside = (dir: string, parent: string) =>
-    dir === parent || dir.startsWith(parent + path.sep);
-  // the checkout a stored card holds is on its card whatever branch it is on now (a renamed head, a detached one); a folder two
-  // cards stored (reused for a new branch) is the open card's before a landed one's, the newest first (the store is oldest first)
+}
+
+// the checkout a stored card holds is on its card whatever branch it is on now (a renamed head, a detached one); a folder two
+// cards stored (reused for a new branch) is the open card's before a landed one's, the newest first (the store is oldest first)
+function ownCardsOf(
+  stored: BacklogItem[],
+  homes: Homes,
+  cards: BoardCard[],
+): Map<string, BoardCard> {
   const newestOpenFirst = [
     ...stored.filter((item) => !isClosed(item)).reverse(),
     ...stored.filter(isClosed).reverse(),
@@ -101,38 +96,64 @@ export function worktreeSection({
       ownCard.set(item.worktree, home);
     }
   }
+  return ownCard;
+}
+
+const inside = (dir: string, parent: string) => dir === parent || dir.startsWith(parent + path.sep);
+
+const isCardBranch = (card: BoardCard, tree: BoardWorktree): boolean =>
+  !!card.repo &&
+  !!tree.repo &&
+  isFeatureBranch(tree.branch) &&
+  sameRepo(card.repo, tree.repo) &&
+  card.branch === tree.branch;
+
+const cardHolds = (card: BoardCard, tree: BoardWorktree): boolean =>
+  isCardBranch(card, tree) ||
+  card.sessions.some((session) => inside(session.cwd, tree.path)) ||
+  card.agents.some((agent) => usedBy(tree, agent)) ||
+  !!card.backlog?.started?.links?.worktrees.some((linked) => linked.path === tree.path);
+
+const cardOfTree = (
+  tree: BoardWorktree,
+  cards: BoardCard[],
+  ownCard: Map<string, BoardCard>,
+): BoardCard | undefined => ownCard.get(tree.path) ?? cards.find((card) => cardHolds(card, tree));
+
+const byRemovableThenLane = (first: BoardWorktree, second: BoardWorktree): number =>
+  Number(second.removable) - Number(first.removable) ||
+  repoKey(first.lane).localeCompare(repoKey(second.lane)) ||
+  String(first.last_commit_at).localeCompare(String(second.last_commit_at));
+
+/**
+ * The worktrees section: what the scanner has (it is kicked here and never waited for), each judged. A worktree tied to
+ * a card (its branch, a session in it, or a started backlog item that lists it) goes on that card; the rest are returned.
+ */
+export function worktreeSection(input: WorktreeInput): BoardWorktrees {
+  const { scanner, cards, stored = [], homes = NO_HOMES } = input;
+  scanner.kick(seedsOf(input));
+  const scan = scanner.read();
+  const judged = judgeAll(input, scan.items);
+  const ownCard = ownCardsOf(stored, homes, cards);
   const loose: BoardWorktree[] = [];
   for (const tree of judged) {
-    const card =
-      ownCard.get(tree.path) ??
-      cards.find(
-        (one) =>
-          (!!one.repo &&
-            !!tree.repo &&
-            isFeatureBranch(tree.branch) &&
-            sameRepo(one.repo, tree.repo) &&
-            one.branch === tree.branch) ||
-          one.sessions.some((session) => inside(session.cwd, tree.path)) ||
-          one.agents.some((agent) => usedBy(tree, agent)) ||
-          !!one.backlog?.started?.links?.worktrees.some((linked) => linked.path === tree.path),
-      );
+    const card = cardOfTree(tree, cards, ownCard);
     if (card) {
       card.worktrees = [...(card.worktrees ?? []), tree];
     } else {
       loose.push(tree);
     }
   }
-  loose.sort(
-    (first, second) =>
-      Number(second.removable) - Number(first.removable) ||
-      repoKey(first.lane).localeCompare(repoKey(second.lane)) ||
-      String(first.last_commit_at).localeCompare(String(second.last_commit_at)),
-  );
+  loose.sort(byRemovableThenLane);
+  return looseSummary(scan, judged.length, loose);
+}
+
+function looseSummary(scan: WorktreeScan, total: number, loose: BoardWorktree[]): BoardWorktrees {
   return {
     at: scan.finished ? new Date(scan.finished).toISOString() : null,
     scanning: scan.scanning || scan.finished === null,
-    total: judged.length,
-    on_cards: judged.length - loose.length,
+    total,
+    on_cards: total - loose.length,
     // the header counts what the lane lists; a worktree on a card has its own Clean up on the card
     removable: loose.filter((tree) => tree.removable).length,
     size_kb: loose.reduce((sum, tree) => sum + (tree.size_kb ?? 0), 0),

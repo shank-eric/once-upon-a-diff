@@ -63,47 +63,6 @@
       "max-params": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/server-libs/board/src/stages/agents.ts": {
-      "complexity": 7,
-      "max-lines": 1,
-      "max-params": 2
-    },
-    "packages/server-libs/board/src/stages/editors.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/board/src/stages/helpers.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/board/src/stages/index.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-lines-per-function": 1
-    },
-    "packages/server-libs/board/src/stages/listeners.ts": {
-      "max-params": 1
-    },
-    "packages/server-libs/board/src/stages/ready-facts.ts": {
-      "complexity": 1,
-      "max-params": 1
-    },
-    "packages/server-libs/board/src/stages/self-runs.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/board/src/stages/sessions.ts": {
-      "complexity": 5,
-      "max-lines": 1,
-      "max-params": 2
-    },
-    "packages/server-libs/board/src/stages/strips.ts": {
-      "max-params": 1
-    },
-    "packages/server-libs/board/src/stages/subagents.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/board/src/stages/worktrees.ts": {
-      "complexity": 2,
-      "max-lines-per-function": 1
-    },
     "packages/server-libs/board/src/worktrees/worktree-clean.ts": {
       "max-lines": 1
     },

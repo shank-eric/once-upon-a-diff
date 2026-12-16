@@ -11,9 +11,7 @@ import type { PinnedVoice } from './types.ts';
 export function voiceOf(
   pinned: PinnedVoice | null,
   files: ReturnType<typeof readVoice>,
-  agents: LedgerAgent[],
-  nowMs: number,
-  lines: BoardVoice['lines'],
+  { agents, nowMs, lines }: { agents: LedgerAgent[]; nowMs: number; lines: BoardVoice['lines'] },
 ): BoardVoice | null {
   if (!pinned || !files) {
     return null;

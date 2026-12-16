@@ -333,10 +333,13 @@ test('a built backlog card whose branch moved past its run’s commit is Working
   const ready = (head: string) =>
     readyFactsFor(
       review,
-      { repo: 'acme/widgets', branch: 'feat/x' },
+      {
+        repo: 'acme/widgets',
+        branch: 'feat/x',
+        reviewed: { commit: run.result?.commit, movedPast: () => true },
+      },
       [{ ...unpushed, head }],
       NOW,
-      { commit: run.result?.commit, movedPast: () => true },
     );
   const phase = cardPhase(item, [run], NOW, { ready: ready(TIP), skipsReview: false });
   assert.equal(phase?.column, 'working');
@@ -361,13 +364,13 @@ test('a built backlog card whose branch moved past its run’s commit is Working
   const after = cardPhase(item, [run, recorded], NOW, {
     ready: readyFactsFor(
       review,
-      { repo: 'acme/widgets', branch: 'feat/x' },
+      {
+        repo: 'acme/widgets',
+        branch: 'feat/x',
+        reviewed: { commit: recorded.result?.commit, movedPast: () => true },
+      },
       [{ ...unpushed, head: TIP }],
       NOW,
-      {
-        commit: recorded.result?.commit,
-        movedPast: () => true,
-      },
     ),
     skipsReview: false,
   });
@@ -384,28 +387,41 @@ test('readyFactsFor: a reviewed commit the tip has moved past is working, unless
     movedPast: () => moved,
   });
   const unpushedTree = { ...tree, unpushed: 1 } as WorktreeFacts;
-  assert.deepEqual(readyFactsFor(review(null), branch, [unpushedTree], 0, reviewed(true)), {
-    pr: 'none',
-    pushed: false,
-    working: true,
-    moved: { tip: TIP, path: '/wt/x' },
-  });
-  assert.deepEqual(readyFactsFor(review(null), branch, [unpushedTree], 0, reviewed(null)), {
-    pr: 'none',
-    pushed: false,
-  });
-  assert.deepEqual(readyFactsFor(review(null), branch, [unpushedTree], 0, reviewed(true, null)), {
-    pr: 'none',
-    pushed: false,
-  });
   assert.deepEqual(
-    readyFactsFor(review(null), branch, [unpushedTree], 0, reviewed(true, TIP)),
+    readyFactsFor(review(null), { ...branch, reviewed: reviewed(true) }, [unpushedTree], 0),
+    {
+      pr: 'none',
+      pushed: false,
+      working: true,
+      moved: { tip: TIP, path: '/wt/x' },
+    },
+  );
+  assert.deepEqual(
+    readyFactsFor(review(null), { ...branch, reviewed: reviewed(null) }, [unpushedTree], 0),
+    {
+      pr: 'none',
+      pushed: false,
+    },
+  );
+  assert.deepEqual(
+    readyFactsFor(review(null), { ...branch, reviewed: reviewed(true, null) }, [unpushedTree], 0),
+    {
+      pr: 'none',
+      pushed: false,
+    },
+  );
+  assert.deepEqual(
+    readyFactsFor(review(null), { ...branch, reviewed: reviewed(true, TIP) }, [unpushedTree], 0),
     { pr: 'none', pushed: false },
     'the tip is the commit',
   );
   assert.equal(
-    readyFactsFor(review({ number: 1, state: 'open' }), branch, [unpushedTree], 0, reviewed(true))
-      .working,
+    readyFactsFor(
+      review({ number: 1, state: 'open' }),
+      { ...branch, reviewed: reviewed(true) },
+      [unpushedTree],
+      0,
+    ).working,
     undefined,
   );
 });

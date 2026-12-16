@@ -3,7 +3,8 @@ import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { focusOf } from './cards.ts';
 import { homeOf, type Homes } from './homes.ts';
-import { isOpenWork, type ClaimedSession } from './sessions.ts';
+import { isOpenWork } from './session-work.ts';
+import type { ClaimedSession } from './sessions.ts';
 import type { BuildContext, Work } from './types.ts';
 
 export interface ClaimedFacts {

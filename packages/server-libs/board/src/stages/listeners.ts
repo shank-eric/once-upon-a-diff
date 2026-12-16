@@ -66,7 +66,6 @@ function markCards(
   cards: BoardCard[],
   waits: ListenerFacts['waits'],
   listening: ListeningInput,
-  idle: Set<string>,
   shipped: ReturnType<typeof shippedBy>,
 ): void {
   for (const card of cards) {
@@ -78,7 +77,7 @@ function markCards(
     if (card.column === 'done' || (card.column === 'ship' && card.kind !== 'agent')) {
       continue;
     }
-    card.build = buildFor(card, idle);
+    card.build = buildFor(card, listening.idle);
     if (card.kind !== 'agent') {
       const review = reviewFor(card, shipped);
       if (review) {
@@ -136,6 +135,6 @@ export function markListening(
     busy: busyListeners,
     apart,
   };
-  markCards(cards, waits, listening, idle, shippedBy(ctx, trees));
+  markCards(cards, waits, listening, shippedBy(ctx, trees));
   return { listening, sessionViews };
 }

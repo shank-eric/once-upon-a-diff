@@ -2,7 +2,7 @@
  * A parent session's own runs (`agent start --self`, named `self-XXXXXX`) and what the board does with them. A session that has
  * registered one is a registered session: the board no longer guesses its card from its branch (it sits on no landed or
  * ready card), shows it Thinking while it is busy with no run open, and shows a run whose session is gone as stopped. A busy
- * session of any kind with no author or fixer run open under its id is Thinking too, unless it sits on a work card (sessions.ts). Pure.
+ * session of any kind with no author or fixer run open under its id is Thinking too, unless it sits on a work card (place-sessions.ts). Pure.
  */
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
@@ -75,17 +75,21 @@ export interface SessionHome {
   open: boolean;
 }
 
-/** The cards each session's runs name: the ones its open runs name, and every carded run in start order (a tie keeps ledger order). */
-function cardsBySession(agents: LedgerAgent[]): {
-  open: Map<string, Set<string>>;
-  started: Map<string, { card: string; time: number }[]>;
-} {
+function openCardsBySession(agents: LedgerAgent[]): Map<string, Set<string>> {
   const open = new Map<string, Set<string>>();
-  const started = new Map<string, { card: string; time: number }[]>();
   for (const agent of agents) {
     if (agent.card && runIsOpen(agent)) {
       open.set(agent.sid, (open.get(agent.sid) ?? new Set()).add(agent.card));
     }
+  }
+  return open;
+}
+
+function startedCardsBySession(
+  agents: LedgerAgent[],
+): Map<string, { card: string; time: number }[]> {
+  const started = new Map<string, { card: string; time: number }[]>();
+  for (const agent of agents) {
     for (const run of [...(agent.earlier ?? []), agent]) {
       if (run.card) {
         const time = run.started?.getTime() ?? 0;
@@ -93,7 +97,15 @@ function cardsBySession(agents: LedgerAgent[]): {
       }
     }
   }
-  return { open, started };
+  return started;
+}
+
+/** The cards each session's runs name: the ones its open runs name, and every carded run in start order (a tie keeps ledger order). */
+function cardsBySession(agents: LedgerAgent[]): {
+  open: Map<string, Set<string>>;
+  started: Map<string, { card: string; time: number }[]>;
+} {
+  return { open: openCardsBySession(agents), started: startedCardsBySession(agents) };
 }
 
 /**

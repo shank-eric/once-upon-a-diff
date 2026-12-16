@@ -1,7 +1,7 @@
 /**
  * The units of work: every built PR story, the PRs merged in the last day, the PRs GitHub waits on you for, the PRs a
  * session has claimed a build for, and the local stories (a branch's story before any PR). A work becomes a card in
- * cards.ts; a session on its branch joins it in sessions.ts.
+ * cards.ts; a session on its branch joins it in place-sessions.ts.
  */
 import { branchKey, prWorkKey } from '@once-upon-a-diff/terms/ids';
 import {

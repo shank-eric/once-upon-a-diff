@@ -193,14 +193,14 @@ flowchart LR
 | 12 | `adapter` | **reads `~/.claude/sessions/<pid>.json`**, live pids only | `packages/server-libs/adapters/src/claude-sessions/live-sessions.ts` (`liveRegistry`) |
 | 13 | `service` | the agents, from the registry (read up front with the other inputs) | `packages/server-libs/board/src/stages/inputs.ts` (`loadInputs`) |
 | 14 | `service` | **reads `agents.jsonl`** (only what was appended since this process last read it: `events-file.ts`) and folds its events into one view per agent. (Nothing else is read: the ledger and progress files are logs the registry writes, not input.) | `packages/server-libs/state/src/records/agents/read.ts` (`foldAgentEvents`) |
-| 15 | `service` | the works: PR and local stories, pending builds, and a stored card that has a PR (asked of GitHub by its number) | `packages/server-libs/board/src/stages/index.ts` (`collectWorks`) |
-| 16 | `service` | what else is known of each session: listeners, voice, blank sessions, titles, status lines | `packages/server-libs/board/src/stages/index.ts` (`readSessionFacts`) |
-| 17 | `service` | cards for the works, with PR details from what the GitHub watcher last heard | `packages/server-libs/board/src/stages/index.ts` (`buildCards`) |
+| 15 | `service` | the works: PR and local stories, pending builds, and a stored card that has a PR (asked of GitHub by its number) | `packages/server-libs/board/src/stages/works.ts` (`collectWorks`) |
+| 16 | `service` | what else is known of each session: listeners, voice, blank sessions, titles, status lines | `packages/server-libs/board/src/stages/sessions.ts` (`readSessionFacts`) |
+| 17 | `service` | cards for the works, with PR details from what the GitHub watcher last heard | `packages/server-libs/board/src/stages/cards.ts` (`buildCards`) |
 | 18 | `service` | each card's column | `packages/server-libs/board/src/stages/card-columns.ts` (`columnOf`) |
 | 19 | `service` | the column rules | `packages/server-libs/board/src/columns.ts` (`columnOf`) |
-| 20 | `service` | every stored card, folded from **`backlog.jsonl`** (old claim rows included); the listed ones (`source: backlog`) are the Backlog's items, and the rest are joined to runs, sessions and works by id (ADR-29) | `packages/server-libs/board/src/stages/index.ts` (`state.backlog.items(`) |
-| 21 | `service` | which agents' runs name which Backlog card | `packages/server-libs/board/src/stages/index.ts` (`runViews`) |
-| 22 | `service` | the lanes, by repo | `packages/server-libs/board/src/stages/index.ts` (`groupLanes`) |
+| 20 | `service` | every stored card, folded from **`backlog.jsonl`** (old claim rows included); the listed ones (`source: backlog`) are the Backlog's items, and the rest are joined to runs, sessions and works by id (ADR-29) | `packages/server-libs/board/src/stages/build-gather.ts` (`state.backlog.items(`) |
+| 21 | `service` | which agents' runs name which Backlog card | `packages/server-libs/board/src/stages/agents.ts` (`runViews`) |
+| 22 | `service` | the lanes, by repo | `packages/server-libs/board/src/stages/lanes.ts` (`groupLanes`) |
 | 23 | `contracts` | back: the answer's shape | `packages/domain/contracts/src/board/types.ts` (`BoardData`) |
 | 24 | `app` | the root component draws the regions, and Preact's keyed diff keeps focus, scroll and typed text | `packages/client/web/public/board.ts` (`Columns`) |
 

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { git, runCli, tmp } from './helpers.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { placeAgents } from '@once-upon-a-diff/board/stages/agents';
+import { placeAgents } from '@once-upon-a-diff/board/stages/place-agents';
 import type { BuildContext } from '@once-upon-a-diff/board/stages/types';
 
 // D6: an author that finishes with changes left in its worktree and no commit is recorded once, at the finish ("left

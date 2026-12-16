@@ -7,7 +7,7 @@
  * A subagent with an open registered run (named by its meta, in the launching session) beats under that run. One nobody
  * registered gets a hook row in the ledger (`by` auto-start, kind helper, no card: hookRegistry records without minting one)
  * named `<description slug>-<first 6 of its id>`, so the iTerm rows (which show only names with a ledger line) show it; the
- * board leaves such a row out (stages/index.ts) and keeps the light row of subagents.ts. SubagentStop ends it (autoFinishRun).
+ * board leaves such a row out (stages/build-gather.ts) and keeps the light row of subagents.ts. SubagentStop ends it (autoFinishRun).
  * The hook passes the subagent's transcript path (`<projects>/<proj>/<session>/subagents/agent-<id>.jsonl`); nothing is guessed.
  */
 import path from 'node:path';

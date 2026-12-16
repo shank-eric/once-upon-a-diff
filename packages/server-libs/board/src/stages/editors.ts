@@ -14,18 +14,28 @@ import type { BoardAgentEditor, BoardEditor } from '@once-upon-a-diff/contracts/
 import { laneOf } from './lanes.ts';
 import { sameLaneKey, shortLane } from '@once-upon-a-diff/terms/lane-key';
 
+// the session it registered from, in full (the sid8 would match another session's prefix)
+function liveSessionOf(editor: LedgerAgent, live: LiveSession[]): string | null {
+  const session = editor.session;
+  if (!runIsOpen(editor) || !session) {
+    return null;
+  }
+  return live.some((one) => one.session === session) ? session : null;
+}
+
+const startedMs = (agent: LedgerAgent): number => agent.started?.getTime() ?? 0;
+
 /** The editors that are shown, newest registration first: an open run whose full session id is a live session. One per session. */
 export function liveEditors(editors: LedgerAgent[], live: LiveSession[]): LedgerAgent[] {
   const bySession = new Map<string, LedgerAgent>();
   for (const editor of editors) {
-    const open = runIsOpen(editor);
-    // the session it registered from, in full (the sid8 would match another session's prefix)
-    if (!open || !editor.session || !live.some((one) => one.session === editor.session)) {
+    const session = liveSessionOf(editor, live);
+    if (!session) {
       continue;
     }
-    const held = bySession.get(editor.session);
-    if (!held || (editor.started?.getTime() ?? 0) > (held.started?.getTime() ?? 0)) {
-      bySession.set(editor.session, editor);
+    const held = bySession.get(session);
+    if (!held || startedMs(editor) > startedMs(held)) {
+      bySession.set(session, editor);
     }
   }
   return [...bySession.values()];
@@ -45,7 +55,7 @@ export interface EditorFacts {
  * The editors to show, and the link from an agent to its editor. An editor's authors are its open authors (not stale:
  * an agent silent past the stale mark is likely dead). Its `in_use` count is `slotsInUse`: only an author that is
  * working (running, at its plan check, or fixing findings) holds one, so one at a question or a story review does not. `label` starts as the lane's short name and the
- * board sets it to the lane label once all the lanes are known (index.ts).
+ * board sets it to the lane label once all the lanes are known (build-data.ts).
  */
 export function editorsOf(facts: EditorFacts): {
   editors: BoardEditor[];

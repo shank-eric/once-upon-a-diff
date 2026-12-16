@@ -17,12 +17,37 @@ import {
 import type { PrWatcher } from './pr-watcher.ts';
 import type { Lookups } from './types.ts';
 
+export interface ReadyBranch {
+  repo: string | null;
+  branch: string | null;
+  typedPr?: number | null;
+  reviewed?: { commit: string | null | undefined; movedPast: Lookups['movedPast'] };
+}
+
+const lowerOf = (text: string | null | undefined): string | undefined => text?.toLowerCase();
+
+function withMovedPast(
+  facts: ReadyFacts,
+  tree: WorktreeFacts | undefined,
+  reviewed: ReadyBranch['reviewed'],
+): ReadyFacts {
+  const commit = lowerOf(reviewed?.commit);
+  const tip = lowerOf(tree?.head);
+  if (!reviewed || !tree || !commit || !tip) {
+    return facts;
+  }
+  const movedPast =
+    facts.pr !== 'open' &&
+    !tip.startsWith(commit) &&
+    reviewed.movedPast(tree.path, commit, tip, tree.defaultBranch);
+  return movedPast ? { ...facts, working: true, moved: { tip, path: tree.path } } : facts;
+}
+
 export function readyFactsFor(
   review: PrWatcher,
-  branch: { repo: string | null; branch: string | null; typedPr?: number | null },
+  branch: ReadyBranch,
   trees: WorktreeFacts[],
   nowMs: number,
-  reviewed?: { commit: string | null | undefined; movedPast: Lookups['movedPast'] },
 ): ReadyFacts {
   const { repo, branch: name, typedPr } = branch;
   if (!repo || !name) {
@@ -37,14 +62,5 @@ export function readyFactsFor(
     typedPr: typedPr ? notLandedElsewhere(review.info(repo, typedPr), name) : null,
     unpushed: tree?.unpushed,
   });
-  const commit = reviewed?.commit?.toLowerCase();
-  const tip = tree?.head?.toLowerCase();
-  if (!reviewed || !tree || !commit || !tip) {
-    return facts;
-  }
-  const movedPast =
-    facts.pr !== 'open' &&
-    !tip.startsWith(commit) &&
-    reviewed.movedPast(tree.path, commit, tip, tree.defaultBranch);
-  return movedPast ? { ...facts, working: true, moved: { tip, path: tree.path } } : facts;
+  return withMovedPast(facts, tree, branch.reviewed);
 }

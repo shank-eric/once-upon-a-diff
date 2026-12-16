@@ -116,20 +116,20 @@ export function shownSessions(data: BoardData): string[] {
 export function attachSubagents(data: BoardData, bySession: Map<string, BoardSubagent[]>): void {
   const rowsOf = (ids: string[]) =>
     capped(ids.flatMap((id) => bySession.get(id) ?? []).sort(order));
-  for (const lane of data.lanes) {
-    for (const card of lane.cards) {
-      const found = rowsOf(card.sessions.map((session) => session.id));
-      if (found) {
-        card.subagents = found;
-      }
-    }
-  }
   const attach = (target: { subagents?: BoardSubagents }, ids: string[]) => {
     const found = rowsOf(ids);
     if (found) {
       target.subagents = found;
     }
   };
+  for (const lane of data.lanes) {
+    for (const card of lane.cards) {
+      attach(
+        card,
+        card.sessions.map((session) => session.id),
+      );
+    }
+  }
   if (data.voice) {
     attach(data.voice, [data.voice.session]);
   }

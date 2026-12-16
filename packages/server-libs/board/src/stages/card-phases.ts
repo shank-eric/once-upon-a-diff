@@ -74,10 +74,14 @@ export function readyOfCard(
   const latestWork = latestWorkOf(runs);
   return readyFactsFor(
     ctx.facts.review,
-    { repo: item.repo ?? null, branch: item.branch, typedPr: typedPrOf(item, runs) },
+    {
+      repo: item.repo ?? null,
+      branch: item.branch,
+      typedPr: typedPrOf(item, runs),
+      reviewed: { commit: latestWork?.result?.commit, movedPast: ctx.facts.looks.movedPast },
+    },
     trees,
     ctx.nowMs,
-    { commit: latestWork?.result?.commit, movedPast: ctx.facts.looks.movedPast },
   );
 }
 

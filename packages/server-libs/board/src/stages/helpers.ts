@@ -13,6 +13,19 @@ import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/liv
 export const isStandingHelper = (agent: Pick<LedgerAgent, 'standing'>): boolean =>
   agent.standing === true;
 
+function shownHelperActivity(agent: LedgerAgent, nowMs: number): Date | null {
+  const last = lastActivity(agent);
+  if (
+    !isStandingHelper(agent) ||
+    isFinished(agent) ||
+    !last ||
+    isSilentPast(last.getTime(), nowMs, HELPER_IDLE_MS)
+  ) {
+    return null;
+  }
+  return last;
+}
+
 /**
  * The helpers to show: marked agents that are running or waiting (a done, failed or stopped one is over), whose launching
  * session is still live, with an event inside `HELPER_IDLE_MS`. Name order.
@@ -25,13 +38,8 @@ export function standingHelpers(
 ): BoardHelper[] {
   const helpers: BoardHelper[] = [];
   for (const agent of agents) {
-    const last = lastActivity(agent);
-    if (
-      !isStandingHelper(agent) ||
-      isFinished(agent) ||
-      !last ||
-      isSilentPast(last.getTime(), nowMs, HELPER_IDLE_MS)
-    ) {
+    const last = shownHelperActivity(agent, nowMs);
+    if (!last) {
       continue;
     }
     const session = live.find((one) => one.session.startsWith(agent.sid));

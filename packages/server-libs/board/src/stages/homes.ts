@@ -1,7 +1,7 @@
 /**
  * Where each stored card is shown (ADR-29): the board joins a card to its work, its sessions and its agents by the card's id, not by
  * the name of a branch. A card's home is the work card whose `Work.card` is its id (works.ts `assignCards`), else the session card its
- * session's runs put on its branch (sessions.ts). A card with no home is on the card its recorded attach names (`cardRiddenOn`), else
+ * session's runs put on its branch (place-sessions.ts). A card with no home is on the card its recorded attach names (`cardRiddenOn`), else
  * on none: no repo and branch name is matched at read time.
  */
 import { cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/index';

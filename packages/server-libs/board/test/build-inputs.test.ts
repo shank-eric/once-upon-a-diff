@@ -8,7 +8,7 @@ import { markFinished } from '@once-upon-a-diff/adapters/stores/finished-agents'
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BoardCard, PrInfo } from '@once-upon-a-diff/contracts/types';
 import { loadInputs } from '../src/stages/inputs.ts';
-import { placeAgents } from '../src/stages/agents.ts';
+import { placeAgents } from '../src/stages/place-agents.ts';
 import { worktreeSection } from '../src/stages/worktrees.ts';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { githubStory } from '@once-upon-a-diff/test-kit/stories';
