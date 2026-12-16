@@ -112,25 +112,20 @@ function finishParkedStorytellers({
     !!story.branch && branch === story.branch && (story.repo ? sameRepo(repo, story.repo) : !repo);
   const items = backlog.items();
   const known = new Set(items.map((item) => item.id));
+  const holdsStory = (item: (typeof items)[number]) =>
+    (!!story.id && item.story === story.id) || onStory(item.repo, item.branch);
   const cards = new Set(
-    items
-      .filter(
-        (item) =>
-          !isDropped(item) &&
-          ((!!story.id && item.story === story.id) || onStory(item.repo, item.branch)),
-      )
-      .map((item) => item.id),
+    items.filter((item) => !isDropped(item) && holdsStory(item)).map((item) => item.id),
   );
+  const onThisStory = (run: LedgerAgent) =>
+    run.card && known.has(run.card)
+      ? cards.has(run.card)
+      : onStory(run.repo ?? null, run.branch ?? null);
+  const isParkedStoryteller = (run: LedgerAgent) =>
+    run.kind === 'storyteller' && run.state === 'waiting';
   let finished = 0;
   for (const run of registry.agents()) {
-    if (
-      run.kind !== 'storyteller' ||
-      run.state !== 'waiting' ||
-      !accept(run) ||
-      !(run.card && known.has(run.card)
-        ? cards.has(run.card)
-        : onStory(run.repo ?? null, run.branch ?? null))
-    ) {
+    if (!isParkedStoryteller(run) || !accept(run) || !onThisStory(run)) {
       continue;
     }
     try {

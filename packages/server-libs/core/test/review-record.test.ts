@@ -25,7 +25,7 @@ const file = (dir: string, name: string) => path.join(dir, 'state', 's1', name);
 
 test('a mark is saved to review.json, with the lock let go', () => {
   const { dir, stories } = home({ 'review.json': { approval } });
-  markStoryReviewed(stories, 's1', false);
+  markStoryReviewed(stories, 's1', { reviewed: false });
   assert.deepEqual(stories.readState('s1', 'review.json', null), {
     mark: { at: null, by: 'manual', head_oid: null },
     approval,
@@ -35,7 +35,7 @@ test('a mark is saved to review.json, with the lock let go', () => {
 
 test('a mark, then an approval, then a lapse keeps both parts; a lapsed approval is not a decision', () => {
   const { stories } = home({});
-  markStoryReviewed(stories, 's1', true, 'review', 'b'.repeat(40));
+  markStoryReviewed(stories, 's1', { reason: 'review', headOid: 'b'.repeat(40) });
   updateReviewRecord(stories, 's1', (record) => {
     record.approval = approval;
   });

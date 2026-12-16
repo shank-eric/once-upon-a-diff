@@ -122,7 +122,7 @@ export class PrChecks extends RequestedPrs {
     const why = whyReviewed(facts, story.built_at);
     if (why && !storyHasState(this.stories, story.id)) {
       // a story marked or unmarked by hand, even while GitHub was answering, is left as it is
-      markStoryReviewed(this.stories, story.id, true, why);
+      markStoryReviewed(this.stories, story.id, { reason: why });
       this.onWrite?.();
     }
   }

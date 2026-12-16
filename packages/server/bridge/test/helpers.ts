@@ -214,7 +214,7 @@ export function markReviewed(bridge: TestBridge, id: string, reviewed = true) {
   if (!prStory(stories, id) && !localStory(stories, id)) {
     return null;
   }
-  markStoryReviewed(stories, id, reviewed);
+  markStoryReviewed(stories, id, { reviewed });
   return prStory(stories, id) ?? localStory(stories, id);
 }
 

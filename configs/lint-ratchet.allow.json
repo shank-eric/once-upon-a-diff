@@ -210,27 +210,8 @@
     "packages/server-libs/core/src/features/publishing/pull-request.ts": {
       "complexity": 1
     },
-    "packages/server-libs/core/src/features/review/approve-runs.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/review/carry-approval.ts": {
-      "complexity": 3,
-      "max-lines": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server-libs/core/src/features/review/github-watcher/branch-prs.ts": {
       "max-params": 1
-    },
-    "packages/server-libs/core/src/features/review/github-watcher/local-stories.ts": {
-      "max-lines": 1
-    },
-    "packages/server-libs/core/src/features/review/story-lists.ts": {
-      "complexity": 3,
-      "guards/long-guard": 2,
-      "max-lines": 1,
-      "max-lines-per-function": 1,
-      "max-params": 1,
-      "sonarjs/cognitive-complexity": 1
     },
     "packages/server-libs/core/src/features/runs/record-fix.ts": {
       "complexity": 1,
