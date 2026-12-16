@@ -8,6 +8,7 @@ import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
 import { keepLandedStories, landedRootStories } from '../keep-stories.ts';
 import { storiesToHome } from '../story-home.ts';
 import { storiesToCard } from '../story-card-migration.ts';
+import { STEP_WORDS, type LinkStep } from '../story-card-rule.ts';
 import { inboxStoryProblems, stateFolderProblems } from '../doctor-joins.ts';
 import { type Check, type Finding, type DoctorStoryFacts, firstFive, lookAt } from './finding.ts';
 
@@ -185,25 +186,33 @@ export const storiesHomeCheck: Check = ({ home, fix }) => {
   return found;
 };
 
+const stepCounts = (done: { step: LinkStep }[]): string =>
+  (Object.keys(STEP_WORDS) as LinkStep[])
+    .map((step) => [step, done.filter((one) => one.step === step).length] as const)
+    .filter(([, count]) => count)
+    .map(([step, count]) => `${count} ${step}`)
+    .join(', ');
+
 /**
- * A local story records its card (story-card-migration.ts): only where exactly one card's `story` slot names it. A plain doctor
- * lists what would be written and what is left alone; `--fix` writes (and journals it: `doctor --undo-story-cards` takes it back).
+ * A local story records its card (story-card-migration.ts, the rule in story-card-rule.ts). A plain doctor counts what would be
+ * written, by step, and what is left alone, and names `doctor --story-cards`, which prints each one; `--fix` writes (and journals it: `doctor --undo-story-cards` takes it back).
  */
 export const storiesCardCheck: Check = ({ home, fix }) => {
   const { done, listed, disagree } = storiesToCard(home, { write: fix });
   const found: Finding[] = [];
   if (done.length) {
+    const steps = stepCounts(done);
     found.push(
       fix
         ? {
             level: 'PASS',
             name: 'Stories name their card',
-            detail: `${done.length} local stories now record their card; undo: once-upon doctor --undo-story-cards`,
+            detail: `${done.length} local stories now record their card (${steps}); undo: once-upon doctor --undo-story-cards`,
           }
         : {
             level: 'INFO',
             name: 'Stories name their card',
-            detail: `${done.length} local stories would record the one card whose story slot names them`,
+            detail: `${done.length} local stories would record their card (${steps}); every link, each with its step: once-upon doctor --story-cards`,
             fix: 'Run: once-upon doctor --fix',
           },
     );
@@ -212,9 +221,7 @@ export const storiesCardCheck: Check = ({ home, fix }) => {
     found.push({
       level: 'INFO',
       name: 'Stories with no card recorded',
-      detail: `${listed.length} local stories left alone: ${firstFive(
-        listed.map((one) => `${one.id} (${one.why})`),
-      )}`,
+      detail: `${listed.length} local stories left alone, each with why: once-upon doctor --story-cards`,
     });
   }
   if (disagree.length) {

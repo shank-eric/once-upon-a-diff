@@ -6,7 +6,11 @@ import {
   compactLogs,
   liveSessionIds,
 } from '@once-upon-a-diff/core/orchestration/bridge/compact-logs';
-import { undoStoryCards } from '@once-upon-a-diff/core/orchestration/bridge/story-card-migration';
+import {
+  storiesToCard,
+  storyCardLines,
+  undoStoryCards,
+} from '@once-upon-a-diff/core/orchestration/bridge/story-card-migration';
 import { sweepHome } from '@once-upon-a-diff/core/orchestration/bridge/home-retention';
 import { out } from '../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
@@ -18,6 +22,11 @@ async function runDoctor(home: string, cfg: Config, opts: CliOpts) {
     out(
       `${undone.length} stories no longer name a card${kept.length ? `; ${kept.length} changed since and were left` : ''}`,
     );
+    return;
+  }
+  if (opts['story-cards'] === true) {
+    const lines = storyCardLines(storiesToCard(home));
+    out(lines.length ? lines.join('\n') : 'no local story without a card');
     return;
   }
   const days = opts['keep-days'];
@@ -73,6 +82,7 @@ export const checkCommands: Command[] = [
       '  once-upon doctor  [--port N] [--wait S]                       is everything connected? a pass/fail list with fixes',
       '                    (--wait: give a bridge that was just started up to S seconds to answer)',
       "  once-upon doctor --fix [--keep-days N]                        compact the logs like `once-upon compact` (runs over N days old, 7, go) and fold a story's old reviewed.json and approved.json into review.json",
+      '  once-upon doctor --story-cards                                print every link `doctor --fix` would make into a local story (with its step) and every story it leaves alone (with why); writes nothing',
       '  once-upon doctor --undo-story-cards                           take back the cards `doctor --fix` wrote into local stories (story-card.migration.json lists them)',
     ],
     run: runDoctor,

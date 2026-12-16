@@ -23,6 +23,7 @@ const BOOLEAN_FLAGS = new Set([
   'json',
   'fix',
   'undo-story-cards',
+  'story-cards',
   'cardless',
   'attach',
   'write',

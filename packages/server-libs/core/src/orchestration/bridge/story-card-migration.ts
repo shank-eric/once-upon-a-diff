@@ -1,8 +1,9 @@
 /*
  * Local stories told before they recorded their card (`doctor --fix`; plain `doctor` is the dry run and lists what it would do).
- * A story gets `card` in its meta.json only when exactly one card (stored, done or archived) names it in its `story` slot. Every
- * other story is listed with why and left alone: none names it, or several do (a branch reused after a landing). No branch is
- * matched, no time compared.
+ * A story gets `card` in its meta.json by the rule in story-card-rule.ts: the one card that names it, else the one card on its
+ * branch, else (several name it) the card of the storyteller run whose outcome is its id, else the only one with recorded work.
+ * Every other story is listed with why and left alone. A plain doctor counts them; `doctor --story-cards` is the dry run that prints
+ * each link with the step that made it and each story left alone with why (storyCardLines), and writes nothing.
  * The writes are journaled in <home>/story-card.migration.json before they are made; `doctor --undo-story-cards` takes each
  * recorded `card` back out of its story (only where it still says what the journal wrote and was not told again since: its
  * `built_at` is journaled). Each meta.json is re-read just before its write; a story that has a card by then is skipped.
@@ -12,13 +13,16 @@ import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { sameRepo } from '@once-upon-a-diff/foundation/repos';
+import { archivedAgentEvents } from '@once-upon-a-diff/state/records/agents/archive';
+import { agentEventsIn } from '@once-upon-a-diff/state/records/agents/events-file';
+import { agentsFile } from '@once-upon-a-diff/state/records/agents/read';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';
+import { ledgerFacts, linkOf, STEP_WORDS, type LinkStep } from './story-card-rule.ts';
 
 export interface StoryCardResult {
   /** told with this card in its meta.json now (or, in a dry run, as it would be) */
-  done: { id: string; card: string }[];
+  done: { id: string; card: string; step: LinkStep }[];
   /** left alone, with why */
   listed: { id: string; why: string }[];
   /** a card's story names a local story that names another card, or a story names a card that is not there */
@@ -31,24 +35,6 @@ interface Journal {
 
 export const journalFile = (home: string): string => path.join(home, 'story-card.migration.json');
 
-function whyListed(
-  id: string,
-  named: BacklogItem[],
-  cards: BacklogItem[],
-  meta: StoryMeta,
-): string {
-  if (named.length > 1) {
-    return `${named.length} cards name it: ${named.map((one) => one.id).join(', ')}`;
-  }
-  const { repo, branch } = meta;
-  const onBranch = cards.filter(
-    (one) => !!repo && !!branch && one.branch === branch && sameRepo(one.repo, repo),
-  );
-  return onBranch.length === 1
-    ? `no card's story slot names it (${onBranch[0].id} is the one card on its branch: not taken without a say-so)`
-    : "no card's story slot names it";
-}
-
 /** Each local story's meta, read raw (nothing filled in), with its folder. */
 function localStories(home: string): { id: string; file: string; meta: StoryMeta }[] {
   return new StoryStore({ home }).dirs().flatMap(({ id, dir }) => {
@@ -58,27 +44,39 @@ function localStories(home: string): { id: string; file: string; meta: StoryMeta
   });
 }
 
-/** Where a story and its card disagree: the card's slot names a story that names another card, or a story's card is unknown. */
+/** A card whose story names a local story that names another card, which does not name the story back. */
+function cardsAgainstStories(
+  byId: Map<string, StoryMeta>,
+  stored: BacklogItem[],
+  cards: BacklogItem[],
+): string[] {
+  return stored.flatMap((item) => {
+    const card = item.story ? byId.get(item.story)?.card : null;
+    const keeper = card ? cards.find((one) => one.id === card) : null;
+    return card && card !== item.id && keeper?.story !== item.story
+      ? [`${item.id}'s story ${item.story} names ${card}`]
+      : [];
+  });
+}
+
+/** Where a story and its card disagree: see cardsAgainstStories, or a story's card is unknown. */
 function disagreements(
   stories: { id: string; meta: StoryMeta }[],
   stored: BacklogItem[],
   cards: BacklogItem[],
 ): string[] {
   const byId = new Map(stories.map((one) => [one.id, one.meta]));
-  const lines: string[] = [];
-  for (const item of stored) {
-    const named = item.story ? byId.get(item.story) : null;
-    if (named?.card && named.card !== item.id) {
-      lines.push(`${item.id}'s story ${item.story} names ${named.card}`);
-    }
-  }
-  for (const { id, meta } of stories) {
-    if (meta.card && !cards.some((one) => one.id === meta.card)) {
-      lines.push(`story ${id} names ${meta.card}, which is not a card`);
-    }
-  }
-  return lines;
+  const unknown = stories
+    .filter(({ meta }) => meta.card && !cards.some((one) => one.id === meta.card))
+    .map(({ id, meta }) => `story ${id} names ${meta.card}, which is not a card`);
+  return [...cardsAgainstStories(byId, stored, cards), ...unknown];
 }
+
+/** Every link (with its step) and every story left alone (with why), one line each: what `doctor --story-cards` prints. */
+export const storyCardLines = ({ done, listed }: StoryCardResult): string[] => [
+  ...done.map((one) => `link   ${one.id} -> ${one.card} (${one.step}: ${STEP_WORDS[one.step]})`),
+  ...listed.map((one) => `alone  ${one.id} (${one.why})`),
+];
 
 const builtOf = (meta: StoryMeta): string | null => meta.built_at ?? null;
 
@@ -88,7 +86,7 @@ interface Options {
   between?: (id: string) => void;
 }
 
-/** Records the card on each local story that exactly one card names (only with `write`, journaled first), and lists the rest. */
+/** Records the card on each local story the rule links (only with `write`, journaled first), and lists the rest. */
 export function storiesToCard(
   home: string,
   { write = false, between = () => {} }: Options = {},
@@ -101,14 +99,23 @@ export function storiesToCard(
     listed: [],
     disagree: disagreements(stories, stored, cards),
   };
+  const facts = ledgerFacts(cards, [
+    ...archivedAgentEvents(home),
+    ...agentEventsIn(agentsFile(home)),
+  ]);
   const planned: { id: string; file: string; card: string }[] = [];
   for (const { id, file, meta } of stories.filter((one) => !one.meta.card)) {
-    const named = cards.filter((card) => card.story === id);
-    if (named.length === 1) {
-      planned.push({ id, file, card: named[0].id });
-      result.done.push({ id, card: named[0].id });
+    const link = linkOf(
+      id,
+      meta,
+      cards.filter((card) => card.story === id),
+      facts,
+    );
+    if ('card' in link) {
+      planned.push({ id, file, card: link.card });
+      result.done.push({ id, ...link });
     } else {
-      result.listed.push({ id, why: whyListed(id, named, cards, meta) });
+      result.listed.push({ id, why: link.why });
     }
   }
   if (write) {
