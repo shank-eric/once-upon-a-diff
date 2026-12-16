@@ -28,89 +28,121 @@ export interface TakeOptions {
   deploy?: boolean;
 }
 
+/** What one try at the lock came to: the release, or why it did not get it. */
+type Attempt = { release: () => Promise<void> } | 'retry' | 'waits' | 'yielded';
+
+/** One try at the lock: `yielded` when a waiting deploy went first, `retry` when a file or link stood where the folder belongs. */
+async function attempt(options: TakeOptions, own: string): Promise<Attempt> {
+  const { lock, who, staleMs, lost, deploy } = options;
+  let yielded = false;
+  try {
+    if (!deploy && deployAhead(lock, own)) {
+      yielded = true;
+      throw Object.assign(new Error('a deploy waits'), { code: 'ELOCKED' });
+    }
+    const release = await lockfile.lock(lock, {
+      lockfilePath: lock,
+      realpath: false,
+      stale: staleMs,
+      fs: lockFsSparingLiveHolders(lock),
+      onCompromised: lost,
+    });
+    writeFileSync(`${lock}.who`, `${who.replace(/\s+/g, ' ')}\npid ${process.pid}\n`);
+    return {
+      release: async () => {
+        rmSync(`${lock}.who`, { force: true });
+        try {
+          await release();
+        } catch {
+          // taken over after a stall: nothing of ours is left to remove
+        }
+      },
+    };
+  } catch (err) {
+    const decision = decideTaken(err, lock, LOCK_RULES.heavy);
+    if (decision === 'throw') {
+      throw err;
+    }
+    if (decision === 'retry') {
+      return 'retry';
+    }
+    return yielded ? 'yielded' : 'waits';
+  }
+}
+
+/** A run's standing in the queue: what it has told and the waiter file it left. */
+interface Queueing {
+  waited: Waited;
+  said: boolean;
+  waiter: string;
+}
+
+/** Joins the queue on the first miss: the position on arrival, the waiter file (when the run has a name) and who it waits for. */
+function joinQueue(options: TakeOptions, own: string, queueing: Queueing, yielded: boolean): void {
+  const { lock, deploy = false } = options;
+  queueing.waited.position = queuePosition(lock, deploy);
+  if (own) {
+    try {
+      mkdirSync(`${lock}-waiters`, { recursive: true });
+      queueing.waiter = path.join(`${lock}-waiters`, own);
+      writeFileSync(queueing.waiter, deploy ? 'deploy' : '');
+    } catch {
+      queueing.waiter = '';
+    }
+  }
+  queueing.waited.holder = holderOf(lock) || (yielded ? 'a deploy' : 'another heavy run');
+  options.waiting(queueing.waited.holder);
+  queueing.said = true;
+}
+
+async function takeLoop(
+  options: TakeOptions,
+  own: string,
+  queueing: Queueing,
+): Promise<() => Promise<void>> {
+  for (;;) {
+    const tried = await attempt(options, own);
+    if (typeof tried === 'object') {
+      return tried.release;
+    }
+    if (tried === 'retry') {
+      continue;
+    }
+    if (!queueing.said) {
+      joinQueue(options, own, queueing, tried === 'yielded');
+    }
+    await wait(options.pollMs);
+  }
+}
+
 /** Takes the lock, waiting for a holder to finish (`waiting` hears who, once), and returns the release and what the wait was. */
-export async function take({
-  lock,
-  who,
-  pollMs,
-  staleMs,
-  waiting,
-  lost,
-  deploy = false,
-}: TakeOptions): Promise<{ release: () => Promise<void>; waited: Waited }> {
+export async function take(
+  options: TakeOptions,
+): Promise<{ release: () => Promise<void>; waited: Waited }> {
+  const { lock, who } = options;
   mkdirSync(path.dirname(lock), { recursive: true });
-  const waited: Waited = { waitedMs: 0, position: 0, holder: '' };
   const name = /^(\S+)/.exec(who)?.[1];
   const own = name ? `${name}.${process.pid}` : '';
   const started = Date.now();
-  let said = false;
-  let waiter = '';
+  const queueing: Queueing = {
+    waited: { waitedMs: 0, position: 0, holder: '' },
+    said: false,
+    waiter: '',
+  };
   try {
-    const release = await takeLoop();
-    if (said) {
-      waited.waitedMs = Date.now() - started;
+    const release = await takeLoop(options, own, queueing);
+    if (queueing.said) {
+      queueing.waited.waitedMs = Date.now() - started;
     }
-    return { release, waited };
+    return { release, waited: queueing.waited };
   } finally {
-    if (waiter) {
-      rmSync(waiter, { force: true });
+    if (queueing.waiter) {
+      rmSync(queueing.waiter, { force: true });
       try {
-        rmdirSync(path.dirname(waiter)); // only when it is empty: the last waiter out leaves nothing behind
+        rmdirSync(path.dirname(queueing.waiter)); // only when it is empty: the last waiter out leaves nothing behind
       } catch {
         // others wait too
       }
-    }
-  }
-
-  async function takeLoop(): Promise<() => Promise<void>> {
-    for (;;) {
-      let yielded = false;
-      try {
-        if (!deploy && deployAhead(lock, own)) {
-          yielded = true;
-          throw Object.assign(new Error('a deploy waits'), { code: 'ELOCKED' });
-        }
-        const release = await lockfile.lock(lock, {
-          lockfilePath: lock,
-          realpath: false,
-          stale: staleMs,
-          fs: lockFsSparingLiveHolders(lock),
-          onCompromised: lost,
-        });
-        writeFileSync(`${lock}.who`, `${who.replace(/\s+/g, ' ')}\npid ${process.pid}\n`);
-        return async () => {
-          rmSync(`${lock}.who`, { force: true });
-          try {
-            await release();
-          } catch {
-            // taken over after a stall: nothing of ours is left to remove
-          }
-        };
-      } catch (err) {
-        const decision = decideTaken(err, lock, LOCK_RULES.heavy);
-        if (decision === 'retry') {
-          continue; // a file or a link where the folder belongs
-        }
-        if (decision === 'throw') {
-          throw err;
-        }
-      }
-      if (!said) {
-        waited.position = queuePosition(lock, deploy);
-        if (name) {
-          try {
-            mkdirSync(`${lock}-waiters`, { recursive: true });
-            waiter = path.join(`${lock}-waiters`, own);
-            writeFileSync(waiter, deploy ? 'deploy' : '');
-          } catch {
-            waiter = '';
-          }
-        }
-        waited.holder = holderOf(lock) || (yielded ? 'a deploy' : 'another heavy run');
-        waiting(waited.holder);
-        said = true;
-      }
-      await wait(pollMs);
     }
   }
 }

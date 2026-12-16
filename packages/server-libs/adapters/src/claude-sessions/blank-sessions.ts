@@ -13,8 +13,7 @@
  * never goes back to blank).
  */
 import { open } from 'node:fs/promises';
-import path from 'node:path';
-import { RESCAN_MS, findIn, forgetExcept, projectFolder, sizeOf } from './transcripts.ts';
+import { forgetExcept, locateTranscript } from './transcripts.ts';
 
 const CHUNK = 64 * 1024;
 /** A transcript this long with no prompt in it is not blank. */
@@ -131,26 +130,20 @@ export class BlankSessions {
     if (kept && !kept.blank) {
       return false;
     }
-    let file = kept?.file ?? path.join(projectsDir, projectFolder(cwd), `${sessionId}.jsonl`);
-    let size = await sizeOf(file);
-    let searched = false;
-    if (size === null) {
-      file = '';
-      if (!kept || now - kept.looked >= RESCAN_MS) {
-        searched = true;
-        file = (await findIn(projectsDir, sessionId)) || '';
-        size = file ? await sizeOf(file) : null;
-      } else {
-        size = null;
-      }
-    }
+    const { file, size, looked } = await locateTranscript({
+      projectsDir,
+      sessionId,
+      cwd,
+      kept,
+      now,
+    });
     if (size === null || !file) {
       // `looked` moves only when a search ran, so the board's polls, which come sooner than RESCAN_MS, don't starve the next one
       this.known.set(sessionId, {
         file: null,
         size: -1,
         blank: true,
-        looked: searched ? now : (kept?.looked ?? now),
+        looked,
       });
       return true;
     }

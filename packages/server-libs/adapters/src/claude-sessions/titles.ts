@@ -8,8 +8,7 @@
  * kept per session id and file size, and a session with no transcript is looked for at most every RESCAN_MS.
  */
 import { open } from 'node:fs/promises';
-import path from 'node:path';
-import { RESCAN_MS, findIn, forgetExcept, projectFolder, sizeOf } from './transcripts.ts';
+import { forgetExcept, locateTranscript } from './transcripts.ts';
 
 /** How much of the transcript's end is read: the first span almost always has the title, the second covers long turns. */
 const TAILS = [64 * 1024, 2 * 1024 * 1024];
@@ -33,6 +32,49 @@ function promptTitle(prompt: string): string | null {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), MAX_TITLE / 2)).replace(/[\s,;:.-]+$/, '')}…`;
 }
 
+interface Titles {
+  named: string | null;
+  prompted: string | null;
+  generated: string | null;
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
+
+/** The parsed title line, or null for one that isn't JSON (still being written) and so says nothing. */
+function parsedLine(
+  raw: string,
+): { aiTitle?: unknown; agentName?: unknown; lastPrompt?: unknown } | null {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** Adds the title a line carries when it is the first of its kind seen (the lines are read newest first). */
+function addTitle(titles: Titles, kind: string, line: { [key: string]: unknown }): void {
+  if (kind === 'agent-name') {
+    titles.named = text(line.agentName) || null;
+  } else if (kind === 'last-prompt') {
+    titles.prompted = titles.prompted ?? promptTitle(text(line.lastPrompt));
+  } else {
+    titles.generated = titles.generated ?? (text(line.aiTitle) || null);
+  }
+}
+
+/** The newest of each kind of title among the lines, stopping at a name. */
+function readTitles(lines: string[]): Titles {
+  const titles: Titles = { named: null, prompted: null, generated: null };
+  for (let index = lines.length - 1; index >= 0 && !titles.named; index--) {
+    const match = TITLE_LINE.exec(lines[index]);
+    const line = match && parsedLine(lines[index]);
+    if (match && line) {
+      addTitle(titles, match[1], line);
+    }
+  }
+  return titles;
+}
+
 /**
  * The session's title from the transcript's tail, the freshest sign first. Claude Code writes its `ai-title` early and
  * repeats it unchanged, so it goes stale as the work moves on: a name you gave it (`/rename`, an `agent-name` line) wins,
@@ -50,29 +92,7 @@ async function titleIn(file: string, size: number): Promise<string | null> {
       if (start > 0) {
         lines.shift();
       }
-      let named: string | null = null;
-      let prompted: string | null = null;
-      let generated: string | null = null;
-      for (let index = lines.length - 1; index >= 0 && !named; index--) {
-        const match = TITLE_LINE.exec(lines[index]);
-        if (!match) {
-          continue;
-        }
-        let line: { aiTitle?: unknown; agentName?: unknown; lastPrompt?: unknown };
-        try {
-          line = JSON.parse(lines[index]);
-        } catch {
-          continue; // a line that isn't JSON (one still being written) says nothing
-        }
-        const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-        if (match[1] === 'agent-name') {
-          named = text(line.agentName) || null;
-        } else if (match[1] === 'last-prompt') {
-          prompted = prompted ?? promptTitle(text(line.lastPrompt));
-        } else {
-          generated = generated ?? (text(line.aiTitle) || null);
-        }
-      }
+      const { named, prompted, generated } = readTitles(lines);
       const found = named ?? prompted ?? generated;
       if (found || start === 0) {
         return found;
@@ -107,23 +127,19 @@ export class SessionTitles {
     now: number,
   ): Promise<string | null> {
     const kept = this.known.get(sessionId);
-    let file = kept?.file ?? path.join(projectsDir, projectFolder(cwd), `${sessionId}.jsonl`);
-    let size = await sizeOf(file);
-    let searched = false;
-    if (size === null) {
-      file = '';
-      if (!kept || now - kept.looked >= RESCAN_MS) {
-        searched = true;
-        file = (await findIn(projectsDir, sessionId)) || '';
-        size = file ? await sizeOf(file) : null;
-      }
-    }
+    const { file, size, looked } = await locateTranscript({
+      projectsDir,
+      sessionId,
+      cwd,
+      kept,
+      now,
+    });
     if (size === null || !file) {
       this.known.set(sessionId, {
         file: null,
         size: -1,
         title: null,
-        looked: searched ? now : (kept?.looked ?? now),
+        looked,
       });
       return null;
     }

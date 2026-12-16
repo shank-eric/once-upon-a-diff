@@ -6,6 +6,14 @@ import { heavyLockPath, holderFile, lstatSafe, readdirSafe, readFileSafe } from 
 /** A deploy waiter's record older than this is not believed (a reused pid, a hung deploy): the others take their turn. */
 const DEPLOY_WAITER_MAX_MS = 2 * 60 * 60 * 1000;
 
+/** The name in the lock's `.who` when its pid still runs, else null. */
+function liveHolderName(lock: string): string | null {
+  const who = holderFile(lock);
+  const name = /^(\S+) \(/.exec(who.split('\n')[0])?.[1];
+  const pid = Number(/^pid (\d+)$/m.exec(who)?.[1]);
+  return name && pid > 0 && pidAlive(pid) ? name : null;
+}
+
 /**
  * The names of the runs holding a heavy lock now (the main lock and the browser lane), read from each `.who` as `take` writes it
  * (`<name> (3:40 PM): <command>`), and of the runs waiting for one, read from `<lock>-waiters/<name>.<pid>`. A holder shows only
@@ -22,10 +30,8 @@ export function heavyHolders(env: NodeJS.ProcessEnv = process.env): Set<string> 
     if (!lstatSafe(lock)?.isDirectory()) {
       continue;
     }
-    const who = holderFile(lock);
-    const name = /^(\S+) \(/.exec(who.split('\n')[0])?.[1];
-    const pid = Number(/^pid (\d+)$/m.exec(who)?.[1]);
-    if (name && pid > 0 && pidAlive(pid)) {
+    const name = liveHolderName(lock);
+    if (name) {
       names.add(name);
     }
   }

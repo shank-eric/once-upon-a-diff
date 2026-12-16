@@ -1,6 +1,7 @@
 import type { BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
 import { announceChange } from '../change-signal.ts';
-import { execCtl, millis, VoiceCtlError, waits } from './ctl.ts';
+import { waits } from './ctl.ts';
+import { runVoiceLog } from './log-fetch.ts';
 import { STATUS_FRESH_MS, STATUS_RETRY_MS, generation } from './status.ts';
 
 /** How many lines the voice panel keeps (it scrolls). */
@@ -10,81 +11,6 @@ const LOG_FIRST_LIMIT = 60;
 const LOG_WINDOW_S = 5 * 60;
 /** The most lines a session's log keeps between fetches. */
 const LOG_KEEP = 200;
-
-const SPOKEN_STATUSES = [
-  'queued',
-  'spoken',
-  'cut_off',
-  'not_spoken_paused',
-  'not_spoken_loading',
-  'not_spoken_failed',
-  'not_spoken_away',
-] as const;
-
-/** Whether `session` is a voice session id voice_ctl log may be asked about. */
-export const isVoiceSession = (session: string): boolean =>
-  /^[A-Za-z0-9._][A-Za-z0-9._:-]{0,199}$/.test(session);
-
-/** A spoken line's status when it is one the panel knows. */
-const spokenStatus = (value: unknown): BoardVoiceLine['status'] =>
-  SPOKEN_STATUSES.find((known) => known === value);
-
-/** What a spoken line carries besides its words: its id and, when it is one the panel knows, its status. */
-const spokenFields = (id: string | undefined, status: unknown): Partial<BoardVoiceLine> =>
-  id ? { id, status: spokenStatus(status) } : {};
-
-/**
- * Runs `voice_ctl log` for one session and returns its lines as the panel shows them (what it said, then what you said, by
- * time, oldest first). `sinceSeconds` is epoch seconds: only lines after it.
- */
-async function runVoiceLog(
-  larmorDir: string,
-  session: string,
-  limit: number,
-  sinceSeconds?: number,
-): Promise<{ key: string; line: BoardVoiceLine }[]> {
-  if (!isVoiceSession(session)) {
-    throw new Error('not an allowed voice_ctl log session');
-  }
-  if (!Number.isInteger(limit) || limit < 1 || limit > 200) {
-    throw new Error('not an allowed voice_ctl log limit');
-  }
-  if (sinceSeconds !== undefined && !Number.isFinite(sinceSeconds)) {
-    throw new Error('not an allowed voice_ctl log time');
-  }
-  const got = await execCtl(
-    larmorDir,
-    [
-      'log',
-      ...(sinceSeconds === undefined ? [] : ['--since', String(sinceSeconds)]),
-      '--limit',
-      String(limit),
-      '--session',
-      session,
-    ],
-    waits.quickTimeoutMs,
-    'log',
-  );
-  if (!got.ok) {
-    throw new VoiceCtlError(`Larmor's voice_ctl log failed: ${String(got.why || 'no reason')}`);
-  }
-  const lines = Array.isArray(got.lines) ? (got.lines as Record<string, unknown>[]) : [];
-  const who: Record<string, BoardVoiceLine['who']> = { spoken: 'voice', turn: 'you' };
-  return lines.flatMap((one) => {
-    const when = one && typeof one === 'object' ? millis(one.at) : null;
-    const speaker = typeof one?.kind === 'string' ? who[one.kind] : undefined;
-    if (when === null || !speaker || typeof one.text !== 'string' || !one.text.trim()) {
-      return [];
-    }
-    // a line is told by its id when it has one, since a spoken line's status changes under the same id
-    const id = typeof one.id === 'string' && one.id ? one.id : undefined;
-    const key = `${one.kind}:${id ?? `${when}|${one.text}`}`;
-    const line: BoardVoiceLine = { who: speaker, text: one.text.trim(), at: when };
-    return [
-      { key, line: one.kind === 'spoken' ? { ...line, ...spokenFields(id, one.status) } : line },
-    ];
-  });
-}
 
 /** One session's lines kept between builds: by key, so a line that comes again (its status changed) replaces itself. */
 interface KeptLog {
@@ -104,6 +30,51 @@ const logRunning = new Map<string, Promise<void>>();
 const logAwaited = new Set<string>();
 /** The session each Larmor folder's board builds last asked for: the pinned one (the panel's poll may only ask for it). */
 const pinned = new Map<string, string>();
+
+/** The time of the newest entry (they are sorted oldest first), epoch seconds; 0 for none. */
+const lastAtSeconds = (sorted: [string, BoardVoiceLine][]): number =>
+  sorted.length ? sorted[sorted.length - 1][1].at / 1000 : 0;
+
+const sameLines = (first: BoardVoiceLine[], second: BoardVoiceLine[]): boolean =>
+  JSON.stringify(first) === JSON.stringify(second);
+
+/** One voice session is pinned at a time: drops the lines of a session that came before. */
+function forgetOtherSessions(larmorDir: string, key: string): void {
+  for (const other of [...logKept.keys()]) {
+    if (other.startsWith(`${larmorDir}\n`) && other !== key) {
+      logKept.delete(other);
+    }
+  }
+}
+
+/** Merges a finished call's lines into what is kept for the session, and tells the board when that changed what it shows. */
+function keepLanded(
+  landing: { larmorDir: string; key: string; kept: KeptLog | undefined; live: boolean },
+  got: { key: string; line: BoardVoiceLine }[],
+  failed: boolean,
+): void {
+  const { larmorDir, key, kept, live } = landing;
+  const entries = new Map(kept?.entries);
+  for (const { key: lineKey, line } of got) {
+    entries.set(lineKey, line);
+  }
+  const newest = [...entries.entries()].sort((first, second) => first[1].at - second[1].at);
+  const keptEntries = new Map(newest.slice(-LOG_KEEP));
+  forgetOtherSessions(larmorDir, key);
+  const lines = [...keptEntries.values()].slice(-VOICE_LINES);
+  logKept.set(key, {
+    entries: keptEntries,
+    lines,
+    at: Date.now(),
+    failed,
+    newest: failed ? (kept?.newest ?? 0) : lastAtSeconds(newest),
+    settled: !failed && !live,
+  });
+  // new lines, and no build waiting for this call (voiceLines): the next poll must show them
+  if (kept && !logAwaited.has(key) && !sameLines(kept.lines, lines)) {
+    announceChange();
+  }
+}
 
 function refreshLog(larmorDir: string, session: string, live: boolean): Promise<void> {
   const key = `${larmorDir}\n${session}`;
@@ -133,34 +104,8 @@ function refreshLog(larmorDir: string, session: string, live: boolean): Promise<
       if (logRunning.get(key) === call) {
         logRunning.delete(key);
       }
-      if (started !== generation()) {
-        return;
-      }
-      const entries = new Map(kept?.entries);
-      for (const { key: lineKey, line } of got) {
-        entries.set(lineKey, line);
-      }
-      const newest = [...entries.entries()].sort((first, second) => first[1].at - second[1].at);
-      const keptEntries = new Map(newest.slice(-LOG_KEEP));
-      for (const other of [...logKept.keys()]) {
-        // one voice session is pinned at a time: drop the lines of a session that came before
-        if (other.startsWith(`${larmorDir}\n`) && other !== key) {
-          logKept.delete(other);
-        }
-      }
-      const newestAt = newest.length ? newest[newest.length - 1][1].at / 1000 : 0;
-      const lines = [...keptEntries.values()].slice(-VOICE_LINES);
-      logKept.set(key, {
-        entries: keptEntries,
-        lines,
-        at: Date.now(),
-        failed,
-        newest: failed ? (kept?.newest ?? 0) : newestAt,
-        settled: !failed && !live,
-      });
-      // new lines, and no build waiting for this call (voiceLines): the next poll must show them
-      if (kept && !logAwaited.has(key) && JSON.stringify(kept.lines) !== JSON.stringify(lines)) {
-        announceChange();
+      if (started === generation()) {
+        keepLanded({ larmorDir, key, kept, live }, got, failed);
       }
     });
   logRunning.set(key, call);

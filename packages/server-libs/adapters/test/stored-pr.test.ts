@@ -21,16 +21,17 @@ test('a stored PR reads into our words, keeping every host value', () => {
     commits: [{ oid: 'c', committedDate: 'd', messageHeadline: 's', messageBody: 'm' }],
     reviews: [{ author: null, state: 'DISMISSED', submittedAt: 't', body: 'x' }],
   });
-  assert.equal(pr?.repo, 'acme/widgets');
-  assert.equal(pr?.author, 'ann');
-  assert.equal(pr?.baseOid, 'b');
-  assert.equal(pr?.headOid, 'h');
-  assert.equal(pr?.state, 'merged');
-  assert.equal(pr?.decision, '');
-  assert.equal(pr?.mergeState, 'something_new');
-  assert.deepEqual(pr?.requested, ['team']);
-  assert.deepEqual(pr?.commits, [{ oid: 'c', at: 'd', subject: 's', body: 'm' }]);
-  assert.deepEqual(pr?.reviews, [{ author: undefined, verdict: 'dismissed', at: 't', body: 'x' }]);
+  assert.ok(pr);
+  assert.equal(pr.repo, 'acme/widgets');
+  assert.equal(pr.author, 'ann');
+  assert.equal(pr.baseOid, 'b');
+  assert.equal(pr.headOid, 'h');
+  assert.equal(pr.state, 'merged');
+  assert.equal(pr.decision, '');
+  assert.equal(pr.mergeState, 'something_new');
+  assert.deepEqual(pr.requested, ['team']);
+  assert.deepEqual(pr.commits, [{ oid: 'c', at: 'd', subject: 's', body: 'm' }]);
+  assert.deepEqual(pr.reviews, [{ author: undefined, verdict: 'dismissed', at: 't', body: 'x' }]);
 });
 
 test('missing fields stay absent, and a missing or non-object file is null', () => {

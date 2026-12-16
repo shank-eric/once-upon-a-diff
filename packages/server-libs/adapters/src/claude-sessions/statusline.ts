@@ -153,6 +153,11 @@ export function freshStatusLineIds(home: string, nowMs: number): Set<string> {
   return fresh;
 }
 
+/** A field of a parsed JSON value, null when the value is not an object. */
+function fieldOf(value: unknown, key: string): unknown {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : null;
+}
+
 /**
  * Claude Code's own status line setting, `statusLine.command` in `<config dir>/settings.json`: the command, '' when the
  * setting is there without one, null when there is none, 'unreadable' when the file is there and cannot be used.
@@ -166,13 +171,11 @@ export function claudeStatusLine(configDir: string): string | null | 'unreadable
   }
   try {
     const parsed: unknown = JSON.parse(text);
-    const line =
-      parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>).statusLine : null;
+    const line = fieldOf(parsed, 'statusLine');
     if (line === undefined || line === null) {
       return null;
     }
-    const command =
-      line && typeof line === 'object' ? (line as Record<string, unknown>).command : null;
+    const command = fieldOf(line, 'command');
     return typeof command === 'string' ? command : '';
   } catch {
     return 'unreadable';

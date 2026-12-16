@@ -139,37 +139,43 @@ export function runVoiceCtl(
     [command, ...(session ? [session] : [])],
     timeoutOf(command),
     command,
-  ).then((got) => {
-    const voice = (got.voice && typeof got.voice === 'object' ? got.voice : {}) as Record<
-      string,
-      unknown
-    >;
-    const id = voice.session_id;
-    const last = voice.last_voice as Record<string, unknown> | null | undefined;
-    const lastAt = last && typeof last === 'object' ? millis(last.at) : null;
-    return {
-      ok: got.ok === true,
-      why: typeof got.why === 'string' ? got.why : '',
-      voiceOn: voice.on === true,
-      paused: voice.paused === true,
-      sessionId: typeof id === 'string' && id ? id : null,
-      since: millis(voice.since),
-      lastListen: millis(voice.last_listen),
-      lastSpeak: millis(voice.last_speak),
-      name: typeof voice.name === 'string' && voice.name.trim() ? voice.name.trim() : null,
-      // a last voice without a usable time is no last voice
-      lastVoice:
-        last &&
-        typeof last === 'object' &&
-        typeof last.session_id === 'string' &&
-        last.session_id &&
-        lastAt !== null
-          ? {
-              session: last.session_id,
-              cwd: typeof last.cwd === 'string' ? last.cwd : null,
-              at: lastAt,
-            }
-          : null,
-    };
-  });
+  ).then(resultOf);
+}
+
+/** The one JSON line voice_ctl printed, kept only in the shapes it writes. */
+function resultOf(got: Record<string, unknown>): CtlResult {
+  const voice = (got.voice && typeof got.voice === 'object' ? got.voice : {}) as Record<
+    string,
+    unknown
+  >;
+  const id = voice.session_id;
+  return {
+    ok: got.ok === true,
+    why: typeof got.why === 'string' ? got.why : '',
+    voiceOn: voice.on === true,
+    paused: voice.paused === true,
+    sessionId: typeof id === 'string' && id ? id : null,
+    since: millis(voice.since),
+    lastListen: millis(voice.last_listen),
+    lastSpeak: millis(voice.last_speak),
+    name: typeof voice.name === 'string' && voice.name.trim() ? voice.name.trim() : null,
+    lastVoice: lastVoiceOf(voice.last_voice),
+  };
+}
+
+/** A last voice without a usable time is no last voice. */
+function lastVoiceOf(raw: unknown): CtlResult['lastVoice'] {
+  const last = raw as Record<string, unknown> | null | undefined;
+  if (!last || typeof last !== 'object') {
+    return null;
+  }
+  const when = millis(last.at);
+  if (typeof last.session_id !== 'string' || !last.session_id || when === null) {
+    return null;
+  }
+  return {
+    session: last.session_id,
+    cwd: typeof last.cwd === 'string' ? last.cwd : null,
+    at: when,
+  };
 }

@@ -46,6 +46,16 @@ async function readFileFor(
   }
 }
 
+/** A status file's `waiting` or `done`, or null when it is not fresh enough to show for the session. */
+function freshState(file: Record<string, unknown>, live: LiveSession): 'waiting' | 'done' | null {
+  const wroteAt = typeof file.at === 'number' && Number.isFinite(file.at) ? file.at : null;
+  if (wroteAt === null || (file.state !== 'waiting' && file.state !== 'done')) {
+    return null;
+  }
+  const current = live.statusAt === null || wroteAt >= live.statusAt - SKEW_MS;
+  return current && !(file.state === 'done' && live.status === 'busy') ? file.state : null;
+}
+
 /** The hook-reported Waiting and Done of the live sessions, by session id (async reads, so a timer can fire between the files). */
 export async function readHookStatuses(
   home: string,
@@ -59,16 +69,12 @@ export async function readHookStatuses(
     if (!file) {
       continue;
     }
-    const wroteAt = typeof file.at === 'number' && Number.isFinite(file.at) ? file.at : null;
-    if (wroteAt === null || (file.state !== 'waiting' && file.state !== 'done')) {
-      continue;
-    }
-    const current = live.statusAt === null || wroteAt >= live.statusAt - SKEW_MS;
-    if (!current || (file.state === 'done' && live.status === 'busy')) {
+    const state = freshState(file, live);
+    if (!state) {
       continue;
     }
     found.set(live.session, {
-      status: file.state,
+      status: state,
       detail:
         typeof file.detail === 'string' && file.detail ? file.detail.slice(0, DETAIL_MAX) : null,
     });

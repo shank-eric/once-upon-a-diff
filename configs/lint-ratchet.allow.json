@@ -280,62 +280,10 @@
     "packages/domain/test-kit/src/fake-larmor.ts": {
       "max-lines-per-function": 1
     },
-    "packages/server-libs/adapters/src/claude-sessions/blank-sessions.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/adapters/src/claude-sessions/hook-status.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/adapters/src/claude-sessions/live-sessions.ts": {
-      "complexity": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/adapters/src/claude-sessions/statusline.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/adapters/src/claude-sessions/subagent-liveness.ts": {
-      "max-lines": 1
-    },
-    "packages/server-libs/adapters/src/claude-sessions/titles.ts": {
-      "complexity": 2,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server-libs/adapters/src/git.ts": {
       "complexity": 1,
       "max-lines": 1,
       "max-params": 1
-    },
-    "packages/server-libs/adapters/src/github/comments.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/adapters/src/github/pull.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/adapters/src/heavy-lock/queue.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/adapters/src/heavy-lock/run.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1,
-      "max-params": 1
-    },
-    "packages/server-libs/adapters/src/heavy-lock/take.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/adapters/src/larmor/ctl.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/adapters/src/larmor/files.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/adapters/src/larmor/log.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/adapters/test/stored-pr.test.ts": {
-      "complexity": 1
     },
     "packages/server-libs/board/src/actions.ts": {
       "complexity": 1,

@@ -50,7 +50,7 @@ test('a fresh lock is waited for and its holder named once; the run goes when th
   writeFileSync(`${lock}.who`, 'first waiter\n');
   const lines: string[] = [];
   let finished = false;
-  const run = runHeavy('second', ['true'], (line) => lines.push(line), lockEnv(lock)).then(
+  const run = runHeavy('second', ['true'], (line) => lines.push(line), { env: lockEnv(lock) }).then(
     (code) => {
       finished = true;
       return code;
@@ -71,7 +71,7 @@ test('a name left beside the lock by a crashed holder is not believed: it is old
   ageOf(`${lock}.who`, 5);
   mkdirSync(lock); // another holder has it now, and has not written its name yet
   const lines: string[] = [];
-  const run = runHeavy('waiter', ['true'], (line) => lines.push(line), lockEnv(lock));
+  const run = runHeavy('waiter', ['true'], (line) => lines.push(line), { env: lockEnv(lock) });
   await pause(300);
   rmdirSync(lock);
   assert.equal(await run, 0);
@@ -88,7 +88,7 @@ test('a lock nobody has touched for longer than the stale age is a crashed holde
   const lock = path.join(dir, 'lock');
   mkdirSync(lock);
   ageOf(lock, 120);
-  assert.equal(await runHeavy('one', ['true'], () => {}, lockEnv(lock)), 0);
+  assert.equal(await runHeavy('one', ['true'], () => {}, { env: lockEnv(lock) }), 0);
   assert.deepEqual(readdirSync(dir), []);
 });
 
@@ -101,7 +101,7 @@ test('a live holder is never taken from however long it runs: its lock is kept f
     'holder',
     [process.execPath, '-e', 'setTimeout(() => {}, 4500)'],
     () => {},
-    env,
+    { env },
   ).then((code) => {
     order.push('holder');
     return code;
@@ -109,7 +109,7 @@ test('a live holder is never taken from however long it runs: its lock is kept f
   while (!existsSync(`${lock}.who`)) {
     await pause(20);
   }
-  const waiter = runHeavy('waiter', ['true'], () => {}, env).then((code) => {
+  const waiter = runHeavy('waiter', ['true'], () => {}, { env }).then((code) => {
     order.push('waiter');
     return code;
   });
@@ -149,7 +149,7 @@ Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 fs.rmdirSync(process.argv[1]);\`;
 while (Date.now() < Number(goAt)) {}
 const env = { ...process.env, ONCE_UPON_HEAVY_LOCK: lock, ONCE_UPON_HEAVY_POLL: '0.01' };
-process.exit(await runHeavy('contender', [process.execPath, '-e', section, inside], () => {}, env));
+process.exit(await runHeavy('contender', [process.execPath, '-e', section, inside], () => {}, { env }));
 `;
 
 test('waiters that queue for one lock at once never run together', async () => {
@@ -177,10 +177,12 @@ test('a lock folder with no files in it is waited for while fresh and taken over
   mkdirSync(lock);
   const lines: string[] = [];
   let finished = false;
-  const run = runHeavy('one', ['true'], (line) => lines.push(line), lockEnv(lock)).then((code) => {
-    finished = true;
-    return code;
-  });
+  const run = runHeavy('one', ['true'], (line) => lines.push(line), { env: lockEnv(lock) }).then(
+    (code) => {
+      finished = true;
+      return code;
+    },
+  );
   await pause(400);
   assert.equal(finished, false);
   assert.deepEqual(lines, ['once-upon heavy: waiting for another heavy run']);
@@ -195,7 +197,7 @@ test('a file left at the lock path is cleared once it is old, and a fresh one is
   writeFileSync(lock, 'x');
   const started = Date.now();
   assert.equal(
-    await runHeavy('one', ['true'], () => {}, lockEnv(lock)),
+    await runHeavy('one', ['true'], () => {}, { env: lockEnv(lock) }),
     0,
     'the fresh file ages out',
   );
@@ -203,7 +205,7 @@ test('a file left at the lock path is cleared once it is old, and a fresh one is
   writeFileSync(lock, 'x');
   ageOf(lock, 120);
   const again = Date.now();
-  assert.equal(await runHeavy('two', ['true'], () => {}, lockEnv(lock)), 0);
+  assert.equal(await runHeavy('two', ['true'], () => {}, { env: lockEnv(lock) }), 0);
   assert.ok(Date.now() - again < 1000, 'an old file is cleared at once');
   assert.deepEqual(readdirSync(dir), []);
 });
@@ -217,7 +219,7 @@ test(
     try {
       const started = Date.now();
       await assert.rejects(
-        runHeavy('one', ['true'], () => {}, lockEnv(path.join(dir, 'lock'))),
+        runHeavy('one', ['true'], () => {}, { env: lockEnv(path.join(dir, 'lock')) }),
         { code: 'EACCES' },
       );
       assert.ok(Date.now() - started < 1000);
@@ -233,7 +235,7 @@ import { runHeavy } from ${JSON.stringify(heavyLockModule)};
 const [lock, ended, release] = process.argv.slice(1);
 const command = \`const fs = require('node:fs'); const t = setInterval(() => { if (fs.existsSync(process.argv[2])) { clearInterval(t); fs.writeFileSync(process.argv[1], 'x'); } }, 20)\`;
 const env = { ...process.env, ONCE_UPON_HEAVY_LOCK: lock, ONCE_UPON_HEAVY_POLL: '0.05', ONCE_UPON_HEAVY_STALE_MS: '2000' };
-process.exit(await runHeavy('holder', [process.execPath, '-e', command, ended, release], () => {}, env));
+process.exit(await runHeavy('holder', [process.execPath, '-e', command, ended, release], () => {}, { env }));
 `;
 
 test('a holder that stalled past the stale age but still runs (the Mac slept) is not taken from; a dead one is', async (ctx) => {
@@ -276,7 +278,7 @@ test('a holder that stalled past the stale age but still runs (the Mac slept) is
       ended,
     ],
     (line) => lines.push(line),
-    env,
+    { env },
   ).then((code) => {
     sawEnded = code === 0;
     return code;
@@ -339,7 +341,7 @@ test('a stale lock whose holder’s pid is dead is taken over', async () => {
   mkdirSync(lock);
   writeFileSync(`${lock}.who`, `crashed\npid ${deadPid()}\n`);
   ageOf(lock, 120);
-  assert.equal(await runHeavy('one', ['true'], () => {}, lockEnv(lock)), 0);
+  assert.equal(await runHeavy('one', ['true'], () => {}, { env: lockEnv(lock) }), 0);
   assert.deepEqual(readdirSync(dir), []);
 });
 
@@ -352,7 +354,8 @@ test('a browser-lane run goes while the main lock is held, and a main-lane run s
   writeFileSync(`${lock}.who`, 'full suite\n');
   const lines: string[] = [];
   assert.equal(
-    await runHeavy('spec', ['true'], (line) => lines.push(line), lockEnv(lock), {
+    await runHeavy('spec', ['true'], (line) => lines.push(line), {
+      env: lockEnv(lock),
       lane: 'browser',
     }),
     0,
@@ -360,7 +363,7 @@ test('a browser-lane run goes while the main lock is held, and a main-lane run s
   assert.deepEqual(lines, []);
   assert.deepEqual(readdirSync(dir).sort(), ['lock', 'lock.who'], 'the lane left nothing behind');
   let finished = false;
-  const main = runHeavy('main', ['true'], () => {}, lockEnv(lock)).then((code) => {
+  const main = runHeavy('main', ['true'], () => {}, { env: lockEnv(lock) }).then((code) => {
     finished = true;
     return code;
   });
@@ -375,7 +378,7 @@ test('the main lock does not wait on a browser-lane run', async () => {
   const lock = path.join(dir, 'lock');
   mkdirSync(`${lock}-browser`);
   writeFileSync(`${lock}-browser.who`, 'a spec\n');
-  assert.equal(await runHeavy('main', ['true'], () => {}, lockEnv(lock)), 0);
+  assert.equal(await runHeavy('main', ['true'], () => {}, { env: lockEnv(lock) }), 0);
   rmdirSync(`${lock}-browser`);
 });
 
@@ -391,8 +394,7 @@ test('two browser-lane runs take turns, and the second names the lane while it w
       `echo first-start >> ${order}; while [ ! -e ${release} ]; do sleep 0.02; done; echo first-end >> ${order}`,
     ),
     () => {},
-    lockEnv(lock),
-    { lane: 'browser' },
+    { env: lockEnv(lock), lane: 'browser' },
   );
   try {
     for (let waited = 0; !existsSync(order) && waited < 200; waited++) {
@@ -404,8 +406,7 @@ test('two browser-lane runs take turns, and the second names the lane while it w
       'second',
       shell(`echo second >> ${order}`),
       (line) => lines.push(line),
-      lockEnv(lock),
-      { lane: 'browser' },
+      { env: lockEnv(lock), lane: 'browser' },
     );
     await pause(400);
     assert.deepEqual(readFileSync(order, 'utf8').trim().split('\n'), ['first-start']);
@@ -455,7 +456,7 @@ test('heavyHolders names a run while it waits for the lock, not once it has run,
   writeFileSync(`${lock}.who`, `holder (3:40 PM): yarn test\npid ${process.pid}\n`);
   mkdirSync(`${lock}-waiters`);
   writeFileSync(path.join(`${lock}-waiters`, `crashed.${deadPid()}`), '');
-  const run = runHeavy('queued-run', [process.execPath, '-e', '0'], () => {}, env);
+  const run = runHeavy('queued-run', [process.execPath, '-e', '0'], () => {}, { env });
   await pause(300);
   assert.deepEqual([...heavyHolders(env)].sort(), ['holder', 'queued-run']);
   assert.deepEqual(readdirSync(`${lock}-waiters`), [`queued-run.${process.pid}`]);
@@ -489,22 +490,14 @@ test('a deploy that queues behind an author runs first once the holder lets go, 
   writeFileSync(`${lock}.who`, 'holder\n');
   const authorLines: string[] = [];
   const deployLines: string[] = [];
-  const author = runHeavy(
-    'author',
-    note(order, 'author'),
-    (line) => authorLines.push(line),
-    lockEnv(lock),
-  );
+  const author = runHeavy('author', note(order, 'author'), (line) => authorLines.push(line), {
+    env: lockEnv(lock),
+  });
   await until('the author waits', () => existsSync(waiterFile(lock, `author.${process.pid}`)));
-  const deploy = runHeavy(
-    'deploy',
-    note(order, 'deploy'),
-    (line) => deployLines.push(line),
-    lockEnv(lock),
-    {
-      priority: 'deploy',
-    },
-  );
+  const deploy = runHeavy('deploy', note(order, 'deploy'), (line) => deployLines.push(line), {
+    env: lockEnv(lock),
+    priority: 'deploy',
+  });
   await until('the deploy waits', () => existsSync(waiterFile(lock, `deploy.${process.pid}`)));
   assert.equal(readFileSync(waiterFile(lock, `deploy.${process.pid}`), 'utf8'), 'deploy');
   await pause(300);
@@ -522,14 +515,16 @@ test('a run that does not wait says nothing of waiting and onWaited hears zeros;
   const lock = path.join(dir, 'lock');
   const lines: string[] = [];
   const heard: unknown[] = [];
-  await runHeavy('clean', ['true'], (line) => lines.push(line), lockEnv(lock), {
+  await runHeavy('clean', ['true'], (line) => lines.push(line), {
+    env: lockEnv(lock),
     onWaited: (waited) => heard.push(waited),
   });
   assert.deepEqual(lines, []);
   assert.deepEqual(heard, [{ waitedMs: 0, position: 0, holder: '' }]);
   mkdirSync(lock);
   writeFileSync(`${lock}.who`, 'holder\n');
-  const run = runHeavy('late', ['true'], () => {}, lockEnv(lock), {
+  const run = runHeavy('late', ['true'], () => {}, {
+    env: lockEnv(lock),
     onWaited: (waited) => heard.push(waited),
   });
   await pause(300);
@@ -548,7 +543,10 @@ test('a deploy waiter record of a dead pid, or an old one, does not hold an auth
   const dead = waiterFile(lock, `deploy-a.${deadPid()}`);
   writeFileSync(dead, 'deploy');
   const lines: string[] = [];
-  assert.equal(await runHeavy('one', ['true'], (line) => lines.push(line), lockEnv(lock)), 0);
+  assert.equal(
+    await runHeavy('one', ['true'], (line) => lines.push(line), { env: lockEnv(lock) }),
+    0,
+  );
   assert.equal(lines.length, 0, 'a dead pid’s deploy record is ignored');
   assert.equal(existsSync(dead), false, 'and cleared');
 
@@ -556,7 +554,10 @@ test('a deploy waiter record of a dead pid, or an old one, does not hold an auth
   mkdirSync(`${lock}-waiters`, { recursive: true });
   writeFileSync(stuck, 'deploy');
   ageOf(stuck, 3 * 3600);
-  assert.equal(await runHeavy('two', ['true'], (line) => lines.push(line), lockEnv(lock)), 0);
+  assert.equal(
+    await runHeavy('two', ['true'], (line) => lines.push(line), { env: lockEnv(lock) }),
+    0,
+  );
   assert.equal(
     lines.length,
     0,
@@ -565,7 +566,7 @@ test('a deploy waiter record of a dead pid, or an old one, does not hold an auth
 
   writeFileSync(stuck, 'deploy');
   let finished = false;
-  const run = runHeavy('three', ['true'], (line) => lines.push(line), lockEnv(lock)).then(
+  const run = runHeavy('three', ['true'], (line) => lines.push(line), { env: lockEnv(lock) }).then(
     (code) => {
       finished = true;
       return code;
@@ -582,7 +583,7 @@ test('a run named like a deploy is not one: only the deploy priority makes a dep
   const dir = tmp('heavy-lock');
   const lock = path.join(dir, 'lock');
   mkdirSync(lock);
-  const run = runHeavy('deploy-x', ['true'], () => {}, lockEnv(lock));
+  const run = runHeavy('deploy-x', ['true'], () => {}, { env: lockEnv(lock) });
   await until('it waits', () => existsSync(waiterFile(lock, `deploy-x.${process.pid}`)));
   assert.equal(readFileSync(waiterFile(lock, `deploy-x.${process.pid}`), 'utf8'), '');
   rmdirSync(lock);

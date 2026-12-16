@@ -18,6 +18,17 @@ function sameDay(first: number, second: number): boolean {
   return new Date(first).toDateString() === new Date(second).toDateString();
 }
 
+/** The last voice session when its last activity was today, else null. */
+function todaysSession(state: CtlResult, now: number): string | null {
+  const last = state.lastVoice;
+  // today is judged by the last activity: voice ending sets `since` (its end time), so a voice that started before
+  // midnight and ended after it still counts, while one on right now always does (the live branch)
+  if (!last || !sameDay(Math.max(last.at, state.since ?? 0), now)) {
+    return null;
+  }
+  return last.session;
+}
+
 /**
  * The voice session once voice has started in it: while voice mode is on (voice_ctl names it), and after it ends, for the
  * rest of that local day (the last session that took voice mode), as `on: false`. Null before any voice today, and when
@@ -28,17 +39,9 @@ export function readVoice(state: CtlResult | null, now: number = Date.now()): Vo
     return null;
   }
   const live = state.voiceOn && !!state.sessionId;
-  let session: string;
-  if (live) {
-    session = state.sessionId as string;
-  } else {
-    const last = state.lastVoice;
-    // today is judged by the last activity: voice ending sets `since` (its end time), so a voice that started before
-    // midnight and ended after it still counts, while one on right now always does (the live branch)
-    if (!last || !sameDay(Math.max(last.at, state.since ?? 0), now)) {
-      return null;
-    }
-    session = last.session;
+  const session = live ? (state.sessionId as string) : todaysSession(state, now);
+  if (session === null) {
+    return null;
   }
   return {
     session,

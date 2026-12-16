@@ -18,7 +18,6 @@
  * was killed) is running while its transcript was written within `quietMs`, so a done one of an older Claude Code shows as
  * running for up to `quietMs` after its last write.
  */
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { agentId } from '@once-upon-a-diff/terms/ids';
 import { heavyHolders } from '../heavy-lock/index.ts';
@@ -34,6 +33,7 @@ import {
   metaMtimeOf,
   mtimeOf,
   settledAt,
+  findSubagentsFolder,
   statFolder,
   type Listing,
   type SubagentFile,
@@ -203,28 +203,10 @@ export class SubagentLiveness {
     if (nowMs - (this.missed.get(sid) ?? -Infinity) < RESCAN_MS) {
       return null;
     }
-    let projects: string[] = [];
-    try {
-      projects = await readdir(projectsDir);
-    } catch {
-      // no projects folder: nothing to find
-    }
-    for (const project of projects) {
-      let sessions: string[];
-      try {
-        sessions = await readdir(path.join(projectsDir, project));
-      } catch {
-        continue;
-      }
-      for (const session of sessions) {
-        if (session.startsWith(sid)) {
-          const subagents = path.join(projectsDir, project, session, 'subagents');
-          if ((await mtimeOf(subagents)) !== null) {
-            this.folders.set(sid, subagents);
-            return subagents;
-          }
-        }
-      }
+    const found = await findSubagentsFolder(projectsDir, sid);
+    if (found) {
+      this.folders.set(sid, found);
+      return found;
     }
     this.missed.set(sid, nowMs);
     return null;

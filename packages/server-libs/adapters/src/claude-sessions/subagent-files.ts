@@ -90,3 +90,33 @@ export async function statFolder(
   }
   return files;
 }
+
+/** The `subagents` folder of the session whose id starts with `sid`, in whichever project folder has it; null when none. */
+export async function findSubagentsFolder(
+  projectsDir: string,
+  sid: string,
+): Promise<string | null> {
+  let projects: string[] = [];
+  try {
+    projects = await readdir(projectsDir);
+  } catch {
+    // no projects folder: nothing to find
+  }
+  for (const project of projects) {
+    let sessions: string[];
+    try {
+      sessions = await readdir(path.join(projectsDir, project));
+    } catch {
+      continue;
+    }
+    for (const session of sessions) {
+      if (session.startsWith(sid)) {
+        const subagents = path.join(projectsDir, project, session, 'subagents');
+        if ((await mtimeOf(subagents)) !== null) {
+          return subagents;
+        }
+      }
+    }
+  }
+  return null;
+}

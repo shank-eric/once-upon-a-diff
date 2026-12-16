@@ -80,7 +80,7 @@ async function heavy(home: string, _cfg: unknown, opts: CliOpts) {
   const usage = 'usage: once-upon heavy [--lane browser] NAME COMMAND...';
   const { lane, opts: rest } = lanePrefix(opts, usage);
   const { name, command } = words(rest, usage);
-  process.exitCode = await runHeavy(name, command, (line) => err(line + '\n'), process.env, {
+  process.exitCode = await runHeavy(name, command, (line) => err(line + '\n'), {
     lane,
     onWaited: noteHeavy(home, name, command, lane),
   });
@@ -99,7 +99,7 @@ async function deploy(home: string, _cfg: unknown, opts: CliOpts) {
   }
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const log = path.join(home, 'logs', `deploy-${name}-${stamp}.log`);
-  const code = await runHeavy(name, command, () => {}, process.env, {
+  const code = await runHeavy(name, command, () => {}, {
     logFile: log,
     priority: 'deploy',
     onWaited: noteHeavy(home, name, command),

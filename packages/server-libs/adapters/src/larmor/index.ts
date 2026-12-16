@@ -26,7 +26,8 @@ export {
   type VoiceWaits,
 } from './ctl.ts';
 export { rememberVoiceState, STATUS_FRESH_MS, voiceState } from './status.ts';
-export { isVoiceSession, voiceLines, voiceLinesNow } from './log.ts';
+export { isVoiceSession } from './log-fetch.ts';
+export { voiceLines, voiceLinesNow } from './log.ts';
 
 /** Forget what voice_ctl last said, and any call already running, after a command whose result is unknown: the next build asks again. */
 export function forgetProbes(): void {

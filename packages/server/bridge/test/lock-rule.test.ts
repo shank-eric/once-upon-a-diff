@@ -64,7 +64,7 @@ const takers: Record<Name, (home: string) => { lock: string; attempt: () => Prom
           ONCE_UPON_HEAVY_POLL: '0.05',
         };
         delete env.ONCE_UPON_HEAVY_STALE_MS;
-        const running = runHeavy('rule-test', ['true'], () => {}, env);
+        const running = runHeavy('rule-test', ['true'], () => {}, { env });
         const outcome = await Promise.race([
           running.then(() => 'ran'),
           pause(500).then(() => 'waiting'),

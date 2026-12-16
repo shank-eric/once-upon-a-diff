@@ -44,3 +44,24 @@ export function forgetExcept(known: Map<string, unknown>, ids: Set<string>): voi
     }
   }
 }
+
+/** Where a session's transcript is and how big, searching the project folders at most once per RESCAN_MS. */
+export async function locateTranscript(find: {
+  projectsDir: string;
+  sessionId: string;
+  cwd: string;
+  kept: { file: string | null; looked: number } | undefined;
+  now: number;
+}): Promise<{ file: string; size: number | null; looked: number }> {
+  const { projectsDir, sessionId, cwd, kept, now } = find;
+  const guess = kept?.file ?? path.join(projectsDir, projectFolder(cwd), `${sessionId}.jsonl`);
+  const size = await sizeOf(guess);
+  if (size !== null) {
+    return { file: guess, size, looked: kept?.looked ?? now };
+  }
+  if (kept && now - kept.looked < RESCAN_MS) {
+    return { file: '', size: null, looked: kept.looked };
+  }
+  const found = (await findIn(projectsDir, sessionId)) || '';
+  return { file: found, size: found ? await sizeOf(found) : null, looked: now };
+}

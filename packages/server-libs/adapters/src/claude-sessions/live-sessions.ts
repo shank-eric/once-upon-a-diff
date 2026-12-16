@@ -1,4 +1,3 @@
-import path from 'node:path';
 /*
  * Claude Code's own session registry (~/.claude/sessions, one <pid>.json per running session): which sessions are live, in
  * which folder, busy or idle, and on which tty. A session counts as live when its pid is running and (when ps can say) it
@@ -8,6 +7,13 @@ import { collapse } from '@once-upon-a-diff/terms/text';
 import { pidAlive, run } from '../os.ts';
 import { asyncReads, type AsyncReads } from '../stores/fs/files.ts';
 import type { RegistryHealth } from './registry-health.ts';
+import {
+  hasPidAndSession,
+  readAll,
+  registryNames,
+  type Read,
+  type Registry,
+} from './registry-files.ts';
 
 export {
   registryNote,
@@ -31,82 +37,7 @@ export interface LiveSession {
   kind?: string | null;
 }
 
-interface Registry {
-  pid?: unknown;
-  sessionId?: unknown;
-  cwd?: unknown;
-  name?: unknown;
-  status?: unknown;
-  statusUpdatedAt?: unknown;
-  startedAt?: unknown;
-  procStart?: unknown;
-  kind?: unknown;
-}
-
 type Parsed = LiveSession & { procStart: string | null };
-
-/** How long a file that does not parse waits before its one second read (a registry file caught mid-write). */
-const REREAD_AFTER_MS = 50;
-
-type Read = { parsed: unknown } | 'gone' | 'broken' | 'unreadable';
-
-async function readOne(file: string, reads: AsyncReads): Promise<Read> {
-  let text: string;
-  try {
-    text = await reads.readFile(file);
-  } catch (err) {
-    // a session that ended between the listing and the read is not a file at all
-    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'gone' : 'unreadable';
-  }
-  try {
-    return { parsed: JSON.parse(text) };
-  } catch {
-    return 'broken';
-  }
-}
-
-/** The registry file names in the folder, or how the folder could not be listed. */
-async function registryNames(
-  dir: string,
-  reads: AsyncReads,
-): Promise<string[] | 'missing' | 'unreadable'> {
-  try {
-    return (await reads.readdir(dir)).filter((name) => /^\d+\.json$/.test(name));
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unreadable';
-  }
-}
-
-/** Reads each file; one that does not parse may be mid-write, so it gets one more read after a short pause, off the event loop. */
-async function readAll(dir: string, names: string[], fs: AsyncReads): Promise<Map<string, Read>> {
-  const reads = new Map<string, Read>(
-    await Promise.all(
-      names.map(async (name): Promise<[string, Read]> => [
-        name,
-        await readOne(path.join(dir, name), fs),
-      ]),
-    ),
-  );
-  const again = names.filter((name) => reads.get(name) === 'broken');
-  if (again.length) {
-    await new Promise((resolve) => setTimeout(resolve, REREAD_AFTER_MS));
-    for (const name of again) {
-      reads.set(name, await readOne(path.join(dir, name), fs));
-    }
-  }
-  return reads;
-}
-
-/** Whether a registry file names a pid and a session: the two things a session is found by. */
-function hasPidAndSession(reg: Registry): boolean {
-  const pid = Number(reg.pid);
-  return (
-    Number.isInteger(pid) &&
-    pid > 0 &&
-    typeof reg.sessionId === 'string' &&
-    typeof reg.cwd === 'string'
-  );
-}
 
 /** One registry file's session, its fields kept only when they have the shape Claude Code writes. Call only when `hasPidAndSession`. */
 function parsedSession(reg: Registry): Parsed {
@@ -124,6 +55,39 @@ function parsedSession(reg: Registry): Parsed {
   };
 }
 
+interface Tally {
+  found: Parsed[];
+  /** the pids of files the reader could not use, whose session may be live (the file name is the pid) */
+  undecided: number[];
+  seen: number;
+  broken: number;
+  unreadable: number;
+}
+
+/** Adds one registry file's read to the tally. */
+function tallyRead(tally: Tally, name: string, read: Read): void {
+  if (read === 'gone') {
+    return;
+  }
+  tally.seen++;
+  const pid = Number(name.replace(/\.json$/, ''));
+  if (read === 'broken' || read === 'unreadable') {
+    tally.undecided.push(pid);
+    tally[read]++;
+    return;
+  }
+  // `null`, a number or a string is valid JSON but not a registry file: it drops only itself
+  if (!read.parsed || typeof read.parsed !== 'object') {
+    return;
+  }
+  const reg = read.parsed as Registry;
+  if (hasPidAndSession(reg)) {
+    tally.found.push(parsedSession(reg));
+  } else {
+    tally.undecided.push(pid);
+  }
+}
+
 /** Reads every registry file, without asking whether the pid still runs. */
 async function scan(
   dir: string,
@@ -135,32 +99,11 @@ async function scan(
     return { found: [], undecided: [], health };
   }
   const reads = await readAll(dir, names, fs);
-  const found: Parsed[] = [];
-  // the pids of files the reader could not use, whose session may be live (the file name is the pid)
-  const undecided: number[] = [];
-  const pidOf = (name: string) => Number(name.replace(/\.json$/, ''));
-  let seen = 0;
-  let broken = 0;
-  let unreadable = 0;
+  const tally: Tally = { found: [], undecided: [], seen: 0, broken: 0, unreadable: 0 };
   for (const [name, read] of reads) {
-    if (read === 'gone') {
-      continue;
-    }
-    seen++;
-    if (read === 'broken' || read === 'unreadable') {
-      undecided.push(pidOf(name));
-      broken += read === 'broken' ? 1 : 0;
-      unreadable += read === 'unreadable' ? 1 : 0;
-    } else if (read.parsed && typeof read.parsed === 'object') {
-      // `null`, a number or a string is valid JSON but not a registry file: it drops only itself
-      const reg = read.parsed as Registry;
-      if (hasPidAndSession(reg)) {
-        found.push(parsedSession(reg));
-      } else {
-        undecided.push(pidOf(name));
-      }
-    }
+    tallyRead(tally, name, read);
   }
+  const { found, undecided, seen, broken, unreadable } = tally;
   return {
     found,
     undecided,
