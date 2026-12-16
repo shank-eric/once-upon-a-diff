@@ -100,16 +100,16 @@ test('the run named by --agent gives its card, matched by session and name', () 
   );
 });
 
-test('with no flag or run: the one open card on the branch; two warn and name none; none on a feature branch makes a card, on main none', () => {
+test('with no flag or run: the one open card on the branch; two warn and name one; none on a feature branch makes a card, on main none', () => {
   const { home, store } = world();
   const lines: string[] = [];
   const warn = (line: string) => lines.push(line);
   const one = store.add({ title: 'One', repo: 'acme/widgets', branch: 'feat/x' });
   assert.equal(cardForTold(home, told, {}, warn), one.id);
   store.add({ title: 'Two', repo: 'acme/widgets', branch: 'feat/x', source: 'agent' });
-  assert.equal(cardForTold(home, told, {}, warn), null);
+  assert.equal(cardForTold(home, told, {}, warn), one.id, 'the first empty slot');
   assert.equal(lines.length, 1);
-  assert.match(lines[0], /pass --card/);
+  assert.match(lines[0], new RegExp(`went to ${one.id}.*pass --card`));
 
   const made = cardForTold(home, { ...told, id: 'local-z', branch: 'feat/z' }, {});
   const card = store.items().find((item) => item.id === made);
@@ -245,11 +245,39 @@ test('the open stored card the meta already names comes before any branch lookup
     'bl_flag0000001',
     'the flag still wins',
   );
-  assert.equal(cardForTold(home, { ...told, recorded: 'bl_gone00000001' }, {}, warn), null);
+  assert.ok(cardForTold(home, { ...told, recorded: 'bl_gone00000001' }, {}, warn));
   assert.equal(lines.length, 1, 'a missing recorded card falls through to the lookup');
   store.done(named.id, {} as never);
-  assert.equal(cardForTold(home, { ...told, recorded: named.id }, {}, warn), null);
+  assert.ok(cardForTold(home, { ...told, recorded: named.id }, {}, warn));
   assert.equal(lines.length, 2, 'a closed one too');
+});
+
+test('with two open cards the story goes to the one whose slot names it, else an empty one, else findCard first; no other story is pushed off', () => {
+  const { home, store, tell } = world();
+  const cardA = store.add({ title: 'A', repo: 'acme/widgets', branch: 'feat/x' });
+  const cardB = store.add({ title: 'B', repo: 'acme/widgets', branch: 'feat/x', source: 'agent' });
+  const first = tell('local-x');
+  const lines: string[] = [];
+  const warn = (line: string) => lines.push(line);
+  const slotOf = (id: string) => store.items().find((one) => one.id === id)?.story;
+  const place = (id: string) => {
+    const card = cardForTold(home, { ...told, id }, {}, warn);
+    assert.ok(card, 'a story with two open cards still gets one');
+    recordStoryCard(home, { story: id, card, takeSlot: true });
+    return card;
+  };
+  const home1 = place(first.id);
+  assert.equal(slotOf(home1), first.id);
+  const second = tell('local-y');
+  const home2 = place(second.id);
+  assert.notEqual(home2, home1, 'the empty slot, not the card holding the first story');
+  assert.equal(slotOf(home1), first.id, 'the first story stays on its card');
+  assert.equal(slotOf(home2), second.id);
+  assert.equal(lines.length, 2);
+  const again = cardForTold(home, { ...told, id: first.id }, {}, warn);
+  assert.equal(again, home1, 'told again: the card whose slot names it');
+  const third = tell('local-z');
+  assert.ok([cardA.id, cardB.id].includes(place(third.id)), 'both full: findCard first');
 });
 
 test('whyNotCard: no value, no such card and an archived card are refused with a reason; a stored card passes', () => {
@@ -265,4 +293,27 @@ test('whyNotCard: no value, no such card and an archived card are refused with a
   writeFileSync(path.join(home, 'archive', 'backlog-2026-01.jsonl'), `${mine.join('\n')}\n`);
   writeFileSync(store.file, `${rows.filter((row) => !row.includes(kept.id)).join('\n')}\n`);
   assert.match(whyNotCard(home, kept.id) ?? '', /archived/);
+});
+
+test('a landed card named by --card or by the telling run is passed over: the story goes on the branch’s open card, else a new one; a dropped card stays', () => {
+  const { home, store } = world();
+  const landed = store.add({ title: 'Landed', repo: 'acme/widgets', branch: 'feat/x' });
+  store.start(landed.id, { branch: 'feat/x' });
+  store.done(landed.id, { sha: 'abc1234', by: 'test' });
+  const flagged = cardForTold(home, told, { card: landed.id });
+  assert.ok(flagged && flagged !== landed.id);
+  assert.equal(store.items().find((one) => one.id === flagged)?.state, 'open');
+  registerRuns(home, {
+    sid: 'aaaa1111',
+    name: 'tell-x',
+    kind: 'storyteller',
+    card: landed.id,
+    started: '2026-12-01T10:00:00Z',
+    now: { state: 'waiting', at: '2026-12-01T10:05:00Z' },
+  });
+  assert.equal(cardForTold(home, told, { agent: 'tell-x', session: 'aaaa1111-full' }), flagged);
+
+  const dropped = store.add({ title: 'Dropped', repo: 'acme/widgets', branch: 'feat/y' });
+  store.drop(dropped.id, 'test');
+  assert.equal(cardForTold(home, told, { card: dropped.id }), dropped.id);
 });

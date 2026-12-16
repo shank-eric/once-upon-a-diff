@@ -639,7 +639,9 @@ test('a [review] agent naming a no-PR branch sits in its Ready card; one left a 
     { cwd: checkoutOf('gadgets', 'main'), name: 'launcher' },
     launcher.procStart,
   );
-  localStory(home, 'local-feat-x', checkoutOf('widgets', 'feat/x'), 'feat/x');
+  localStory(home, 'local-feat-x', checkoutOf('widgets', 'feat/x'), 'feat/x', {
+    card: 'ic_onxwork0001',
+  });
   const registered = new AgentRegistry(home);
   registered.start({
     sid,
@@ -677,6 +679,7 @@ test('a [review] agent naming a no-PR branch sits in its Ready card; one left a 
   );
   writeJson(path.join(home, 'config.json'), { board_sessions_dir: sessions });
   storeRunCards(home);
+  new BacklogStore(home).link('ic_onxwork0001', { story: 'local-feat-x' });
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
     source: sourceSaying({}),
     now: () => NOW,

@@ -18,7 +18,7 @@ import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger'
 import { readyFactsFor } from '../src/stages/ready-facts.ts';
 import type { PrWatcher } from '../src/stages/pr-watcher.ts';
 import type { Lookups } from '../src/stages/types.ts';
-import type { Homes } from '../src/stages/homes.ts';
+import { homesOf, type Homes } from '../src/stages/homes.ts';
 
 const story = (over: Partial<NonNullable<ColumnInput['story']>> = {}) => ({
   reviewed: false,
@@ -159,9 +159,7 @@ test('movedCards: a local story card whose worktree tip is not its told commit, 
 const placed = (): BoardCard => workCard({ sessions: [], agents: [] });
 const OWN = 'bl_own111111';
 const OTHER = 'bl_other22222';
-const homeOf = (...cards: BoardCard[]): Homes => ({
-  byCard: new Map(cards.map((card) => [OWN, card])),
-});
+const homeOf = (...cards: BoardCard[]): Homes => homesOf(new Map(cards.map((card) => [OWN, card])));
 const fixer = (over: Partial<LedgerAgent> = {}): LedgerAgent => ({
   sid: 'aaaaaaaa',
   name: 'fix-feat-x',
@@ -303,7 +301,7 @@ test('a card with no home yet is judged by the runs of the card whose recorded a
       trees: [tree],
       movedPast: () => true,
       agents,
-      homes: { byCard: new Map() },
+      homes: homesOf(new Map()),
       items: stored,
       nowMs: NOW,
     }).get(target)?.covering;

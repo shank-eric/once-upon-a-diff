@@ -26,6 +26,7 @@ import {
   checkoutOf,
   liveChild,
   localStory,
+  localStoryOnCard,
   prStory,
   registry,
   reviewedBy,
@@ -45,7 +46,7 @@ function builtLocal(
   extra: Record<string, unknown> = {},
   state: Record<string, unknown> = {},
 ) {
-  localStory(home, id, checkout, branch, { built_at: builtAt, ...extra }, state);
+  localStoryOnCard(home, id, checkout, branch, { built_at: builtAt, ...extra }, state);
 }
 
 const DAY = 24 * 3600 * 1000;
@@ -119,14 +120,14 @@ test('the board: a local story puts its branch in Ready for your review, rebuilt
   const elsewhere = tmp('board-no-repo');
   // a session on feat/x, which has a local story; no PR
   registry(sessions, onX.pid, { cwd: widgetsX, name: 'on-x' }, onX.procStart);
-  localStory(home, 'local-feat-x', widgetsX, 'feat/x');
+  localStoryOnCard(home, 'local-feat-x', widgetsX, 'feat/x');
   // branch-only cards: unreviewed, and reviewed then rebuilt; and ones that give no card
-  localStory(home, 'local-feat-new', widgetsMain, 'feat/new');
+  localStoryOnCard(home, 'local-feat-new', widgetsMain, 'feat/new');
   const opened = { 'position.json': { at: '2026-10-26T10:00:00Z' } }; // opened before it was built (the file was written now)
-  localStory(home, 'local-feat-rebuilt', widgetsMain, 'feat/rebuilt', {}, opened);
+  localStoryOnCard(home, 'local-feat-rebuilt', widgetsMain, 'feat/rebuilt', {}, opened);
   // done by a check (its work is in the default branch): a local story has no hand mark that counts
   const byCheck = { 'review.json': { mark: { at: '2026-10-26T14:00:00Z', by: 'delivered' } } };
-  localStory(
+  localStoryOnCard(
     home,
     'local-feat-done',
     widgetsMain,
@@ -152,7 +153,8 @@ test('the board: a local story puts its branch in Ready for your review, rebuilt
   localStory(home, 'turn-abc', widgetsMain, null, { turn: 'abc' });
   // a PR story on feat/pr wins over a local one of the same branch
   prStory(home, 'acme-widgets-5', 'acme/widgets', 5, 'feat/pr');
-  localStory(home, 'local-feat-pr', widgetsMain, 'feat/pr');
+  const onPr = localStoryOnCard(home, 'local-feat-pr', widgetsMain, 'feat/pr');
+  new BacklogStore(home).link(onPr.id, { pr: 5 });
   writeJson(path.join(home, 'config.json'), { board_sessions_dir: sessions });
   const { watcher } = fakeWatcher([prInfo(5, { branch: 'feat/pr' })]);
   const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
@@ -214,7 +216,7 @@ test('the board: a session on a branch whose PR merged long ago is a card of its
   after(() => child.stop());
   const checkout = checkoutOf('widgets', 'feat/old');
   registry(sessions, child.pid, { cwd: checkout, name: 'new-work' }, child.procStart);
-  localStory(home, 'local-feat-old', checkout, 'feat/old');
+  localStoryOnCard(home, 'local-feat-old', checkout, 'feat/old');
   writeJson(path.join(home, 'config.json'), { board_sessions_dir: sessions });
   const mergedAt = new Date(NOW.getTime() - 5 * 24 * 3600 * 1000).toISOString();
   const { watcher } = fakeWatcher([], {
@@ -250,7 +252,9 @@ test('a card whose branch has a local story: an open storyteller holds it in Age
     });
     builtLocal(home, 'local-told', checkout, 'feat/told', later(-20).toISOString(), {
       head_oid: 'a'.repeat(40),
+      card: item.id,
     });
+    store.link(item.id, { story: 'local-told' });
     const stories = new StoryStore({ home });
     const columnAt = async (minutes: number) => {
       const cards = (
@@ -282,6 +286,7 @@ test('a card whose branch has a local story: an open storyteller holds it in Age
     assert.equal(await columnAt(0), 'ship', name);
     // a new commit moves the head: back in Ready for your review
     writeJson(path.join(home, 'local-told', 'meta.json'), {
+      card: item.id,
       kind: 'local',
       repo_path: checkout,
       repo_name: name,
@@ -571,9 +576,9 @@ test('the board: a local story rebuilt after you opened it stays in Ready, and o
     'review.json': { mark: { at: '2026-10-26T11:00:00Z', by: reason } },
     ...opened,
   });
-  localStory(home, 'local-hand', widgets, 'feat/hand', {}, marked('manual'));
-  localStory(home, 'local-pr', widgets, 'feat/pr', {}, marked('pr'));
-  localStory(home, 'local-delivered', widgets, 'feat/delivered', {}, marked('delivered'));
+  localStoryOnCard(home, 'local-hand', widgets, 'feat/hand', {}, marked('manual'));
+  localStoryOnCard(home, 'local-pr', widgets, 'feat/pr', {}, marked('pr'));
+  localStoryOnCard(home, 'local-delivered', widgets, 'feat/delivered', {}, marked('delivered'));
   writeJson(path.join(home, 'config.json'), { board_sessions_dir: sessions });
   const { watcher, asked } = fakeWatcher();
   const later = new Date(Date.now() + 5 * DAY);
@@ -599,8 +604,8 @@ test('the board: an unread answer keeps a reviewed local story in Ready and send
     'review.json': { mark: { at: '2026-10-26T14:00:00Z', by: 'delivered' } },
     'position.json': { at: '2099-01-01T00:00:00Z' },
   };
-  localStory(home, 'local-answered', widgets, 'feat/answered', {}, done);
-  localStory(home, 'local-quiet', widgets, 'feat/quiet', {}, done);
+  localStoryOnCard(home, 'local-answered', widgets, 'feat/answered', {}, done);
+  localStoryOnCard(home, 'local-quiet', widgets, 'feat/quiet', {}, done);
   prStory(home, 'acme-widgets-5', 'acme/widgets', 5, 'feat/pr');
   const inbox = new Inbox(home);
   for (const story of ['local-answered', 'acme-widgets-5']) {
@@ -694,9 +699,12 @@ test('a landed card whose branch has a local story and a finished author run is 
     at: minutesFrom(-40),
   });
   registered.finish('build-x', { sid: 'abcdef01', state: 'done', at: minutesFrom(-30) });
-  builtLocal(home, 'local-landed', checkout, 'feat/landed', minutesFrom(-20).toISOString(), {
+  localStory(home, 'local-landed', checkout, 'feat/landed', {
+    built_at: minutesFrom(-20).toISOString(),
     head_oid: 'a'.repeat(40),
+    card: item.id,
   });
+  store.link(item.id, { story: 'local-landed' });
   store.done(item.id, { sha: 'abc1234', by: 'test' });
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
     source: registrySource,
@@ -714,7 +722,7 @@ test('a landed card whose branch has a local story and a finished author run is 
 
 /**
  * A card started and landed now (`backlog done`), with a finished author run and a local story told at `storyAt` (minutes from
- * the landing); the board reads it `boardAt` minutes after the landing. `pr` opens a PR on the branch. Returns its cards.
+ * the landing; one told before it is the card's own, one told after belongs to a new card); the board reads it `boardAt` minutes after the landing. `pr` opens a PR on the branch. Returns its cards.
  */
 async function landedBoard(opts: {
   storyAt: number;
@@ -727,6 +735,10 @@ async function landedBoard(opts: {
   const store = new BacklogStore(home);
   const item = store.add({ title: 'Landed', repo: 'acme/widgets' });
   store.start(item.id, { branch: 'feat/landed' });
+  const owned = opts.storyAt < 0;
+  if (owned) {
+    store.link(item.id, { story: 'local-landed' });
+  }
   store.done(item.id, { sha: 'abc1234', by: 'test' });
   const base = Date.now();
   const minutesFrom = (minutes: number) => new Date(base + minutes * 60000);
@@ -741,16 +753,13 @@ async function landedBoard(opts: {
     at: minutesFrom(runAt),
   });
   registered.finish('build-x', { sid: 'abcdef01', state: 'done', at: minutesFrom(runAt + 10) });
-  builtLocal(
-    home,
-    'local-landed',
-    checkout,
-    'feat/landed',
-    minutesFrom(opts.storyAt).toISOString(),
-    {
-      head_oid: 'a'.repeat(40),
-    },
-  );
+  const told = [home, 'local-landed', checkout, 'feat/landed'] as const;
+  const toldAt = minutesFrom(opts.storyAt).toISOString();
+  if (owned) {
+    localStory(...told, { built_at: toldAt, head_oid: 'a'.repeat(40), card: item.id });
+  } else {
+    builtLocal(...told, toldAt, { head_oid: 'a'.repeat(40) });
+  }
   if (opts.pr) {
     prStory(home, 'acme-widgets-9', 'acme/widgets', 9, 'feat/landed');
   }
@@ -777,9 +786,11 @@ async function landedBoard(opts: {
 test('a story told after the landing is not the landed card’s: it stays in Ready for your review', async () => {
   const mine = await landedBoard({ storyAt: 10, boardAt: 11 });
   assert.deepEqual(
-    mine.map((card) => card.column),
-    ['ready'],
+    mine.map((card) => card.column).sort(),
+    ['done', 'ready'],
+    'the landed card is Done on its own, the story is Ready on its own card',
   );
+  assert.ok(mine.find((card) => card.column === 'ready')?.story);
 });
 
 test('a landed card with a story that predates it leaves the board an hour after the landing', async () => {
@@ -802,26 +813,23 @@ test('a landed card riding a PR follows its PR: it is not Done while the PR is o
   );
 });
 
-test('a local story whose card was dropped --into another is no card of its own, a live card on the branch keeps its story', async () => {
+test('a local story of a dropped card is not placed, a story no card records stands alone, and a live card on a reused branch keeps its own', async () => {
   const home = tmp('board-superseded');
   const widgets = checkoutOf('widgets', 'main');
   const store = new BacklogStore(home);
-  const into = store.add({ title: 'Into', repo: 'acme/widgets' });
-  store.start(into.id, { branch: 'feat/into' });
-  // a card dropped into another, its story on its branch (a feature one) or named by the card (none on the branch)
-  const memo = store.add({ title: 'Memo', repo: 'acme/widgets', branch: 'fix/memo' });
-  store.drop(memo.id, 'test');
-  localStory(home, 'local-memo', widgets, 'fix/memo', { built_at: toldBefore });
-  const named = store.add({ title: 'Named', repo: 'acme/widgets', story: 'local-named' });
-  store.drop(named.id, 'test');
-  localStory(home, 'local-named', widgets, 'main', { built_at: toldBefore });
-  // a story no card holds, and a story on a branch a dropped card shared with a live one, stay
+  const droppedWith = (title: string, branch: string | null, story: string) => {
+    const card = store.add({ title, repo: 'acme/widgets', ...(branch && { branch }) });
+    store.link(card.id, { story });
+    store.drop(card.id, 'test');
+    localStory(home, story, widgets, branch ?? 'main', { built_at: toldBefore, card: card.id });
+  };
+  droppedWith('Memo', 'fix/memo', 'local-memo');
+  droppedWith('Named', null, 'local-named');
+  // a story no card records, and a story on a branch a dropped card shared with a live one
   localStory(home, 'local-free', widgets, 'feat/free');
   const old = store.add({ title: 'Old', repo: 'acme/widgets', branch: 'feat/reused' });
   store.drop(old.id, 'test');
-  const live = store.add({ title: 'Live', repo: 'acme/widgets' });
-  store.start(live.id, { branch: 'feat/reused' });
-  localStory(home, 'local-reused', widgets, 'feat/reused');
+  localStoryOnCard(home, 'local-reused', widgets, 'feat/reused');
   const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
     source: registrySource,
     now: () => NOW,
@@ -831,23 +839,19 @@ test('a local story whose card was dropped --into another is no card of its own,
   assert.deepEqual(stories, ['local-free', 'local-reused']);
 });
 
-test('a story told after its card was dropped, or with an open PR on the branch, stays on the board', async () => {
+test('a story told for a new card after an earlier card was dropped stays on the board; the dropped card’s own story, with or without an open PR on its branch, does not', async () => {
   const home = tmp('board-superseded-new');
   const widgets = checkoutOf('widgets', 'main');
   const store = new BacklogStore(home);
-  // a branch name reused: the dropped card's old story goes, the story told after the drop stays with no live card
-  const reused = store.add({ title: 'Reused', repo: 'acme/widgets', branch: 'feat/again' });
-  store.drop(reused.id, 'test');
-  localStory(home, 'local-old', widgets, 'feat/again', { built_at: toldBefore });
-  const again = store.add({ title: 'Again', repo: 'acme/widgets', branch: 'feat/told-after' });
-  store.drop(again.id, 'test');
-  localStory(home, 'local-told-after', widgets, 'feat/told-after', { built_at: toldAfter });
-  // a dropped card's branch with an open PR: the PR keeps its card
-  const closed = store.add({ title: 'Closed', repo: 'acme/widgets', branch: 'feat/has-pr' });
-  store.drop(closed.id, 'test');
-  localStory(home, 'local-has-pr', checkoutOf('widgets', 'feat/has-pr'), 'feat/has-pr', {
-    built_at: toldBefore,
-  });
+  const droppedWith = (branch: string, story: string, checkout = widgets) => {
+    const card = store.add({ title: story, repo: 'acme/widgets', branch });
+    store.link(card.id, { story });
+    store.drop(card.id, 'test');
+    localStory(home, story, checkout, branch, { built_at: toldBefore, card: card.id });
+  };
+  droppedWith('feat/again', 'local-old');
+  localStoryOnCard(home, 'local-told-after', widgets, 'feat/again', { built_at: toldAfter });
+  droppedWith('feat/has-pr', 'local-has-pr', checkoutOf('widgets', 'feat/has-pr'));
   const { watcher } = fakeWatcher([prInfo(7, { branch: 'feat/has-pr' })], {
     'acme/widgets@feat/has-pr': { number: 7, state: 'open', merged_at: null },
   });
@@ -857,5 +861,65 @@ test('a story told after its card was dropped, or with an open PR on the branch,
   });
   const cards = (await board.snapshot()).lanes.flatMap((lane) => lane.cards);
   const stories = cards.flatMap((card) => (card.story ? [card.story.id] : [])).sort();
-  assert.deepEqual(stories, ['local-has-pr', 'local-told-after']);
+  assert.deepEqual(stories, ['local-told-after']);
+});
+
+test('a reused branch shows the landed card’s story and the open card’s story, each on its own card', async () => {
+  const home = tmp('board-reused-branch');
+  const checkout = checkoutOf('widgets', 'feat/again');
+  const store = new BacklogStore(home);
+  const landed = store.add({ title: 'First', repo: 'acme/widgets', branch: 'feat/again' });
+  store.start(landed.id, { branch: 'feat/again' });
+  store.link(landed.id, { story: 'local-first' });
+  store.done(landed.id, { sha: 'abc1234', by: 'test' });
+  localStory(home, 'local-first', checkout, 'feat/again', { card: landed.id });
+  const open = localStoryOnCard(home, 'local-second', checkout, 'feat/again');
+  store.attach(open.id, { repo: 'acme/widgets', branch: 'feat/again' });
+  const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+    source: registrySource,
+    now: () => NOW,
+  });
+  const cards = (await board.snapshot()).lanes.flatMap((lane) => lane.cards);
+  const byStory = Object.fromEntries(
+    cards.flatMap((card) => (card.story ? [[card.story.id, card.column]] : [])),
+  );
+  assert.deepEqual(byStory, { 'local-first': 'done', 'local-second': 'ready' });
+  assert.ok(open.id !== landed.id);
+});
+
+test('a story shows alone only while no card records it and nobody has reviewed or approved it; a someday card hides its story', async () => {
+  const home = tmp('board-alone');
+  const widgets = checkoutOf('widgets', 'main');
+  localStory(home, 'local-unjudged', widgets, 'feat/a');
+  localStory(
+    home,
+    'local-reviewed',
+    widgets,
+    'feat/b',
+    {},
+    {
+      'review.json': { mark: { at: '2026-10-26T14:00:00Z', by: 'manual' } },
+    },
+  );
+  localStory(
+    home,
+    'local-lapsed',
+    widgets,
+    'feat/c',
+    {},
+    {
+      'review.json': {
+        approval: { at: '2020-01-01T00:00:00Z', head_oid: 'a'.repeat(40), base_oid: null },
+      },
+    },
+  );
+  const parked = localStoryOnCard(home, 'local-parked', widgets, 'feat/d');
+  new BacklogStore(home).someday(parked.id, true);
+  const board = new Board(home, new StoryStore({ home }), noPrWatcher, new Builds(home), {
+    source: registrySource,
+    now: () => NOW,
+  });
+  const cards = (await board.snapshot()).lanes.flatMap((lane) => lane.cards);
+  const stories = cards.flatMap((card) => (card.story ? [card.story.id] : [])).sort();
+  assert.deepEqual(stories, ['local-unjudged']);
 });

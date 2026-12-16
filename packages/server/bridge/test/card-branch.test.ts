@@ -124,6 +124,9 @@ test('1. backlog branch: a renamed claimed card keeps its worktree, story and ag
   ]);
   assert.equal(start.code, 0, start.stderr);
   localStory(home, 'local-widgets-feat-old', main, 'feat/old');
+  store.link(item.id, { story: 'local-widgets-feat-old' });
+  const file = path.join(home, 'local-widgets-feat-old', 'meta.json');
+  writeJson(file, { ...JSON.parse(readFileSync(file, 'utf8')), card: item.id });
 
   const mine = async () =>
     (await cardsOf(home)).filter(
@@ -138,8 +141,14 @@ test('1. backlog branch: a renamed claimed card keeps its worktree, story and ag
   // the author renames its branch in git, and its story follows it
   git(tree, 'branch', '-m', 'feat/old', 'feat/new');
   localStory(home, 'local-widgets-feat-old', main, 'feat/new');
+  writeJson(file, { ...JSON.parse(readFileSync(file, 'utf8')), card: item.id });
   const stranded = await mine();
-  assert.equal(stranded[0]?.story ?? null, null, 'without the command the card loses its story');
+  assert.equal(stranded.length, 1);
+  assert.equal(
+    stranded[0].story?.id,
+    'local-widgets-feat-old',
+    'the card keeps its story without the command',
+  );
   assert.equal(worktreesOf(store, item.id, main), 0, 'and its worktree');
 
   const moved = await runInProcess(home, ['backlog', 'branch', item.id, 'feat/new']);

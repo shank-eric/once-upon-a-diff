@@ -1,0 +1,17 @@
+[
+  {
+    "file": "packages/server-libs/board/src/stages/backlog.ts",
+    "line": ": endedMs > landedMs && isShippedWithin(endedMs, nowMs, doneHours);",
+    "reason": "Joins F3: whether an agent that ended after a card landed still holds its card on the board (a run against a card, not a story's join)"
+  },
+  {
+    "file": "packages/server-libs/board/src/stages/cards.ts",
+    "line": "!!story.seen_at && Date.parse(story.built_at) > Date.parse(story.seen_at);",
+    "reason": "A story built after you last looked at it: two times of the one story, no card involved"
+  },
+  {
+    "file": "packages/server-libs/board/src/stages/works.ts",
+    "line": "if (landedMs < shippedAtMs(found.mergedAt)) {",
+    "reason": "Joins F6: the earlier of a landing and a PR's merge time is the card's merge time"
+  }
+]

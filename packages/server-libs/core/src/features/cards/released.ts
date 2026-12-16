@@ -4,7 +4,6 @@
  * or an approving PR review. Each reader supplies the signs it can see (the board sees all three; `card status` reads files only, so
  * it has no PR review). A card's own sign counts only while it is not itself held for an unreleased base (`releasedBases`).
  */
-import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { releasedBases } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 
@@ -26,11 +25,6 @@ export function releasedForReview(items: BacklogItem[], signs: ReleaseSigns): Se
   return releasedBases(items, signaled);
 }
 
-/** Whether a story (a local story's branch and repo) is the one of a card: the same branch, in the same repo when both say one. */
-export const isStoryOfCard = (
-  story: { branch?: string | null; repo?: string | null },
-  item: Pick<BacklogItem, 'branch' | 'repo'>,
-): boolean =>
-  !!item.branch &&
-  story.branch === item.branch &&
-  (!item.repo || !story.repo || sameRepo(story.repo, item.repo));
+/** Whether a story is the one of a card: the card's story slot names it. */
+export const isStoryOfCard = (story: { id: string }, item: Pick<BacklogItem, 'story'>): boolean =>
+  !!item.story && item.story === story.id;

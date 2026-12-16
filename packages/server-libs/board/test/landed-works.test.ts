@@ -44,7 +44,11 @@ const landed = (over: Partial<BacklogItem>): BacklogItem =>
 
 test('a landed card does not double the work of its branch that has no PR number', () => {
   const dir = tmp('landed-works-story');
-  writeJson(path.join(dir, 'meta.json'), { kind: 'local', repo: 'acme/widgets' });
+  writeJson(path.join(dir, 'meta.json'), {
+    kind: 'local',
+    repo: 'acme/widgets',
+    card: 'bl_landed',
+  });
   const local = {
     id: 'local-x',
     kind: 'local' as const,
@@ -54,7 +58,7 @@ test('a landed card does not double the work of its branch that has no PR number
     dir,
     version: String(NOW - 60000),
   };
-  const { works } = collectWorks(ctxOf([local]), [landed({})]);
+  const { works } = collectWorks(ctxOf([local]), [landed({ story: 'local-x' })]);
   assert.equal(works.size, 1, [...works.keys()].join(', '));
 });
 

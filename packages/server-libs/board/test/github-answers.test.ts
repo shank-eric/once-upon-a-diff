@@ -12,6 +12,8 @@ import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
 import { Board } from '../src/index.ts';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import { ensureCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import type {
@@ -103,7 +105,16 @@ function world(home: string, hub: Fake, { approved = true, check = noPr as PrChe
   git(checkout, 'remote', 'add', 'origin', `git@github.com:${REPO}.git`);
   const id = 'local-dot-prop';
   if (!existsSync(path.join(home, id))) {
+    const { item: card } = ensureCard(new BacklogStore(home), {
+      source: 'story',
+      title: 'Local dot-prop',
+      repo: REPO,
+      branch: BRANCH,
+      story: id,
+      by: 'keeper',
+    });
     writeJson(path.join(home, id, 'meta.json'), {
+      card: card.id,
       kind: 'local',
       repo_path: checkout,
       repo_name: 'widgets',

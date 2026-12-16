@@ -100,7 +100,7 @@
       "max-params": 2
     },
     "packages/server-libs/board/src/stages/backlog.ts": {
-      "complexity": 3,
+      "complexity": 2,
       "max-lines": 1,
       "max-lines-per-function": 1,
       "sonarjs/cognitive-complexity": 1
@@ -157,7 +157,7 @@
       "complexity": 3,
       "guards/long-guard": 1,
       "max-lines": 1,
-      "max-params": 2,
+      "max-params": 1,
       "sonarjs/cognitive-complexity": 1
     },
     "packages/server-libs/board/src/stages/worktrees.ts": {
@@ -190,8 +190,7 @@
       "complexity": 1
     },
     "packages/server-libs/core/src/features/cards/card-keeper.ts": {
-      "complexity": 4,
-      "max-lines": 1,
+      "complexity": 3,
       "sonarjs/cognitive-complexity": 1
     },
     "packages/server-libs/core/src/features/cards/ready-facts.ts": {
@@ -260,9 +259,6 @@
       "max-lines": 1,
       "max-params": 1,
       "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/state/src/queues/backlog/ensure.ts": {
-      "complexity": 1
     },
     "packages/server-libs/state/src/queues/backlog/fold.ts": {
       "complexity": 3,

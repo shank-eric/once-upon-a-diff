@@ -10,20 +10,14 @@
           {
             "agents": [],
             "ahead": null,
-            "branch": "feat/same-branch",
+            "branch": null,
             "build": null,
             "building": null,
             "can_focus": false,
             "column": "ready",
             "detail": null,
             "focus_session": null,
-            "from_backlog": [
-              {
-                "id": "bl_samebrold1",
-                "title": "Older pass, done"
-              }
-            ],
-            "id": "branch:acme/widgets@feat/same-branch",
+            "id": "story:story-same-branch",
             "kind": "work",
             "lane": "acme/widgets",
             "listening": null,

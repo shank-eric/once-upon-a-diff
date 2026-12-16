@@ -272,6 +272,7 @@ function foldReopen({ fold, item, when }: BacklogStep<'reopen'>): void {
     someday: undefined,
   });
   item.attached = null;
+  item.story = null;
   item.started_at = null;
   item.started_by = null;
   item.landed_at = null;

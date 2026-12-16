@@ -50,6 +50,10 @@ test('a local story told in a worktree renders, updates and joins its card after
     home,
     'the story folder is in the home, not in the worktree',
   );
+  writeFileSync(
+    path.join(made.dir, 'meta.json'),
+    JSON.stringify({ ...metaOf(made.dir), card: card.id }),
+  );
   const told = metaOf(made.dir);
   assert.equal(told.repo, 'acme/widgets');
   assert.equal(told.branch, 'feat/told');

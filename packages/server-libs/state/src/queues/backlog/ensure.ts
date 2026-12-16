@@ -20,11 +20,6 @@ export interface EnsureInput extends AddInput {
   joinBranch?: boolean;
   /** the card keeper's: a worktree is never written onto a listed card, decided here under the lock (the keeper's own read may be stale) */
   keepListedClear?: boolean;
-  /**
-   * The story replaces the card's (a card keeps the first story it learned otherwise): the card keeper's, when the branch's newest
-   * local story is another one than the card holds.
-   */
-  moveStory?: boolean;
 }
 
 /** A card the work can still be on: not dropped, not landed. */
@@ -81,14 +76,14 @@ export function findCard(
 function missingFacts(
   found: BacklogItem,
   input: EnsureInput,
-  { keepListedClear, moveStory }: { keepListedClear?: boolean; moveStory?: boolean },
+  { keepListedClear }: { keepListedClear?: boolean },
 ) {
   return {
     repo: found.repo ? null : input.repo,
     branch: found.branch || !isFeatureBranch(input.branch) ? null : input.branch,
     worktree: found.worktree || (keepListedClear && isListed(found)) ? null : input.worktree,
     pr: found.pr ? null : input.pr,
-    story: found.story && !moveStory ? null : input.story,
+    story: found.story ? null : input.story,
     session: found.session ? null : input.session,
     by: input.by,
   };
@@ -186,13 +181,13 @@ export function landedCardOn(
  */
 export function ensureCard(
   store: BacklogStore,
-  { keepListedClear, moveStory, ...input }: EnsureInput,
+  { keepListedClear, ...input }: EnsureInput,
 ): { item: BacklogItem; made: boolean; joined: boolean } {
   return withLock(store.file, () => {
     const { found, joined } = foundCard(store, input);
     if (found) {
       return {
-        item: store.link(found.id, missingFacts(found, input, { keepListedClear, moveStory })),
+        item: store.link(found.id, missingFacts(found, input, { keepListedClear })),
         made: false,
         joined,
       };

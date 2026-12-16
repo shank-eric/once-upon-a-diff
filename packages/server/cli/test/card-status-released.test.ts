@@ -35,7 +35,7 @@ function stack(config: Record<string, unknown> = {}) {
     assert.equal(result.code, 0, result.stderr);
     return JSON.parse(result.stdout);
   };
-  return { home, status, child };
+  return { home, status, child, base, store };
 }
 
 test('card status holds a card whose base has no sign of approval, row 5a', async () => {
@@ -47,8 +47,10 @@ test('card status holds a card whose base has no sign of approval, row 5a', asyn
 });
 
 test('card status frees a card whose base has a local story approved at its head', async () => {
-  const { home, status } = stack();
+  const { home, status, base, store } = stack();
+  store.link(base.id, { story: 'story-base' });
   writeJson(path.join(home, 'story-base', 'meta.json'), {
+    card: base.id,
     kind: 'local',
     repo_path: '/work/widgets',
     repo_name: 'widgets',

@@ -713,7 +713,6 @@ const iso = (millis: number) => new Date(millis).toISOString();
 function landing(
   over: {
     item?: Record<string, unknown>;
-    built?: number;
     approved?: number | null;
     card?: Record<string, unknown>;
   } = {},
@@ -725,6 +724,7 @@ function landing(
     branch: 'feature',
     started_at: iso(START - 5 * HOUR),
     landed_at: iso(START - 30 * 60000),
+    story: 's1',
     attached: { repo: 'acme/widgets', branch: 'feature', at: iso(START - 5 * HOUR) },
     ...over.item,
   };
@@ -746,14 +746,12 @@ function landing(
   if (over.approved === null) {
     (card.story as { approved_at: string | null }).approved_at = null;
   }
-  const stories = new Map([['s1', { built_at: iso(over.built ?? START - 3 * HOUR) }]]);
   const cards = [card];
   const run = (now: number, agents: unknown[] = []) =>
     markLandedWorks({
       items: [item] as never,
       cards: cards as never,
       nowMs: now,
-      stories: stories as never,
       agents: agents as never,
     });
   return { card, cards, run };
@@ -768,17 +766,16 @@ test('a landed card whose state is still open marks its story landed', () => {
   });
 });
 
-test('a story told or approved after the landing, or before the card started, is not the landed card’s', () => {
-  for (const over of [
-    { built: START - 10 * 60000 },
-    { approved: START - 10 * 60000 },
-    { built: START - 6 * HOUR },
-  ]) {
-    const { card, cards, run } = landing(over);
-    run(START + 3 * HOUR);
-    assert.equal((card as { landed?: unknown }).landed, undefined);
-    assert.equal(cards.length, 1, 'and it is not taken off the board an hour on');
+test('the story its slot names is the landed card’s, whenever it was told or approved; another story is not', () => {
+  for (const over of [{ approved: START - 10 * 60000 }, { approved: START - 6 * HOUR }]) {
+    const { card, run } = landing(over);
+    run(START);
+    assert.ok((card as { landed?: unknown }).landed, 'its own story lands it');
   }
+  const other = landing({ item: { story: 'other' } });
+  other.run(START + 3 * HOUR);
+  assert.equal((other.card as { landed?: unknown }).landed, undefined);
+  assert.equal(other.cards.length, 1, 'a story the slot does not name is not taken off the board');
   const own = landing({ approved: null });
   own.run(START);
   assert.ok(

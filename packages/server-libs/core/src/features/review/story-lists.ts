@@ -128,6 +128,8 @@ export interface LocalEntry {
   head_ref: string | null;
   /** the record's approval (null once it has lapsed), which the background check lets go of when the head has moved on */
   approval: Approval | null;
+  /** the record ever held an approval, lapsed or not */
+  ever_approved: boolean;
   /** the story is decided (marked or unmarked by hand or by a check, or approved): the checks leave the story alone */
   marked: boolean;
 }
@@ -241,6 +243,7 @@ export function localEntries(
           ? headRefOf({ ...meta, repo_path: story.repo_path ?? undefined })
           : null,
       approval: isLapsed(record?.approval) ? null : (record?.approval ?? null),
+      ever_approved: !!record?.approval,
       marked: isDecided(record),
     });
   }

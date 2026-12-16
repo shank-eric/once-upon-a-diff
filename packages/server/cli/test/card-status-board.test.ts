@@ -56,8 +56,10 @@ const answered = (home: string, pr: { number: number; state: 'open' | 'merged' }
     requested: null,
   });
 
-function localStory(home: string, approved: boolean, via?: 'push') {
+function localStory(home: string, approved: boolean, card: string, via?: 'push') {
+  new BacklogStore(home).link(card, { story: 'story-x' });
   writeJson(path.join(home, 'story-x', 'meta.json'), {
+    card,
     kind: 'local',
     repo_path: '/work/widgets',
     repo_name: 'widgets',
@@ -139,18 +141,18 @@ test('a waiting card whose critic is owed is Agent checks, labeled "waits for"',
 });
 
 test('a built card with an unreviewed local story is Ready even with its critic owed (world 11); an approved one is Ready to ship', async () => {
-  const { home, status } = built({ critic: false });
+  const { home, status, card } = built({ critic: false });
   assert.equal((await status()).column_label, 'Agent checks');
-  localStory(home, false);
+  localStory(home, false, card.id);
   assert.equal((await status()).column_label, 'Ready for your review');
-  localStory(home, true);
+  localStory(home, true, card.id);
   assert.equal((await status()).column_label, 'Ready to ship');
   assert.equal((await status()).approved_via, null);
 });
 
 test('a card whose story a push approved says so in its status, for the editor to ask before deploying', async () => {
-  const { home, status } = built();
-  localStory(home, true, 'push');
+  const { home, status, card } = built();
+  localStory(home, true, card.id, 'push');
   const shown = await status();
   assert.equal(shown.column_label, 'Ready to ship');
   assert.equal(shown.approved_via, 'push');
@@ -210,7 +212,7 @@ test('a live helper on a built card is Agent checks whatever its story or PR; si
   ] as const) {
     const { home, registry, card, status } = built();
     if (story !== null) {
-      localStory(home, story);
+      localStory(home, story, card.id);
     }
     assert.equal((await status()).column_label, resting);
     registry.start({ name: 'test-x', sid: SID, kind: 'helper', task: 'test', card: card.id });

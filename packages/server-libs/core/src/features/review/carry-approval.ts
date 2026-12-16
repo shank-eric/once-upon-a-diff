@@ -427,7 +427,7 @@ export function carryApprovalByHand(
   return { from: approval.head_oid, to: tip, via: 'manual', byPatch };
 }
 
-/** The card's newest local story on its branch (else the story the card holds, a branch renamed since it was told) and its stored approval; null for a card that is dropped or has no repo or branch. */
+/** The story the card's slot names (the card's newest local story on its branch only when the slot is empty) and its stored approval; null for a card that is dropped or has no repo or branch. */
 function approvedStoryOf(
   home: string,
   run: Pick<LedgerAgent, 'card' | 'repo' | 'branch'>,
@@ -441,10 +441,11 @@ function approvedStoryOf(
   }
   const stories = new StoryStore({ home });
   const entries = localEntries(stories, { now });
-  const entry =
-    entries.find(
-      (one) => one.story.branch === item.branch && sameRepo(one.story.repo, item.repo),
-    ) ?? (item.story ? entries.find((one) => one.story.id === item.story) : undefined);
+  const entry = item.story
+    ? entries.find((one) => one.story.id === item.story)
+    : entries.find(
+        (one) => one.story.branch === item.branch && sameRepo(one.story.repo, item.repo),
+      );
   return entry
     ? { stories, branch: item.branch, entry, approval: readApproval(stories, entry.story.id) }
     : null;

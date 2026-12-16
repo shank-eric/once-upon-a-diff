@@ -1,5 +1,5 @@
 import { spawn, execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
@@ -8,6 +8,8 @@ import { setVoiceWaits } from '@once-upon-a-diff/adapters/larmor';
 import { fakeLarmorIn } from '@once-upon-a-diff/test-kit/fake-larmor';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { indexStory } from '@once-upon-a-diff/stories/placement';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import { ensureCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { readReviewRecord } from '@once-upon-a-diff/stories/review-record';
 
 export const NOW = new Date('2026-10-26T19:00:00Z');
@@ -191,6 +193,38 @@ export function localStory(
   for (const [name, value] of Object.entries(state)) {
     writeJson(path.join(home, 'state', id, name), value);
   }
+}
+
+/** The card the keeper makes for a told story on its repo and branch, recorded as `meta.card` and as the card's story. */
+export function recordOnCard(home: string, id: string, repo: string, branch: string) {
+  const { item: card } = ensureCard(new BacklogStore(home), {
+    source: 'story',
+    title: `Local ${id}`,
+    repo,
+    branch,
+    story: id,
+    by: 'keeper',
+  });
+  const file = path.join(home, id, 'meta.json');
+  writeJson(file, { ...JSON.parse(readFileSync(file, 'utf8')), card: card.id });
+  return card;
+}
+
+/** A local story recorded on the card the keeper makes for it (its repo and branch). */
+export function localStoryOnCard(
+  home: string,
+  id: string,
+  repoPath: string,
+  branch: string,
+  extra: Record<string, unknown> = {},
+  state: Record<string, unknown> = {},
+) {
+  const origin = execFileSync('git', ['-C', repoPath, 'remote', 'get-url', 'origin'], {
+    encoding: 'utf8',
+  }).trim();
+  const repo = origin.replace(/^.*github\.com[:/]/, '').replace(/\.git$/, '');
+  localStory(home, id, repoPath, branch, extra, state);
+  return recordOnCard(home, id, repo, branch);
 }
 
 export const reviewedBy = (home: string, id: string) =>

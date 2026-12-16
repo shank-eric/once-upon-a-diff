@@ -52,36 +52,34 @@ async function landedBranchCard(home: string) {
   return { store, landed: { ...landed, landed_at: new Date(LANDED).toISOString() } };
 }
 
-const stories = () =>
-  new Map([['s1', { built_at: new Date(LANDED - 2 * HOUR).toISOString() }]]) as never;
-
-test('a card added on a branch and landed by done marks its branch’s story Done, the keeper’s card for the story beside it', async () => {
+test('a card added on a branch and landed by done marks its own story Done, another card on the repo beside it', async () => {
   const { store, landed } = await landedBranchCard(tmp('done-attach-keeper'));
-  const keeper = store.add({ title: 'keeper’s card for the story', repo: REPO });
+  const bystander = store.add({ title: 'another card on the repo', repo: REPO });
   const card = workCard('story:s1');
   const homes = cardHomes(
-    new Map([['story:s1', { key: 'story:s1', card: keeper.id } as never]]),
+    new Map([['story:s1', { key: 'story:s1', card: landed.id } as never]]),
     [card],
     new Map(),
   );
   markLandedWorks({
-    items: [landed, store.items().find((one) => one.id === keeper.id)!] as never,
+    items: [
+      { ...landed, story: 's1' },
+      store.items().find((one) => one.id === bystander.id)!,
+    ] as never,
     cards: [card],
     nowMs: LANDED + HOUR / 2,
-    stories: stories(),
     homes,
   });
   assert.equal((card as { landed?: { card: string } }).landed?.card, landed.id);
 });
 
-test('a card landed by done before the keeper linked its story marks the story Done', async () => {
+test('a card landed by done whose slot names no story marks none Done', async () => {
   const { landed } = await landedBranchCard(tmp('done-attach-unlinked'));
   const card = workCard('story:s1');
   markLandedWorks({
     items: [landed] as never,
     cards: [card],
     nowMs: LANDED + HOUR / 2,
-    stories: stories(),
   });
-  assert.equal((card as { landed?: { card: string } }).landed?.card, landed.id);
+  assert.equal((card as { landed?: unknown }).landed, undefined);
 });

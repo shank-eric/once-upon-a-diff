@@ -57,7 +57,7 @@ async function cardWith(
     'local-rollup',
     checkoutOf('widgets', BRANCH),
     BRANCH,
-    { built_at: '2026-10-26T18:20:00Z', head_oid: head },
+    { built_at: '2026-10-26T18:20:00Z', head_oid: head, card: item.id },
     {
       // what the watcher wrote for a story whose branch has a PR (the real record of #7170), and the approval if there is one
       'review.json': {

@@ -42,7 +42,6 @@ import { editorsOf } from './editors.ts';
 import { carriedKeys } from '@once-upon-a-diff/state/queues/backlog/phase';
 import {
   addBacklogCards,
-  ignoreStoriesBeforeResetAt,
   markLandedWorks,
   nestCardAgents,
   keepWorkWorking,
@@ -169,7 +168,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   const cards = buildCards(ctx, cardFacts, works, sessionCards);
   clock.mark('buildCards');
   // where each stored card is shown, so the stages below join a card to its work, session and agents by its id (homes.ts)
-  const homes = cardHomes(works, cards, placed.joinedCards);
+  const homes = cardHomes(works, cards, placed.joinedCards, storedCards);
 
   // an agent whose run names a card that exists is that card's (phase.ts)
   const held = carriedKeys(backlogItems, agents);
@@ -203,8 +202,8 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   clock.mark('placeAgents');
 
   // an agent whose run names a card goes on its branch's card now, so its state counts when the columns are decided
-  nestCardAgents(backlogItems, cards, views);
-  keepWorkWorking(backlogItems, cards);
+  nestCardAgents(backlogItems, cards, views, homes);
+  keepWorkWorking(backlogItems, cards, homes);
   const byStory = new Map<string, StoryFacts>(
     [...stories, ...localStoryList].map((story) => [story.id, story]),
   );
@@ -212,12 +211,10 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     items: backlogItems,
     cards,
     nowMs,
-    stories: byStory,
     agents,
     homes,
     doneHours: ctx.settings.doneHours,
   });
-  ignoreStoriesBeforeResetAt(backlogItems, cards, byStory, homes);
   // after the last stage that can drop or empty a card
   listClaimedSessions({ ctx, homes, works }, placed.claimed, cards);
 

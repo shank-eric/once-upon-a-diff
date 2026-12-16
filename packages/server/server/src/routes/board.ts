@@ -53,8 +53,7 @@ import { reviewBranch } from '@once-upon-a-diff/stories/local-story';
 import { PR_DRAFT_FILE } from '@once-upon-a-diff/stories/pr-draft';
 import { recordFix } from '@once-upon-a-diff/core/features/runs/service';
 import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
-import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { recordStoryCard } from '@once-upon-a-diff/core/features/cards/story-card';
+import { cardForTold, recordStoryCard } from '@once-upon-a-diff/core/features/cards/story-card';
 import type { MoveTo } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { PrDraft } from '@once-upon-a-diff/contracts/types';
 import type { ApiRoute, Call } from '../types.ts';
@@ -151,7 +150,7 @@ function prDraft({ app, url, send }: Call) {
   return send(200, { draft: app.stories.readState<PrDraft | null>(id, PR_DRAFT_FILE, null) });
 }
 
-/** POST {card}: Review, a storyless review of the card's branch, and its page link. */
+/** POST {card}: Review, a storyless review of the card's branch, and its page link. The card shows no story, so the new one takes its slot. */
 async function review({ app, body, send }: Call) {
   const id = parseBody('boardReview', body).card;
   const card = (await app.board.snapshot()).lanes
@@ -166,8 +165,15 @@ async function review({ app, body, send }: Call) {
   let made: { id: string };
   try {
     made = reviewBranch({ home: app.home, ...card.review });
-    if (new BacklogStore(app.home).items().some((one) => one.id === card.id)) {
-      recordStoryCard(app.home, { story: made.id, card: card.id, takeSlot: false });
+    const told = {
+      id: made.id,
+      title: card.title,
+      repo: card.repo ?? null,
+      branch: card.review.branch,
+    };
+    const named = cardForTold(app.home, told, {});
+    if (named) {
+      recordStoryCard(app.home, { story: made.id, card: named, takeSlot: true });
     }
   } catch (err) {
     throw new HttpError(409, (err as Error).message);

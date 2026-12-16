@@ -118,78 +118,6 @@
                 "editor": null,
                 "ended_at": "2026-10-26T13:40:00.000Z",
                 "gate": null,
-                "key": "dddddddd:ou-plain",
-                "kind": "author",
-                "model": null,
-                "name": "ou-plain",
-                "notes": null,
-                "outcome": null,
-                "review": false,
-                "sid": "dddddddd",
-                "stale": false,
-                "started_at": "2026-10-26T13:05:00.000Z",
-                "state": "done",
-                "status": "done",
-                "summary": null,
-                "task": "build bl_selfrunb"
-              }
-            ],
-            "ahead": null,
-            "branch": "feat/plain-landed",
-            "build": {
-              "blocked": "no iTerm tab",
-              "prompt": "/once-upon tell the story of the unpushed commits on branch feat/plain-landed",
-              "session": null
-            },
-            "building": null,
-            "can_focus": false,
-            "column": "idle",
-            "detail": null,
-            "focus_session": "<PID:21>-aaaa-bbbb-cccc-dddddddddddd",
-            "from_backlog": [
-              {
-                "id": "bl_selfrunb",
-                "title": "Landed, plain session"
-              }
-            ],
-            "id": "branch:acme/widgets@feat/plain-landed",
-            "kind": "work",
-            "lane": "acme/widgets",
-            "listening": null,
-            "parent": null,
-            "pr": null,
-            "repo": "acme/widgets",
-            "review": {
-              "branch": "feat/plain-landed",
-              "path": "<WORK>/checkout-42"
-            },
-            "sessions": [
-              {
-                "branch": "feat/plain-landed",
-                "context": null,
-                "cwd": "<WORK>/checkout-42",
-                "detail": null,
-                "focus": false,
-                "id": "<PID:21>-aaaa-bbbb-cccc-dddddddddddd",
-                "rested_at": "2026-10-26T18:50:00.000Z",
-                "since": "2026-10-26T18:50:00.000Z",
-                "source": "registry",
-                "status": "idle",
-                "title": "twin-one"
-              }
-            ],
-            "since": "2026-10-26T18:50:00.000Z",
-            "story": null,
-            "title": "Landed, plain session"
-          },
-          {
-            "agents": [
-              {
-                "beat": null,
-                "clears_at": null,
-                "editor": null,
-                "ended_at": "2026-10-26T13:40:00.000Z",
-                "gate": null,
                 "key": "<PID:22>:self-ccccc1",
                 "kind": "author",
                 "model": null,
@@ -255,6 +183,78 @@
               "url": null
             },
             "title": "Story of story-c"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:40:00.000Z",
+                "gate": null,
+                "key": "dddddddd:ou-plain",
+                "kind": "author",
+                "model": null,
+                "name": "ou-plain",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "dddddddd",
+                "stale": false,
+                "started_at": "2026-10-26T13:05:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build bl_selfrunb"
+              }
+            ],
+            "ahead": null,
+            "branch": "feat/plain-landed",
+            "build": {
+              "blocked": "no iTerm tab",
+              "prompt": "/once-upon tell the story of the unpushed commits on branch feat/plain-landed",
+              "session": null
+            },
+            "building": null,
+            "can_focus": false,
+            "column": "idle",
+            "detail": null,
+            "focus_session": "<PID:21>-aaaa-bbbb-cccc-dddddddddddd",
+            "from_backlog": [
+              {
+                "id": "bl_selfrunb",
+                "title": "Landed, plain session"
+              }
+            ],
+            "id": "branch:acme/widgets@feat/plain-landed",
+            "kind": "work",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "review": {
+              "branch": "feat/plain-landed",
+              "path": "<WORK>/checkout-42"
+            },
+            "sessions": [
+              {
+                "branch": "feat/plain-landed",
+                "context": null,
+                "cwd": "<WORK>/checkout-42",
+                "detail": null,
+                "focus": false,
+                "id": "<PID:21>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "idle",
+                "title": "twin-one"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "Landed, plain session"
           },
           {
             "agents": [

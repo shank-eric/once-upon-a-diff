@@ -621,7 +621,9 @@ test('a failed author run followed by a done fixer is not Error, and an Error ca
   );
   localStory(home, 'local-types-merge', checkoutOf('widgets', 'types-merge'), 'types-merge', {
     built_at: '2026-10-26T18:55:00Z',
+    card: item.id,
   });
+  store.link(item.id, { story: 'local-types-merge' });
   const byStory = async () =>
     (await boardOf(home, NOW).snapshot()).lanes
       .flatMap((lane) => lane.cards)
@@ -664,7 +666,9 @@ async function columnAfter(
   }
   localStory(home, `local-${label}`, checkoutOf('widgets', 'types-merge'), 'types-merge', {
     built_at: '2026-10-26T19:30:00Z',
+    card: item.id,
   });
+  store.link(item.id, { story: `local-${label}` });
   const card = (await boardOf(home, NOW).snapshot()).lanes
     .flatMap((lane) => lane.cards)
     .find((one) => one.story?.id === `local-${label}`);

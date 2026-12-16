@@ -71,78 +71,6 @@
             "title": "Story of story-park-held"
           },
           {
-            "agents": [
-              {
-                "beat": null,
-                "clears_at": null,
-                "editor": null,
-                "ended_at": "2026-10-26T13:00:00.000Z",
-                "gate": null,
-                "key": "ffffffff:au-park-new-1",
-                "kind": "author",
-                "model": null,
-                "name": "au-park-new-1",
-                "notes": null,
-                "outcome": "built",
-                "review": false,
-                "sid": "ffffffff",
-                "stale": false,
-                "started_at": "2026-10-26T12:02:00.000Z",
-                "state": "done",
-                "status": "done",
-                "summary": null,
-                "task": "the work"
-              },
-              {
-                "beat": null,
-                "clears_at": null,
-                "editor": null,
-                "ended_at": null,
-                "gate": null,
-                "key": "ffffffff:au-park-new-2",
-                "kind": "author",
-                "model": null,
-                "name": "au-park-new-2",
-                "notes": null,
-                "outcome": null,
-                "review": false,
-                "sid": "ffffffff",
-                "stale": false,
-                "started_at": "2026-10-26T16:00:00.000Z",
-                "state": "running",
-                "status": "working",
-                "summary": null,
-                "task": "the work"
-              }
-            ],
-            "ahead": null,
-            "branch": "feat/park-new",
-            "build": null,
-            "building": null,
-            "can_focus": false,
-            "column": "working",
-            "detail": null,
-            "focus_session": null,
-            "from_backlog": [
-              {
-                "hold": "off",
-                "id": "bl_parknew",
-                "title": "Card bl_parknew"
-              }
-            ],
-            "id": "branch:acme/widgets@feat/park-new",
-            "kind": "work",
-            "lane": "acme/widgets",
-            "listening": null,
-            "parent": null,
-            "pr": null,
-            "repo": "acme/widgets",
-            "sessions": [],
-            "since": "2026-10-26T16:00:00.000Z",
-            "story": null,
-            "title": "Card bl_parknew"
-          },
-          {
             "agents": [],
             "backlog": {
               "added_by": "cli",
@@ -231,6 +159,94 @@
             "since": "2026-10-26T12:00:00.000Z",
             "story": null,
             "title": "Card bl_parkfailed"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T13:00:00.000Z",
+                "gate": null,
+                "key": "ffffffff:au-park-new-1",
+                "kind": "author",
+                "model": null,
+                "name": "au-park-new-1",
+                "notes": null,
+                "outcome": "built",
+                "review": false,
+                "sid": "ffffffff",
+                "stale": false,
+                "started_at": "2026-10-26T12:02:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "the work"
+              },
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": null,
+                "gate": null,
+                "key": "ffffffff:au-park-new-2",
+                "kind": "author",
+                "model": null,
+                "name": "au-park-new-2",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "ffffffff",
+                "stale": false,
+                "started_at": "2026-10-26T16:00:00.000Z",
+                "state": "running",
+                "status": "working",
+                "summary": null,
+                "task": "the work"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": {
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": null,
+                    "name": "au-park-new-2",
+                    "outcome": null,
+                    "state": "running"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "tried": false
+              },
+              "hold": "off",
+              "id": "bl_parknew",
+              "start_line": "once-upon backlog start bl_parknew --branch feat/park-new",
+              "started": null
+            },
+            "branch": "feat/park-new",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "working",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_parknew",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T12:00:00.000Z",
+            "story": null,
+            "title": "Card bl_parknew"
           }
         ],
         "key": "acme/widgets",

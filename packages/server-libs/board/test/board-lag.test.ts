@@ -13,7 +13,12 @@ import {
   isListedLocalStory,
   localEntries,
 } from '@once-upon-a-diff/core/features/review/story-lists';
-import { NOW, checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
+import {
+  NOW,
+  checkoutOf,
+  localStory,
+  localStoryOnCard,
+} from '@once-upon-a-diff/state/test/board-fixtures';
 import { Board, noPrWatcher } from '../src/index.ts';
 import { announceChange } from '@once-upon-a-diff/adapters/change-signal';
 import { until } from './board-fixtures.ts';
@@ -122,7 +127,7 @@ test('the board holds an approval until its background tip look says the branch 
   const home = tmp('board-kept-tip');
   const checkout = checkoutOf('widgets', 'feat/told');
   const approved = 'a'.repeat(40);
-  localStory(home, 'local-told', checkout, 'feat/told', {
+  localStoryOnCard(home, 'local-told', checkout, 'feat/told', {
     built_at: iso(NOW.getTime() - 20 * 60000),
     head_oid: approved,
   });
@@ -311,7 +316,7 @@ test('an approved story whose branch moved and was then deleted stays approved o
   const home = tmp('board-deleted-tip');
   const checkout = checkoutOf('widgets', 'feat/told');
   const approved = 'a'.repeat(40);
-  localStory(home, 'local-told', checkout, 'feat/told', {
+  localStoryOnCard(home, 'local-told', checkout, 'feat/told', {
     built_at: iso(NOW.getTime() - 20 * 60000),
     head_oid: approved,
   });

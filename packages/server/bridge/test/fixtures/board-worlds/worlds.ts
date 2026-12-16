@@ -11,6 +11,8 @@ import { spawn, execFileSync } from 'node:child_process';
 import {
   appendFileSync,
   existsSync,
+  readdirSync,
+  renameSync,
   readFileSync,
   mkdirSync,
   mkdtempSync,
@@ -107,8 +109,14 @@ const { BacklogStore } = await src('state', 'queues/backlog/index.ts');
 const { readAgents } = await src('state', 'records/agents/read.ts');
 const { runsOf } = await src('state', 'queues/backlog/phase.ts');
 const { StoryStore } = await src('stories', 'store.ts');
+const { ensureCard } = await src('state', 'queues/backlog/ensure.ts');
+const { isClosed, isDropped } = await src('state', 'queues/backlog/card-state.ts');
+const { isFeatureBranch } = await src('foundation', 'settings.ts');
 const { Builds } = await src('state', 'queues/requests/builds.ts');
-const { seenCheckout, repoOfCheckout, repoOfCheckoutAsync } = await src('foundation', 'repos.ts');
+const { seenCheckout, repoOfCheckout, repoOfCheckoutAsync, sameRepo } = await src(
+  'foundation',
+  'repos.ts',
+);
 const { branchMovedPastAsync } = await src('adapters', 'git.ts');
 // the repo of a folder, already answered: the board waits only 500 ms for a lookup and falls back to what it knew
 // (the real async lookup, with git run in-process so its answer, and the board's last-known repo, are there at once)
@@ -465,6 +473,67 @@ function attachWorkRuns(home: string) {
   }
 }
 
+/** A story told before its card landed: the link goes in the log ahead of the landing, where the fold still takes it. */
+function linkBeforeLanding(home: string, card: string, story: string) {
+  const file = path.join(home, 'backlog.jsonl');
+  const rows = readFileSync(file, 'utf8').trim().split('\n');
+  const at = rows.findIndex((row) => row.includes('"op":"done"') && row.includes(`"id":"${card}"`));
+  const done = JSON.parse(rows[at]);
+  rows.splice(at, 0, JSON.stringify({ op: 'link', id: card, story, by: 'cli', at: done.at }));
+  // a new file, not an edit in place: the reader keeps what it parsed of a file it has seen grow
+  writeFileSync(`${file}.tmp`, rows.join('\n') + '\n');
+  renameSync(`${file}.tmp`, file);
+}
+
+const readMeta = (file: string) =>
+  existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+const needsCard = (meta: any) =>
+  meta?.kind === 'local' && !('card' in meta) && isFeatureBranch(meta.branch);
+
+function cardForStory(store: InstanceType<typeof BacklogStore>, id: string, meta: any) {
+  const repo = repoOfCheckout(meta.repo_path);
+  const onBranch = store
+    .items()
+    .filter(
+      (one: any) => !isDropped(one) && one.branch === meta.branch && sameRepo(one.repo, repo),
+    );
+  const found = onBranch.find((one: any) => !isClosed(one)) ?? onBranch[0];
+  return (
+    found ??
+    ensureCard(store, {
+      source: 'story',
+      title: meta.title,
+      repo,
+      branch: meta.branch,
+      story: id,
+      by: 'keeper',
+    }).item
+  );
+}
+
+/** What `once-upon local` records when a story is told: its card (`meta.card`), and the card's story slot when the card has none. */
+function recordStoryCards(home: string) {
+  const store = new BacklogStore(home);
+  const dirs = readdirSync(home, { withFileTypes: true }).filter((one) => one.isDirectory());
+  for (const { name: id } of dirs) {
+    const file = path.join(home, id, 'meta.json');
+    const meta = readMeta(file);
+    if (!needsCard(meta)) {
+      continue;
+    }
+    const card = cardForStory(store, id, meta);
+    writeJson(file, { ...meta, card: card.id });
+    if (card.story) {
+      continue;
+    }
+    if (isClosed(card)) {
+      linkBeforeLanding(home, card.id, id);
+    } else {
+      store.link(card.id, { story: id });
+    }
+  }
+}
+
 const results: Record<string, unknown> = {};
 /** commits whose sha shows in a golden: made at run time, so normalized like the pids */
 const shasSeen: string[] = [];
@@ -482,6 +551,7 @@ async function record(
 ) {
   // the board joins a run to its card by the stored card: store the ones the world's runs name, as `card backfill` does
   backfillCards(board.home);
+  recordStoryCards(board.home);
   attachWorkRuns(board.home);
   worldBoards.push({ name, board, home: board.home });
   const out: Record<string, unknown> = {
@@ -2354,11 +2424,13 @@ async function record(
       { op: 'reopen', id, by: 'cli', at: et(11, 0).toISOString() },
     );
   };
-  // a reopened card added with a branch, with an old story (Backlog) and with a new one (Ready)
+  // a reopened card added with a branch, with an old story (Backlog) and with a new one (Ready): a reopen clears the card's story,
+  // so the new one is named after it
   add('bl_reopenold', 'feat/reopen-old');
   reopen('bl_reopenold', 'feat/reopen-old', 'story-reopen-old');
   add('bl_reopennew', 'feat/reopen-new');
-  reopen('bl_reopennew', 'feat/reopen-new', 'story-reopen-new', et(13, 1));
+  reopen('bl_reopennew', 'feat/reopen-new', 'story-reopen-old-new');
+  linkStory('bl_reopennew', 'story-reopen-new', et(13, 1));
   // a reopened card added with no branch (a start gave it one, and the reopen forgot it): its run names the branch
   add('bl_reopenbare', null);
   reopen('bl_reopenbare', 'feat/reopen-bare', 'story-reopen-bare');
@@ -2381,6 +2453,7 @@ async function record(
   });
   // a card on hold (its older story still counts), and one set aside for someday (it does not), each on a branch that holds an older story
   add('bl_heldold', 'feat/held-old');
+  linkStory('bl_heldold', 'story-held-old', et(8, 30));
   events.push({ op: 'hold', id: 'bl_heldold', on: true, by: 'cli', at: et(11, 0).toISOString() });
   add('bl_somedayold', 'feat/someday-old');
   linkStory('bl_somedayold', 'story-someday-old', et(8, 30));
@@ -2391,14 +2464,14 @@ async function record(
     by: 'cli',
     at: et(11, 0).toISOString(),
   });
-  for (const [id, branch, built] of [
-    ['story-reopen-old', 'feat/reopen-old', '2026-10-26T13:00:00Z'],
-    ['story-reopen-new', 'feat/reopen-new', '2026-10-26T17:00:00Z'],
-    ['story-reopen-bare', 'feat/reopen-bare', '2026-10-26T13:00:00Z'],
-    ['story-held-old', 'feat/held-old', '2026-10-26T13:00:00Z'],
-    ['story-someday-old', 'feat/someday-old', '2026-10-26T13:00:00Z'],
+  for (const [id, branch, built, card] of [
+    ['story-reopen-old', 'feat/reopen-old', '2026-10-26T13:00:00Z', 'bl_reopenold'],
+    ['story-reopen-new', 'feat/reopen-new', '2026-10-26T17:00:00Z', 'bl_reopennew'],
+    ['story-reopen-bare', 'feat/reopen-bare', '2026-10-26T13:00:00Z', 'bl_reopenbare'],
+    ['story-held-old', 'feat/held-old', '2026-10-26T13:00:00Z', 'bl_heldold'],
+    ['story-someday-old', 'feat/someday-old', '2026-10-26T13:00:00Z', 'bl_somedayold'],
   ] as const) {
-    localStory(home, id, checkoutOf('widgets', branch), branch, { built_at: built });
+    localStory(home, id, checkoutOf('widgets', branch), branch, { built_at: built, card });
   }
   writeFileSync(
     path.join(home, 'backlog.jsonl'),
@@ -2490,13 +2563,15 @@ async function record(
   runs.finish('au-park-new-1', { sid: 'ffffffff', state: 'done', outcome: 'built', at: et(9, 0) });
   reopen('bl_parknew');
   authorRun('au-park-new-2', 'bl_parknew', 'feat/park-new', et(12, 0));
-  for (const [id, branch] of [
-    ['story-park-done', 'feat/park-done'],
-    ['story-park-held', 'feat/park-held'],
-    ['story-park-new', 'feat/park-new'],
+  // the reopened cards' stories name their cards, which a reopen left with no story
+  for (const [id, branch, card] of [
+    ['story-park-done', 'feat/park-done', 'bl_parkdone'],
+    ['story-park-held', 'feat/park-held', undefined],
+    ['story-park-new', 'feat/park-new', 'bl_parknew'],
   ] as const) {
     localStory(home, id, checkoutOf('widgets', branch), branch, {
       built_at: '2026-10-26T13:00:00Z',
+      ...(card && { card }),
     });
   }
   writeFileSync(
@@ -3136,11 +3211,12 @@ export function scrubPids(text: string, all: number[]): string {
     ]);
     localStory(home, 'story-same-branch', checkoutOf('widgets', branch), branch, {
       built_at: day(25, 23),
+      card: null,
     });
     await record(id, boardOf(home, fakeWatcher([], {}).watcher));
   }
   // a follow-up card added while the older card was in flight: the older card still lands, its shipped story is not asked for again.
-  // The follow-up has no recorded link, so it shows as its own Backlog card (it used to vanish into the landed card's story)
+  // The story names the older card, so the follow-up shows as its own Backlog card
   {
     const day = (d: number, hour: number) => new Date(Date.UTC(2026, 9, d, hour)).toISOString();
     const repo = 'acme/widgets';
@@ -3149,10 +3225,12 @@ export function scrubPids(text: string, all: number[]): string {
       { op: 'add', id: 'bl_samebrold1', title: 'Older pass, done', repo, branch, at: day(20, 2) },
       { op: 'start', id: 'bl_samebrold1', repo, branch, at: day(20, 2) },
       { op: 'add', id: 'bl_samebrnew1', title: 'Follow-up, open', repo, branch, at: day(20, 5) },
+      { op: 'link', id: 'bl_samebrold1', story: 'story-same-branch', at: day(20, 9) },
       { op: 'done', id: 'bl_samebrold1', sha: 'd'.repeat(40), at: day(20, 14) },
     ]);
     localStory(home, 'story-same-branch', checkoutOf('widgets', branch), branch, {
       built_at: day(20, 8),
+      card: 'bl_samebrold1',
     });
     await record('34-same-branch-followup-in-flight', boardOf(home, fakeWatcher([], {}).watcher));
   }
@@ -4230,6 +4308,7 @@ export function scrubPids(text: string, all: number[]): string {
           return [
             { op: 'add', id: old, title: `S57 old ${shape}`, ...base, at: at(5, 0) },
             { op: 'start', id: old, ...base, at: at(5, 1) },
+            { op: 'link', id: old, story: `story-s57-${shape}-${who}`, at: at(9, 0) },
             {
               op: 'done',
               id: old,
@@ -4258,15 +4337,21 @@ export function scrubPids(text: string, all: number[]): string {
     const { home, sessions } = world(rows);
     const runs = new AgentRegistry(home);
     const infos: ReturnType<typeof prInfo>[] = [];
-    pairs.forEach(({ shape, who, id, branch, child }, index) => {
+    pairs.forEach(({ shape, who, id, old, branch, child }, index) => {
       registry(sessions, child, { cwd: develop, name: `s57-${shape}-${who}` });
       const number = 570 + index;
       const story = `story-s57-${shape}-${who}`;
       const built = (hour: number, minute: number) => ({ built_at: at(hour, minute) });
       if (shape === 'reuseout') {
-        localStory(home, story, checkoutOf('widgets', branch), branch, built(9, 0));
+        localStory(home, story, checkoutOf('widgets', branch), branch, {
+          ...built(9, 0),
+          card: old,
+        });
       } else if (shape === 'someday' || shape === 'reopen') {
-        localStory(home, story, checkoutOf('widgets', branch), branch, built(8, 0));
+        localStory(home, story, checkoutOf('widgets', branch), branch, {
+          ...built(8, 0),
+          ...(shape === 'reopen' ? { card: id } : {}),
+        });
       } else if (shape === 'markdone') {
         localStory(
           home,

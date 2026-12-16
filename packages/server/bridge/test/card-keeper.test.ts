@@ -19,6 +19,7 @@ import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
+import { recordOnCard } from '@once-upon-a-diff/state/test/board-fixtures';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
@@ -112,7 +113,13 @@ function prStory(home: string, number: number, branch: string | null) {
   return id;
 }
 
-function localStory(home: string, id: string, checkout: string, branch: string) {
+function localStory(
+  home: string,
+  id: string,
+  checkout: string,
+  branch: string,
+  extra: Record<string, unknown> = {},
+) {
   writeJson(path.join(home, id, 'meta.json'), {
     kind: 'local',
     repo_path: checkout,
@@ -122,6 +129,7 @@ function localStory(home: string, id: string, checkout: string, branch: string) 
     branch,
     title: `Local ${id}`,
     built_at: new Date(NOW.getTime() - HOUR).toISOString(),
+    ...extra,
   });
   writeJson(path.join(home, id, 'chapters.json'), { title: `Story of ${id}`, chapters: [] });
   indexStory(home, id, path.join(home, id));
@@ -227,9 +235,10 @@ test('one build stores a card for each piece of work, and none for a PR with no 
   prStory(home, 7, 'feat/pr');
   says.infos.push(prInfo(7, { branch: 'feat/pr' }));
   const prSession = scene.live(prTree, 'on-pr', { status: 'busy' });
-  // a local story on a branch
+  // a local story on a branch, its card recorded when it was told
   const localTree = fixture.add('feat/local');
   localStory(home, 'local-one', localTree, 'feat/local');
+  recordOnCard(home, 'local-one', REPO, 'feat/local');
   // a busy session on a feature branch with no work of its own
   const sessTree = fixture.add('feat/sess');
   const sess = scene.live(sessTree, 'on-branch', { status: 'busy' });
@@ -538,23 +547,22 @@ test('a failing write is logged and the board is the same as one with no keeper'
   chmodSync(scene.file, 0o644);
 });
 
-test('a card whose branch has two local stories follows the newest one, and the board is the same before and after', async () => {
+test('a card whose branch has two local stories keeps the one its slot names, and the board is the same before and after', async () => {
   const scene = world();
   const { fixture, home } = scene;
   const tree = fixture.add('feat/retold');
-  localStory(home, 'local-first', tree, 'feat/retold');
   const item = scene.store.add({ title: 'retold', repo: REPO });
   scene.store.start(item.id, { branch: 'feat/retold', repo: REPO });
   scene.store.link(item.id, { story: 'local-first' });
-  // told again later under another id (another checkout folder's name gives another default id)
-  localStory(home, 'local-second', tree, 'feat/retold');
-  writeJson(path.join(home, 'local-second', 'meta.json'), {
-    ...JSON.parse(readFileSync(path.join(home, 'local-second', 'meta.json'), 'utf8')),
+  localStory(home, 'local-first', tree, 'feat/retold', { card: item.id });
+  // told again later under another id: it names the card but is not its slot's story
+  localStory(home, 'local-second', tree, 'feat/retold', {
+    card: item.id,
     built_at: new Date(NOW.getTime() - 60_000).toISOString(),
   });
   scene.live(tree, 'on-retold');
   await scene.build();
-  assert.equal(scene.stored().find((one) => one.id === item.id)?.story, 'local-second');
+  assert.equal(scene.stored().find((one) => one.id === item.id)?.story, 'local-first');
   const text = scene.text();
   await scene.build();
   assert.equal(scene.text(), text, 'a second build writes nothing');
@@ -584,7 +592,7 @@ const handed = (
   open,
 });
 
-test('the keeper moves a card’s story to the branch’s newest local story, and keeps the stored one when the branch has none', () => {
+test('the keeper never moves a card’s story: it fills one a card lacks and keeps the stored one', () => {
   const home = tmp('keeper-story');
   const keeper = new CardKeeper(home, () => undefined);
   const store = new BacklogStore(home);
@@ -592,66 +600,15 @@ test('the keeper moves a card’s story to the branch’s newest local story, an
   keeper.apply(handed([wanted({})]));
   const [card] = store.items();
   assert.equal(card.story, 'local-old');
-  // a story only fills a card that has none, unless it is the newest local story of the card's branch
+  // a story only fills a card that has none: the keeper never moves it (a story is recorded where it is told)
   keeper.apply(handed([wanted({ story: 'local-other' })]));
-  assert.equal(
-    store.items()[0].story,
-    'local-old',
-    'a story that is not marked newest does not replace',
-  );
-  keeper.apply(handed([wanted({ story: 'local-new', newestLocal: true })]));
-  assert.equal(
-    store.items()[0].story,
-    'local-new',
-    'the newest local story of the branch replaces it',
-  );
+  assert.equal(store.items()[0].story, 'local-old', 'a story the card holds is not replaced');
   const text = readFileSync(path.join(home, 'backlog.jsonl'), 'utf8');
-  keeper.apply(handed([wanted({ story: 'local-new', newestLocal: true })]));
-  assert.equal(
-    readFileSync(path.join(home, 'backlog.jsonl'), 'utf8'),
-    text,
-    'and writes nothing again',
-  );
-  // the branch has no local story now (its folder is gone): the card keeps the story it holds
+  keeper.apply(handed([wanted({ story: 'local-other' })]));
+  assert.equal(readFileSync(path.join(home, 'backlog.jsonl'), 'utf8'), text, 'and writes nothing');
   keeper.apply(handed([wanted({ story: null })]));
-  assert.equal(store.items()[0].story, 'local-new');
+  assert.equal(store.items()[0].story, 'local-old');
   assert.equal(store.items().length, 1, 'one card throughout');
-});
-
-test('two works on one stored card: only the newest built local story moves its story, and a second build writes nothing', () => {
-  const home = tmp('keeper-two-works');
-  const keeper = new CardKeeper(home, () => undefined);
-  const store = new BacklogStore(home);
-  // a card with PR 12 on feat/old, whose head was renamed to feat/new; a local story is still listed on each branch
-  keeper.apply(
-    handed([learned(1, { branch: 'feat/old', pr: 12, source: 'pr', story: 'local-first' })]),
-  );
-  const open = [{ repo: REPO, number: 12 }];
-  const onNew = learned(1, {
-    branch: 'feat/new',
-    pr: 12,
-    source: 'pr',
-    story: 'local-new',
-    newestLocal: true,
-    storyBuiltAt: '2026-11-23T12:00:00.000Z',
-  });
-  const onOld = learned(1, {
-    branch: 'feat/old',
-    story: 'local-old',
-    newestLocal: true,
-    storyBuiltAt: '2026-11-23T10:00:00.000Z',
-  });
-  for (const order of [
-    [onNew, onOld],
-    [onOld, onNew],
-  ]) {
-    keeper.apply(handed(order, [], open));
-    assert.equal(store.items().length, 1, 'one card');
-    assert.equal(store.items()[0].story, 'local-new', 'the newer built story');
-    const text = readFileSync(path.join(home, 'backlog.jsonl'), 'utf8');
-    keeper.apply(handed(order, [], open));
-    assert.equal(readFileSync(path.join(home, 'backlog.jsonl'), 'utf8'), text, 'nothing rewritten');
-  }
 });
 
 test('a restart-sized world: the first build writes 40 cards, the next the rest, the third nothing', () => {
@@ -928,14 +885,14 @@ test('a story whose PR card landed gets no second card once its PR leaves the bo
   const [card] = store.items();
   assert.equal(card.story, 'story-1');
   store.done(card.id, { sha: 'abc1234' });
-  const storyWork = learned(1, { branch: 'feat/n-1', newestLocal: true });
+  const storyWork = learned(1, { branch: 'feat/n-1' });
   keeper.apply(handed([storyWork], [{ repo: REPO, number: 5 }]));
   assert.deepEqual(ids(store.items()), [card.id], 'no second card while the bridge saw the PR end');
   // a bridge restart loses `ended`: the PR is simply not open
   new CardKeeper(home, () => undefined).apply(handed([storyWork]));
   assert.deepEqual(ids(store.items()), [card.id], 'none after a restart');
   new CardKeeper(home, () => undefined).apply(
-    handed([learned(1, { branch: 'feat/n-1', story: 'story-new', newestLocal: true })]),
+    handed([learned(1, { branch: 'feat/n-1', story: 'story-new' })]),
   );
   assert.equal(store.items().length, 2, 'a new story gets its own card');
   new CardKeeper(home, () => undefined).apply(
@@ -966,34 +923,6 @@ test('a story whose PR card landed gets no second card once its PR leaves the bo
     aloneStore.items().map((item) => item.pr),
     [5, 7],
   );
-});
-
-test('a story told again after its card closed (landed or dropped) gets one new card; not told again, or with no build time, gets none', () => {
-  const home = tmp('keeper-told-again');
-  const store = new BacklogStore(home);
-  const keeper = new CardKeeper(home, () => undefined);
-  const landed = store.add({ title: 'told', repo: REPO, branch: 'feat/n-1', story: 'story-1' });
-  store.start(landed.id, { branch: 'feat/n-1', repo: REPO });
-  store.done(landed.id, { sha: 'abc1234' });
-  const gone = store.add({ title: 'dropped', repo: REPO, branch: 'feat/n-2', story: 'story-2' });
-  store.drop(gone.id);
-  const before = new Date(Date.now() - 60_000).toISOString();
-  const after = new Date(Date.now() + 60_000).toISOString();
-  const told = (num: number, storyBuiltAt?: string) =>
-    learned(num, { newestLocal: true, ...(storyBuiltAt ? { storyBuiltAt } : {}) });
-  keeper.apply(handed([told(1, before), told(2, before), told(1), told(2)]));
-  assert.deepEqual(
-    ids(store.items()),
-    [landed.id, gone.id],
-    'not told again, or no build time: none',
-  );
-  keeper.apply(handed([told(1, after), told(2, after)]));
-  assert.equal(store.items().length, 4, 'told again after landing and after a drop: one card each');
-  keeper.apply(handed([told(1, after), told(2, after)]));
-  new CardKeeper(home, () => undefined).apply(handed([told(1, after), told(2, after)]));
-  assert.equal(store.items().length, 4, 'a second pass and a restarted keeper add no more');
-  const fresh = store.items().filter((item) => ![landed.id, gone.id].includes(item.id));
-  assert.deepEqual(fresh.map((item) => item.story).sort(), ['story-1', 'story-2']);
 });
 
 test('the keeper logs a branch or story two open cards share once, again only when a new one appears, and writes no card for it', () => {

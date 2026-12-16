@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { tmp, git, writeJson, startBridge, TOKEN } from './helpers.ts';
+import { recordOnCard } from '@once-upon-a-diff/state/test/board-fixtures';
 import { Board } from '@once-upon-a-diff/board/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -83,6 +84,7 @@ async function world(
   writeJson(path.join(home, 'state', id, 'review.json'), {
     approval: { at: built, head_oid: HEAD, base_oid: null },
   });
+  recordOnCard(home, id, REPO, BRANCH);
   if (prStory) {
     writeJson(path.join(home, 'pr-3092', 'meta.json'), {
       kind: 'github',

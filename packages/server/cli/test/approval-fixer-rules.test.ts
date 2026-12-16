@@ -9,6 +9,7 @@ import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import { recordStoryCard } from '@once-upon-a-diff/core/features/cards/story-card';
 import { runVerb, tmp, writeJson } from './helpers.ts';
 
 const SID = 'abcd1234';
@@ -63,6 +64,7 @@ async function world() {
   const backlog = new BacklogStore(home);
   const item = backlog.add({ title: 'The work', repo: 'acme/widgets' });
   backlog.start(item.id, { branch: 'feature' });
+  recordStoryCard(home, { story: id, card: item.id, takeSlot: true });
   const cli = (...args: string[]) => runVerb(home, args, {}, repo);
   const start = (name: string, role: string, ...flags: string[]) =>
     cli(
@@ -178,6 +180,28 @@ test('a conflict fix is not held when the card skips its critic', async () => {
     /not checked by a critic/,
   );
   assert.equal(await scene.column(), 'ship');
+});
+
+test('a fixer clears the approval of the story the card’s slot names, not a newer story on the same branch', async () => {
+  const scene = await world();
+  await scene.approve();
+  const chapters = path.join(tmp('ch2'), 'chapters.json');
+  writeJson(chapters, {
+    title: 'Another',
+    chapters: [{ refs: [], title: 'Chapter 1', narrative: 'Told.', files: ['a.txt'] }],
+  });
+  const other = createLocalStory({
+    home: scene.home,
+    repo: scene.repo,
+    base: 'main',
+    head: 'HEAD',
+    chapters,
+    id: 'local-newer',
+  }).id;
+  assert.equal((await scene.cli('approve', other)).code, 0);
+  assert.equal((await scene.start('plain', 'fixer')).code, 0);
+  assert.equal(scene.stored(), null);
+  assert.ok(readApproval(new StoryStore({ home: scene.home }), other));
 });
 
 test('a resumed fixer clears the approval, and a resumed critic does not', async () => {

@@ -37,8 +37,8 @@ export interface BacklogItem {
   started_by: string | null;
   dropped_at: string | null;
   /**
-   * when the card's slate was last wiped: the latest someday on or reopen (a story told before it is not the card's work: the
-   * board ignores it). Turning someday off clears it. An on hold card keeps its work, so a hold never sets it
+   * when the card's slate was last wiped: the latest someday on or reopen (the card's runs before it no longer place it: phase.ts).
+   * Turning someday off clears it. An on hold card keeps its work, so a hold never sets it
    */
   reset_at?: string | null;
   /** when a `done` event recorded the work as landed (started items only), and the sha it landed as, when given */

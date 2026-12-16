@@ -16,6 +16,7 @@ import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
+import { recordOnCard } from '@once-upon-a-diff/state/test/board-fixtures';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import type { BranchCheck } from '@once-upon-a-diff/core/features/review/github-checks';
 import { APPROVED_DAYS, approvalOf, forgetTips } from '@once-upon-a-diff/stories/story-state';
@@ -45,6 +46,7 @@ async function setup(options: { checkBranch?: BranchCheck; head?: string } = {})
     ],
   });
   const { id } = createLocalStory({ home, repo, base, head: options.head ?? 'HEAD', chapters });
+  recordOnCard(home, id, 'acme/widgets', 'feature');
   const bridge = await startBridge({ home, checkBranch: options.checkBranch });
   const head = () => git(repo, 'rev-parse', 'HEAD');
   const post = (key: string, url: string, body: unknown) =>

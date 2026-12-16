@@ -8,12 +8,15 @@ import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-lin
 import type { WorktreeFacts, WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { assignCards, branchOfWork } from '../src/stages/works.ts';
-import { cardHomes, homeOf, NO_HOMES, storedCardOf } from '../src/stages/homes.ts';
 import {
-  ignoreStoriesBeforeResetAt,
-  keepWorkWorking,
-  markLandedWorks,
-} from '../src/stages/backlog.ts';
+  cardHomes,
+  homeOf,
+  homesOf,
+  NO_HOMES,
+  ridingHomeOf,
+  storedCardOf,
+} from '../src/stages/homes.ts';
+import { keepWorkWorking, markLandedWorks } from '../src/stages/backlog.ts';
 import { worktreeSection } from '../src/stages/worktrees.ts';
 import type { PrWatcher } from '../src/stages/pr-watcher.ts';
 import type { Work } from '../src/stages/types.ts';
@@ -331,7 +334,7 @@ test('a started item rides on its home when its stored branch names no work card
   assert.equal(homeOf(second, item.id, item, [session]), session);
 });
 
-test('markLandedWorks: a landed card whose branch was reused takes no work of the new card (the story’s times stay the guard)', () => {
+test('markLandedWorks: a landed card whose branch was reused takes no work of the new card (its story slot names no story)', () => {
   const backlog = store();
   const old = backlog.add({ title: 'old', repo: REPO, branch: 'feat/x' });
   backlog.start(old.id, { branch: 'feat/x', repo: REPO });
@@ -346,15 +349,10 @@ test('markLandedWorks: a landed card whose branch was reused takes no work of th
   const onFresh = workCard('branch:x', { branch: 'feat/x', story });
   const placed = work({ key: 'branch:x', card: fresh.id });
   const homes = cardHomes(new Map([[placed.key, placed]]), [onFresh], new Map());
-  // the new story was built after the old card landed: it is the new card's work
-  const built = new Map([
-    ['local-x', { id: 'local-x', built_at: new Date(NOW - 60_000).toISOString() }],
-  ]);
   markLandedWorks({
     items: backlog.items(),
     cards: [onFresh],
     nowMs: NOW,
-    stories: built as never,
     agents: [],
     homes,
   });
@@ -490,57 +488,83 @@ test('worktreeSection: a folder two stored cards hold is the open card’s, not 
   assert.equal(onFresh.worktrees?.length, 1);
 });
 
-test('ignoreStoriesBeforeResetAt: the card’s home by id for its own branch; a branch one of its runs registered is not matched', () => {
-  const backlog = store();
-  const item = backlog.add({ title: 'parked', repo: REPO, branch: 'feat/x' });
-  const parked = { ...item, reset_at: new Date(NOW).toISOString() };
-  const story = (id: string) =>
-    ({ id, kind: 'local', approved_at: null }) as unknown as BoardCard['story'];
-  const onItem = workCard('branch:x', {
-    branch: 'feat/x',
-    story: story('local-x'),
-    sessions: [{}] as never,
-  });
-  const onRun = workCard('branch:y', { branch: 'feat/y', story: story('local-y') });
-  const placed = work({ key: 'branch:x', card: item.id });
-  const homes = cardHomes(new Map([[placed.key, placed]]), [onItem, onRun], new Map());
-  const built = new Map(
-    ['local-x', 'local-y'].map((id) => [
-      id,
-      { id, built_at: new Date(NOW - 60_000).toISOString() },
-    ]),
-  );
-  const cards = [onItem, onRun];
-  ignoreStoriesBeforeResetAt([parked], cards, built as never, homes);
-  assert.equal(onItem.story, null, 'the home’s story was told before the reopen');
-  assert.equal(cards.includes(onRun), true, 'a run’s registered branch is no join');
-});
-
-test('ignoreStoriesBeforeResetAt: a reopened card with no attach and no branch hides the story it recorded; a story told after the mark counts', () => {
+test('a reopened card holds no story, so no earlier story is its work; a story named after the reopen is', () => {
   const backlog = store();
   const item = backlog.add({ title: 'reopened', repo: REPO });
   backlog.start(item.id, { branch: 'feat/x', repo: REPO });
   backlog.link(item.id, { story: 'local-old' });
   backlog.drop(item.id);
   backlog.reopen(item.id);
-  const reopened = backlog.items().find((one) => one.id === item.id)!;
-  assert.equal(reopened.branch, null);
-  assert.equal(reopened.attached, null);
-  const resetMs = Date.parse(reopened.reset_at!);
-  const story = (id: string) =>
-    ({ id, kind: 'local', approved_at: null }) as unknown as BoardCard['story'];
-  const builtAt = (id: string, atMs: number): [string, unknown] => [
-    id,
-    { id, built_at: new Date(atMs).toISOString() },
-  ];
-  const told = (id: string, atMs: number) => {
-    const card = workCard(`story:${id}`, { story: story(id) });
-    const placed = work({ key: card.id, card: item.id });
-    const homes = cardHomes(new Map([[placed.key, placed]]), [card], new Map());
-    const cards = [card];
-    ignoreStoriesBeforeResetAt([reopened], cards, new Map([builtAt(id, atMs)]) as never, homes);
-    return cards;
+  const reopened = () => backlog.items().find((one) => one.id === item.id)!;
+  assert.equal(reopened().story, null);
+  backlog.link(item.id, { story: 'local-new' });
+  assert.equal(reopened().story, 'local-new');
+});
+
+test('markLandedWorks: a landed card takes the work of the story its slot names, whatever the story’s times', () => {
+  const backlog = store();
+  const item = backlog.add({ title: 'landed', repo: REPO, branch: 'feat/x' });
+  backlog.start(item.id, { branch: 'feat/x', repo: REPO });
+  backlog.link(item.id, { story: 'local-x' });
+  backlog.done(item.id, { mergedAt: new Date(NOW - 3600_000).toISOString() });
+  const story = {
+    id: 'local-x',
+    kind: 'local',
+    approved_at: null,
+  } as unknown as BoardCard['story'];
+  const onCard = workCard('branch:x', { branch: 'feat/x', story });
+  const placed = work({ key: 'branch:x', card: item.id });
+  const homes = cardHomes(new Map([[placed.key, placed]]), [onCard], new Map());
+  markLandedWorks({ items: backlog.items(), cards: [onCard], nowMs: NOW, agents: [], homes });
+  assert.equal(onCard.landed?.card, item.id);
+});
+
+test('ridingHomeOf reads the owners built with the homes: no scan of the homes per card, and a closed card is kept off another card’s work', () => {
+  const backlog = store();
+  const open = backlog.add({ title: 'open', repo: REPO, branch: 'feat/x' });
+  const other = backlog.add({ title: 'other', repo: REPO, branch: 'feat/x' });
+  const landed = backlog.add({ title: 'landed', repo: REPO, branch: 'feat/x' });
+  for (const one of [open, other, landed]) {
+    backlog.start(one.id, { branch: 'feat/x', repo: REPO });
+  }
+  backlog.done(landed.id, { sha: 'abc1234', by: 'test' });
+  const onX = workCard('branch:x', { branch: 'feat/x' });
+  const placed = work({ key: onX.id, card: open.id });
+  const items = backlog.items();
+  const byId = (id: string) => items.find((one) => one.id === id)!;
+  const homes = cardHomes(new Map([[placed.key, placed]]), [onX], new Map(), items);
+  assert.equal(ridingHomeOf(byId(open.id), [onX], homes), onX, 'its own work');
+  assert.equal(ridingHomeOf(byId(other.id), [onX], homes), onX, 'two open cards share the work');
+  assert.equal(
+    ridingHomeOf(byId(landed.id), [onX], homes),
+    undefined,
+    'a landed card is not on an open card’s work',
+  );
+  const closedOwner = cardHomes(
+    new Map([[placed.key, { ...placed, card: landed.id }]]),
+    [onX],
+    new Map(),
+    items,
+  );
+  assert.equal(
+    ridingHomeOf(byId(open.id), [onX], closedOwner),
+    undefined,
+    'an open card is not on a landed card’s work',
+  );
+  assert.equal(storedCardOf(homes, onX), open.id);
+
+  let scans = 0;
+  const counted = new Map([[open.id, onX]]);
+  const iterate = counted[Symbol.iterator].bind(counted);
+  counted[Symbol.iterator] = () => {
+    scans += 1;
+    return iterate();
   };
-  assert.equal(told('local-old', resetMs - 60_000).length, 0, 'the story told before the reopen');
-  assert.equal(told('local-new', resetMs + 60_000).length, 1, 'a story told after the mark counts');
+  const counting = homesOf(counted);
+  const before = scans;
+  for (let index = 0; index < 50; index += 1) {
+    ridingHomeOf(byId(other.id), [onX], counting);
+    storedCardOf(counting, onX);
+  }
+  assert.equal(scans, before);
 });

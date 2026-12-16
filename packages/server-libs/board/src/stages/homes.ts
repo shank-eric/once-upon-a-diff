@@ -13,16 +13,30 @@ import type { Work } from './types.ts';
 export interface Homes {
   /** a stored card's id -> the work or session card it is shown on */
   byCard: Map<string, BoardCard>;
+  /** a work or session card -> the stored cards it is the home of, the first one first */
+  ownersOf: Map<BoardCard, string[]>;
+  /** the ids of the stored cards that are closed (landed or dropped) */
+  closedIds: Set<string>;
+}
+
+/** The homes of a map of stored cards, with who owns each home and which owners are closed. */
+export function homesOf(byCard: Map<string, BoardCard>, closedIds: Set<string> = new Set()): Homes {
+  const ownersOf = new Map<BoardCard, string[]>();
+  for (const [id, card] of byCard) {
+    ownersOf.set(card, [...(ownersOf.get(card) ?? []), id]);
+  }
+  return { byCard, ownersOf, closedIds };
 }
 
 /** No homes: a card's own runs are none, and the other joins read the card's recorded attach. */
-export const NO_HOMES: Homes = { byCard: new Map() };
+export const NO_HOMES: Homes = homesOf(new Map());
 
 /** The homes of this build's cards: the works first (a card with a work and a session is on the work), then the sessions it holds. */
 export function cardHomes(
   works: Map<string, Work>,
   cards: BoardCard[],
   joinedSessionCards: Map<string, BoardCard>,
+  items: BacklogItem[] = [],
 ): Homes {
   const byCard = new Map<string, BoardCard>();
   const shown = new Map(cards.map((card) => [card.id, card]));
@@ -37,7 +51,7 @@ export function cardHomes(
       byCard.set(id, card);
     }
   }
-  return { byCard };
+  return homesOf(byCard, new Set(items.filter(isClosed).map((item) => item.id)));
 }
 
 /**
@@ -64,15 +78,38 @@ export function storedCardOf(
   { items = [], cards = [card] }: { items?: BacklogItem[]; cards?: BoardCard[] } = {},
 ): string | undefined {
   return (
-    [...homes.byCard].find(([, home]) => home === card)?.[0] ??
+    homes.ownersOf.get(card)?.[0] ??
     items.find((item) => !isClosed(item) && homeOf(homes, item.id, item, cards) === card)?.id
   );
 }
 
+/** Whether the card is the work of a stored card other than `item`, where `item` or that card is closed: two open cards on one branch share its work. */
+const keptOffAnothersWork = (homes: Homes, card: BoardCard, item: BacklogItem): boolean => {
+  const owners = (homes.ownersOf.get(card) ?? []).filter((owner) => owner !== item.id);
+  return owners.some((owner) => isClosed(item) || homes.closedIds.has(owner));
+};
+
 /**
- * The card an item that rides on work (`joinsWork`) sits on: the one its recorded attach names (`cardRiddenOn`: its PR's own card, else
- * the repo and branch it recorded). The board's name match (`homes`) never decides it: an `item.branch` that differs from the attach never wins.
+ * The card an item that rides on work (`joinsWork`) sits on: the work of its own first, else the one its recorded attach names (`cardRiddenOn`: its PR's own card, else
+ * the repo and branch it recorded), never the work of another stored card when either of the two is closed (`homes`: a reused branch's
+ * landed card keeps its own, and a landed card is not on the new open card's work). Two open cards on one branch share its work.
+ * The board's name match never decides it: an `item.branch` that differs from the attach never wins.
  */
-export function ridingHomeOf(item: BacklogItem, cards: BoardCard[]): BoardCard | undefined {
-  return cardRiddenOn(item, cards);
+export function ridingHomeOf(
+  item: BacklogItem,
+  cards: BoardCard[],
+  homes: Homes = NO_HOMES,
+): BoardCard | undefined {
+  const own = homes.byCard.get(item.id);
+  if (own && cards.includes(own)) {
+    return own;
+  }
+  const found = cardRiddenOn(item, cards);
+  if (!found || !keptOffAnothersWork(homes, found, item)) {
+    return found;
+  }
+  return cardRiddenOn(
+    item,
+    cards.filter((card) => !keptOffAnothersWork(homes, card, item)),
+  );
 }

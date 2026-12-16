@@ -101,16 +101,16 @@ test('a fan-out skeleton (--card, no --agent) and its finisher (--agent, no --ca
   assert.equal(finished.stderr.includes('already names'), false);
 });
 
-test('no flag or agent: the one open card on the branch; two name none and warn', async () => {
+test('no flag or agent: the one open card on the branch; with two the story goes to the one with an empty slot, and warns', async () => {
   const { store, tell, metaOf, slot } = world();
   const card = store.add({ title: 'A', repo: 'acme/widgets', branch: 'feat/x' });
   assert.equal((await tell('local-c')).code, 0);
   assert.equal(metaOf('local-c').card, card.id);
   assert.equal(slot(card.id), 'local-c');
-  store.add({ title: 'B', repo: 'acme/widgets', branch: 'feat/x', source: 'agent' });
+  const second = store.add({ title: 'B', repo: 'acme/widgets', branch: 'feat/x', source: 'agent' });
   const told = await tell('local-d');
-  assert.equal(metaOf('local-d').card, undefined);
-  assert.match(told.stderr, /pass --card/);
+  assert.equal(metaOf('local-d').card, second.id);
+  assert.match(told.stderr, new RegExp(`the story went to ${second.id} \\(pass --card`));
 });
 
 test('no card on a feature branch makes one; on a branch that is not a feature branch none', async () => {

@@ -11,6 +11,8 @@ import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
 import { Board } from '../src/index.ts';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import { ensureCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
@@ -77,7 +79,16 @@ function world(
   git(checkout, 'init', '-q', '-b', BRANCH);
   git(checkout, 'remote', 'add', 'origin', `git@github.com:${REPO}.git`);
   const id = 'local-dot-prop';
+  const { item: card } = ensureCard(new BacklogStore(home), {
+    source: 'story',
+    title: 'Local dot-prop',
+    repo: REPO,
+    branch: BRANCH,
+    story: id,
+    by: 'keeper',
+  });
   writeJson(path.join(home, id, 'meta.json'), {
+    card: card.id,
     kind: 'local',
     repo_path: checkout,
     repo_name: 'widgets',
@@ -96,6 +107,7 @@ function world(
   if (older) {
     // an older, unreviewed story of the same branch, at another commit
     writeJson(path.join(home, 'local-older', 'meta.json'), {
+      card: card.id,
       kind: 'local',
       repo_path: checkout,
       repo_name: 'widgets',

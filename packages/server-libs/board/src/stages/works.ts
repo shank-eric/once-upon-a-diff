@@ -21,8 +21,9 @@ import { isForeignOpenPr, localWaitsOnReview } from '../columns.ts';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
 import {
-  closedAtMs,
+  isClosed,
   isDropped,
+  isSomeday,
   isLanded,
   isListed,
   isShippedPast,
@@ -109,17 +110,19 @@ function knownBranchPr(review: PrWatcher, work: BranchWithLocalStory): PrInfo | 
  * is. A merged one only when its last commit is the story's head or its approved head, or one of those is among its
  * commits (GitHub may have added one after the approval), so a branch that went on after an older PR merged keeps its card. A PR that already has a work of its own (one of yours from GitHub's list, before GitHub has
  * said which branch it is from) is not doubled: an open one takes the local story (whatever mark that work carries), and the branch's card goes. A resolved
- * story is not asked about.
+ * story is not asked about. A story whose card is closed takes none: the branch's PR is a later card's.
  */
 function linkBranchWorks(
   works: Map<string, Work>,
   review: PrWatcher,
-  checkouts: CollectedWorks['localCheckouts'],
-  headsOf: Map<string, string[]>,
-  nowMs: number,
+  { checkouts, headsOf, nowMs, closedCards }: BranchLinkFacts,
 ): void {
   for (const work of [...works.values()]) {
-    if (!isBranchWithLocalStory(work) || isResolved(work.local, knownBranchPr(review, work))) {
+    if (
+      !isBranchWithLocalStory(work) ||
+      closedCards.has(work.card ?? '') ||
+      isResolved(work.local, knownBranchPr(review, work))
+    ) {
       continue;
     }
     const checkout = checkouts.get(branchKey(work.repo, work.branch));
@@ -133,6 +136,13 @@ function linkBranchWorks(
       linkBranchWork(works, work, found, heads);
     }
   }
+}
+
+interface BranchLinkFacts {
+  checkouts: CollectedWorks['localCheckouts'];
+  headsOf: Map<string, string[]>;
+  nowMs: number;
+  closedCards: Set<string>;
 }
 
 /** Gives a branch's work the PR GitHub says the branch has (see linkBranchWorks). */
@@ -214,34 +224,13 @@ function checkoutsOf(entries: LocalEntry[]): CollectedWorks['localCheckouts'] {
   return checkouts;
 }
 
-/** A stored card holds a local story by naming it (`card.story`) or by sharing its feature branch. */
-function isOnStoryBranch(card: BacklogItem, local: InboxLocalStory): boolean {
-  return (
-    card.story === local.id ||
-    (isFeatureBranch(local.branch) &&
-      !!card.repo &&
-      !!local.repo &&
-      sameRepo(card.repo, local.repo) &&
-      card.branch === local.branch)
-  );
-}
-
-/**
- * A local story whose stored card was dropped (`backlog drop --into` moves its runs onto another card): every card holding it
- * (see isOnStoryBranch) is dropped, and the story was last told before the newest drop, so it is no card of its own. A story told
- * (or rebuilt) after the drop is new work and stays, as does a story no card holds. Local stories only: placeLocalStories keeps a
- * PR's work.
- */
-function isSuperseded(stored: BacklogItem[], local: InboxLocalStory): boolean {
-  const holding = stored.filter((card) => isOnStoryBranch(card, local));
-  if (holding.length === 0 || !holding.every(isDropped)) {
-    return false;
-  }
-  return Date.parse(local.built_at) <= Math.max(...holding.map(closedAtMs));
-}
-
-/** A work of its own for a local story that has no branch to share, shown while it waits for review (workCard drops it after). */
-function startStoryWork(works: Map<string, Work>, start: Start, local: InboxLocalStory): void {
+/** A work of its own for a local story that has no branch to share, shown while it waits for review (workCard drops it after). `card` is the story's recorded card, when it has one. */
+function startStoryWork(
+  works: Map<string, Work>,
+  start: Start,
+  local: InboxLocalStory,
+  card?: BacklogItem,
+): void {
   // a story of commits on a default branch, or of a commit range with no branch (one commit each, say): no
   // branch to share, so a card of its own
   const key = storyWorkKey(local.id);
@@ -254,17 +243,18 @@ function startStoryWork(works: Map<string, Work>, start: Start, local: InboxLoca
     mergedAt: null,
     title: local.title,
     built: true,
+    card: card?.id,
   });
   (works.get(key) as Work).local = local;
 }
 
-/** The work on a local story's repo and branch, if there is one. */
-function workOnBranch(
+/** The works on a local story's repo and branch. */
+function worksOnBranch(
   works: Map<string, Work>,
   review: PrWatcher,
   local: InboxLocalStory,
-): Work | undefined {
-  return [...works.values()].find(
+): Work[] {
+  return [...works.values()].filter(
     (work) =>
       work.repo &&
       local.repo &&
@@ -273,22 +263,35 @@ function workOnBranch(
   );
 }
 
-/** The newest local story of a branch goes on that branch's work, or on a branch-only work of its own. */
+/** Whether the work holds a story of its own (a PR story not merged) or is the card's own PR: the card's story needs no work of its own. */
+const alreadyShowsCard = (work: Work, card: BacklogItem): boolean =>
+  (!!work.story && !work.mergedAt) || (!!card.pr && work.number === card.pr);
+
+/**
+ * A story its card holds goes on a work on its branch that has no story yet, else on a work of its own. A PR story on the branch, or the
+ * card's own PR work, already holds the card's story; a branch reused by a landed and an open card has a work for each story.
+ */
 function placeBranchStory(
   works: Map<string, Work>,
   review: PrWatcher,
   start: Start,
-  local: InboxLocalStory,
+  { local, card }: { local: InboxLocalStory; card: BacklogItem },
 ): void {
   const repo = local.repo as string;
-  const there = workOnBranch(works, review, local);
-  if (there) {
-    if (!there.story && !there.mergedAt) {
-      there.local = local;
+  const here = worksOnBranch(works, review, local);
+  const free = here.find((work) => !work.story && !work.local && !work.mergedAt);
+  if (free) {
+    free.local = local;
+    if (!free.number) {
+      free.card = card.id;
     }
     return;
   }
-  const key = branchWorkKey(repo, local.branch as string);
+  if (here.some((work) => alreadyShowsCard(work, card))) {
+    return;
+  }
+  const branchKeyed = branchWorkKey(repo, local.branch as string);
+  const key = works.has(branchKeyed) ? storyWorkKey(local.id) : branchKeyed;
   start({
     key,
     repo,
@@ -298,49 +301,63 @@ function placeBranchStory(
     mergedAt: null,
     title: local.title,
     built: true,
+    card: card.id,
   });
   (works.get(key) as Work).local = local;
 }
 
-/**
- * A superseded story starts no work of its own, but a work already on its branch, or an open PR GitHub says the branch has,
- * keeps it: only a local story's card goes, never a PR's.
- */
-function hidesSuperseded(
-  works: Map<string, Work>,
-  review: PrWatcher,
-  stored: BacklogItem[],
-  local: InboxLocalStory,
-): boolean {
-  return (
-    isSuperseded(stored, local) &&
-    !workOnBranch(works, review, local) &&
-    review.branchPr(local.repo as string, local.branch as string)?.state !== 'open'
-  );
-}
+/** A story its card holds: the card is not dropped or set aside for someday, and its story slot names this story. */
+const isHeldByCard = (card: BacklogItem | undefined, local: InboxLocalStory): card is BacklogItem =>
+  !!card && !isDropped(card) && !isSomeday(card) && card.story === local.id;
+
+/** Whether a stored card of any state (dropped and landed included) names the story in its slot: it was judged with that card. */
+const namedBySlot = (stored: BacklogItem[], local: InboxLocalStory): boolean =>
+  stored.some((card) => card.story === local.id && sameRepo(card.repo, local.repo));
+
+/** The stored card a story is held by: its recorded one, else (a story with none) the open card whose story slot names it. */
+const cardOfStory = (stored: BacklogItem[], local: InboxLocalStory): BacklogItem | undefined =>
+  stored.find((one) => one.id === local.card) ??
+  (local.card
+    ? undefined
+    : stored.find(
+        (one) => !isClosed(one) && one.story === local.id && sameRepo(one.repo, local.repo),
+      ));
+
+/** A story with no recorded card stands alone only while nobody has judged it (told in the last STORY_DAYS, which the story list enforces) and no stored card's slot names it. */
+const standsAlone = ({ story, ever_approved }: LocalEntry, stored: BacklogItem[]): boolean =>
+  !story.card &&
+  !story.reviewed_at &&
+  !story.approved_at &&
+  !ever_approved &&
+  !namedBySlot(stored, story);
 
 /**
- * Local stories (a branch's story before any PR): the newest per repo and branch goes on that branch's work, or on a
- * branch-only work of its own; a PR story already on the branch is the card's story, so a local one is not.
+ * Local stories (a branch's story before any PR) go where the story's recorded card says (`meta.card`), never by a time or a
+ * branch: on its card's work only when that card's story slot names it. A story with no recorded card is a work of its own.
  */
 function placeLocalStories(
   works: Map<string, Work>,
   review: PrWatcher,
   start: Start,
-  { stories, stored }: { stories: InboxLocalStory[]; stored: BacklogItem[] },
+  { entries, stored }: { entries: LocalEntry[]; stored: BacklogItem[] },
 ): void {
-  const newestLocal = new Map<string, InboxLocalStory>();
-  for (const local of stories) {
-    if (local.repo && isFeatureBranch(local.branch)) {
-      const key = branchKey(local.repo, local.branch);
-      newestLocal.set(key, newestLocal.get(key) ?? local);
-    } else if (local.repo && !isSuperseded(stored, local)) {
+  const held: { local: InboxLocalStory; card: BacklogItem }[] = [];
+  for (const entry of entries) {
+    const { story: local } = entry;
+    const card = cardOfStory(stored, local);
+    if (local.repo && standsAlone(entry, stored)) {
       startStoryWork(works, start, local);
+    } else if (local.repo && isHeldByCard(card, local)) {
+      held.push({ local, card });
     }
   }
-  for (const local of newestLocal.values()) {
-    if (!hidesSuperseded(works, review, stored, local)) {
-      placeBranchStory(works, review, start, local);
+  // an open card's story first: it takes a PR's work on the branch before a landed card's story does
+  held.sort((one, other) => Number(isClosed(one.card)) - Number(isClosed(other.card)));
+  for (const { local, card } of held) {
+    if (isFeatureBranch(local.branch)) {
+      placeBranchStory(works, review, start, { local, card });
+    } else {
+      startStoryWork(works, start, local, card);
     }
   }
 }
@@ -537,14 +554,15 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
   review.kickLocal(readEntries, nowMs);
   const localCheckouts = checkoutsOf(readEntries);
   const localStoryList = readEntries.map((entry) => entry.story);
-  placeLocalStories(works, review, start, { stories: localStoryList, stored });
+  placeLocalStories(works, review, start, { entries: readEntries, stored });
   const headsOf = new Map(
     readEntries.map((entry) => [
       entry.story.id,
       [entry.head_oid, entry.approval?.head_oid].filter((oid): oid is string => !!oid),
     ]),
   );
-  linkBranchWorks(works, review, localCheckouts, headsOf, nowMs);
+  const closedCards = new Set(stored.filter(isClosed).map((card) => card.id));
+  linkBranchWorks(works, review, { checkouts: localCheckouts, headsOf, nowMs, closedCards });
   startStoredWorks(ctx, works, start, stored, localStoryList);
   const toldHeads = new Map(
     readEntries.flatMap((entry) =>

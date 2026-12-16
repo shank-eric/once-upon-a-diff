@@ -33,13 +33,12 @@ import type {
 import { isLocalStoryCard } from '../columns.ts';
 import { homeOf, NO_HOMES, ridingHomeOf, type Homes } from './homes.ts';
 import { forgotten } from './agents.ts';
-import type { BuildContext, StoryFacts, Work } from './types.ts';
+import type { BuildContext, Work } from './types.ts';
 import { readyFactsFor } from './ready-facts.ts';
 import { dirOf } from './worktrees.ts';
 import { branchOfWork } from './works.ts';
 import { isShipped, shippedAtMs } from '@once-upon-a-diff/terms/shipped';
 import {
-  isClosed,
   isDropped,
   isLanded,
   isShippedWithin,
@@ -49,7 +48,6 @@ import {
   shippedAt,
   shippedHours,
   waitsOn,
-  resetAtMs,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** A time as the links carry it: ms, or null when it is not known. */
@@ -66,10 +64,11 @@ export function nestCardAgents(
   items: BacklogItem[],
   cards: BoardCard[],
   views: Map<string, BoardAgent[]>,
+  homes: Homes = NO_HOMES,
 ): void {
   for (const item of items) {
     // an attached item may still be `open` (no `start`): its agents still ride its card
-    const card = joinsWork(item) ? ridingHomeOf(item, cards) : null;
+    const card = joinsWork(item) ? ridingHomeOf(item, cards, homes) : null;
     for (const view of card ? (views.get(item.id) ?? []) : []) {
       if (card && !card.agents.some((one) => sameAgentView(one, view))) {
         card.agents.push(view);
@@ -83,10 +82,14 @@ export function nestCardAgents(
  * Working, not Thinking: `thinking` is set where the sessions are placed, before these join the card, so it is cleared here,
  * before the columns are decided (placeCards). It changes the cards given. A research or helper run on a card is no work.
  */
-export function keepWorkWorking(items: BacklogItem[], cards: BoardCard[]): void {
+export function keepWorkWorking(
+  items: BacklogItem[],
+  cards: BoardCard[],
+  homes: Homes = NO_HOMES,
+): void {
   const onWork = new Set<BoardCard>();
   for (const item of items) {
-    const card = joinsWork(item) ? ridingHomeOf(item, cards) : null;
+    const card = joinsWork(item) ? ridingHomeOf(item, cards, homes) : null;
     if (card) {
       onWork.add(card);
     }
@@ -109,39 +112,9 @@ export interface MarkLandedOptions {
   items: BacklogItem[];
   cards: BoardCard[];
   nowMs: number;
-  stories: Map<string, StoryFacts>;
   agents?: LedgerAgent[];
   homes?: Homes;
   doneHours?: number;
-}
-
-/** When a card's work began: its start, or its first run when that was earlier (an adopted card is started late). NaN when unknown. */
-function beganAtMs(item: BacklogItem, agents: LedgerAgent[]): number {
-  const starts = [
-    Date.parse(item.started_at ?? ''),
-    ...runsOf(item, agents).map((run) => run.started?.getTime() ?? NaN),
-  ].filter((time) => !Number.isNaN(time));
-  return starts.length ? Math.min(...starts) : NaN;
-}
-
-/** Whether `other` is an open card with a run on the landed card's repo and branch that began after it and before the story was told (a card nobody worked cannot own the story). */
-function isNewerOpenCardOn(
-  other: BacklogItem,
-  landed: BacklogItem,
-  builtMs: number,
-  agents: LedgerAgent[],
-): boolean {
-  if (isClosed(other) || other.branch !== landed.branch || !sameRepo(other.repo, landed.repo)) {
-    return false;
-  }
-  if (!runsOf(other, agents).length) {
-    return false;
-  }
-  // a landed card that never recorded a start or a run began at the beginning; an open one never started began when it was added
-  const landedBeganMs = beganAtMs(landed, agents);
-  const otherBeganMs = beganAtMs(other, agents);
-  const otherAtMs = Number.isNaN(otherBeganMs) ? Date.parse(other.added_at) : otherBeganMs;
-  return (Number.isNaN(landedBeganMs) || otherAtMs > landedBeganMs) && otherAtMs <= builtMs;
 }
 
 /**
@@ -150,16 +123,13 @@ function isNewerOpenCardOn(
  * head in no branch). Before the columns are decided, the work card is marked landed, so it is Done; `board_done_hours` after the
  * landing it is taken off the board, which the approval's APPROVED_DAYS never undoes, unless a session or an unfinished
  * agent is still on it, or one that ended after the landing within it (then it stays, without the story). A forgotten
- * agent (silent past STALE_MS) is not unfinished. It changes `cards`. The story must be the card's own: one told before the
- * card started or after it landed (or approved after) is another piece of work on the branch; a card's own runs count as its
- * start too, so a story told after the card's first run began is its own even where `started_at` was stamped later (an adopted
- * card). A card with a PR follows its PR, and a session card has no story.
+ * agent (silent past STALE_MS) is not unfinished. It changes `cards`. The story must be the card's own: the one its story
+ * slot names (frozen at landing), whatever its head or approval since. A card with a PR follows its PR, and a session card has no story.
  */
 export function markLandedWorks({
   items,
   cards,
   nowMs,
-  stories,
   agents = [],
   homes = NO_HOMES,
   doneHours = shippedHours(),
@@ -169,24 +139,16 @@ export function markLandedWorks({
     if (isDropped(item) || !item.branch || !isLanded(item)) {
       continue;
     }
-    const found = homeOf(homes, item.id, item, cards);
+    const found = ridingHomeOf(item, cards, homes);
     if (!found || !cards.includes(found) || found.kind !== 'work' || !isLocalStoryCard(found)) {
       continue;
     }
     // the card as it is, not as narrowed: a long-landed one loses its story below
     const card: BoardCard = found;
-    const { story } = found;
+    if (found.story.id !== item.story) {
+      continue;
+    }
     const landedMs = shippedAt(item, undefined, NaN) ?? NaN;
-    const builtMs = Date.parse(stories.get(story.id)?.built_at ?? '');
-    const approvedMs = Date.parse(story.approved_at ?? '');
-    const beganMs = beganAtMs(item, agents);
-    if (builtMs > landedMs || approvedMs > landedMs || builtMs < beganMs) {
-      continue;
-    }
-    // a newer open card on the branch that began before the story was told: the story is its work, not this landed card's
-    if (items.some((other) => isNewerOpenCardOn(other, item, builtMs, agents))) {
-      continue;
-    }
     if (isShippedWithin(landedMs, nowMs, doneHours)) {
       card.landed = { card: item.id, at: item.landed_at ?? '' };
     } else if (
@@ -199,41 +161,6 @@ export function markLandedWorks({
           : endedMs > landedMs && isShippedWithin(endedMs, nowMs, doneHours);
       })
     ) {
-      card.story = null;
-    } else {
-      cards.splice(cards.indexOf(card), 1);
-    }
-  }
-}
-
-/**
- * A someday or reopened card (`backlog reopen`) is not working a local story told before its latest mark (`reset_at`; a hold is
- * not one: an on hold card keeps its work): that story is not the card's work, so it does not put the card in Ready. The work card on the
- * card's branch loses that story (and is taken off the board when nothing else is on it), which leaves the card in Backlog. A
- * story told after the mark counts as usual. The card is the one `homeOf` gives (its home, else its recorded attach: a reopen
- * clears the attach, not the recorded story). A card with a PR follows its PR, and a landed card is markLandedWorks's. A card whose
- * story was never recorded shows its old story loose until the keeper links it. It changes `cards`.
- */
-export function ignoreStoriesBeforeResetAt(
-  items: BacklogItem[],
-  cards: BoardCard[],
-  stories: Map<string, StoryFacts>,
-  homes: Homes = NO_HOMES,
-): void {
-  for (const item of items) {
-    const sinceMs = resetAtMs(item);
-    if (isClosed(item) || Number.isNaN(sinceMs)) {
-      continue;
-    }
-    const found = homeOf(homes, item.id, item, cards);
-    if (!found || !cards.includes(found) || found.kind !== 'work' || !isLocalStoryCard(found)) {
-      continue;
-    }
-    const card: BoardCard = found;
-    if (Date.parse(stories.get(found.story.id)?.built_at ?? '') >= sinceMs) {
-      continue;
-    }
-    if (card.sessions.length || card.agents.length) {
       card.story = null;
     } else {
       cards.splice(cards.indexOf(card), 1);
@@ -536,13 +463,13 @@ export function addBacklogCards({
     agents,
     trees,
     homeCard: (item) =>
-      isAttached(item) ? ridingHomeOf(item, cards) : homeOf(homes, item.id, item, cards),
+      isAttached(item) ? ridingHomeOf(item, cards, homes) : homeOf(homes, item.id, item, cards),
   });
   const added = backlogCards(backlogItems, cards, nowMs, {
     links,
     views,
     phases,
-    homeOf: (item) => ridingHomeOf(item, cards),
+    homeOf: (item) => ridingHomeOf(item, cards, homes),
     waits,
     doneHours: ctx.settings.doneHours,
   });
