@@ -42,7 +42,6 @@ import {
   lastActivity,
   type LedgerAgent,
 } from '@once-upon-a-diff/state/records/agents/ledger';
-import { cardOnBranch } from '@once-upon-a-diff/state/queues/backlog/index';
 import { laneOf } from './lanes.ts';
 import { KEEP_MS, readFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import type { WorktreeFacts } from '../worktrees/worktrees.ts';
@@ -467,6 +466,17 @@ function agentColumn(
   return finishedIn ?? AGENT_COLUMN[agent.state];
 }
 
+/** The work card of the PR a card-less storyteller recorded, or undefined (no PR or no such card: it is a card of its own). */
+function storytellerHome(agent: LedgerAgent, cards: BoardCard[]): BoardCard | undefined {
+  if (agent.card || !isStoryteller(agent) || !agent.repo || !agent.pr) {
+    return undefined;
+  }
+  return cards.find(
+    (card) =>
+      card.kind === 'work' && card.pr?.number === agent.pr && sameRepo(card.repo, agent.repo),
+  );
+}
+
 /** Where a run goes when it joins a card that is already on the board, or null when it gets a card of its own. */
 interface Landing {
   heads: Map<string, { card: BoardCard; agent: LedgerAgent; stale: boolean }>;
@@ -475,31 +485,27 @@ interface Landing {
 }
 
 /**
- * Puts a run on the card it belongs to when there is one (and says so): an implicit card that already has a work (or
- * session) card rides on it, as a backlog card does (homes.ts): one piece of work, one card. A
- * storyteller started with --pr or --branch and no card joins its PR's work card the same way; any other run with no card
- * never nests. A later run of an implicit card goes on the card of its head, which keeps the head's column unless the head
- * is over and this run is still going: then it is this run's.
+ * Puts a run on the card it belongs to when there is one (and says so): an implicit card rides on the card its recorded attach
+ * names, as a backlog card does (homes.ts): one piece of work, one card. A storyteller with no card joins the work card of the PR
+ * it recorded (`--pr`), and with no PR it is a card of its own; any other run with no card never nests. A later run of an implicit
+ * card goes on the card of its head, which keeps the head's column unless the head is over and this run is still going: then it
+ * is this run's.
  */
 function joinExistingCard(
   { heads, cards, homes }: Landing,
   agent: LedgerAgent,
   view: BoardAgent,
   column: BoardColumn,
-  implicitId: string | null,
+  implicit: BacklogItem | null,
 ): boolean {
-  const branch = agent.result?.branch ?? agent.branch;
-  const joins = implicitId || (!agent.card && isStoryteller(agent));
-  const place = agent.repo && branch ? { repo: agent.repo, branch } : null;
-  let home: BoardCard | null | undefined = null;
-  if (joins && place) {
-    home = implicitId ? homeOf(homes, implicitId, place, cards) : cardOnBranch(place, cards);
-  }
+  const home = implicit
+    ? homeOf(homes, implicit.id, implicit, cards)
+    : storytellerHome(agent, cards);
   if (home) {
     home.agents.push(view);
     return true;
   }
-  const head = implicitId ? heads.get(implicitId) : undefined;
+  const head = implicit ? heads.get(implicit.id) : undefined;
   if (!head) {
     return false;
   }
@@ -606,8 +612,8 @@ function agentCard({
 
 /**
  * Places the agents the board shows (running, at a gate, waiting, or finished within the last few hours), except the held
- * ones: an agent whose run names a card is shown on that card (phase.ts), never here. An implicit card whose repo and branch
- * have a work card is added to that card's `agents` (which changes the card given). The rest get a card of their own, on their own lane while they run, wait or sit at a gate: these are returned,
+ * ones: an agent whose run names a card is shown on that card (phase.ts), never here. An implicit card with a home, or a recorded
+ * attach that names a work card, is added to that card's `agents` (which changes the card given). The rest get a card of their own, on their own lane while they run, wait or sit at a gate: these are returned,
  * to go after the others. A finished agent (done, failed or stopped) gets a card of its own for
  * `finishedWaitMinutes` after its last event, with its outcome, its notes path
  * and its parent session, until the card's Finish clears it: in Done when it made something (a finish
@@ -660,14 +666,14 @@ export function placeAgents(
     const column = agentColumn(ctx, agent, finishedIn, trees);
     // a run on a stored card nobody listed that already has its agent card goes on that card, not on a card of its own
     const kept = agent.card ? stored.find((one) => one.id === agent.card) : undefined;
-    const implicitId = kept && !isListed(kept) ? kept.id : null;
-    if (joinExistingCard({ heads, cards, homes }, agent, view, column, implicitId)) {
+    const implicit = kept && !isListed(kept) ? kept : null;
+    if (joinExistingCard({ heads, cards, homes }, agent, view, column, implicit)) {
       continue;
     }
     const parent = parentOf(agent, cardsBySid, pin, editorViews);
     const placed = agentCard({ agent, view, column, parent, active, finishedIn, pending });
-    if (implicitId) {
-      heads.set(implicitId, { card: placed, agent, stale: view.stale });
+    if (implicit) {
+      heads.set(implicit.id, { card: placed, agent, stale: view.stale });
     }
     added.push(placed);
   }

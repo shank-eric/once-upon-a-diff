@@ -6,11 +6,7 @@ import { branchKey, repoKey } from '@once-upon-a-diff/terms/ids';
 import { releasedForReview } from '@once-upon-a-diff/core/features/cards/released';
 import { checkoutFor, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { repoSettings } from '@once-upon-a-diff/foundation/settings';
-import {
-  backlogCards,
-  cardOnBranch,
-  type CardWait,
-} from '@once-upon-a-diff/state/queues/backlog/index';
+import { backlogCards, type CardWait } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { agentKey, sameAgentView } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {
@@ -214,14 +210,14 @@ export function markLandedWorks({
  * A someday or reopened card (`backlog reopen`) is not working a local story told before its latest mark (`reset_at`; a hold is
  * not one: an on hold card keeps its work): that story is not the card's work, so it does not put the card in Ready. The work card on the
  * card's branch loses that story (and is taken off the board when nothing else is on it), which leaves the card in Backlog. A
- * story told after the mark counts as usual. The branch is the item's, or one its runs registered (a reopen forgets the branch a
- * start set). A card with a PR follows its PR, and a landed card is markLandedWorks's. It changes `cards`.
+ * story told after the mark counts as usual. The card is the one `homeOf` gives (its home, else its recorded attach: a reopen
+ * clears the attach, not the recorded story). A card with a PR follows its PR, and a landed card is markLandedWorks's. A card whose
+ * story was never recorded shows its old story loose until the keeper links it. It changes `cards`.
  */
 export function ignoreStoriesBeforeResetAt(
   items: BacklogItem[],
   cards: BoardCard[],
   stories: Map<string, StoryFacts>,
-  agents: LedgerAgent[] = [],
   homes: Homes = NO_HOMES,
 ): void {
   for (const item of items) {
@@ -229,28 +225,18 @@ export function ignoreStoriesBeforeResetAt(
     if (isClosed(item) || Number.isNaN(sinceMs)) {
       continue;
     }
-    // the card's own home by id; each run's registered branch is another place, found by its branch
-    const runPlaces = runsOf(item, agents).map((run) => ({
-      branch: run.branch ?? null,
-      repo: run.repo ?? item.repo,
-    }));
-    const candidates = [
-      item.branch ? homeOf(homes, item.id, item, cards) : undefined,
-      ...runPlaces.filter((place) => place.branch).map((place) => cardOnBranch(place, cards)),
-    ];
-    for (const found of candidates) {
-      if (!found || !cards.includes(found) || found.kind !== 'work' || !isLocalStoryCard(found)) {
-        continue;
-      }
-      const card: BoardCard = found;
-      if (Date.parse(stories.get(found.story.id)?.built_at ?? '') >= sinceMs) {
-        continue;
-      }
-      if (card.sessions.length || card.agents.length) {
-        card.story = null;
-      } else {
-        cards.splice(cards.indexOf(card), 1);
-      }
+    const found = homeOf(homes, item.id, item, cards);
+    if (!found || !cards.includes(found) || found.kind !== 'work' || !isLocalStoryCard(found)) {
+      continue;
+    }
+    const card: BoardCard = found;
+    if (Date.parse(stories.get(found.story.id)?.built_at ?? '') >= sinceMs) {
+      continue;
+    }
+    if (card.sessions.length || card.agents.length) {
+      card.story = null;
+    } else {
+      cards.splice(cards.indexOf(card), 1);
     }
   }
 }

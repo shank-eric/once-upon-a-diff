@@ -72,7 +72,7 @@ export const attachedTo = (
   item: Pick<BacklogItem, 'attached'>,
 ): { repo: string | null; branch: string } | null => item.attached ?? null;
 
-/** Whether the card is linked to work: the one join of a card to its work card (`cardOnBranch` on `attachedTo`). A hold or someday mark does not end it. */
+/** Whether the card is linked to work: the one join of a card to its work card (`cardRiddenOn` on `attachedTo`). A hold or someday mark does not end it. */
 export const isAttached = (item: Pick<BacklogItem, 'attached'>): boolean => !!attachedTo(item);
 
 /**

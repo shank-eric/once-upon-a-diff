@@ -19,6 +19,7 @@ import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { couldBeReady } from '../columns.ts';
 import { NO_HOMES, storedCardOf, type Homes } from './homes.ts';
+import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { Lookups } from './types.ts';
 
 /** A card whose branch moved: the tip and its worktree, and the work run that accounts for the tip (null: it moved outside every run). */
@@ -37,12 +38,19 @@ export interface MovedCardsOptions {
   agents?: LedgerAgent[];
   /** where each stored card is shown: a card's runs are those of the stored card it is the home of */
   homes?: Homes;
+  /** the stored cards: one with no home is on the card its recorded attach names */
+  items?: BacklogItem[];
   nowMs?: number;
 }
 
 /** The runs of the card's own stored card; a card with none recorded has no run to cover its tip. */
-function runsOfCard(homes: Homes, card: BoardCard, agents: LedgerAgent[]): LedgerAgent[] {
-  const id = storedCardOf(homes, card);
+function runsOfCard(
+  homes: Homes,
+  card: BoardCard,
+  agents: LedgerAgent[],
+  join: { items: BacklogItem[]; cards: BoardCard[] },
+): LedgerAgent[] {
+  const id = storedCardOf(homes, card, join);
   return id ? runsOf({ id }, agents) : [];
 }
 
@@ -53,6 +61,7 @@ export function movedCards({
   movedPast,
   agents = [],
   homes = NO_HOMES,
+  items = [],
   nowMs = Date.now(),
 }: MovedCardsOptions): Map<BoardCard, Moved> {
   const moved = new Map<BoardCard, Moved>();
@@ -75,7 +84,7 @@ export function movedCards({
       moved.set(card, {
         tip,
         path: tree.path,
-        covering: coveringRun(runsOfCard(homes, card, agents), tip, nowMs),
+        covering: coveringRun(runsOfCard(homes, card, agents, { items, cards }), tip, nowMs),
       });
     }
   }

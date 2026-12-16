@@ -8,7 +8,7 @@ import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-lin
 import type { WorktreeFacts, WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { assignCards, branchOfWork } from '../src/stages/works.ts';
-import { cardHomes, homeOf, NO_HOMES } from '../src/stages/homes.ts';
+import { cardHomes, homeOf, NO_HOMES, storedCardOf } from '../src/stages/homes.ts';
 import {
   ignoreStoriesBeforeResetAt,
   keepWorkWorking,
@@ -253,7 +253,7 @@ test('assignCards: a work of a local story, or of a session, is on the card that
   assert.equal(sessioned.card, sessionCard.id);
 });
 
-test('homeOf: the card’s home by id first, the branch second; a home the build dropped is not returned', () => {
+test('homeOf: the card’s home by id first, its recorded attach second, no branch name third; a home the build dropped is not returned', () => {
   const onNew = workCard('pr:12', {
     branch: 'feat/new-name',
     pr: { number: 12 } as BoardCard['pr'],
@@ -261,19 +261,53 @@ test('homeOf: the card’s home by id first, the branch second; a home the build
   const onOld = workCard('branch:old', { branch: 'feat/old-name' });
   const placed = work({ key: 'pr:12', card: 'bl_a', number: 12 });
   const homes = cardHomes(new Map([[placed.key, placed]]), [onNew, onOld], new Map());
-  const place = { repo: REPO, branch: 'feat/old-name' };
+  const attached = { repo: REPO, branch: 'feat/old-name', at: 'x' };
+  const unattached = { attached: null, pr: null, repo: REPO, branch: 'feat/old-name' };
   assert.equal(
-    homeOf(homes, 'bl_a', place, [onNew, onOld]),
+    homeOf(homes, 'bl_a', { attached, pr: null }, [onNew, onOld]),
     onNew,
     'by id, not by the stored branch',
   );
-  assert.equal(homeOf(homes, 'bl_b', place, [onNew, onOld]), onOld, 'no home: its branch');
   assert.equal(
-    homeOf(homes, 'bl_a', place, [onOld]),
+    homeOf(homes, 'bl_b', { attached, pr: null }, [onNew, onOld]),
     onOld,
-    'a home no longer on the board is not used',
+    'no home: its recorded attach',
   );
-  assert.equal(homeOf(NO_HOMES, 'bl_a', place, [onNew]), undefined);
+  assert.equal(
+    homeOf(homes, 'bl_b', unattached, [onNew, onOld]),
+    undefined,
+    'no home and no attach: its branch name is not matched',
+  );
+  assert.equal(
+    homeOf(homes, 'bl_b', { attached, pr: 99 }, [onNew, onOld]),
+    undefined,
+    'a PR that is not on the board sits on nothing, not on the attach’s branch',
+  );
+  assert.equal(
+    homeOf(homes, 'bl_a', { attached, pr: null }, [onOld]),
+    onOld,
+    'a home no longer on the board is not used: the attach is',
+  );
+  assert.equal(homeOf(homes, 'bl_a', unattached, [onOld]), undefined);
+  assert.equal(homeOf(NO_HOMES, 'bl_a', { attached, pr: null }, [onNew]), undefined);
+});
+
+test('storedCardOf: the card’s own home, else the open card whose recorded attach puts it there, so its runs are its own in the build before the keeper links it', () => {
+  const backlog = store();
+  const item = backlog.add({ title: 'attached', repo: REPO, branch: 'feat/x' });
+  backlog.start(item.id, { branch: 'feat/x', repo: REPO });
+  const bare = backlog.add({ title: 'bare', repo: REPO, branch: 'feat/x' });
+  const onX = workCard('branch:x', { branch: 'feat/x' });
+  const items = backlog.items();
+  assert.equal(storedCardOf(NO_HOMES, onX, { items, cards: [onX] }), item.id);
+  assert.notEqual(storedCardOf(NO_HOMES, onX, { items, cards: [onX] }), bare.id);
+  assert.equal(storedCardOf(NO_HOMES, onX), undefined, 'no stored cards given: none');
+  const homed = cardHomes(
+    new Map([['branch:x', work({ key: 'branch:x', card: bare.id })]]),
+    [onX],
+    new Map(),
+  );
+  assert.equal(storedCardOf(homed, onX, { items, cards: [onX] }), bare.id, 'the work’s own first');
 });
 
 test('a started item rides on its home when its stored branch names no work card (a renamed head)', () => {
@@ -456,7 +490,7 @@ test('worktreeSection: a folder two stored cards hold is the open card’s, not 
   assert.equal(onFresh.worktrees?.length, 1);
 });
 
-test('ignoreStoriesBeforeResetAt: the card’s home by id for its own branch, and each run’s branch by its own work card', () => {
+test('ignoreStoriesBeforeResetAt: the card’s home by id for its own branch; a branch one of its runs registered is not matched', () => {
   const backlog = store();
   const item = backlog.add({ title: 'parked', repo: REPO, branch: 'feat/x' });
   const parked = { ...item, reset_at: new Date(NOW).toISOString() };
@@ -476,9 +510,37 @@ test('ignoreStoriesBeforeResetAt: the card’s home by id for its own branch, an
       { id, built_at: new Date(NOW - 60_000).toISOString() },
     ]),
   );
-  const run = { card: item.id, branch: 'feat/y', repo: REPO, started: new Date(NOW - 1000) };
   const cards = [onItem, onRun];
-  ignoreStoriesBeforeResetAt([parked], cards, built as never, [run as never], homes);
+  ignoreStoriesBeforeResetAt([parked], cards, built as never, homes);
   assert.equal(onItem.story, null, 'the home’s story was told before the reopen');
-  assert.equal(cards.includes(onRun), false, 'and so was the run branch’s own work card’s');
+  assert.equal(cards.includes(onRun), true, 'a run’s registered branch is no join');
+});
+
+test('ignoreStoriesBeforeResetAt: a reopened card with no attach and no branch hides the story it recorded; a story told after the mark counts', () => {
+  const backlog = store();
+  const item = backlog.add({ title: 'reopened', repo: REPO });
+  backlog.start(item.id, { branch: 'feat/x', repo: REPO });
+  backlog.link(item.id, { story: 'local-old' });
+  backlog.drop(item.id);
+  backlog.reopen(item.id);
+  const reopened = backlog.items().find((one) => one.id === item.id)!;
+  assert.equal(reopened.branch, null);
+  assert.equal(reopened.attached, null);
+  const resetMs = Date.parse(reopened.reset_at!);
+  const story = (id: string) =>
+    ({ id, kind: 'local', approved_at: null }) as unknown as BoardCard['story'];
+  const builtAt = (id: string, atMs: number): [string, unknown] => [
+    id,
+    { id, built_at: new Date(atMs).toISOString() },
+  ];
+  const told = (id: string, atMs: number) => {
+    const card = workCard(`story:${id}`, { story: story(id) });
+    const placed = work({ key: card.id, card: item.id });
+    const homes = cardHomes(new Map([[placed.key, placed]]), [card], new Map());
+    const cards = [card];
+    ignoreStoriesBeforeResetAt([reopened], cards, new Map([builtAt(id, atMs)]) as never, homes);
+    return cards;
+  };
+  assert.equal(told('local-old', resetMs - 60_000).length, 0, 'the story told before the reopen');
+  assert.equal(told('local-new', resetMs + 60_000).length, 1, 'a story told after the mark counts');
 });

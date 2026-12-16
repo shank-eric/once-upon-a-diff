@@ -16,7 +16,7 @@ import {
 import {
   BacklogStore,
   backlogCards,
-  cardOnBranch,
+  cardRiddenOn,
   foldBacklog,
   startLine,
 } from '@once-upon-a-diff/state/queues/backlog/index';
@@ -67,11 +67,24 @@ test('a started card rides the work card of its PR by number, so a renamed head 
   const byNumber = work('acme/widgets', 'feat/new-name', {
     pr: { number: 12 } as BoardCard['pr'],
   });
-  const item = { repo: 'acme/widgets', branch: 'feat/old-name', pr: 12 };
-  assert.equal(cardOnBranch(item, [byBranch, byNumber]), byNumber);
-  assert.equal(cardOnBranch({ ...item, pr: null }, [byBranch, byNumber]), byBranch);
-  assert.equal(cardOnBranch(item, [byBranch]), byBranch, 'no card of that number: by branch');
-  assert.equal(cardOnBranch({ ...item, repo: 'acme/other' }, [byNumber]), undefined);
+  const attached = { repo: 'acme/widgets', branch: 'feat/old-name', at: '' };
+  const item = { attached, pr: 12 };
+  assert.equal(cardRiddenOn(item, [byBranch, byNumber]), byNumber);
+  assert.equal(cardRiddenOn({ ...item, pr: null }, [byBranch, byNumber]), byBranch);
+  assert.equal(
+    cardRiddenOn(item, [byBranch]),
+    undefined,
+    'a PR with no card on the board sits on nothing, not on its attach’s branch',
+  );
+  assert.equal(
+    cardRiddenOn({ attached: { ...attached, repo: 'acme/other' }, pr: 12 }, [byNumber]),
+    undefined,
+  );
+  assert.equal(
+    cardRiddenOn({ attached: null, pr: null }, [byBranch]),
+    undefined,
+    'no attach: no branch name is matched',
+  );
 });
 
 test('the store appends events and folds them: add, start, drop', () => {

@@ -28,33 +28,6 @@ export const startLine = (item: Pick<BacklogItem, 'id' | 'branch'>): string =>
 
 const lane = (repo: string | null) => canonicalRepo(repo) ?? 'General';
 
-/**
- * The card a started item rides on: the work card of its PR (by number, so a PR whose head was renamed keeps its card), else the work
- * card for its repo and branch, else a session card on it (a session on a new branch with no PR or story yet).
- */
-export function cardOnBranch(
-  item: Pick<BacklogItem, 'branch' | 'repo'> & Partial<Pick<BacklogItem, 'pr'>>,
-  cards: BoardCard[],
-): BoardCard | undefined {
-  const ofPr =
-    item.pr && item.repo
-      ? cards.find(
-          (card) =>
-            card.kind === 'work' && card.pr?.number === item.pr && sameRepo(card.repo, item.repo),
-        )
-      : undefined;
-  if (ofPr) {
-    return ofPr;
-  }
-  const onBranch = (card: BoardCard, kind: BoardCard['kind']) =>
-    card.kind === kind &&
-    card.branch === item.branch &&
-    (item.repo ? sameRepo(card.repo, item.repo) : !card.repo);
-  return (
-    cards.find((card) => onBranch(card, 'work')) ?? cards.find((card) => onBranch(card, 'session'))
-  );
-}
-
 /** A started item that rides on a card: the card carries its "from backlog" mark and its runs' views, and a work card with no PR or story is titled by the item. */
 export function mergeIntoWork(
   work: BoardCard,
@@ -289,7 +262,13 @@ export function cardRiddenOn(
         (attached.repo ? sameRepo(card.repo, attached.repo) : !card.repo),
     );
   }
-  return cardOnBranch(attached, cards);
+  const onBranch = (card: BoardCard, kind: BoardCard['kind']) =>
+    card.kind === kind &&
+    card.branch === attached.branch &&
+    (attached.repo ? sameRepo(card.repo, attached.repo) : !card.repo);
+  return (
+    cards.find((card) => onBranch(card, 'work')) ?? cards.find((card) => onBranch(card, 'session'))
+  );
 }
 
 /** Whether a card in `column` wears the findings tag (lapsed or left): not while it works, not once done. */

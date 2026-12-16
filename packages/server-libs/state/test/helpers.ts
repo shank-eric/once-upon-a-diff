@@ -123,7 +123,7 @@ export function registerRuns(home: string, ...runs: AgentRun[]): AgentRegistry {
 /**
  * Stores an `agent` card for each `ic_` card the ledger's runs name that is not stored yet, as `agent start` writes it (the board
  * joins a run to its card by the stored card): the first run's task is the title, its repo the card's, and the latest branch any
- * run named is the card's. A test that registers runs another way than `registerRuns` calls it before it builds a board.
+ * run named is the card's, and an author or storyteller run attaches it to that repo and branch, as `agent start` does. A test that registers runs another way than `registerRuns` calls it before it builds a board.
  */
 export function storeRunCards(home: string, skip: ReadonlySet<string> = new Set()): void {
   const store = new BacklogStore(home);
@@ -139,6 +139,10 @@ export function storeRunCards(home: string, skip: ReadonlySet<string> = new Set(
       });
     } else if (card.branch && !found.branch) {
       store.link(card.id, { branch: card.branch });
+    }
+    const writes = card.runs.some((run) => run.kind === 'author' || run.kind === 'storyteller');
+    if (writes && card.repo && card.branch) {
+      store.attach(card.id, { repo: card.repo, branch: card.branch });
     }
   }
 }

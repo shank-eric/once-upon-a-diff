@@ -288,6 +288,30 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
   );
 });
 
+test('a card with no home yet is judged by the runs of the card whose recorded attach puts it there', () => {
+  const told = new Map([['s1', TOLD]]);
+  const target = placed();
+  const attached = { repo: 'acme/widgets', branch: 'feat/x', at: '' };
+  const items = [
+    { id: OWN, state: 'started', attached },
+    { id: OTHER, state: 'open', attached: null, repo: 'acme/widgets', branch: 'feat/x' },
+  ] as unknown as BacklogItem[];
+  const moved = (agents: LedgerAgent[], stored = items) =>
+    movedCards({
+      cards: [target],
+      toldHeads: told,
+      trees: [tree],
+      movedPast: () => true,
+      agents,
+      homes: { byCard: new Map() },
+      items: stored,
+      nowMs: NOW,
+    }).get(target)?.covering;
+  assert.equal(moved([fixer()])?.card, OWN, 'its own run covers the tip');
+  assert.equal(moved([fixer({ card: OTHER })]), null, 'the unattached card’s run is not its own');
+  assert.equal(moved([fixer()], []), null, 'no stored cards given: no run');
+});
+
 test('a built backlog card whose branch moved past its run’s commit is Working, outside a run, with its tip', () => {
   const item = {
     id: 'bl_aaaaaa111111',

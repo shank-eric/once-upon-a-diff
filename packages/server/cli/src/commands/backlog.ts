@@ -412,7 +412,12 @@ function done({ opts, words, store, who, found }: Call) {
   if (!words[0] || opts.branch) {
     throw new Error('mark an item done by ID: once-upon backlog done ID [--sha SHA]');
   }
-  const landed = store.done(found().id, {
+  const item = found();
+  // the card's link to its work is recorded before it lands, so its story is found with no branch match
+  if (item.repo && item.branch && !item.attached) {
+    store.attach(item.id, { repo: item.repo, branch: item.branch, by: who });
+  }
+  const landed = store.done(item.id, {
     sha: text(opts.sha),
     outcome: text(opts.outcome),
     by: who,

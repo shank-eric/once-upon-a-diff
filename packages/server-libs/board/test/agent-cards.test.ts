@@ -482,6 +482,8 @@ test('the board: Agent checks holds a PR card with a gated agent in it, an agent
     { 'acme/widgets@feat/y': { number: 9, state: 'open', merged_at: null } },
   );
   storeRunCards(home);
+  // the reviewer's card is attached to feat/y, as the start of the run that fixes it would record
+  new BacklogStore(home).attach('ic_featywork1', { repo: 'acme/widgets', branch: 'feat/y' });
   const board = new Board(home, new StoryStore({ home }), watcher, new Builds(home), {
     source: sourceSaying({}),
     now: () => NOW,

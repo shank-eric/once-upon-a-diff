@@ -61,11 +61,24 @@ const agent = (over: Partial<LedgerAgent> = {}): LedgerAgent => ({
 const registered = (over: Partial<LedgerAgent> = {}): LedgerAgent =>
   agent({ kind: 'author', ...over });
 
-/** The stored `agent` cards a run's `ic_` card id has once the keeper or `card backfill` has written them (what the board joins by). */
+/**
+ * The stored `agent` cards a run's `ic_` card id has once the keeper or `card backfill` has written them (what the board joins by),
+ * attached to the repo and branch of the first author, fixer or storyteller run that has them (what `agent start` records).
+ */
 const storedOf = (agents: LedgerAgent[]): BacklogItem[] =>
-  [...new Set(agents.map((one) => one.card).filter((id) => id?.startsWith('ic_')))].map(
-    (id) => ({ id, source: 'agent', state: 'open' }) as BacklogItem,
-  );
+  [...new Set(agents.map((one) => one.card).filter((id) => id?.startsWith('ic_')))].map((id) => {
+    const writer = agents.find(
+      (one) =>
+        one.card === id &&
+        ['author', 'fixer', 'storyteller'].includes(one.kind ?? '') &&
+        one.repo &&
+        one.branch,
+    );
+    const attached = writer
+      ? { repo: writer.repo ?? null, branch: writer.branch ?? '', at: '' }
+      : null;
+    return { id, source: 'agent', state: 'open', attached } as BacklogItem;
+  });
 const place = (
   agents: LedgerAgent[],
   cards: BoardCard[],
@@ -175,6 +188,11 @@ test('an implicit card whose repo and branch have a work card rides on it; with 
   const onSession = place([{ ...author, branch: 'feat/z', name: 'ou-z' }], [sessionOnly]);
   assert.deepEqual(onSession, []);
   assert.deepEqual(nestedIn(sessionOnly), ['ou-z']);
+  // a card with no recorded attach (a critic or helper only, which writes none) is on no work card: no branch name is matched
+  const unattached = storedOf([author]).map((one) => ({ ...one, attached: null }));
+  const critics = place([critic], [makeX()], [], unattached);
+  assert.equal(critics.length, 1);
+  assert.equal(critics[0].title, 'rv-implicit');
   const lone = place([{ ...author, name: 'ou-lone', branch: 'feat/none' }], [makeX()]);
   assert.equal(lone.length, 1);
   assert.equal(lone[0].title, 'ou-lone');
@@ -388,7 +406,14 @@ test('a failed agent nested in a card puts the card in Error, not Waiting or Idl
       }),
     ],
     pin: null,
-    stored: [{ id: 'ic_cccccccccccc', source: 'agent', state: 'open' } as BacklogItem],
+    stored: [
+      {
+        id: 'ic_cccccccccccc',
+        source: 'agent',
+        state: 'open',
+        attached: { repo: 'acme/widgets', branch: 'feat/z', at: '' },
+      } as BacklogItem,
+    ],
   });
   assert.deepEqual(nestedIn(sessionCard), ['ou-broke']);
   const columnWith = (pr: BoardCard['pr'], agents: BoardCard['agents']) =>
@@ -711,6 +736,33 @@ const ownCard = (agent: LedgerAgent, options: Parameters<typeof placeWith>[1] = 
   return own && { column: own.column, why: own.agents[0].summary?.why };
 };
 
+test('a storyteller with no card joins the work card of the PR it recorded, never a branch: with no PR it is a card of its own', () => {
+  const storyteller = (over: Partial<LedgerAgent> = {}) =>
+    registered({
+      name: 'story-pr-7',
+      kind: 'storyteller',
+      repo: 'acme/widgets',
+      pr: 7,
+      ...over,
+    });
+  const prCard = card({ branch: 'feat/renamed', pr: { number: 7 } as BoardCard['pr'] });
+  assert.deepEqual(placeWith([storyteller()], { cards: [prCard] }), []);
+  assert.deepEqual(nestedIn(prCard), ['story-pr-7']);
+  const onBranch = makeX();
+  const branchOnly = placeWith([storyteller({ pr: undefined, branch: 'feat/x' })], {
+    cards: [onBranch],
+  });
+  assert.deepEqual(nestedIn(onBranch), []);
+  assert.equal(branchOnly.length, 1);
+  assert.equal(branchOnly[0].title, 'story-pr-7');
+  assert.equal(placeWith([storyteller({ pr: 8 })], { cards: [makeX()] }).length, 1);
+  assert.equal(placeWith([storyteller({ repo: 'acme/other' })], { cards: [makeX()] }).length, 1);
+  assert.equal(
+    placeWith([storyteller({ card: 'bl_aaaaaa111111' })], { cards: [makeX()] }).length,
+    1,
+  );
+});
+
 test('an author’s commit on a branch with no PR, not merged, is Ready for your review, not Done', () => {
   assert.deepEqual(ownCard(committer()), {
     column: 'ready',
@@ -777,7 +829,14 @@ test('an author’s merged commit is Done, as before', () => {
 });
 
 test('an agent-made card whose author finished with a commit goes Done once its branch’s PR merged, and rides on its branch’s work card instead of showing twice', () => {
-  const stored = [{ id: 'ic_builtcard001', source: 'agent', state: 'open' }] as BacklogItem[];
+  const stored = [
+    {
+      id: 'ic_builtcard001',
+      source: 'agent',
+      state: 'open',
+      attached: { repo: 'acme/widgets', branch: 'feat/x', at: '' },
+    },
+  ] as BacklogItem[];
   const author = committer({ card: 'ic_builtcard001' });
   const merged = {
     number: 9,
@@ -1164,7 +1223,14 @@ test('an acked failed run is no line on its card and no longer holds it in Error
         }),
       ],
       pin: null,
-      stored: [{ id: 'ic_cccccccccccc', source: 'agent', state: 'open' } as BacklogItem],
+      stored: [
+        {
+          id: 'ic_cccccccccccc',
+          source: 'agent',
+          state: 'open',
+          attached: { repo: 'acme/widgets', branch: 'feat/z', at: '' },
+        } as BacklogItem,
+      ],
     });
     return target;
   };

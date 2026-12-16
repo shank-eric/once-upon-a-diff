@@ -5,6 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
+import * as backlog from '../src/queues/backlog/index.ts';
 import { cardRiddenOn, foldBacklog } from '../src/queues/backlog/index.ts';
 import { attachedTo, isAttached, joinsWork } from '../src/queues/backlog/card-state.ts';
 
@@ -116,4 +117,8 @@ test('a someday card keeps its attach but does not join work while it is someday
 test('an attach on a dropped card is ignored', () => {
   const item = fold([add(), row('drop', 9), attach(10)]);
   assert.equal(isAttached(item), false);
+});
+
+test('the backlog module has no read-time repo and branch match: a card is ridden on only through its recorded attach', () => {
+  assert.equal('cardOnBranch' in backlog, false);
 });

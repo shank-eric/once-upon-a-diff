@@ -216,7 +216,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     homes,
     doneHours: ctx.settings.doneHours,
   });
-  ignoreStoriesBeforeResetAt(backlogItems, cards, byStory, agents, homes);
+  ignoreStoriesBeforeResetAt(backlogItems, cards, byStory, homes);
 
   // the columns, now that every card has its sessions and agents; a Ready card whose branch moved past its story is Working
   placeCards(
@@ -229,6 +229,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
       movedPast: ctx.facts.looks.movedPast,
       agents,
       homes,
+      items: backlogItems,
       nowMs,
     }),
     placed.launched,

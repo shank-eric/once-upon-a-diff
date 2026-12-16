@@ -68,7 +68,14 @@ test('the stages that took files run on the loaded inputs alone, with the home f
     sessions: [],
     agents: [],
   } as unknown as BoardCard;
-  const stored = [{ id: 'ic_cccccccccccc', source: 'agent', state: 'open' }] as never;
+  const stored = [
+    {
+      id: 'ic_cccccccccccc',
+      source: 'agent',
+      state: 'open',
+      attached: { repo: 'acme/widgets', branch: 'feat/x', at: '' },
+    },
+  ] as never;
   const nested = () => {
     target.agents = [];
     placeAgents(ctx, [target], { agents: [done], pin: null, stored });

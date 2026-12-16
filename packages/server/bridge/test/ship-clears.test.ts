@@ -725,6 +725,7 @@ function landing(
     branch: 'feature',
     started_at: iso(START - 5 * HOUR),
     landed_at: iso(START - 30 * 60000),
+    attached: { repo: 'acme/widgets', branch: 'feature', at: iso(START - 5 * HOUR) },
     ...over.item,
   };
   const card = {

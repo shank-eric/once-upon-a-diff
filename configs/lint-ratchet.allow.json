@@ -391,7 +391,7 @@
       "sonarjs/cognitive-complexity": 1
     },
     "packages/server-libs/board/src/stages/agents.ts": {
-      "complexity": 8,
+      "complexity": 7,
       "max-lines": 1,
       "max-params": 2
     },
@@ -399,8 +399,7 @@
       "complexity": 3,
       "max-lines": 1,
       "max-lines-per-function": 1,
-      "max-params": 1,
-      "sonarjs/cognitive-complexity": 2
+      "sonarjs/cognitive-complexity": 1
     },
     "packages/server-libs/board/src/stages/cards.ts": {
       "complexity": 3,

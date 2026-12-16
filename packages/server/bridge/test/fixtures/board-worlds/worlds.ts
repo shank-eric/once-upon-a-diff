@@ -28,6 +28,7 @@ import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
 import { settled } from './settled.ts';
 import { fakeLarmorIn } from '@once-upon-a-diff/test-kit/fake-larmor';
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
+import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../../..');
@@ -101,6 +102,9 @@ class Board extends BoardBase {
   }
 }
 const { backfillCards } = await src('core', 'features/runs/backfill.ts');
+const { BacklogStore } = await src('state', 'queues/backlog/index.ts');
+const { readAgents } = await src('state', 'records/agents/read.ts');
+const { runsOf } = await src('state', 'queues/backlog/phase.ts');
 const { StoryStore } = await src('stories', 'store.ts');
 const { Builds } = await src('state', 'queues/requests/builds.ts');
 const { seenCheckout, repoOfCheckout, repoOfCheckoutAsync } = await src('foundation', 'repos.ts');
@@ -441,6 +445,23 @@ function fakeWatcher(
 /** The asks without repeats, in first-asked order: how many rebuilds the settle loop made must not show in a golden. */
 const distinct = (asks: string[]) => [...new Set(asks)];
 
+/** The attach `agent start` records for an author or storyteller run on a card with a repo and a branch (a critic or helper writes none); a reopen clears it, so only a run started after the reopen counts. */
+function attachWorkRuns(home: string) {
+  const store = new BacklogStore(home);
+  const { agents } = readAgents(home);
+  for (const item of store.items()) {
+    const writes = runsOf(item, agents).some(
+      (run: LedgerAgent) =>
+        ['author', 'storyteller'].includes(run.kind ?? '') &&
+        (!item.reset_at || (run.started?.getTime() ?? NaN) >= Date.parse(item.reset_at)),
+    );
+    const placeable = !item.attached && item.repo && item.branch;
+    if (writes && placeable) {
+      store.attach(item.id, { repo: item.repo, branch: item.branch });
+    }
+  }
+}
+
 const results: Record<string, unknown> = {};
 /** commits whose sha shows in a golden: made at run time, so normalized like the pids */
 const shasSeen: string[] = [];
@@ -458,6 +479,7 @@ async function record(
 ) {
   // the board joins a run to its card by the stored card: store the ones the world's runs name, as `card backfill` does
   backfillCards(board.home);
+  attachWorkRuns(board.home);
   worldBoards.push({ name, board, home: board.home });
   const out: Record<string, unknown> = {
     board: settle ? await settled(board) : await board.snapshot(),
@@ -2310,21 +2332,33 @@ async function record(
       by: 'cli',
       at: et(8, 0).toISOString(),
     });
+  // the keeper links a branch's local story onto its card while the card is first worked; a reopen keeps that story
+  const linkStory = (id: string, story: string, at: Date) =>
+    events.push({ op: 'link', id, story, by: 'cli', at: at.toISOString() });
   // the marks are all at 11:00 ET (15:00Z); the old stories were told at 13:00Z, the new one at 17:00Z
-  const reopen = (id: string, branch: string) =>
+  const reopen = (id: string, branch: string, story: string, linkedAt = et(8, 30)) => {
+    events.push({
+      op: 'start',
+      id,
+      branch,
+      repo: 'acme/widgets',
+      by: 'cli',
+      at: et(8, 1).toISOString(),
+    });
+    linkStory(id, story, linkedAt);
     events.push(
-      { op: 'start', id, branch, repo: 'acme/widgets', by: 'cli', at: et(8, 1).toISOString() },
       { op: 'drop', id, by: 'cli', at: et(10, 0).toISOString() },
       { op: 'reopen', id, by: 'cli', at: et(11, 0).toISOString() },
     );
+  };
   // a reopened card added with a branch, with an old story (Backlog) and with a new one (Ready)
   add('bl_reopenold', 'feat/reopen-old');
-  reopen('bl_reopenold', 'feat/reopen-old');
+  reopen('bl_reopenold', 'feat/reopen-old', 'story-reopen-old');
   add('bl_reopennew', 'feat/reopen-new');
-  reopen('bl_reopennew', 'feat/reopen-new');
+  reopen('bl_reopennew', 'feat/reopen-new', 'story-reopen-new', et(13, 1));
   // a reopened card added with no branch (a start gave it one, and the reopen forgot it): its run names the branch
   add('bl_reopenbare', null);
-  reopen('bl_reopenbare', 'feat/reopen-bare');
+  reopen('bl_reopenbare', 'feat/reopen-bare', 'story-reopen-bare');
   const runs = new AgentRegistry(home);
   runs.start({
     sid: 'ffffffff',
@@ -2346,6 +2380,7 @@ async function record(
   add('bl_heldold', 'feat/held-old');
   events.push({ op: 'hold', id: 'bl_heldold', on: true, by: 'cli', at: et(11, 0).toISOString() });
   add('bl_somedayold', 'feat/someday-old');
+  linkStory('bl_somedayold', 'story-someday-old', et(8, 30));
   events.push({
     op: 'someday',
     id: 'bl_somedayold',
@@ -2406,6 +2441,8 @@ async function record(
       });
     }
   };
+  const linkStory = (id: string, story: string) =>
+    events.push({ op: 'link', id, story, by: 'cli', at: et(8, 30).toISOString() });
   const reopen = (id: string) =>
     events.push(
       { op: 'drop', id, by: 'cli', at: et(10, 0).toISOString() },
@@ -2426,6 +2463,7 @@ async function record(
   // the marks are all at 11:00 ET; the runs below ended at 9:00 ET and the stories were told at 13:00Z (9:00 ET)
   add('bl_parkdone', 'feat/park-done');
   authorRun('au-park-done', 'bl_parkdone', 'feat/park-done', et(8, 2));
+  linkStory('bl_parkdone', 'story-park-done');
   runs.finish('au-park-done', { sid: 'ffffffff', state: 'done', outcome: 'built', at: et(9, 0) });
   reopen('bl_parkdone');
   add('bl_parkfailed', 'feat/park-failed');
@@ -2445,6 +2483,7 @@ async function record(
   // a reopened card with a new run after the mark: it leaves Backlog
   add('bl_parknew', 'feat/park-new');
   authorRun('au-park-new-1', 'bl_parknew', 'feat/park-new', et(8, 2));
+  linkStory('bl_parknew', 'story-park-new');
   runs.finish('au-park-new-1', { sid: 'ffffffff', state: 'done', outcome: 'built', at: et(9, 0) });
   reopen('bl_parknew');
   authorRun('au-park-new-2', 'bl_parknew', 'feat/park-new', et(12, 0));
@@ -4328,7 +4367,7 @@ async function readStoredCardColumns(): Promise<StoredCardReads> {
   const { isListed, isOnHold } = await src('state', 'queues/backlog/card-state.ts');
   const { placedColumn, keepsColumn } = await src('state', 'queues/backlog/cards.ts');
   const { runsOf } = await src('state', 'queues/backlog/phase.ts');
-  const { cardOnBranch } = await src('state', 'queues/backlog/index.ts');
+  const { cardRiddenOn } = await src('state', 'queues/backlog/index.ts');
   const { readSettings } = await src('foundation', 'settings.ts');
   const { isAllowedColumnDisagreement } = await src('board', 'columns.ts');
   const invariants = await src('state', 'queues/backlog/board-invariants.ts');
@@ -4371,7 +4410,7 @@ async function readStoredCardColumns(): Promise<StoredCardReads> {
     const { phases, waits } = cardPhasesReleased({
       ctx,
       backlogItems,
-      homeCard: (item: any) => cardOnBranch(item, cards),
+      homeCard: (item: any) => cardRiddenOn(item, cards),
       agents: live.agents.filter((agent: any) => !isStandingHelper(agent)),
       trees: inputs.trees,
     });

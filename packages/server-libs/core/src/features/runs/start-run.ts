@@ -255,7 +255,7 @@ function refuseCodeOnResearchCard({ card, kind, store }: Start): void {
 /** The roles that need work to read, and the run a story agent's name gives away. */
 function refuseNoWork(run: Start): void {
   const { role, card, typedPr, typedBranch, name } = run;
-  // (a storyteller reads a PR or a branch, so either names its work with no card: the board joins it by that)
+  // (a storyteller reads a PR or a branch, so either starts it; only its PR is joined to the board's work with no card)
   const namesWork = !!(card || typedPr || typedBranch);
   if (role === 'storyteller' && !namesWork) {
     throw new Error('a storyteller needs --pr N, --branch NAME or --card ID');
