@@ -4,7 +4,7 @@
  * commit is the fix. The board reads only runs, so this is what takes the card out of "changed outside a run". `once-upon fixed
  * --sha` calls it, so a listener cannot skip it.
  *
- * Nothing is recorded when a run already accounts for the tip (`coveringRun`: the author or the editor's fixer still going, or a
+ * Nothing is recorded when a run of the branch's card already accounts for the tip (`coveringRun`: the author or the editor's fixer still going, or a
  * finished one whose commit is it): that run is the answer. The caller carries an approval with `carryApproval` on the finished
  * run, as `agent finish` does (core's features never import each other).
  */
@@ -12,13 +12,8 @@ import { runNameOf } from './dispatch.ts';
 import { commitOf, commitTime, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { BACKLOG_NOTE_MAX } from '@once-upon-a-diff/terms/text';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { ensureCard, findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
-import {
-  coveringRun,
-  isWorkRun,
-  runsOf,
-  runsOnBranch,
-} from '@once-upon-a-diff/state/queues/backlog/phase';
+import { ensureCard, findCard, findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
+import { coveringRun, isWorkRun, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { implicitTitle } from '@once-upon-a-diff/state/records/agents/implicit';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { finishRun } from './finish-run.ts';
@@ -70,14 +65,15 @@ export async function recordFix(
   const sha = full ?? input.sha;
   const registry = runRegistry(home, options.mirror);
   const agents = registry.agents();
-  const onBranch = runsOnBranch(agents, repo, branch);
-  const covering = coveringRun(onBranch, sha, nowMs);
   const store = new BacklogStore(home);
   const open = findCard(store.items(), { source: 'agent', repo, branch });
+  // the card the board judges (an open one, else a landed one): no card, no covering run
+  const judged = findWorkCard(store.items(), { repo, number: null, branch });
+  const covering = judged ? coveringRun(runsOf({ id: judged.id }, agents), sha, nowMs) : undefined;
   if (covering) {
     return {
       run: covering.run ?? null,
-      card: covering.card ?? open?.id ?? null,
+      card: covering.card ?? judged?.id ?? null,
       covered: true,
       madeCard: false,
     };

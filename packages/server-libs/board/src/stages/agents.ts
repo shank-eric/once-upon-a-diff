@@ -24,7 +24,6 @@ import {
   isDeadQuestion,
   isSupersededRun,
   runsOf,
-  runsOnBranch,
 } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { isEndState } from '@once-upon-a-diff/contracts/files/agent-states';
@@ -244,7 +243,7 @@ export interface AgentFacts {
   homes?: Homes;
 }
 
-/** A pending commit whose branch moved, marked `outside` when no run of the branch accounts for the tip (`coveringRun`). */
+/** A pending commit whose branch moved, marked `outside` when none of the agent's card's runs accounts for the tip (`coveringRun`). */
 function withOutside(
   pending: PendingReview | null,
   agent: LedgerAgent,
@@ -254,7 +253,11 @@ function withOutside(
   if (!pending?.working || !agent.repo) {
     return pending;
   }
-  const covered = coveringRun(runsOnBranch(agents, agent.repo, pending.branch), pending.tip, nowMs);
+  const covered = coveringRun(
+    agent.card ? runsOf({ id: agent.card }, agents) : [],
+    pending.tip,
+    nowMs,
+  );
   return covered ? pending : { ...pending, outside: true };
 }
 

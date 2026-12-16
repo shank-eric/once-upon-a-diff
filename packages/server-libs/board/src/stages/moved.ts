@@ -4,7 +4,7 @@
  * story was told over (`told_head_oid`), someone is still changing the work, so the card is Working (columns.ts `moved`).
  * A pure rebase (the same patch on a moved main) has not moved, and a retell puts the told commit back at the tip.
  *
- * Whether a run accounts for the new tip (`coveringRun`) sets the card's label: none is "changed outside a run" (a listener edited in
+ * Whether one of the card's own runs accounts for the new tip (`coveringRun`) sets the card's label: none is "changed outside a run" (a listener edited in
  * place, or someone committed by hand) and the card gets `outside`, which Record as fix turns into a fixer run; a finished fixer run
  * with the tip as its commit says the fix is recorded and the story only needs retelling; one still going is the plain move.
  * The same label is on the finished-author and built-backlog rules (agent-home.ts `pendingReview`, ready-facts.ts).
@@ -13,11 +13,12 @@
  * out in the main checkout, a repo it has not found yet, the scanner off) never moves. The git look is Lookups.movedPast: in the
  * background, null until it answers, which leaves the card where it was.
  */
-import { coveringRun, runsOnBranch } from '@once-upon-a-diff/state/queues/backlog/phase';
+import { coveringRun, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { couldBeReady } from '../columns.ts';
+import { NO_HOMES, storedCardOf, type Homes } from './homes.ts';
 import type { Lookups } from './types.ts';
 
 /** A card whose branch moved: the tip and its worktree, and the work run that accounts for the tip (null: it moved outside every run). */
@@ -34,7 +35,15 @@ export interface MovedCardsOptions {
   trees: WorktreeFacts[];
   movedPast: Lookups['movedPast'];
   agents?: LedgerAgent[];
+  /** where each stored card is shown: a card's runs are those of the stored card it is the home of */
+  homes?: Homes;
   nowMs?: number;
+}
+
+/** The runs of the card's own stored card; a card with none recorded has no run to cover its tip. */
+function runsOfCard(homes: Homes, card: BoardCard, agents: LedgerAgent[]): LedgerAgent[] {
+  const id = storedCardOf(homes, card);
+  return id ? runsOf({ id }, agents) : [];
 }
 
 export function movedCards({
@@ -43,6 +52,7 @@ export function movedCards({
   trees,
   movedPast,
   agents = [],
+  homes = NO_HOMES,
   nowMs = Date.now(),
 }: MovedCardsOptions): Map<BoardCard, Moved> {
   const moved = new Map<BoardCard, Moved>();
@@ -65,7 +75,7 @@ export function movedCards({
       moved.set(card, {
         tip,
         path: tree.path,
-        covering: coveringRun(runsOnBranch(agents, repo, branch), tip, nowMs),
+        covering: coveringRun(runsOfCard(homes, card, agents), tip, nowMs),
       });
     }
   }

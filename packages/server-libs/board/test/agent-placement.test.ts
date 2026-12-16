@@ -658,6 +658,8 @@ const committer = (over: Partial<LedgerAgent> = {}) => {
     ...over,
   });
 };
+/** A finished author's commit on feat/x, registered under the card `card`. */
+const onCard = (card: string, over: Partial<LedgerAgent> = {}) => committer({ card, ...over });
 const placeWith = (
   agents: LedgerAgent[],
   options: {
@@ -1006,6 +1008,7 @@ test('an old author whose branch name is reused is not Ready: its commit must be
 
 test('a finished author whose branch moved past its commit is Working until another run’s finished work carries the tip', () => {
   const tip = 'f'.repeat(40);
+  const committer = (over: Partial<LedgerAgent> = {}) => onCard('ic_aaaaaaaaaaaa', over);
   const looks: string[][] = [];
   assert.deepEqual(ownCard(committer(), { tree: { head: tip }, moved: true, looks }), {
     column: 'working',
@@ -1024,6 +1027,7 @@ test('a finished author whose branch moved past its commit is Working until anot
   const going = registered({
     name: 'ou-fixer',
     sid: 'bbbbbbbb',
+    card: 'ic_aaaaaaaaaaaa',
     state: 'fixing',
     repo: 'acme/widgets',
     branch: 'feat/x',
@@ -1033,9 +1037,16 @@ test('a finished author whose branch moved past its commit is Working until anot
   const covered = placeWith([committer(), going], { tree: { head: tip }, moved: true }).find(
     (one) => one.title === 'ou-commit',
   );
-  assert.equal(covered?.column, 'working');
+  assert.equal(covered?.column, 'checks');
   assert.equal(covered?.outside, undefined);
   assert.equal(covered?.agents[0].summary?.why, 'committed c80964d, branch moved on');
+  // the same run under another card does not: the commit's own card has none
+  const strayGoing = { ...going, card: 'ic_bbbbbbbbbbbb' };
+  const [stray] = placeWith([committer(), strayGoing], { tree: { head: tip }, moved: true }).filter(
+    (one) => one.title === 'ou-commit',
+  );
+  assert.equal(stray.column, 'working');
+  assert.equal(stray.outside?.sha, tip);
   // no answer yet, or an answer of no: not this agent’s to wait on, as before
   assert.equal(ownCard(committer(), { tree: { head: tip }, moved: null })?.column, 'done');
   assert.equal(ownCard(committer(), { tree: { head: tip }, moved: false })?.column, 'done');
@@ -1046,6 +1057,7 @@ test('a finished author whose branch moved past its commit is Working until anot
   // another author's finished commit is the tip: its card carries it, and this one is Done (not Working for good)
   const rework = committer({
     name: 'ou-rework',
+    card: undefined,
     result: { commit: tip.slice(0, 8), branch: 'feat/x' },
   });
   const asked: string[][] = [];

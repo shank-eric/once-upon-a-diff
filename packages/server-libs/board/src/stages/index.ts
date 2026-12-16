@@ -228,6 +228,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
       trees,
       movedPast: ctx.facts.looks.movedPast,
       agents,
+      homes,
       nowMs,
     }),
     placed.launched,

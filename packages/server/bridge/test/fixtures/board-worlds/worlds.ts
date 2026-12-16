@@ -2113,8 +2113,34 @@ async function record(
       told_base_oid: null,
     });
   }
+  // f's story card is a stored card, so its recorded fix is one of the card's own runs
+  writeFileSync(
+    path.join(home, 'backlog.jsonl'),
+    [
+      {
+        op: 'add',
+        id: 'bl_movedf1',
+        title: 'Feature f',
+        note: null,
+        repo: 'acme/widgets',
+        branch: 'feat-f',
+        by: 'cli',
+        at: et(9, 0).toISOString(),
+      },
+      {
+        op: 'start',
+        id: 'bl_movedf1',
+        branch: 'feat-f',
+        repo: 'acme/widgets',
+        by: 'cli',
+        at: et(9, 1).toISOString(),
+      },
+    ]
+      .map((event) => JSON.stringify(event))
+      .join('\n') + '\n',
+  );
   const authors = new AgentRegistry(home);
-  const author = (name: string, branch: string, commit: string, hour: number) => {
+  const author = (name: string, branch: string, commit: string, hour: number, card?: string) => {
     authors.start({
       sid: 'dddddddd',
       name,
@@ -2122,6 +2148,7 @@ async function record(
       task: `build ${name}`,
       repo: 'acme/widgets',
       branch,
+      ...(card ? { card } : {}),
       cwd: dirs[branch],
       model: 'sonnet',
       effort: 'low',
@@ -2137,7 +2164,7 @@ async function record(
   author('moved-first', 'feat-e', heads['feat-e'], 11);
   author('moved-second', 'feat-e', tips['feat-e'], 12);
   // f's amend is a recorded fix (`once-upon fixed --sha`): its story is not retold yet, but the move is covered by a run
-  author('fixed-f', 'feat-f', tips['feat-f'], 13);
+  author('fixed-f', 'feat-f', tips['feat-f'], 13, 'bl_movedf1');
   const none = Object.fromEntries(
     ['feat-a', 'feat-b', 'feat-c', 'feat-d', 'feat-e', 'feat-f'].map((name) => [
       `acme/widgets@${name}`,

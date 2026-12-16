@@ -89,17 +89,6 @@ export function runsOf(item: Pick<BacklogItem, 'id'>, agents: LedgerAgent[]): Le
   return [...(runIndex(agents).get(item.id) ?? [])];
 }
 
-/** Every run of the repo's branch, whatever card it names, oldest first: what covers a branch that has moved (`coveringRun`). */
-export function runsOnBranch(agents: LedgerAgent[], repo: string, branch: string): LedgerAgent[] {
-  return agents
-    .flatMap((agent) => [...(agent.earlier ?? []), agent])
-    .filter(
-      (run) =>
-        !!run.repo && sameRepo(run.repo, repo) && (run.result?.branch ?? run.branch) === branch,
-    )
-    .sort((first, second) => startedAt(first) - startedAt(second));
-}
-
 /**
  * The work run that accounts for a branch tip: one still going (running, at a plan or fixing, with a sign of life inside its
  * stale time; a parked or waiting one does not), or one that finished done with a commit that is the tip (a short sha counts

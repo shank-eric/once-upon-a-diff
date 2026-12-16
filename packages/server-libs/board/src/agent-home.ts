@@ -34,7 +34,7 @@ export interface PendingReview {
   working: boolean;
   /** with `working`: the worktree's tip, which the card's Record as fix records */
   tip: string;
-  /** with `working`: no run accounts for the tip (the board sets it, from every run of the branch): the card says "changed outside a run" */
+  /** with `working`: none of the card's own runs accounts for the tip (the board sets it): the card says "changed outside a run" */
   outside?: true;
 }
 

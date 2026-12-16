@@ -18,6 +18,7 @@ import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger'
 import { readyFactsFor } from '../src/stages/ready-facts.ts';
 import type { PrWatcher } from '../src/stages/pr-watcher.ts';
 import type { Lookups } from '../src/stages/types.ts';
+import type { Homes } from '../src/stages/homes.ts';
 
 const story = (over: Partial<NonNullable<ColumnInput['story']>> = {}) => ({
   reviewed: false,
@@ -156,6 +157,11 @@ test('movedCards: a local story card whose worktree tip is not its told commit, 
 });
 
 const placed = (): BoardCard => workCard({ sessions: [], agents: [] });
+const OWN = 'bl_own111111';
+const OTHER = 'bl_other22222';
+const homeOf = (...cards: BoardCard[]): Homes => ({
+  byCard: new Map(cards.map((card) => [OWN, card])),
+});
 const fixer = (over: Partial<LedgerAgent> = {}): LedgerAgent => ({
   sid: 'aaaaaaaa',
   name: 'fix-feat-x',
@@ -169,6 +175,7 @@ const fixer = (over: Partial<LedgerAgent> = {}): LedgerAgent => ({
   lastEvent: new Date(NOW - 60000),
   outcome: null,
   repo: 'acme/widgets',
+  card: OWN,
   result: { commit: TIP, branch: 'feat/x' },
   ...over,
 });
@@ -185,6 +192,7 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
     trees: [tree],
     movedPast: says,
     agents: [],
+    homes: homeOf(bare),
     nowMs: NOW,
   });
   assert.equal(outside.get(bare)?.covering, null);
@@ -205,6 +213,7 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
     trees: [tree],
     movedPast: says,
     agents: [fixer()],
+    homes: homeOf(done),
     nowMs: NOW,
   });
   placeCards([done], new Map(), recorded);
@@ -223,16 +232,16 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
       trees: [tree],
       movedPast: says,
       agents: [live],
+      homes: homeOf(going),
       nowMs: NOW,
     }),
   );
   // (placed with no agent nested on it, so it reads as owed here; with the run on the card it is Working)
   assert.equal(going.detail, 'retell owed: branch moved past its story');
   assert.equal(going.outside, undefined);
-  // a run of another branch, or a finished one with another commit, does not
+  // a finished run of the card with another commit, or one that is waiting, does not
   const other = placed();
   const unrelated = [
-    fixer({ branch: 'other', result: { commit: TIP, branch: 'other' } }),
     fixer({ result: { commit: 'c'.repeat(40), branch: 'feat/x' } }),
     fixer({ state: 'waiting', ended: null }),
   ];
@@ -243,8 +252,38 @@ test('a story card whose branch moved: "changed outside a run" with Record as fi
       trees: [tree],
       movedPast: says,
       agents: unrelated,
+      homes: homeOf(other),
       nowMs: NOW,
     }).get(other)?.covering,
+    null,
+  );
+  // the same fixer run under another card, or a run with no card, does not cover this card's tip
+  for (const stray of [fixer({ card: OTHER }), fixer({ card: undefined })]) {
+    const card = placed();
+    const strayed = movedCards({
+      cards: [card],
+      toldHeads: told,
+      trees: [tree],
+      movedPast: says,
+      agents: [stray],
+      homes: homeOf(card),
+      nowMs: NOW,
+    });
+    assert.equal(strayed.get(card)?.covering, null);
+    placeCards([card], new Map(), strayed);
+    assert.equal(card.detail, 'retell owed: changed outside a run');
+  }
+  // a card with no recorded stored card has no runs of its own
+  const unhomed = placed();
+  assert.equal(
+    movedCards({
+      cards: [unhomed],
+      toldHeads: told,
+      trees: [tree],
+      movedPast: says,
+      agents: [fixer()],
+      nowMs: NOW,
+    }).get(unhomed)?.covering,
     null,
   );
 });

@@ -15,7 +15,7 @@ export interface Homes {
   byCard: Map<string, BoardCard>;
 }
 
-/** No homes: every join falls back to the card's repo and branch. */
+/** No homes: a card's own runs are none, and the other joins fall back to the card's repo and branch. */
 export const NO_HOMES: Homes = { byCard: new Map() };
 
 /** The homes of this build's cards: the works first (a card with a work and a session is on the work), then the sessions it holds. */
@@ -38,6 +38,11 @@ export function cardHomes(
     }
   }
   return { byCard };
+}
+
+/** The stored card a board card is the home of (the work's own first), or undefined when none is recorded. */
+export function storedCardOf(homes: Homes, card: BoardCard): string | undefined {
+  return [...homes.byCard].find(([, home]) => home === card)?.[0];
 }
 
 /**
