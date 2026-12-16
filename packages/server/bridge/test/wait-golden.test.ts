@@ -632,7 +632,7 @@ describe('wait', { concurrency: 2 }, () => {
       const make = (local: boolean) => {
         const world = homeWith({ local });
         register(world.home, 'ou-fix-cache');
-        writeBinding(world.home, STORY, 'ou-fix-cache', OWNER, BOUND_AT);
+        writeBinding(world.home, STORY, { agent: 'ou-fix-cache', session: OWNER }, BOUND_AT);
         world.inbox.setCursor('story-x', 0);
         return world;
       };
@@ -699,7 +699,12 @@ describe('wait', { concurrency: 2 }, () => {
       }
       // a stale binding is not used, a PR story's fix is not relayed, and a helper (not an author) does not get a fix
       const stale = make(true);
-      writeBinding(stale.home, STORY, 'ou-fix-cache', OWNER, BOUND_AT - 48 * 3600 * 1000);
+      writeBinding(
+        stale.home,
+        STORY,
+        { agent: 'ou-fix-cache', session: OWNER },
+        BOUND_AT - 48 * 3600 * 1000,
+      );
       ask(stale.inbox, 'q_one');
       runs.push(
         section(
@@ -727,7 +732,7 @@ describe('wait', { concurrency: 2 }, () => {
       );
       const helper = homeWith({ local: true });
       register(helper.home, 'ou-story-teller', 'helper');
-      writeBinding(helper.home, STORY, 'ou-story-teller', OWNER, BOUND_AT);
+      writeBinding(helper.home, STORY, { agent: 'ou-story-teller', session: OWNER }, BOUND_AT);
       addFixes(helper.home, FIX('fx_1', { kind: 'local', url: null, to: 'story-x' }));
       runs.push(
         section(

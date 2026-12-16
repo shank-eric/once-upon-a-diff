@@ -115,22 +115,31 @@ function noteEvent(runs: Runs, event: AgentEvent, index: number, when: number): 
   }
   runs.group.set(index, run);
   run.events.push(index);
-  if (event.op === 'finish' && event.result?.card) {
+  if (event.op === 'finish') {
+    noteResultCard(run, event);
+  }
+  if (event.op === 'card' || event.op === 'ack') {
+    markNamed(named, event);
+  } else if (event.op !== 'left' && foldTakes(run, current, event)) {
+    foldRunEvent(run, event, index, when);
+  }
+}
+
+function noteResultCard(run: Run, event: AgentEvent): void {
+  if (event.result?.card) {
     run.named.add(event.result.card);
   }
-  if (event.op === 'card') {
-    if (named && event.card) {
-      run.card = event.card;
-    }
-  } else if (event.op === 'ack') {
-    // an ack marks a run that is over, by the run it names, whatever else has started since
-    if (named && !named.open) {
-      named.acked = true;
-    }
-  } else if (event.op === 'left') {
-    // the fold in events.ts reads it (`leftForReader`); a compacted run keeps no mark
-  } else if (foldTakes(run, current, event)) {
-    foldRunEvent(run, event, index, when);
+}
+
+function markNamed(named: Run | undefined, event: AgentEvent): void {
+  if (!named) {
+    return;
+  }
+  if (event.op === 'card' && event.card) {
+    named.card = event.card;
+  }
+  if (event.op === 'ack' && !named.open) {
+    named.acked = true;
   }
 }
 

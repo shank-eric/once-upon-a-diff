@@ -35,7 +35,7 @@ test('relaysOf maps the entries of bound stories to their binding, skips the res
   githubStory(path.join(home, OTHER_STORY));
   registerSession(OWNER);
   const old = Date.now() - 3600 * 1000;
-  writeBinding(home, STORY, 'ou-fix-cache', OWNER, old);
+  writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER }, old);
   const entries = [
     { type: 'question', id: 'q1', story: STORY },
     { type: 'question', id: 'q2', story: OTHER_STORY }, // no binding
@@ -54,7 +54,7 @@ test('relaysOf is empty for another session, and for no session or no entries', 
   const home = tmp('home');
   githubStory(path.join(home, STORY));
   registerSession(OWNER);
-  writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+  writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
   const entries = [{ type: 'question', id: 'q1', story: STORY }];
   assert.equal(relaysOf(home, entries, 'session-other-2222').size, 0);
   assert.equal(relaysOf(home, entries, null).size, 0);

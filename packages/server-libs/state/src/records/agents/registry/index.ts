@@ -4,24 +4,16 @@
  * progress file, appends the matching line to it, so those files stay readable logs for people and scripts, written by
  * the CLI and not typed by hand. The board never reads them back. A mirror that fails never fails the write.
  */
-import { RUN_NAME_MAX, SID_RE } from '@once-upon-a-diff/terms/patterns';
+import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { agentId } from '@once-upon-a-diff/terms/ids';
 import { appendAgentEvent } from '@once-upon-a-diff/adapters/stores/agents-file';
 import { agentEventsIn } from '../events-file.ts';
-import { appendLine } from '@once-upon-a-diff/adapters/stores/fs/lines';
 import { checkWrite } from '@once-upon-a-diff/foundation/shared-files';
 import { readAgentEvent } from '@once-upon-a-diff/contracts/files/schemas';
 import { strictAgentEvent } from '@once-upon-a-diff/contracts/files/strict';
-import {
-  beatLine,
-  foldAgentEvents,
-  ledgerLine,
-  runIsLive,
-  runIsOpen,
-  type AgentEvent,
-} from '../events.ts';
+import { foldAgentEvents, type AgentEvent } from '../events.ts';
 import { agentsFile } from '../read.ts';
-import { clean, optional } from '@once-upon-a-diff/foundation/input';
+import { clean } from '@once-upon-a-diff/foundation/input';
 import type { LedgerAgent } from '../ledger.ts';
 import type {
   Target,
@@ -32,13 +24,14 @@ import type {
   Mirror,
   CardLookup,
 } from './types.ts';
+import { mirrorEvent } from './mirror.ts';
+import { openRun } from './open.ts';
 import { wouldMint, start } from './start.ts';
-import { sweep, autoFinish, endSessionRuns, type SweepLiveness } from './sweep.ts';
-import { state, beat, beatOrLog, progressNote, setBranch, setCard, ack, left } from './state.ts';
+import { sweep, endSessionRuns, type SweepLiveness } from './sweep.ts';
+import { autoFinish } from './auto-finish.ts';
+import { state, beat, beatOrLog, progressNote } from './state.ts';
+import { setBranch, setCard, ack, left } from './marks.ts';
 import { finish } from './finish.ts';
-
-/** The events that are no ledger line: a beat goes to the progress file, and a branch or card move or an ack tells nothing a run did. */
-const NOT_LEDGER_LINES: ReadonlySet<string> = new Set(['beat', 'branch', 'card', 'ack', 'left']);
 
 export class AgentRegistry {
   declare file: string;
@@ -77,34 +70,8 @@ export class AgentRegistry {
     const agent = foldAgentEvents(this.events()).find(
       (one) => agentId(one.sid, one.name) === event.id,
     );
-    try {
-      // an editor is not an agent: a `[running]` line that never closes would read as a running agent in the ledger
-      // (a branch or card move or an ack is not a line either: the ledger tells what a run did, and a move is not one of those)
-      if (
-        agent &&
-        this.mirror.ledger &&
-        !NOT_LEDGER_LINES.has(event.op) &&
-        agent.kind !== 'editor'
-      ) {
-        appendLine(this.mirror.ledger, ledgerLine(event, agent));
-      }
-      if (this.mirror.progress && event.op === 'beat') {
-        appendLine(this.mirror.progress, beatLine(event));
-      }
-    } catch {
-      // the event is written: a view that can't be is not worth failing for
-    }
+    mirrorEvent(this.mirror, event, agent);
     return agent as LedgerAgent;
-  }
-
-  /** For the no-open-run error: an open run of the name that was not searched (another session's, or stale) is named by its --sid. */
-  private sidHint(name: string, searchedAll: boolean): string {
-    const elsewhere = searchedAll
-      ? this.agents().filter((one) => one.name === name && runIsOpen(one))
-      : [];
-    return elsewhere.length
-      ? ` (an open run of ${name} exists in another session or is stale: pass --sid ${elsewhere.map((one) => one.sid).join(' or --sid ')})`
-      : '';
   }
 
   base(kind: AgentEvent['op'], name: string, sid8: string, target: Target): AgentEvent {
@@ -125,38 +92,7 @@ export class AgentRegistry {
    * `warn` hears when another session has an open run of the name too.
    */
   open(name: string, target: Target, warn?: (text: string) => void): LedgerAgent {
-    const wanted = optional(target.sid, 'the session id', SID_RE);
-    const prefer = wanted ? null : optional(target.prefer, 'the session id', SID_RE);
-    const nowMs = (target.at ?? new Date()).getTime();
-    const runs = this.agents().filter(
-      (one) =>
-        one.name === name &&
-        (!wanted || one.sid === wanted) &&
-        (!target.run || one.run === target.run) &&
-        (wanted || target.run ? runIsOpen(one) : runIsLive(one, nowMs)),
-    );
-    const rank = (one: LedgerAgent) => Number(one.sid === prefer);
-    const best = [...runs].sort(
-      (first, second) =>
-        rank(second) - rank(first) ||
-        (second.started?.getTime() ?? 0) - (first.started?.getTime() ?? 0),
-    )[0];
-    if (!best) {
-      // only the caller's own session's finished run can be resumed (--resume finds no other)
-      const own = wanted ?? prefer;
-      const finished = this.agents().some(
-        (one) => one.name === name && one.sid === own && !runIsOpen(one),
-      );
-      throw new Error(
-        `no open run of ${name}${wanted ? ` for session ${wanted}` : ''}${target.run ? ` with run ${target.run}` : ''}: start it first${finished ? ` (if you were resumed to continue this work: \`agent start ${name} --resume\` keeps its card)` : ''}${this.sidHint(name, !wanted && !target.run)}`,
-      );
-    }
-    if (runs.length > 1 && !wanted && best.sid !== prefer) {
-      warn?.(
-        `once-upon: ${runs.length} open runs named ${name}; using the newest (sid ${best.sid}). Pass --sid to pick one`,
-      );
-    }
-    return best;
+    return openRun(this, name, target, warn);
   }
 
   /**
@@ -290,7 +226,8 @@ export class AgentRegistry {
   }
 }
 
-export { DEFAULT_SLOTS, flagsBesideCard, flagsBesideCardError, mintsCard } from './start.ts';
+export { DEFAULT_SLOTS } from './start.ts';
+export { flagsBesideCard, flagsBesideCardError, mintsCard } from './start-card.ts';
 export type {
   BeatInput,
   RunCardFacts,

@@ -483,40 +483,7 @@
       "complexity": 1,
       "max-lines": 1
     },
-    "packages/server-libs/state/src/records/agents/compact.ts": {
-      "complexity": 1
-    },
     "packages/server-libs/state/src/records/agents/events.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/records/agents/registry/finish.ts": {
-      "complexity": 3,
-      "max-params": 1
-    },
-    "packages/server-libs/state/src/records/agents/registry/index.ts": {
-      "complexity": 1,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/records/agents/registry/start.ts": {
-      "complexity": 4,
-      "max-lines": 1,
-      "max-params": 3
-    },
-    "packages/server-libs/state/src/records/agents/registry/state.ts": {
-      "complexity": 2,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/records/agents/registry/sweep.ts": {
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/records/listeners/binding.ts": {
-      "max-params": 1
-    },
-    "packages/server-libs/state/src/records/listeners/history.ts": {
-      "max-params": 1
-    },
-    "packages/server-libs/state/src/records/listeners/listeners.ts": {
       "complexity": 3,
       "max-lines": 1
     },
@@ -525,9 +492,6 @@
     },
     "packages/server-libs/state/test/phase-rows.test.ts": {
       "complexity": 4
-    },
-    "packages/server-libs/state/test/ready-column.test.ts": {
-      "complexity": 1
     },
     "packages/server-libs/stories/scripts/story-eval.ts": {
       "complexity": 2,

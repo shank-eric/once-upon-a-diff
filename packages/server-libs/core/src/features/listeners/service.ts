@@ -100,7 +100,7 @@ export class Listening {
 
   /** Binds the story to the agent that built it, owned by `session`. */
   bind(story: string, agent: string, session: string | null): Binding {
-    return writeBinding(this.home, story, agent, session);
+    return writeBinding(this.home, story, { agent, session });
   }
 
   /** Removes the story's binding. True when there was one. */

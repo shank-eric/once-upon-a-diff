@@ -96,21 +96,23 @@ const critic: LedgerAgent = {
 
 test('cardPhase row 6 takes the facts: unknown is today’s column', () => {
   const item = { state: 'started' as const, repo: 'acme/widgets', branch: 'feat/x' };
-  const column = (
+  const phase = (
     facts?: NonNullable<Parameters<typeof cardPhase>[3]>['ready'],
     skipsReview = false,
   ) => cardPhase(item, [finished, critic], NOW, { ready: facts, skipsReview });
-  assert.equal(column()?.column, 'ready');
-  assert.equal(column(UNKNOWN_READY)?.column, 'ready');
-  assert.equal(column({ pr: 'none', pushed: false })?.column, 'ready');
-  assert.equal(column({ pr: 'none', pushed: true })?.column, 'ship');
-  assert.equal(column({ pr: 'open', pushed: false })?.column, 'pr_open');
-  assert.equal(column({ pr: 'open', pushed: false })?.row, '6');
-  assert.equal(column({ pr: 'none', pushed: false, working: true })?.column, 'working');
-  assert.equal(column({ pr: 'none', pushed: false, working: true })?.row, '6');
-  assert.equal(column(undefined, true)?.column, 'ship', 'a skip-review repo');
+  const column = (...args: Parameters<typeof phase>) => phase(...args)?.column;
+  const row = (...args: Parameters<typeof phase>) => phase(...args)?.row;
+  assert.equal(column(), 'ready');
+  assert.equal(column(UNKNOWN_READY), 'ready');
+  assert.equal(column({ pr: 'none', pushed: false }), 'ready');
+  assert.equal(column({ pr: 'none', pushed: true }), 'ship');
+  assert.equal(column({ pr: 'open', pushed: false }), 'pr_open');
+  assert.equal(row({ pr: 'open', pushed: false }), '6');
+  assert.equal(column({ pr: 'none', pushed: false, working: true }), 'working');
+  assert.equal(row({ pr: 'none', pushed: false, working: true }), '6');
+  assert.equal(column(undefined, true), 'ship', 'a skip-review repo');
   assert.equal(
-    column({ pr: 'open', pushed: true }, true)?.column,
+    column({ pr: 'open', pushed: true }, true),
     'pr_open',
     'an open PR wins over skip-review',
   );

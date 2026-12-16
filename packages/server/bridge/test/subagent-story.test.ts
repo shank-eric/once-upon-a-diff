@@ -126,7 +126,7 @@ describe('a story bound to the agent that built it', () => {
     registerSession(OWNER);
     const now = Date.now();
     assert.equal(readBinding(home, STORY), null);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER, now);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER }, now);
     assert.deepEqual(
       { ...readBinding(home, STORY), at: 'x' },
       { agent: 'ou-fix-cache', session: OWNER, at: 'x' },
@@ -137,16 +137,19 @@ describe('a story bound to the agent that built it', () => {
       null,
       'a binding from a day ago is stale: the agent is long gone',
     );
-    writeBinding(home, STORY, 'ou-fix-cache', 'session-not-running-3333', now);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: 'session-not-running-3333' }, now);
     assert.equal(activeBinding(home, STORY, now), null, 'its session has ended');
-    writeBinding(home, STORY, 'ou-fix-cache', null, now);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: null }, now);
     assert.equal(activeBinding(home, STORY, now), null, 'no session to relay from');
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER, now);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER }, now);
     assert.equal(relayBinding(home, STORY, OWNER, now)?.agent, 'ou-fix-cache');
     assert.equal(relayBinding(home, STORY, OTHER, now), null, 'only the owner can message it');
     assert.equal(relayBinding(home, STORY, null, now), null);
-    assert.throws(() => writeBinding(home, STORY, 'bad name; rm -rf', OWNER), /agent's name/);
-    assert.throws(() => writeBinding(home, '../up', 'ou-x', OWNER), /story id/);
+    assert.throws(
+      () => writeBinding(home, STORY, { agent: 'bad name; rm -rf', session: OWNER }),
+      /agent's name/,
+    );
+    assert.throws(() => writeBinding(home, '../up', { agent: 'ou-x', session: OWNER }), /story id/);
   });
 
   test('bind, and --agent on publish and local, write the binding; --clear removes it', async () => {
@@ -296,7 +299,7 @@ describe('a story bound to the agent that built it', () => {
   test('a story wait in the owner session hands the question over as a message for the agent', async () => {
     const { home, ask } = setup();
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     ask('q_one');
     const [handed] = await waitJson(
       home,
@@ -333,7 +336,7 @@ describe('a story bound to the agent that built it', () => {
   test('the readable text names the agent, the message and the way out', async () => {
     const { home, ask } = setup();
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     ask('q_one');
     const result = await runCli(
       home,
@@ -349,7 +352,7 @@ describe('a story bound to the agent that built it', () => {
   test("a repo wait in the owner session relays too, and a wait elsewhere doesn't", async () => {
     const { home, ask } = setup();
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     ask('q_one');
     // another session's repo wait answers it as it would any question
     const elsewhere = await waitJson(
@@ -392,7 +395,12 @@ describe('a story bound to the agent that built it', () => {
   test('a stale binding, or one whose session ended, never swallows a question', async () => {
     const { home, ask } = setup();
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-gone', OWNER, Date.now() - BINDING_FRESH_MS - 60000);
+    writeBinding(
+      home,
+      STORY,
+      { agent: 'ou-gone', session: OWNER },
+      Date.now() - BINDING_FRESH_MS - 60000,
+    );
     ask('q_old');
     let heard = await waitJson(
       home,
@@ -407,7 +415,7 @@ describe('a story bound to the agent that built it', () => {
       [['q_old', undefined]],
     );
 
-    writeBinding(home, STORY, 'ou-gone', 'session-not-running-3333');
+    writeBinding(home, STORY, { agent: 'ou-gone', session: 'session-not-running-3333' });
     ask('q_ended');
     heard = await waitJson(
       home,
@@ -445,7 +453,7 @@ describe('a story bound to the agent that built it', () => {
     const home = tmp('home');
     githubStory(path.join(home, STORY));
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     const bridge = await startBridge({ home });
     const pulse = async () => (await bridge.call<Pulse>('GET', `/api/stories/${STORY}/pulse`)).body;
     const answering = () => listeningOf(home, { repo: 'acme/widgets', story: STORY }).answering;
@@ -473,7 +481,12 @@ describe('a story bound to the agent that built it', () => {
       beat(home, 'repo-acme', 'waiting', { repo: 'acme/widgets', session: OWNER });
       beat(home, 'story-y', 'waiting', { story: STORY, session: OTHER });
       assert.deepEqual(answering(), { consumer: 'story-y', scope: 'story' });
-      writeBinding(home, STORY, 'ou-fix-cache', OWNER, Date.now() - BINDING_FRESH_MS - 60000);
+      writeBinding(
+        home,
+        STORY,
+        { agent: 'ou-fix-cache', session: OWNER },
+        Date.now() - BINDING_FRESH_MS - 60000,
+      );
       assert.equal(listeningOf(home, { story: STORY }).agent, null, 'a stale binding is not shown');
     } finally {
       await bridge.close();
@@ -494,7 +507,7 @@ describe('a story bound to the agent that built it', () => {
   test('a story wait and a repo wait in one session: the story wait relays and the repo wait leaves it', async () => {
     const { home, ask } = setup();
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     const env = { CLAUDE_CODE_SESSION_ID: OWNER };
     ask('q_one');
     // the story wait is live (its beat is fresh), so the repo wait leaves the story's question to it
@@ -550,7 +563,7 @@ describe('a story bound to the agent that built it', () => {
   test('re-asking: a relayed question answered or dismissed meanwhile is not answered a second time', async () => {
     const { home, ask } = setup();
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     const env = { CLAUDE_CODE_SESSION_ID: OWNER };
     ask('q_one');
     ask('q_two');
@@ -576,7 +589,12 @@ describe('a story bound to the agent that built it', () => {
   test('a relay keeps the binding fresh, so a long session does not lose it', async () => {
     const { home, ask } = setup();
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER, Date.now() - BINDING_FRESH_MS + 60 * 60_000);
+    writeBinding(
+      home,
+      STORY,
+      { agent: 'ou-fix-cache', session: OWNER },
+      Date.now() - BINDING_FRESH_MS + 60 * 60_000,
+    );
     ask('q_one');
     await waitJson(
       home,
@@ -618,7 +636,7 @@ describe('questions by voice', () => {
   test('ask files a question the panel lists, marked by voice, and relays like a typed one', async () => {
     const { home } = setup();
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     const asked = await runCli(home, [
       'ask',
       '--story',
@@ -837,7 +855,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     asLocal(home);
     register(home, 'ou-fix-cache');
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     addFix(home, 'fx_1');
     const [handed] = await waitAll(home, { CLAUDE_CODE_SESSION_ID: OWNER });
     assert.equal(handed.id, 'fx_1');
@@ -861,7 +879,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     asLocal(home);
     register(home, 'ou-fix-cache');
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     addFix(home, 'fx_1', true);
     const [handed] = await waitAll(home, { CLAUDE_CODE_SESSION_ID: OWNER });
     assert.match(
@@ -879,7 +897,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     asLocal(home);
     register(home, 'ou-fix-cache');
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     const build = addRebuild(home);
     approve(inbox);
     const handed = await waitAll(home, { CLAUDE_CODE_SESSION_ID: OWNER });
@@ -903,7 +921,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     asLocal(home);
     register(home, 'ou-fix-cache');
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     addFix(home, 'fx_1');
     addRebuild(home);
     const wait = () =>
@@ -952,9 +970,14 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
       register(home, 'ou-fix-cache');
       registerSession(OWNER);
       if (bind) {
-        writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+        writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
       } else {
-        writeBinding(home, STORY, 'ou-gone', OWNER, Date.now() - BINDING_FRESH_MS - 60000);
+        writeBinding(
+          home,
+          STORY,
+          { agent: 'ou-gone', session: OWNER },
+          Date.now() - BINDING_FRESH_MS - 60000,
+        );
       }
       addFix(home, 'fx_1');
       addRebuild(home);
@@ -974,7 +997,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     asLocal(home);
     register(home, 'ou-teller', 'helper');
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-teller', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-teller', session: OWNER });
     addFix(home, 'fx_1');
     const build = addRebuild(home);
     const handed = await waitThenApprove(home, inbox, { CLAUDE_CODE_SESSION_ID: OWNER });
@@ -986,7 +1009,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     // an agent the registry doesn't know is no author either
     const bare = setup();
     asLocal(bare.home);
-    writeBinding(bare.home, STORY, 'ou-unknown', OWNER);
+    writeBinding(bare.home, STORY, { agent: 'ou-unknown', session: OWNER });
     addFix(bare.home, 'fx_1');
     assert.equal((await waitAll(bare.home, { CLAUDE_CODE_SESSION_ID: OWNER }))[0].relay, undefined);
   });
@@ -995,7 +1018,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     const { home } = setup(); // the fixture story is a PR's
     register(home, 'ou-fix-cache');
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     addFix(home, 'fx_1'); // a pushed PR branch is not the author's to amend
     const handed = await waitAll(home, { CLAUDE_CODE_SESSION_ID: OWNER });
     assert.equal(handed.find((entry) => entry.type === 'fix_request')?.relay, undefined);
@@ -1040,7 +1063,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     asLocal(home);
     register(home, 'ou-fix-cache');
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     const checkout = path.join(home, 'work', 'widgets-worktrees', 'ou-cache');
     mkdirSync(checkout, { recursive: true });
     new Builds(home).requestRebuild({
@@ -1074,7 +1097,7 @@ describe("an author's story: fix requests, rebuilds and approvals go to it too",
     asLocal(home);
     register(home, 'ou-fix-cache');
     registerSession(OWNER);
-    writeBinding(home, STORY, 'ou-fix-cache', OWNER);
+    writeBinding(home, STORY, { agent: 'ou-fix-cache', session: OWNER });
     addFix(home, 'fx_1');
     const handed = await waitThenApprove(home, inbox, { CLAUDE_CODE_SESSION_ID: OWNER });
     const approval = handed.find((entry) => entry.type === 'approved')!.relay!.message;

@@ -1002,7 +1002,7 @@ async function record(
     repo: 'acme/widgets',
   });
   // what the wait's own heartbeat notes (the board only reads the history)
-  noteListener(home, 'acme/widgets', 'repo-acme-widgets', NOW.getTime());
+  noteListener(home, 'acme/widgets', 'repo-acme-widgets', { now: NOW.getTime() });
   writeJson(path.join(home, 'listeners', 'story-local-w.json'), {
     consumer: 'story-local-w',
     pid: tree2.child,

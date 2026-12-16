@@ -1,6 +1,6 @@
 [
   {
-    "file": "packages/server-libs/state/src/records/listeners/listeners.ts",
+    "file": "packages/server-libs/state/src/records/listeners/listen-prompt.ts",
     "literal": "../../../../../server/bridge/bin/once-upon.mjs",
     "reason": "The listen prompt names the CLI's launcher for a shell with no once-upon on PATH. The launcher is in the shell package (bridge), which sits above state in the layers, so state cannot depend on it by name (the layer rules refuse the import)."
   },

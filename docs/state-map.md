@@ -154,7 +154,7 @@ All of them reset on restart, and none is shared with CLI processes.
 | `seen.json` write throttle | `core/src/features/listeners/auto-stop.ts` | 30 s | per story |
 | Public host resolves here | `state/src/records/page-links/address.ts` | 60 s | per host |
 | Type-stripped assets | `server/assets.ts` | by mtime | per asset |
-| `cliCache` (is `once-upon` on PATH) | `state/src/records/listeners/listeners.ts` | forever | one |
+| `cliCache` (is `once-upon` on PATH) | `state/src/records/listeners/listen-prompt.ts` | forever | one |
 
 ## 7. Flags
 

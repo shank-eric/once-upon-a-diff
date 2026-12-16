@@ -52,8 +52,7 @@ export function readBinding(home: string, story: string | null | undefined): Bin
 export function writeBinding(
   home: string,
   story: string,
-  agent: string,
-  session: string | null,
+  { agent, session }: { agent: string; session: string | null },
   now = Date.now(),
 ): Binding {
   if (!STORY_ID_RE.test(String(story || ''))) {

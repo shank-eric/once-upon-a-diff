@@ -17,7 +17,7 @@ test("reading a story's state makes no folder, and the first write makes it", ()
   assert.equal(readBinding(home, story), null);
   assert.equal(existsSync(path.join(home, 'state')), false, 'a read left a folder behind');
 
-  writeBinding(home, story, 'fix-thing', null);
+  writeBinding(home, story, { agent: 'fix-thing', session: null });
   assert.equal(readBinding(home, story)?.agent, 'fix-thing');
   assert.deepEqual(readdirSync(path.join(home, 'state', story)), ['agent.json']);
 });

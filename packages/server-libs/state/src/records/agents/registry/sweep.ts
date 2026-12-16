@@ -2,18 +2,11 @@
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { isSweptRunState } from '@once-upon-a-diff/terms/run-states';
 import { lastActivity } from '../ledger.ts';
-import {
-  canAutoEnd,
-  endOfStopped,
-  endsWithItsSession,
-  finishedItsBeats,
-  quietSign,
-} from '../auto-end.ts';
-import type { AgentResult } from '../agent-types.ts';
-import { madeAboveBase } from '../made.ts';
+import { endsWithItsSession, quietSign } from '../auto-end.ts';
 import { livenessKey } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import { STALE_MS, QUIET_MS } from '../events.ts';
 import type { LedgerAgent } from '../ledger.ts';
+import { endedByQuiet, keptCommit } from './auto-finish.ts';
 import { finish } from './finish.ts';
 import type { RegistryCore } from './types.ts';
 
@@ -141,23 +134,6 @@ function sweepOne(
   return !!options.dryRun || sweepEnd(registry, agent, transcript, now);
 }
 
-/**
- * The commit an author's branch holds above its start tip and main, for a run the sweep stops or fails (finish records one itself
- * only for a `done` author): the card keeps its work built, so an ack or a stop never sends it back to Backlog. Nothing for any
- * other kind.
- */
-function keptCommit(agent: LedgerAgent): { result?: AgentResult } {
-  const made = agent.kind === 'author' ? madeAboveBase(agent) : null;
-  return made ? { result: made } : {};
-}
-
-/** How a quiet author ends (`endOfStopped`), with the commit its branch gained recorded on the run, whether it ended failed or done. */
-function endedByQuiet(agent: LedgerAgent) {
-  const kept = keptCommit(agent);
-  const end = endOfStopped(agent, !!kept.result && finishedItsBeats(agent));
-  return { ...end, ...kept };
-}
-
 /** Closes one swept run: false when another writer closed it first (the run is over either way). */
 export function sweepEnd(
   registry: RegistryCore,
@@ -209,32 +185,6 @@ function endSessionGone(registry: RegistryCore, agent: LedgerAgent, now: Date): 
 }
 
 /**
- * Ends the run of `sid:name` whose subagent has stopped without finishing it (the SubagentStop hook, `agent auto-finish`):
- * `finish --by auto-finish`: an author's or a critic's run (work that owes a commit or findings) is `failed`, outcome
- * "stopped without agent finish", so its card shows a failure and not a Done it never reported; any other kind (a helper,
- * researcher, storyteller) is `done`, outcome `auto-finished`. Only a run still `running` or `fixing`: never one parked on a
- * person (plan, waiting, review), one already over, a standing helper, an editor or a parent session's own run (`--self`),
- * which idle between requests by design. A later finish by the agent replaces this one (events.ts). Returns the run it ended, or null when it ended none.
- */
-export function autoFinish(registry: RegistryCore, sid: string, name: string): LedgerAgent | null {
-  const agent = registry.agents().find((one) => one.sid === sid && one.name === name);
-  if (!agent?.run || !canAutoEnd(agent)) {
-    return null;
-  }
-  try {
-    return finish(registry, name, {
-      sid,
-      run: agent.run,
-      ...endedByQuiet(agent),
-      by: 'auto-finish',
-    });
-  } catch {
-    // another writer ended it first: the run is over either way
-    return null;
-  }
-}
-
-/**
  * The SessionEnd hook's end (`agent end-session`): closes every run still open for the session `sid` (the first 8 of its
  * id), at once and not at the sweep's next look. Only a running or fixing run ends: one parked on a question, a plan check
  * or a story review waits for a person and stays open, as the sweep leaves it. Never an editor's run (an editor outlives its authors' sessions' end by design) or a
@@ -257,19 +207,8 @@ export function endSessionRuns(
     ) {
       continue;
     }
-    try {
-      finish(registry, agent.name, {
-        sid: agent.sid,
-        run: agent.run,
-        state: 'stopped',
-        outcome: 'its session ended',
-        by: 'auto-finish',
-        at: now,
-        ...keptCommit(agent),
-      });
+    if (endSessionGone(registry, agent, now)) {
       ended.push(agent);
-    } catch {
-      // another writer closed it first: the run is over either way
     }
   }
   return ended;

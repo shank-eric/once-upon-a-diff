@@ -240,12 +240,12 @@ test('the listener history keeps recent repos, and when a stretch of listening b
   const home = tmp('board-history');
   const day = 24 * 3600 * 1000;
   const start = Date.parse('2026-10-20T12:00:00Z');
-  noteListener(home, 'Acme/Widgets', 'repo-acme-widgets', start);
-  noteListener(home, 'Acme/Widgets', 'repo-acme-widgets', start + 30 * 1000); // within the gap: the same stretch
+  noteListener(home, 'Acme/Widgets', 'repo-acme-widgets', { now: start });
+  noteListener(home, 'Acme/Widgets', 'repo-acme-widgets', { now: start + 30 * 1000 }); // within the gap: the same stretch
   let entry = readHistory(home, start + 60 * 1000)['acme/widgets'];
   assert.equal(entry.started_at, new Date(start).toISOString());
   assert.equal(entry.repo, 'Acme/Widgets');
-  noteListener(home, 'Acme/Widgets', 'repo-acme-widgets', start + 3 * 3600 * 1000); // hours later: a new stretch
+  noteListener(home, 'Acme/Widgets', 'repo-acme-widgets', { now: start + 3 * 3600 * 1000 }); // hours later: a new stretch
   entry = readHistory(home, start + 3 * 3600 * 1000)['acme/widgets'];
   assert.equal(entry.started_at, new Date(start + 3 * 3600 * 1000).toISOString());
   assert.ok(
@@ -389,7 +389,7 @@ test('listeners on the board: a story’s listener marks its card, repos get a l
     },
   });
   // the repo listener's own heartbeat notes it (the board only reads the history)
-  noteListener(home, 'acme/widgets', 'repo-acme-widgets', NOW.getTime());
+  noteListener(home, 'acme/widgets', 'repo-acme-widgets', { now: NOW.getTime() });
   writeJson(path.join(home, 'handed.json'), {
     q1: {
       consumer: 'repo-acme-widgets',

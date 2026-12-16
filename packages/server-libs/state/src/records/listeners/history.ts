@@ -44,8 +44,7 @@ export function noteListener(
   home: string,
   repo: string,
   consumer: string,
-  now = Date.now(),
-  gapMs = 60 * 1000,
+  { now = Date.now(), gapMs = 60 * 1000 }: { now?: number; gapMs?: number } = {},
 ): void {
   const key = repoKey(repo);
   try {

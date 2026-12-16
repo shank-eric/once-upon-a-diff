@@ -53,7 +53,7 @@ function world() {
   writeFileSync(ghBin, `#!/bin/sh\n[ "$1 $2" = "pr list" ] || exit 2\ncat "${prsFile}"\n`);
   chmodSync(ghBin, 0o755);
   // the story is bound to the storyteller that built it (publish --agent)
-  writeBinding(home, id, 'tell-it', SID);
+  writeBinding(home, id, { agent: 'tell-it', session: SID });
   const start = async (name: string, role: string, park: boolean) => {
     const started = await runCli(home, [
       ...['agent', 'start', name, '--role', role, '--card', item.id, '--task', 't', '--sid', SID],
@@ -190,7 +190,7 @@ test('two stories on one branch: only the storyteller bound to the opened story 
   const second = createLocalStory({ home, repo, base, head: 'HEAD', chapters, id: 'other-story' });
   const metaFile = path.join(second.dir, 'meta.json');
   writeJson(metaFile, { ...JSON.parse(readFileSync(metaFile, 'utf8')), repo: 'acme/widgets' });
-  writeBinding(home, second.id, 'tell-newer', SID);
+  writeBinding(home, second.id, { agent: 'tell-newer', session: SID });
   await start('tell-it', 'storyteller', true);
   await start('tell-newer', 'storyteller', true);
   await start('tell-unbound', 'storyteller', true);
