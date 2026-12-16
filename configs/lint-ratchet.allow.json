@@ -170,50 +170,6 @@
     "packages/server-libs/core/src/orchestration/bridge/doctor.ts": {
       "complexity": 1
     },
-    "packages/server-libs/state/src/queues/backlog/backlog-compact.ts": {
-      "complexity": 1,
-      "guards/long-guard": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/state/src/queues/backlog/cards.ts": {
-      "complexity": 3,
-      "max-lines": 1,
-      "max-params": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/state/src/queues/backlog/fold.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/queues/backlog/land-merged.ts": {
-      "max-params": 1
-    },
-    "packages/server-libs/state/src/queues/backlog/landing.ts": {
-      "complexity": 1,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/queues/backlog/phase.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/queues/backlog/store.ts": {
-      "complexity": 1,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/queues/requests/inbox.ts": {
-      "complexity": 1,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/src/records/agents/events.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/state/test/helpers.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/state/test/phase-rows.test.ts": {
-      "complexity": 4
-    },
     "packages/server/bridge/test/backlog.test.ts": {
       "complexity": 1
     },

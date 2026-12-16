@@ -44,28 +44,29 @@ export function compactBacklogLines(lines: string[], options: CompactOptions): s
   return planBacklogLines(lines, options).kept;
 }
 
+interface ListedRule {
+  cutoffMs: number;
+  /** whether a run still going names the card */
+  openRun: (id: string) => boolean;
+  /** whether the card's branch is gone or merged (or it has none) and its story is approved or landed (or it has none) */
+  settled: (item: BacklogItem) => boolean;
+}
+
 interface CompactOptions {
   cutoffMs: number;
   named: (id: string) => boolean;
   /** whether a session (its full id) is still running; with none, no session is */
   live?: (session: string) => boolean;
   /** the rule for a card someone added; without it such a card stays whole */
-  listed?: {
-    cutoffMs: number;
-    /** whether a run still going names the card */
-    openRun: (id: string) => boolean;
-    /** whether the card's branch is gone or merged (or it has none) and its story is approved or landed (or it has none) */
-    settled: (item: BacklogItem) => boolean;
-  };
+  listed?: ListedRule;
 }
 
-/** The lines to keep, and the lines of the cards that go (for the archive), each in the file's order. */
-export function planBacklogLines(
-  lines: string[],
-  { cutoffMs, named, live = () => false, listed }: CompactOptions,
-): { kept: string[]; archived: string[] } {
-  const events = lines.map(parse);
-  const items = foldBacklogEvents(events.flatMap((event) => event ?? []));
+interface EventFacts {
+  latest: Map<string, number>;
+  target: Set<string>;
+}
+
+function eventFacts(events: (BacklogEvent | null)[]): EventFacts {
   const latest = new Map<string, number>(); // a card's latest event time
   const target = new Set<string>(); // the cards a move names
   for (const event of events) {
@@ -80,34 +81,53 @@ export function planBacklogLines(
       target.add(event.before);
     }
   }
+  return { latest, target };
+}
+
+function listedGoes(
+  item: BacklogItem,
+  listed: ListedRule | undefined,
+  target: Set<string>,
+): boolean {
+  if (!listed || target.has(item.id) || !isDoneLongAgo(item, listed.cutoffMs)) {
+    return false;
+  }
+  return !listed.openRun(item.id) && listed.settled(item);
+}
+
+function isIdleAgentCard(item: BacklogItem, idle: boolean, running: boolean): boolean {
+  const byAgentOrSession = item.source === 'agent' || item.source === 'session';
+  return byAgentOrSession && !item.pr && !item.story && idle && !running;
+}
+
+function cardGoes(item: BacklogItem, facts: EventFacts, options: CompactOptions): boolean {
+  const { cutoffMs, named, live = () => false, listed } = options;
+  const { latest, target } = facts;
+  if (isListed(item)) {
+    return listedGoes(item, listed, target);
+  }
+  if (named(item.id) || target.has(item.id)) {
+    return false;
+  }
+  if (isDoneLongAgo(item, cutoffMs)) {
+    return true;
+  }
+  const idle = (latest.get(item.id) ?? Infinity) < cutoffMs;
+  const running = item.source === 'session' && !!item.session && live(item.session);
+  return isIdleAgentCard(item, idle, running);
+}
+
+/** The lines to keep, and the lines of the cards that go (for the archive), each in the file's order. */
+export function planBacklogLines(
+  lines: string[],
+  options: CompactOptions,
+): { kept: string[]; archived: string[] } {
+  const events = lines.map(parse);
+  const items = foldBacklogEvents(events.flatMap((event) => event ?? []));
+  const facts = eventFacts(events);
   const goes = new Set<string>();
   for (const item of items) {
-    if (isListed(item)) {
-      if (listed && !target.has(item.id) && isDoneLongAgo(item, listed.cutoffMs)) {
-        if (!listed.openRun(item.id) && listed.settled(item)) {
-          goes.add(item.id);
-        }
-      }
-      continue;
-    }
-    if (named(item.id) || target.has(item.id)) {
-      continue;
-    }
-    const closedAt = closedAtMs(item);
-    const closed = isClosed(item);
-    if (closed && Number.isFinite(closedAt) && closedAt <= cutoffMs) {
-      goes.add(item.id);
-      continue;
-    }
-    const idle = (latest.get(item.id) ?? Infinity) < cutoffMs;
-    const running = item.source === 'session' && !!item.session && live(item.session);
-    if (
-      (item.source === 'agent' || item.source === 'session') &&
-      !item.pr &&
-      !item.story &&
-      idle &&
-      !running
-    ) {
+    if (cardGoes(item, facts, options)) {
       goes.add(item.id);
     }
   }

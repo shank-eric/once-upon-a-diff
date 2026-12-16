@@ -297,7 +297,7 @@ flowchart LR
 | 16 | `outside` | the main session deploys: `scripts/deploy-local.sh --yes <branch>` fast-forwards main and restarts the bridge |  |
 | 17 | `app` | after the deploy, the script runs `backlog land` over the range that went live | `scripts/deploy-local.sh` (`backlog land`) |
 | 18 | `app` | `land` reads the commit each agent's finish recorded | `packages/server/cli/src/commands/backlog.ts` (`recordedTips`) |
-| 19 | `service` | the last recorded commit per card | `packages/server-libs/state/src/queues/backlog/landing.ts` (`recordedTips`) |
+| 19 | `service` | the last recorded commit per card | `packages/server-libs/state/src/queues/backlog/recorded-tips.ts` (`recordedTips`) |
 | 20 | `service` | which cards' commits went live: the recorded tip itself is in the range; or a commit with its patch id is (a rebase or a clean pick); or, for a batch deploy's picked sha whose patch changed, the commit with the tip's author stamp (`packages/server-libs/state/src/queues/backlog/landing.ts` (`pickOf`)) | `packages/server-libs/state/src/queues/backlog/landing.ts` (`landItems`) |
 | 21 | `adapter` | `git rev-list` over the range | `packages/server-libs/adapters/src/git-history.ts` (`commitsInRange`) |
 | 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog.ts` (`store.done(`) |

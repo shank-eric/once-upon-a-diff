@@ -10,78 +10,17 @@
 import { authorStamp, commitOf, commitsInRange, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { changeFingerprint, commitRange } from '@once-upon-a-diff/stories/same-change';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { movesWith, runIsLive, type AgentEvent } from '../../records/agents/events.ts';
+import { runIsLive } from '../../records/agents/events.ts';
 import { type LedgerAgent } from '../../records/agents/ledger.ts';
 import type { BacklogItem } from './types.ts';
 import { isWorkRun, namedByRuns, runsOf } from './phase.ts';
-import { isClosed, isListed, isOnHold, waitsOn } from './card-state.ts';
+import { blockedShips } from './ship-blocks.ts';
+import type { ShipBlock } from './ship-blocks.ts';
+import { isClosed, isListed, isOnHold } from './card-state.ts';
 
-/**
- * Each card's tip from the raw finish events (the folded registry keeps only a run's last result, and a rerun hides the
- * runs before it): a finish names its card, else it is the card of its own run's `start`. A run moved to another card (a
- * `card` event, `backlog drop --into`) takes its commit along, by the fold's rule: its start card is re-pointed, and a
- * finish that named the old card now names the new one. The newest done commit wins (a stopped or failed one only when the card has none), and a finish with no commit does not clear
- * an earlier one. The shas are as recorded (often short).
- */
-export function recordedTips(events: AgentEvent[]): Map<string, string> {
-  const runCard = new Map<string, string>();
-  const finishes: Finish[] = [];
-  for (const event of events) {
-    const key = event.run ? `${event.id}/${event.run}` : null;
-    if (event.op === 'start' && key && event.card) {
-      runCard.set(key, event.card);
-    } else if (event.op === 'card' && key && event.card) {
-      moveRun(runCard, finishes, key, event.card);
-    } else if (event.op === 'finish' && event.result?.commit) {
-      finishes.push({
-        key,
-        named: event.result.card ?? undefined,
-        sha: event.result.commit,
-        done: event.state === 'done',
-        when: Date.parse(event.at),
-      });
-    }
-  }
-  return newestTips(finishes, runCard);
-}
-
-/** Each card's newest finish commit: a finish names its card, else it is the card of its own run's start. */
-function newestTips(finishes: Finish[], runCard: Map<string, string>): Map<string, string> {
-  const cardOf = (one: Finish) => one.named ?? (one.key ? runCard.get(one.key) : undefined);
-  // a stopped or failed finish's commit (the sweep's) is phase evidence: it names the tip only for a card with no done commit
-  const withDone = new Set(finishes.filter((one) => one.done).map(cardOf));
-  const tips = new Map<string, { sha: string; when: number }>();
-  for (const one of finishes) {
-    const card = cardOf(one);
-    if (
-      card &&
-      (one.done || !withDone.has(card)) &&
-      one.when >= (tips.get(card)?.when ?? -Infinity)
-    ) {
-      tips.set(card, { sha: one.sha, when: one.when });
-    }
-  }
-  return new Map([...tips].map(([card, tip]) => [card, tip.sha]));
-}
-
-interface Finish {
-  key: string | null;
-  named: string | undefined;
-  sha: string;
-  done: boolean;
-  when: number;
-}
-
-/** A run moved to another card: a finish that named its old card now names the new one, and its start card is the new one. */
-function moveRun(runCard: Map<string, string>, finishes: Finish[], key: string, card: string) {
-  const from = runCard.get(key);
-  for (const one of finishes) {
-    if (one.key === key && movesWith(one.named, from)) {
-      one.named = card;
-    }
-  }
-  runCard.set(key, card);
-}
+export { recordedTips } from './recorded-tips.ts';
+export { blockedShips } from './ship-blocks.ts';
+export type { ShipBlock, ShipStep } from './ship-blocks.ts';
 
 /**
  * Whether a work run of the card is still going: an open run (a fix round included) that is not stale (no event for STALE_MS,
@@ -262,41 +201,6 @@ export function landItems({
     }
   }
   return result;
-}
-
-/** One commit of a batch about to ship, in order, with the ids of the cards it carries (the cards `landItems` matches to it). */
-export interface ShipStep {
-  sha: string;
-  cards: string[];
-}
-
-/** A commit that cannot ship yet: its card waits (`backlog after`) for a base that is neither landed nor shipping earlier in the batch. */
-export interface ShipBlock {
-  sha: string;
-  card: BacklogItem;
-  base: BacklogItem;
-}
-
-/**
- * The commits of a batch that must not ship: one whose card waits for an open base (`waitsOn`: not landed, not dropped) that no earlier
- * commit of the batch carries. A base later in the batch does not count, and a commit no card matches is allowed. Pure: the caller matches
- * commits to cards (`shipBlockedBy`).
- */
-export function blockedShips(items: BacklogItem[], steps: ShipStep[]): ShipBlock[] {
-  const shipping = new Set<string>();
-  const blocked: ShipBlock[] = [];
-  for (const { sha, cards } of steps) {
-    for (const card of items.filter((item) => cards.includes(item.id))) {
-      const base = waitsOn(card, items);
-      if (base && !shipping.has(base.id)) {
-        blocked.push({ sha, card, base });
-      }
-    }
-    for (const id of cards) {
-      shipping.add(id);
-    }
-  }
-  return blocked;
 }
 
 /**

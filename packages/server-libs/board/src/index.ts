@@ -97,8 +97,7 @@ export class Board {
       this.backlog,
       options.checkMerged ?? (async () => null),
       () => this.now().getTime(),
-      undefined,
-      () => readAgents(this.home).agents,
+      { agents: () => readAgents(this.home).agents },
     );
     this.sessions = new Sessions(
       home,

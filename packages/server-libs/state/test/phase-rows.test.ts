@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   PHASE_ROWS,
+  type CardPhase,
   cardPhase,
   holdsWaiting,
   isDeadQuestion,
@@ -25,6 +26,8 @@ const run = (extra: Partial<LedgerAgent>): LedgerAgent => ({
   kind: 'author',
   ...extra,
 });
+const phaseAt = (...args: Parameters<typeof cardPhase>): Partial<CardPhase> =>
+  cardPhase(...args) ?? {};
 const plain = { state: 'started' as const, repo: 'acme/widgets', branch: 'feat/x' };
 const done = run({ state: 'done', ended: minutes(30) });
 const passed = run({
@@ -217,20 +220,20 @@ test('an acknowledged or stopped run on a built card keeps it built: a commit on
   const over = [{ state: 'failed' as const, acked: minutes(1) }, { state: 'stopped' as const }];
   for (const one of over) {
     // the sweep recorded the commit on the run itself
-    const own = cardPhase(plain, [{ ...failed, ...one, result: made }], NOW);
-    assert.deepEqual([own?.column, own?.row], ['checks', '5']);
+    const own = phaseAt(plain, [{ ...failed, ...one, result: made }], NOW);
+    assert.deepEqual([own.column, own.row], ['checks', '5']);
     // an earlier hand-back holds it
-    const after = cardPhase(plain, [earlier, { ...failed, ...one }], NOW);
-    assert.deepEqual([after?.column, after?.row], ['checks', '5']);
+    const after = phaseAt(plain, [earlier, { ...failed, ...one }], NOW);
+    assert.deepEqual([after.column, after.row], ['checks', '5']);
     // a critic passed: Ready for review
-    const checked = cardPhase(plain, [earlier, passed, { ...failed, ...one }], NOW);
-    assert.deepEqual([checked?.column, checked?.row], ['ready', '6']);
+    const checked = phaseAt(plain, [earlier, passed, { ...failed, ...one }], NOW);
+    assert.deepEqual([checked.column, checked.row], ['ready', '6']);
     // someday still sets it aside
-    const parked = cardPhase({ ...plain, someday: true }, [earlier, { ...failed, ...one }], NOW);
-    assert.deepEqual([parked?.column, parked?.tried], ['backlog', true]);
+    const parked = phaseAt({ ...plain, someday: true }, [earlier, { ...failed, ...one }], NOW);
+    assert.deepEqual([parked.column, parked.tried], ['backlog', true]);
   }
   // unacknowledged stays Error
-  assert.equal(cardPhase(plain, [earlier, failed], NOW)?.column, 'error');
+  assert.equal(phaseAt(plain, [earlier, failed], NOW).column, 'error');
 });
 
 test('a failed fix round after a critic with findings keeps the findings due, never Ready', () => {
@@ -334,17 +337,17 @@ test('row 1b: a park (reopen or someday; a hold is not one) newer than every run
   });
   // parked after the finished run, with a critic that passed: Backlog, not Ready for your review (row 6) or Waiting (row 5)
   for (const runs of [[done], [done, passed]]) {
-    const phase = cardPhase(parked(10), runs, NOW);
-    assert.deepEqual([phase?.column, phase?.tried, phase?.row], ['backlog', false, '1b']);
-    assert.equal(phase?.when, NOW - 10 * 60000);
+    const phase = phaseAt(parked(10), runs, NOW);
+    assert.deepEqual([phase.column, phase.tried, phase.row], ['backlog', false, '1b']);
+    assert.equal(phase.when, NOW - 10 * 60000);
   }
   // an unacknowledged failure parked after it is Backlog (tried), not Error; a stopped one the same
   const failed = run({ state: 'failed', ended: minutes(30) });
   assert.deepEqual(
-    [cardPhase(parked(10), [failed], NOW)?.column, cardPhase(parked(10), [failed], NOW)?.tried],
+    [phaseAt(parked(10), [failed], NOW).column, phaseAt(parked(10), [failed], NOW).tried],
     ['backlog', true],
   );
-  assert.equal(cardPhase(plain, [failed], NOW)?.column, 'error');
+  assert.equal(phaseAt(plain, [failed], NOW).column, 'error');
   // an open critic or storyteller that began before the park keeps the card on the board (not row 1b)
   const criticBefore = run({
     kind: 'critic',
@@ -352,30 +355,30 @@ test('row 1b: a park (reopen or someday; a hold is not one) newer than every run
     started: minutes(25),
     lastEvent: minutes(25),
   });
-  assert.equal(cardPhase(parked(10), [done, criticBefore], NOW)?.row, '2');
+  assert.equal(phaseAt(parked(10), [done, criticBefore], NOW).row, '2');
   const tellerBefore = run({
     kind: 'storyteller',
     name: 'story',
     started: minutes(25),
     lastEvent: minutes(25),
   });
-  assert.notEqual(cardPhase(parked(10), [done, tellerBefore], NOW)?.row, '1b');
+  assert.notEqual(phaseAt(parked(10), [done, tellerBefore], NOW).row, '1b');
   // new work after the park ends it: an open work run (row 1), a finished run or a critic that began after it
-  assert.equal(cardPhase(parked(40), [run({ started: minutes(35) })], NOW)?.row, '1');
-  assert.equal(cardPhase(parked(40), [done], NOW)?.row, '5');
-  assert.equal(cardPhase(parked(40), [done, passed], NOW)?.row, '6');
+  assert.equal(phaseAt(parked(40), [run({ started: minutes(35) })], NOW).row, '1');
+  assert.equal(phaseAt(parked(40), [done], NOW).row, '5');
+  assert.equal(phaseAt(parked(40), [done, passed], NOW).row, '6');
   // a beat after the park on an open run keeps the card Working (row 1 reads it first anyway)
   assert.equal(
-    cardPhase(parked(10), [run({ started: minutes(60), lastEvent: minutes(2) })], NOW)?.column,
+    phaseAt(parked(10), [run({ started: minutes(60), lastEvent: minutes(2) })], NOW).column,
     'working',
   );
   // a landed card is Done whatever it was parked for
   assert.equal(
-    cardPhase({ ...parked(10), landed_at: minutes(5).toISOString() }, [done], NOW)?.row,
+    phaseAt({ ...parked(10), landed_at: minutes(5).toISOString() }, [done], NOW).row,
     '7',
   );
   // a park with no work run on the card is not this row
-  assert.notEqual(cardPhase(parked(10), [passed], NOW)?.row, '1b');
+  assert.notEqual(phaseAt(parked(10), [passed], NOW).row, '1b');
 });
 
 test('an agent-made card on a branch is built once its author finished done with a commit: rows 5 and 6 with no backlog start', () => {
@@ -430,15 +433,15 @@ test('row 5 cases 3a-3d: a started card nobody is running, or with no critic pas
 
 test('row 5a: a built and checked card waiting for another card is On hold; a critic owed keeps it in Agent checks (row 5)', () => {
   const waits = (runs: ReturnType<typeof run>[], item = plain) =>
-    cardPhase(item, runs, NOW, { skipsReview: false, waits: true });
+    phaseAt(item, runs, NOW, { skipsReview: false, waits: true });
   // a critic is owed: an agent has work, so row 5 (Agent checks) reads before the wait
-  assert.equal(waits([done])?.row, '5');
-  assert.equal(waits([done])?.column, 'checks');
-  assert.equal(waits([])?.row, '5');
-  assert.equal(waits([run({ state: 'waiting' })])?.row, '1');
-  assert.equal(waits([run({})])?.row, '1');
-  assert.equal(waits([run({ state: 'failed', ended: minutes(5) })])?.row, '3');
-  assert.equal(waits([done, run({ kind: 'critic', name: 'review' })])?.row, '2');
+  assert.equal(waits([done]).row, '5');
+  assert.equal(waits([done]).column, 'checks');
+  assert.equal(waits([]).row, '5');
+  assert.equal(waits([run({ state: 'waiting' })]).row, '1');
+  assert.equal(waits([run({})]).row, '1');
+  assert.equal(waits([run({ state: 'failed', ended: minutes(5) })]).row, '3');
+  assert.equal(waits([done, run({ kind: 'critic', name: 'review' })]).row, '2');
   // findings owed stay Agent checks (row 4)
   const found = run({
     kind: 'critic',
@@ -447,16 +450,13 @@ test('row 5a: a built and checked card waiting for another card is On hold; a cr
     ended: minutes(20),
     findings: 2,
   });
-  assert.equal(waits([run({ state: 'done', ended: minutes(30) }), found])?.row, '4');
+  assert.equal(waits([run({ state: 'done', ended: minutes(30) }), found]).row, '4');
   // a passed critic, or a skipped one: nothing for an agent, On hold until the other card lands
-  assert.equal(waits([done, passed])?.row, '5a');
-  assert.equal(waits([done, passed])?.column, 'hold');
-  assert.equal(waits([done], { ...plain, critic_skipped: true } as typeof plain)?.row, '5a');
+  assert.equal(waits([done, passed]).row, '5a');
+  assert.equal(waits([done, passed]).column, 'hold');
+  assert.equal(waits([done], { ...plain, critic_skipped: true } as typeof plain).row, '5a');
   // the base landed (waits false): the card goes on to row 6
-  assert.equal(
-    cardPhase(plain, [done, passed], NOW, { skipsReview: false, waits: false })?.row,
-    '6',
-  );
+  assert.equal(phaseAt(plain, [done, passed], NOW, { skipsReview: false, waits: false }).row, '6');
 });
 
 test('a card whose only run is a finished plan author (no commit, outcome "plan: ...") is not built: not Agent checks', () => {
@@ -517,26 +517,26 @@ test('findings still open after row 4 stay on the card as a tag: left (marked) o
       findings: 2,
       ...extra,
     });
-  const fresh = cardPhase(plain, [done, critic({ ended: minutes(20) })], NOW);
-  assert.equal(fresh?.row, '4');
-  assert.equal(fresh?.findings, undefined);
-  const left = cardPhase(plain, [author, critic({ leftForReader: minutes(24 * 60) })], NOW);
-  assert.equal(left?.row, '6');
-  assert.equal(left?.findings, 'left');
-  const lapsed = cardPhase(plain, [author, critic()], NOW);
-  assert.equal(lapsed?.row, '6');
-  assert.equal(lapsed?.findings, 'lapsed');
+  const fresh = phaseAt(plain, [done, critic({ ended: minutes(20) })], NOW);
+  assert.equal(fresh.row, '4');
+  assert.equal(fresh.findings, undefined);
+  const left = phaseAt(plain, [author, critic({ leftForReader: minutes(24 * 60) })], NOW);
+  assert.equal(left.row, '6');
+  assert.equal(left.findings, 'left');
+  const lapsed = phaseAt(plain, [author, critic()], NOW);
+  assert.equal(lapsed.row, '6');
+  assert.equal(lapsed.findings, 'lapsed');
   // held for a base: the tag rides on row 5a
-  const held = cardPhase(plain, [author, critic()], NOW, { waits: true });
-  assert.equal(held?.row, '5a');
-  assert.equal(held?.findings, 'lapsed');
+  const held = phaseAt(plain, [author, critic()], NOW, { waits: true });
+  assert.equal(held.row, '5a');
+  assert.equal(held.findings, 'lapsed');
   // no findings, or a newer critic with none: no tag
-  assert.equal(cardPhase(plain, [author, critic({ findings: 0 })], NOW)?.findings, undefined);
+  assert.equal(phaseAt(plain, [author, critic({ findings: 0 })], NOW).findings, undefined);
   const clean = critic({ name: 'review2', ended: minutes(60), findings: 0 });
-  assert.equal(cardPhase(plain, [author, critic(), clean], NOW)?.findings, undefined);
+  assert.equal(phaseAt(plain, [author, critic(), clean], NOW).findings, undefined);
   // a done fix run after the critic clears it; a stopped one does not clear them
   const fix = run({ name: 'fix', state: 'done', ended: minutes(60) });
-  assert.equal(cardPhase(plain, [author, critic(), fix], NOW)?.findings, undefined);
+  assert.equal(phaseAt(plain, [author, critic(), fix], NOW).findings, undefined);
   const committed = run({
     state: 'done',
     ended: minutes(26 * 60),
@@ -545,16 +545,13 @@ test('findings still open after row 4 stay on the card as a tag: left (marked) o
   });
   const failed = run({ name: 'fix', state: 'stopped', ended: minutes(60) });
   // a stopped fix round after a lapsed critic leaves the tag (row 6), not Agent checks again; after a fresh one, row 4 still holds
-  const afterLapsed = cardPhase(plain, [committed, critic(), failed], NOW);
-  assert.equal(afterLapsed?.row, '6');
-  assert.equal(afterLapsed?.findings, 'lapsed');
-  assert.equal(
-    cardPhase(plain, [committed, critic({ ended: minutes(30) }), failed], NOW)?.row,
-    '4',
-  );
+  const afterLapsed = phaseAt(plain, [committed, critic(), failed], NOW);
+  assert.equal(afterLapsed.row, '6');
+  assert.equal(afterLapsed.findings, 'lapsed');
+  assert.equal(phaseAt(plain, [committed, critic({ ended: minutes(30) }), failed], NOW).row, '4');
   // an open fix run: Working, no tag
   const open = run({ name: 'fix', state: 'running', ended: null });
-  assert.equal(cardPhase(plain, [author, critic(), open], NOW)?.findings, undefined);
+  assert.equal(phaseAt(plain, [author, critic(), open], NOW).findings, undefined);
 });
 
 // a card marked research: an open research run is Working (row 1r), its done hand-back lands it (row 7, `done` event), failed or stopped changes nothing

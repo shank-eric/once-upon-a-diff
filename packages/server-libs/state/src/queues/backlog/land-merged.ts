@@ -78,8 +78,7 @@ export class MergeLander {
     store: BacklogStore,
     check: MergedCheck,
     now: () => number,
-    askMs = ASK_MS,
-    agents: () => LedgerAgent[] = () => [],
+    { askMs = ASK_MS, agents = () => [] }: { askMs?: number; agents?: () => LedgerAgent[] } = {},
   ) {
     this.agents = agents;
     this.store = store;

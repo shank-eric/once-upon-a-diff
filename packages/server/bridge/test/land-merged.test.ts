@@ -39,13 +39,10 @@ function world(check: MergedCheck, askMs?: number) {
     asked.push(`${repo}@${branch}`);
     return check(repo, branch);
   };
-  const lander = new MergeLander(
-    store,
-    counted,
-    () => clock,
+  const lander = new MergeLander(store, counted, () => clock, {
     askMs,
-    () => readAgents(home).agents,
-  );
+    agents: () => readAgents(home).agents,
+  });
   /** a started card on a branch */
   const started = (branch: string, repo: string | null = 'acme/widgets') => {
     const card = store.add({ title: `card ${branch}`, repo, branch: null });

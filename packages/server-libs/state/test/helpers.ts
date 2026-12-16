@@ -65,55 +65,60 @@ export interface AgentRun {
   beat?: { n: number; of: number; step: string; note?: string; at: Date | string };
 }
 
+const identOf = (run: AgentRun) => ({
+  kind: run.kind ?? 'helper',
+  task: run.task || `${run.name}'s task`,
+  model: run.model ?? null,
+  effort: run.effort ?? null,
+  lane: run.lane ?? null,
+});
+
+const placeOf = (run: AgentRun) => ({
+  repo: run.repo ?? null,
+  branch: run.branch ?? null,
+  pr: run.pr ?? null,
+  card: run.card ?? null,
+  cwd: run.cwd ?? null,
+});
+
+function registerNow(
+  registry: AgentRegistry,
+  { sid, name }: AgentRun,
+  now: NonNullable<AgentRun['now']>,
+): void {
+  const event = {
+    sid,
+    outcome: now.outcome ?? null,
+    findings: now.findings ?? null,
+    notes: now.notes ?? null,
+    at: new Date(now.at),
+  };
+  if (now.state === 'done' || now.state === 'failed' || now.state === 'stopped') {
+    registry.finish(name, { ...event, state: now.state, result: now.result });
+  } else {
+    registry.state(name, { ...event, state: now.state });
+  }
+}
+
 /** Registers each run in `home`'s agent registry, in order (a second run of the same sid and name is a rerun). */
 export function registerRuns(home: string, ...runs: AgentRun[]): AgentRegistry {
   const registry = new AgentRegistry(home);
-  const when = (stamp: Date | string) => new Date(stamp);
   for (const run of runs) {
     const { sid, name } = run;
     registry.start({
       sid,
       name,
-      kind: run.kind ?? 'helper',
-      task: run.task || `${name}'s task`,
-      model: run.model ?? null,
-      effort: run.effort ?? null,
-      lane: run.lane ?? null,
-      repo: run.repo ?? null,
-      branch: run.branch ?? null,
-      pr: run.pr ?? null,
-      card: run.card ?? null,
-      cwd: run.cwd ?? null,
+      ...identOf(run),
+      ...placeOf(run),
       notes: run.notes ?? null,
       standing: run.standing,
-      at: when(run.started),
+      at: new Date(run.started),
     });
     if (run.beat) {
-      registry.beat(name, { ...run.beat, sid, at: when(run.beat.at) });
+      registry.beat(name, { ...run.beat, sid, at: new Date(run.beat.at) });
     }
-    const now = run.now;
-    if (!now) {
-      continue;
-    }
-    if (now.state === 'done' || now.state === 'failed' || now.state === 'stopped') {
-      registry.finish(name, {
-        sid,
-        state: now.state,
-        outcome: now.outcome ?? null,
-        findings: now.findings ?? null,
-        notes: now.notes ?? null,
-        result: now.result,
-        at: when(now.at),
-      });
-    } else {
-      registry.state(name, {
-        sid,
-        state: now.state,
-        outcome: now.outcome ?? null,
-        findings: now.findings ?? null,
-        notes: now.notes ?? null,
-        at: when(now.at),
-      });
+    if (run.now) {
+      registerNow(registry, run, run.now);
     }
   }
   storeRunCards(home, new Set(runs.filter((run) => run.unstored).map((run) => run.card as string)));

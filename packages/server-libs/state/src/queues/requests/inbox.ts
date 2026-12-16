@@ -33,30 +33,19 @@ import {
   appendText,
   writeText,
 } from '@once-upon-a-diff/adapters/stores/fs/files';
-import type { ChapterRef } from '@once-upon-a-diff/contracts/types';
 import { readInboxEntry, type InboxEntry } from '@once-upon-a-diff/contracts/files/schemas';
 import { strictInboxEntry } from '@once-upon-a-diff/contracts/files/strict';
+import { foldQuestions } from './inbox-questions.ts';
+import type { QuestionWithAnswers } from './inbox-questions.ts';
 import { checkWrite } from '@once-upon-a-diff/foundation/shared-files';
 
 export type { InboxEntry };
 type Entry<T extends InboxEntry['type']> = Extract<InboxEntry, { type: T }>;
 export type QuestionEntry = Entry<'question'>;
-type AnswerEntry = Entry<'answer'>;
 export type NoteEntry = Entry<'note'>;
 export type ReadEntry = Entry<'read'>;
 
-export interface QuestionWithAnswers {
-  id: string;
-  at: string;
-  story: string;
-  step: number | null;
-  chapter: string | null;
-  chapter_key: string | null;
-  file: string | null;
-  text: string;
-  channel: 'voice' | null;
-  answers: { id: string; at: string; text: string; by: string | null; refs?: ChapterRef[] }[];
-}
+export type { QuestionWithAnswers } from './inbox-questions.ts';
 
 /** The entries in a file's text, in order. A line that isn't JSON, or isn't an entry, is skipped. */
 function parseInboxEntries(text: string): InboxEntry[] {
@@ -168,38 +157,7 @@ export class Inbox {
 
   /** Questions for a story, oldest first, each with its answers. */
   questions(story?: string | null): QuestionWithAnswers[] {
-    const byId = new Map<string, QuestionWithAnswers>();
-    const answers: AnswerEntry[] = [];
-    for (const e of this.all()) {
-      if (e.type === 'question' && (!story || e.story === story)) {
-        byId.set(e.id, {
-          id: e.id,
-          at: e.at,
-          story: e.story,
-          step: e.step ?? null,
-          chapter: e.chapter || null,
-          chapter_key: e.chapter_key || null,
-          file: e.file || null,
-          text: e.text,
-          channel: e.channel === 'voice' ? 'voice' : null,
-          answers: [],
-        });
-      } else if (e.type === 'answer') {
-        answers.push(e);
-      }
-    }
-    for (const answer of answers) {
-      if (byId.has(answer.question)) {
-        byId.get(answer.question)!.answers.push({
-          id: answer.id,
-          at: answer.at,
-          text: answer.text,
-          by: answer.by || null,
-          ...(answer.refs?.length ? { refs: answer.refs } : {}),
-        });
-      }
-    }
-    return [...byId.values()];
+    return foldQuestions(this.all(), story);
   }
 
   cursorFile(consumer: string | null | undefined): string {
