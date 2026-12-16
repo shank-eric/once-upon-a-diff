@@ -433,6 +433,83 @@ test('a story-bearing PR on a started backlog card’s branch joins it: one card
   assert.equal(scene.text(), text, 'and a second build writes nothing');
 });
 
+test('the keeper writes the PR onto an open card that names the branch, once: a PR that is not the user’s own, no story or session, still links', async () => {
+  const scene = world();
+  scene.fixture.add('feat/attached');
+  const item = scene.store.add({ title: 'a backlog card', repo: REPO });
+  scene.store.start(item.id, { branch: 'feat/attached', repo: REPO });
+  scene.says.infos.push(prInfo(7, { branch: 'feat/attached', mine: false }));
+  scene.says.requested.push({ repo: REPO, number: 7 });
+  await scene.build();
+  assert.equal(scene.stored().find((one) => one.id === item.id)?.pr, 7);
+  assert.equal(scene.stored().length, 1);
+  const text = scene.text();
+  await scene.build();
+  assert.equal(scene.text(), text, 'a second build writes nothing');
+});
+
+test('GitHub saying nothing for the PR’s head writes no PR onto the card', async () => {
+  const scene = world();
+  scene.fixture.add('feat/attached');
+  const item = scene.store.add({ title: 'a backlog card', repo: REPO });
+  scene.store.start(item.id, { branch: 'feat/attached', repo: REPO });
+  prStory(scene.home, 7, 'feat/attached');
+  await scene.build();
+  assert.equal(scene.stored().find((one) => one.id === item.id)?.pr, null);
+});
+
+test('a PR that merged before the keeper saw it still links an open story card on its branch, and makes no card of its own', async () => {
+  const scene = world();
+  scene.fixture.add('feat/merged-first');
+  const item = scene.store.add({ title: 'story card', repo: REPO, source: 'story' });
+  scene.store.start(item.id, { branch: 'feat/merged-first', repo: REPO });
+  scene.store.link(item.id, { story: 'acme-widgets-7' });
+  prStory(scene.home, 7, 'feat/merged-first');
+  scene.says.infos.push(
+    prInfo(7, { branch: 'feat/merged-first', state: 'merged', merged_at: NOW.toISOString() }),
+  );
+  await scene.build();
+  assert.deepEqual(
+    scene.stored().map((one) => [one.id, one.pr]),
+    [[item.id, 7]],
+  );
+});
+
+test('a PR that ended links only the open card of its own story: not another story’s card on a reused branch, and never for a closed PR', async () => {
+  const scene = world();
+  scene.fixture.add('feat/reused');
+  const other = scene.store.add({ title: 'new story card', repo: REPO, source: 'story' });
+  scene.store.start(other.id, { branch: 'feat/reused', repo: REPO });
+  scene.store.link(other.id, { story: 'local-new' });
+  prStory(scene.home, 7, 'feat/reused');
+  scene.says.infos.push(
+    prInfo(7, { branch: 'feat/reused', state: 'merged', merged_at: NOW.toISOString() }),
+  );
+  await scene.build();
+  assert.equal(scene.stored().find((one) => one.id === other.id)?.pr, null);
+  const own = scene.store.add({ title: 'own story card', repo: REPO, source: 'story' });
+  scene.store.start(own.id, { branch: 'feat/reused', repo: REPO });
+  scene.store.link(own.id, { story: 'acme-widgets-7' });
+  await scene.build();
+  assert.equal(
+    scene.stored().find((one) => one.id === other.id)?.pr,
+    null,
+    'the first card of the branch is not the PR’s',
+  );
+});
+
+test('a closed, unmerged PR is never written onto an open card, even one that holds its story', async () => {
+  const scene = world();
+  scene.fixture.add('feat/closed');
+  const item = scene.store.add({ title: 'story card', repo: REPO, source: 'story' });
+  scene.store.start(item.id, { branch: 'feat/closed', repo: REPO });
+  scene.store.link(item.id, { story: 'acme-widgets-7' });
+  prStory(scene.home, 7, 'feat/closed');
+  scene.says.infos.push(prInfo(7, { branch: 'feat/closed', state: 'closed' }));
+  await scene.build();
+  assert.equal(scene.stored().find((one) => one.id === item.id)?.pr, null);
+});
+
 test('a failing write is logged and the board is the same as one with no keeper', async () => {
   const scene = world();
   prStory(scene.home, 7, 'feat/pr');

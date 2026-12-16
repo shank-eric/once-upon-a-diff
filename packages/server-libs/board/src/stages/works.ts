@@ -36,14 +36,16 @@ export function startWork(works: Map<string, Work>, work: Omit<Work, 'sessions' 
   works.set(work.key, { ...work, local: null, sessions: [] });
 }
 
-/** The branch a work is on: its own, else the one GitHub says its PR is from. */
+/** The branch a work is on: its own, else the one GitHub says its PR is from, else the one its stored card recorded. */
 export const branchOfWork = (review: PrWatcher, work: Work): string | null | undefined =>
-  work.branch ?? (work.repo && work.number ? review.info(work.repo, work.number)?.branch : null);
+  work.branch ??
+  (work.repo && work.number ? review.info(work.repo, work.number)?.branch : null) ??
+  work.recordedBranch;
 
 /**
- * Puts each work on its stored card (`Work.card`): the one place a work is matched to a card by its PR or branch, the first-learn
- * lookup (ADR-29). Every later join goes by the id. A work already on a card keeps it, so a second call (after the sessions made
- * works of their own) adds only the new ones. Two cards on one branch pick one the same way every build (`findWorkCard`).
+ * Puts each work on its stored card (`Work.card`) from the facts the card recorded: its PR, story, session and attach (`findWorkCard`).
+ * Every later join goes by the id. A work already on a card keeps it, so a second call (after the sessions made works of their own)
+ * adds only the new ones.
  */
 export function assignCards(
   works: Map<string, Work>,
@@ -57,6 +59,8 @@ export function assignCards(
     const found = findWorkCard(stored, {
       repo: work.repo,
       number: work.number,
+      story: work.story?.id ?? work.local?.id,
+      session: work.sessions[0]?.card.id,
       branch: branchOfWork(review, work),
     });
     if (found) {
@@ -485,7 +489,14 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
   const stories = prStories(ctx.facts.stories, { now: nowMs, list });
   review.kick(stories, nowMs);
   const works = new Map<string, Work>();
-  const start: Start = (work) => startWork(works, work);
+  const start: Start = (work) =>
+    startWork(works, {
+      ...work,
+      recordedBranch:
+        work.repo && work.number
+          ? findWorkCard(stored, { repo: work.repo, number: work.number })?.branch
+          : null,
+    });
   for (const story of stories) {
     start({
       key: prWorkKey(story.repo, story.number),

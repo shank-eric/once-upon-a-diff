@@ -12,7 +12,7 @@ import { runNameOf } from './dispatch.ts';
 import { commitOf, commitTime, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { BACKLOG_NOTE_MAX } from '@once-upon-a-diff/terms/text';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { ensureCard, findCard, findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
+import { ensureCard, findCard, landedCardOn } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { coveringRun, isWorkRun, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { implicitTitle } from '@once-upon-a-diff/state/records/agents/implicit';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -66,9 +66,9 @@ export async function recordFix(
   const registry = runRegistry(home, options.mirror);
   const agents = registry.agents();
   const store = new BacklogStore(home);
+  // the one lookup by branch, here at the writer: the board reaches the same card by the PR, story or session the keeper linked
   const open = findCard(store.items(), { source: 'agent', repo, branch });
-  // the card the board judges (an open one, else a landed one): no card, no covering run
-  const judged = findWorkCard(store.items(), { repo, number: null, branch });
+  const judged = open ?? landedCardOn(store.items(), repo, branch);
   const covering = judged ? coveringRun(runsOf({ id: judged.id }, agents), sha, nowMs) : undefined;
   if (covering) {
     return {

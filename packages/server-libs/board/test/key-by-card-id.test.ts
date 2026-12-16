@@ -7,7 +7,7 @@ import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import type { WorktreeFacts, WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
-import { assignCards } from '../src/stages/works.ts';
+import { assignCards, branchOfWork } from '../src/stages/works.ts';
 import { cardHomes, homeOf, NO_HOMES } from '../src/stages/homes.ts';
 import {
   ignoreStoriesBeforeResetAt,
@@ -50,19 +50,131 @@ const workCard = (id: string, over: Partial<BoardCard> = {}): BoardCard =>
     ...over,
   }) as unknown as BoardCard;
 
-test('findWorkCard: by PR number then branch; a card of another PR is another work’s; open before landed', () => {
+test('findWorkCard: by PR number, then story, then session; never by branch; open before landed', () => {
   const backlog = store();
   const old = backlog.add({ title: 'old', repo: REPO, branch: 'feat/x', source: 'pr', pr: 5 });
   backlog.done(old.id, { mergedAt: new Date(NOW - 3600_000).toISOString() });
   const fresh = backlog.add({ title: 'fresh', repo: REPO, branch: 'feat/x' });
   const items = backlog.items();
-  // the branch was reused by a new PR: its work is the new card's, not the landed PR 5 card's
-  assert.equal(findWorkCard(items, { repo: REPO, number: 9, branch: 'feat/x' })?.id, fresh.id);
-  // a work found by PR 5 alone (no branch yet) is the landed card's, when no open card has the PR
-  assert.equal(findWorkCard(items, { repo: REPO, number: 5, branch: null })?.id, old.id);
-  // PR 5 with the branch it has now: its own card by number, though a newer open card is on that branch
-  assert.equal(findWorkCard(items, { repo: REPO, number: 5, branch: 'feat/x' })?.id, old.id);
-  assert.equal(findWorkCard(items, { repo: 'acme/other', number: 9, branch: 'feat/x' }), undefined);
+  assert.equal(
+    findWorkCard(items, { repo: REPO, number: 9 }),
+    undefined,
+    'a reused branch is no join',
+  );
+  assert.equal(
+    findWorkCard(items, { repo: REPO, number: 5 })?.id,
+    old.id,
+    'a landed card by its number',
+  );
+  assert.equal(findWorkCard(items, { repo: 'acme/other', number: 5 }), undefined);
+  backlog.link(fresh.id, { pr: 9 });
+  assert.equal(findWorkCard(backlog.items(), { repo: REPO, number: 9 })?.id, fresh.id);
+});
+
+test('findWorkCard: a story or a session the card recorded joins it, the open card before a landed one', () => {
+  const backlog = store();
+  const landed = backlog.add({
+    title: 'landed',
+    repo: REPO,
+    branch: 'feat/x',
+    story: 's1',
+    session: 'sess-1',
+  });
+  backlog.done(landed.id);
+  const open = backlog.add({
+    title: 'open',
+    repo: REPO,
+    branch: 'feat/y',
+    story: 's1',
+    session: 'sess-1',
+  });
+  const dropped = backlog.add({ title: 'dropped', repo: REPO, story: 's2' });
+  backlog.drop(dropped.id);
+  const items = backlog.items();
+  assert.equal(findWorkCard(items, { repo: REPO, number: null, story: 's1' })?.id, open.id);
+  assert.equal(
+    findWorkCard(items, { repo: REPO, number: null, session: 'sess-1', branch: 'feat/y' })?.id,
+    open.id,
+  );
+  assert.equal(findWorkCard(items, { repo: REPO, number: null, story: 's2' }), undefined);
+  assert.equal(findWorkCard(items, { repo: REPO, number: 7, story: 's1' })?.id, open.id);
+});
+
+test('findWorkCard: a session joins only an open card of the repo with no other PR, whose branch is empty or the work’s', () => {
+  const backlog = store();
+  const earlier = backlog.add({
+    title: 'earlier work',
+    repo: REPO,
+    branch: 'feat/a',
+    session: 'sess-1',
+  });
+  const items = () => backlog.items();
+  const onB = { repo: REPO, number: 9, session: 'sess-1', branch: 'feat/b' };
+  assert.equal(
+    findWorkCard(items(), onB),
+    undefined,
+    'the session moved on: its card on feat/a stays there',
+  );
+  assert.equal(findWorkCard(items(), { ...onB, branch: 'feat/a' })?.id, earlier.id);
+  assert.equal(findWorkCard(items(), { ...onB, repo: 'acme/other', branch: 'feat/a' }), undefined);
+  const unbranched = backlog.add({ title: 'new', repo: REPO, session: 'sess-2' });
+  assert.equal(findWorkCard(items(), { ...onB, session: 'sess-2' })?.id, unbranched.id);
+  const ofPr = backlog.add({ title: 'pr', repo: REPO, session: 'sess-3', pr: 5 });
+  assert.equal(
+    findWorkCard(items(), { ...onB, session: 'sess-3', branch: null }),
+    undefined,
+    'another PR’s card',
+  );
+  assert.equal(findWorkCard(items(), { repo: REPO, number: 5, session: 'sess-3' })?.id, ofPr.id);
+  const landed = backlog.add({ title: 'landed', repo: REPO, session: 'sess-4' });
+  backlog.done(landed.id);
+  assert.equal(
+    findWorkCard(items(), { ...onB, session: 'sess-4' }),
+    undefined,
+    'a landed card is no session’s',
+  );
+});
+
+test('findWorkCard: the PR number wins first (landed included); then open cards by story, session and attach; a landed card’s story last', () => {
+  const backlog = store();
+  const landedPr = backlog.add({
+    title: 'landed pr',
+    repo: REPO,
+    branch: 'feat/x',
+    source: 'pr',
+    pr: 9,
+  });
+  backlog.done(landedPr.id);
+  const attached = backlog.add({ title: 'attached', repo: REPO });
+  backlog.start(attached.id, { branch: 'feat/x', repo: REPO });
+  assert.equal(
+    findWorkCard(backlog.items(), { repo: REPO, number: 9, branch: 'feat/x' })?.id,
+    landedPr.id,
+    'a landed card holding the PR beats an open card attached to the branch',
+  );
+  const landedStory = backlog.add({
+    title: 'landed story',
+    repo: REPO,
+    branch: 'feat/x',
+    story: 'local-x',
+  });
+  backlog.done(landedStory.id);
+  assert.equal(
+    findWorkCard(backlog.items(), { repo: REPO, number: null, story: 'local-x', branch: 'feat/x' })
+      ?.id,
+    attached.id,
+    'an open card attached to the branch beats a landed card’s story',
+  );
+  assert.equal(
+    findWorkCard(backlog.items(), {
+      repo: REPO,
+      number: null,
+      story: 'local-x',
+      branch: 'feat/other',
+    })?.id,
+    landedStory.id,
+    'with no open card, the landed card’s story',
+  );
 });
 
 test('assignCards: a PR whose head was renamed is on the card that holds its number, and a second call keeps the first answer', () => {
@@ -82,6 +194,63 @@ test('assignCards: a PR whose head was renamed is on the card that holds its num
   renamed.card = 'bl_pinned';
   assignCards(works, backlog.items(), review);
   assert.equal(renamed.card, 'bl_pinned');
+});
+
+test('assignCards: a landed card on a reused branch is not revived, a bare branch is no join, an open attach is', () => {
+  const backlog = store();
+  const landed = backlog.add({ title: 'old', repo: REPO, branch: 'feat/x' });
+  backlog.start(landed.id, { branch: 'feat/x', repo: REPO });
+  backlog.done(landed.id);
+  backlog.add({ title: 'bare', repo: REPO, branch: 'feat/z' });
+  const attached = backlog.add({ title: 'new', repo: REPO });
+  backlog.start(attached.id, { branch: 'feat/y', repo: REPO });
+  const reused = work({ key: 'a', number: 9, branch: 'feat/x' });
+  const bare = work({ key: 'b', number: 10, branch: 'feat/z' });
+  const onAttach = work({ key: 'c', number: 11, branch: 'feat/y' });
+  assignCards(
+    new Map([
+      [reused.key, reused],
+      [bare.key, bare],
+      [onAttach.key, onAttach],
+    ]),
+    backlog.items(),
+    review,
+  );
+  assert.equal(reused.card, undefined);
+  assert.equal(bare.card, undefined);
+  assert.equal(onAttach.card, attached.id);
+});
+
+test('branchOfWork: its own branch, then GitHub’s head, then the one its stored card recorded', () => {
+  const answered = { info: () => ({ branch: 'feat/head' }) } as unknown as PrWatcher;
+  const cold = work({ number: 4, recordedBranch: 'feat/recorded' });
+  assert.equal(branchOfWork(review, cold), 'feat/recorded', 'GitHub has not answered');
+  assert.equal(branchOfWork(answered, cold), 'feat/head', 'an answer wins over the record');
+  assert.equal(
+    branchOfWork(answered, work({ branch: 'feat/own', recordedBranch: 'x' })),
+    'feat/own',
+  );
+});
+
+test('assignCards: a work of a local story, or of a session, is on the card that recorded it', () => {
+  const backlog = store();
+  const storyCard = backlog.add({ title: 'story', repo: REPO, story: 'local-1' });
+  const sessionCard = backlog.add({ title: 'session', repo: REPO, session: 'sess-9' });
+  const local = work({ key: 'l', local: { id: 'local-1' } as Work['local'] });
+  const sessioned = work({
+    key: 's',
+    sessions: [{ card: { id: 'sess-9' } }] as unknown as Work['sessions'],
+  });
+  assignCards(
+    new Map([
+      [local.key, local],
+      [sessioned.key, sessioned],
+    ]),
+    backlog.items(),
+    review,
+  );
+  assert.equal(local.card, storyCard.id);
+  assert.equal(sessioned.card, sessionCard.id);
 });
 
 test('homeOf: the card’s home by id first, the branch second; a home the build dropped is not returned', () => {

@@ -29,9 +29,11 @@ export interface Work {
   /** a story was built for this PR (even one whose PR has since merged) */
   built: boolean;
   sessions: SessionView[];
+  /** the branch the stored card of this PR holds: the head when GitHub has not answered for it (works.ts `branchOfWork`) */
+  recordedBranch?: string | null;
   /**
-   * The stored card this work is on (ADR-29), found once a build by its PR number, else its branch (works.ts `assignCards`); every
-   * later join of the card to this work goes by the id, so a head renamed since the card was stored still joins
+   * The stored card this work is on (ADR-29), found by its PR number, else its story, session or attach (works.ts `assignCards`);
+   * every later join of the card to this work goes by the id, so a head renamed since the card was stored still joins
    */
   card?: string;
 }

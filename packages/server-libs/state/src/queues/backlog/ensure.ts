@@ -9,7 +9,7 @@ import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { type BacklogStore, type AddInput } from './index.ts';
 import type { BacklogItem, CardSource } from './types.ts';
-import { isClosed, isDropped, isLanded, isListed } from './card-state.ts';
+import { attachedTo, isClosed, isDropped, isLanded, isListed } from './card-state.ts';
 
 export interface EnsureInput extends AddInput {
   source: CardSource;
@@ -105,32 +105,78 @@ function foundCard(store: BacklogStore, input: EnsureInput) {
 }
 
 /**
- * The stored card a piece of work is on (ADR-29): the board learns this once per build and every later join goes by the card's id.
- * By repo and PR number, then repo and branch (a card of another PR is another work's: a reused branch name is a new card). An
- * open card is the work's before a landed one, so a branch reused after a landing is the new card's; a dropped card never is.
+ * The stored card a piece of work is on (ADR-29), from recorded facts only: its PR number (an open card, else a landed one: a newer
+ * open card on a reused branch is not a landed PR's), then on open cards its story, its session and the repo and branch its own
+ * `attach` recorded, then its story on a landed card. No other branch name decides it (a reused name is a new card): the card keeper
+ * links a card to its PR, story and session once, where it first learns the work. A session step takes only an open card of the
+ * repo with no other PR whose branch is empty or the work's (a session that moved on keeps its id on its earlier card); a dropped
+ * card never is the work's.
  */
 export function findWorkCard(
   items: BacklogItem[],
-  work: { repo: string | null; number: number | null; branch: string | null | undefined },
+  work: {
+    repo: string | null;
+    number: number | null;
+    story?: string | null;
+    session?: string | null;
+    branch?: string | null;
+  },
 ): BacklogItem | undefined {
-  const ofAnotherPr = (item: BacklogItem) => !!work.number && !!item.pr && item.pr !== work.number;
-  const mine = items.filter((item) => !isDropped(item) && !ofAnotherPr(item));
-  const sameWork = (item: BacklogItem) => (work.repo ? sameRepo(item.repo, work.repo) : !item.repo);
-  const withNumber = (item: BacklogItem) => item.pr === work.number && sameWork(item);
-  // the PR's own number is the surest join: a newer open card on a reused branch is not this PR's
-  const byNumber = work.number
-    ? (mine.filter(open).find(withNumber) ?? mine.find(withNumber))
-    : undefined;
-  if (byNumber) {
-    return byNumber;
-  }
-  const facts = { source: 'pr' as const, repo: work.repo, pr: work.number, branch: work.branch };
-  const onBranch = findCard(mine, facts);
-  if (onBranch || !work.repo) {
-    return onBranch;
-  }
-  return isFeatureBranch(work.branch)
-    ? mine.find((item) => isLanded(item) && sameWork(item) && item.branch === work.branch)
+  const mine = items.filter((item) => !isDropped(item));
+  const live = mine.filter(open);
+  const byPr = (item: BacklogItem) => item.pr === work.number && inRepo(item.repo, work.repo);
+  const byStory = (item: BacklogItem) => item.story === work.story;
+  const steps: (() => BacklogItem | undefined)[] = [
+    () => (work.number ? (live.find(byPr) ?? mine.find(byPr)) : undefined),
+    () => (work.story ? live.find(byStory) : undefined),
+    () => (work.session ? live.find((item) => onSession(item, work)) : undefined),
+    () => (work.branch ? live.find((item) => attachedHere(item, work)) : undefined),
+    () => (work.story ? mine.find(byStory) : undefined),
+  ];
+  return steps.reduce<BacklogItem | undefined>((found, step) => found ?? step(), undefined);
+}
+
+type WorkFacts = Parameters<typeof findWorkCard>[1];
+
+const inRepo = (repo: string | null, wanted: string | null) =>
+  wanted ? sameRepo(repo, wanted) : !repo;
+
+/** A card that holds another PR than the work's. */
+const ofAnotherPr = (item: BacklogItem, work: WorkFacts) =>
+  !!work.number && !!item.pr && item.pr !== work.number;
+
+/** The work's session is the card's: the card is of the work's repo, holds no other PR, and has no branch or the work's. */
+const onSession = (item: BacklogItem, work: WorkFacts) =>
+  item.session === work.session &&
+  inRepo(item.repo, work.repo) &&
+  !ofAnotherPr(item, work) &&
+  (!item.branch || item.branch === work.branch);
+
+/** The card's own `attach` names the work's repo and branch, and the card holds no other PR. */
+function attachedHere(item: BacklogItem, work: WorkFacts): boolean {
+  const attached = attachedTo(item);
+  return (
+    !!attached &&
+    attached.branch === work.branch &&
+    inRepo(attached.repo, work.repo) &&
+    !ofAnotherPr(item, work)
+  );
+}
+
+/** The landed card recorded on this repo and branch (a dropped card never counts; none for a branch that is not a feature branch): the writer's lookup, for a run that finished before its card landed. */
+export function landedCardOn(
+  items: BacklogItem[],
+  repo: string | null | undefined,
+  branch: string | null | undefined,
+): BacklogItem | undefined {
+  return isFeatureBranch(branch)
+    ? items.find(
+        (item) =>
+          isLanded(item) &&
+          !isDropped(item) &&
+          item.branch === branch &&
+          (repo ? sameRepo(item.repo, repo) : !item.repo),
+      )
     : undefined;
 }
 

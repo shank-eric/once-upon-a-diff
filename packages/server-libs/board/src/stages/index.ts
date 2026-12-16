@@ -340,7 +340,7 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
   clock.mark('addSubagentRows');
   const learned = state.learn
     ? {
-        ...(await learnCards(ctx, works, placed.learned)),
+        ...(await learnCards(ctx, works, placed.learned, storedCards)),
         mergeNoticed: mergeNoticedOf(backlogItems, links),
       }
     : NOTHING_LEARNED;
