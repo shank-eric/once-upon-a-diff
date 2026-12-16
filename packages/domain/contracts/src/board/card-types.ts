@@ -257,6 +257,8 @@ export interface BoardWorktree {
   locked: boolean;
   /** ignored files that cannot be rebuilt (.env, *.local.json, ...): removing the folder deletes them, so the confirm names them */
   ignored: string[];
+  /** story folders in its .once-upon/ that Clean up moves to the once-upon home before it deletes the folder */
+  stories: string[];
   /** a removal failed or timed out: it needs a look, and Clean up is not offered again */
   attention: string | null;
   /** the facts are from before this bridge's last start, or a scan has not confirmed them */

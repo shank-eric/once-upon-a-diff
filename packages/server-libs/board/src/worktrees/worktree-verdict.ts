@@ -141,6 +141,7 @@ export function judge(facts: WorktreeFacts, context: JudgeContext): BoardWorktre
     in_use: context.inUse,
     locked: facts.locked,
     ignored: facts.ignored ?? [],
+    stories: facts.stories ?? [],
     attention: facts.attention ?? null,
     stale,
     removable,

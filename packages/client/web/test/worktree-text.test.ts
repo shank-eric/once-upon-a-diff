@@ -21,6 +21,7 @@ const tree = (over: Partial<BoardWorktree> = {}): BoardWorktree => ({
   in_use: [],
   locked: false,
   ignored: [],
+  stories: [],
   attention: null,
   stale: false,
   removable: true,
@@ -71,6 +72,14 @@ test('the confirm says what goes and what stays, and that a superseded one is on
   const ignored = cleanupConfirm(tree({ ignored: ['.env', 'x.local.json'] }));
   assert.match(ignored, /IGNORED FILES.*deleted with the folder/);
   assert.ok(ignored.includes('\n  .env\n  x.local.json\n'));
+  assert.doesNotMatch(merged, /moved to your once-upon home/);
+  const stories = cleanupConfirm(tree({ stories: ['told-a', 'told-b'] }));
+  assert.match(stories, /2 stories will be moved to your once-upon home first/);
+  assert.ok(stories.includes('\n  told-a\n  told-b\n'));
+  assert.match(
+    cleanupConfirm(tree({ stories: ['one'] })),
+    /1 story will be moved.*it stays readable/,
+  );
   assert.deepEqual(worktreeChips(tree({ ignored: ['.env'], attention: 'x' }), '').slice(-2), [
     '1 ignored file to lose',
     'needs attention',

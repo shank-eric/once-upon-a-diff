@@ -86,6 +86,14 @@ export function cleanupConfirm(tree: BoardWorktree): string {
       ...tree.ignored.map((name) => `  ${name}`),
     );
   }
+  if (tree.stories.length) {
+    const many = tree.stories.length > 1;
+    lines.push(
+      '',
+      `${tree.stories.length} ${many ? 'stories' : 'story'} will be moved to your once-upon home first, and ${many ? 'they stay' : 'it stays'} readable there (if one cannot be moved, nothing is removed):`,
+      ...tree.stories.map((id) => `  ${id}`),
+    );
+  }
   lines.push(
     '',
     branchLine,

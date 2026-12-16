@@ -23,6 +23,8 @@
 // The code is in worktree-parse.ts, worktree-facts.ts, worktree-scanner.ts, worktree-verdict.ts and worktree-lookup.ts;
 // this file keeps the one import path.
 export * from './worktree-parse.ts';
+export * from './worktree-stories.ts';
+export * from './worktree-story-move.ts';
 export * from './worktree-facts.ts';
 export * from './worktree-scanner.ts';
 export * from './worktree-verdict.ts';

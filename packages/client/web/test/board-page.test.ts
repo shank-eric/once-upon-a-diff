@@ -87,6 +87,7 @@ const tree: BoardWorktree = {
   in_use: [],
   locked: false,
   ignored: [],
+  stories: [],
   attention: null,
   stale: false,
   removable: true,

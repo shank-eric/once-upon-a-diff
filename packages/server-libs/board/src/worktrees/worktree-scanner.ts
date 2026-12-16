@@ -12,6 +12,7 @@ import {
 } from '@once-upon-a-diff/adapters/git';
 import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { foldersWithGit, hiddenWorktree, irreplaceableIgnored, real } from './worktree-parse.ts';
+import { splitStoryFolders } from './worktree-stories.ts';
 import type { WorktreeFacts } from './worktree-facts.ts';
 
 const SHORT_MS = 5000;
@@ -93,6 +94,7 @@ function savedFacts(before: WorktreeFacts | undefined) {
     sizeKb: before?.sizeKb ?? null,
     sizeAt: before?.sizeAt ?? null,
     ignored: fresh ? (before?.ignored ?? []) : [],
+    stories: fresh ? (before?.stories ?? []) : [],
     ...(before?.attention ? { attention: before.attention } : {}),
   };
 }
@@ -589,7 +591,9 @@ export class WorktreeScanner {
     const lines = out.stdout.split('\n').filter(Boolean);
     item.untracked = lines.filter((line) => line.startsWith('??')).length;
     item.modified = lines.filter((line) => !line.startsWith('??') && !line.startsWith('!!')).length;
-    item.ignored = irreplaceableIgnored(lines);
+    const split = splitStoryFolders(item.path, lines);
+    item.ignored = [...irreplaceableIgnored(split.lines), ...split.others].sort();
+    item.stories = split.stories;
     item.statusHead = item.head;
     item.statusAt = this.now();
     item.loaded = false;
@@ -626,6 +630,7 @@ export class WorktreeScanner {
       loaded: false,
     });
     fresh.ignored = [];
+    fresh.stories = [];
     fresh.modified = null;
     fresh.untracked = null;
     fresh.statusAt = null;

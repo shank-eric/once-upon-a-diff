@@ -166,6 +166,8 @@ export interface BoardBlankSession {
 export interface WorktreeCleaned {
   ok: true;
   removed: string;
+  /** the ids of the stories moved to the once-upon home first */
+  stories: string[];
   /** the branch that was deleted, with the sha to restore it from; null when it was kept */
   branch: { name: string; sha: string; restore: string } | null;
   /** why a branch that was to be deleted was kept (git refused) */

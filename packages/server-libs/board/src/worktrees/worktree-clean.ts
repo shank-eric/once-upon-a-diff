@@ -11,7 +11,10 @@
  *   4. for a superseded worktree, wants ack "superseded", which the page sends only after its confirm said so
  *   5. for ignored files that cannot be rebuilt (.env, *.local.json), wants ack "ignored-files" and the names the confirm
  *      showed: a name the page did not show is a 409
- *   6. never deletes a branch of a repo on the keep list (everfi-frontend is always on it), a default branch, or one
+ *   6. moves each story folder in its .once-upon/ to the once-upon home (worktree-story-move.ts); one that cannot go is a 409
+ *      and the folder is untouched. A local story is given the repo and checkout it lacks; anything in .once-upon/ that
+ *      was neither moved nor confirmed is a 409 too
+ *   7. never deletes a branch of a repo on the keep list (everfi-frontend is always on it), a default branch, or one
  *      that is not merged
  * It writes the attempt, with the line that restores the branch, to <home>/worktree-cleanups.jsonl before it runs
  * git, and the outcome after. A removal that fails or times out is not retried: the worktree is marked "needs
@@ -26,6 +29,8 @@ import type { JudgeContext, WorktreeFacts, WorktreeScanner } from './worktrees.t
 import type { RunResult, Runner } from '@once-upon-a-diff/adapters/os';
 import { ensureDir, appendText } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { shortSha } from '@once-upon-a-diff/terms/text';
+import { trackedInStories, unaccountedStories } from './worktree-stories.ts';
+import { moveStories } from './worktree-story-move.ts';
 
 /** `git worktree remove` deletes node_modules too, which can take minutes: a kill partway leaves half a folder, so the limit is long. */
 const REMOVE_MS = 30 * 60 * 1000;
@@ -49,6 +54,8 @@ export interface CleanInput {
 
 export interface CleanResult {
   removed: string;
+  /** the ids of the stories moved to the once-upon home before the folder went */
+  stories: string[];
   /** the branch that was deleted, with the sha to restore it from; null when it was kept */
   branch: { name: string; sha: string; restore: string } | null;
   /** why a branch that was to be deleted was kept (git refused) */
@@ -175,6 +182,15 @@ async function removalFailure(
   );
 }
 
+/** What the answer to a failed removal says of the stories already moved: they are in the home and open. */
+function storiesNote(stories: string[]): string {
+  if (!stories.length) {
+    return '';
+  }
+  const count = `${stories.length} ${stories.length === 1 ? 'story' : 'stories'}`;
+  return ` The ${count} (${stories.join(', ')}) ${stories.length === 1 ? 'was' : 'were'} moved to your once-upon home and still ${stories.length === 1 ? 'opens' : 'open'} there.`;
+}
+
 /** Deletes the removed worktree's branch when git agrees it is merged, keeping the line that brings it back; a note when git would not. */
 async function deleteBranch(
   run: Runner,
@@ -232,6 +248,19 @@ export async function cleanWorktree(input: CleanInput): Promise<CleanResult> {
       now: now(),
     });
     refuseUnlessConfirmed(judged, input);
+    const tracked = await trackedInStories(run, facts.path);
+    const stories = moveStories(input.home, facts.path, judged.stories, {
+      repo: facts.repo,
+      checkout: facts.main,
+      tracked,
+    });
+    const unseen = unaccountedStories(facts.path, stories, [...judged.ignored, ...tracked]);
+    if (unseen.length) {
+      throw new BoardError(
+        409,
+        `${unseen.join(', ')} appeared in .once-upon/ after the status was read, and was not moved or confirmed: look at the worktree again.${storiesNote(stories)}`,
+      );
+    }
     const sha = facts.head;
     const base = {
       path: facts.path,
@@ -240,6 +269,7 @@ export async function cleanWorktree(input: CleanInput): Promise<CleanResult> {
       head: sha,
       verdict: judged.verdict,
       ignored: judged.ignored,
+      stories,
       restore: restoreLine(facts, sha),
     };
     log(input.home, now, { ...base, phase: 'attempt' });
@@ -248,14 +278,17 @@ export async function cleanWorktree(input: CleanInput): Promise<CleanResult> {
       const error = await removalFailure(run, facts, removed);
       log(input.home, now, { ...base, phase: 'failed', error });
       input.scanner.markAttention(facts.path, error);
-      throw new BoardError(409, `${error}. It is marked as needing attention and was not retried.`);
+      throw new BoardError(
+        409,
+        `${error}. It is marked as needing attention and was not retried.${storiesNote(stories)}`,
+      );
     }
     const { branch, note } = judged.deletes_branch
       ? await deleteBranch(run, facts)
       : { branch: null, note: null };
     log(input.home, now, { ...base, phase: 'removed', branch_deleted: !!branch });
     input.scanner.forget(facts.path);
-    return { removed: facts.path, branch, note };
+    return { removed: facts.path, stories, branch, note };
   } finally {
     inFlight.delete(listed.path);
   }

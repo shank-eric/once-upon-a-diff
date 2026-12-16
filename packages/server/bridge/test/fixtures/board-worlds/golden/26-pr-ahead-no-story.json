@@ -103,6 +103,7 @@
                 "size_kb": "<kb>",
                 "stale": false,
                 "state": "clean",
+                "stories": [],
                 "unpushed": 1,
                 "untracked": 0,
                 "verdict": "new"
@@ -201,6 +202,7 @@
                 "size_kb": "<kb>",
                 "stale": false,
                 "state": "clean",
+                "stories": [],
                 "unpushed": 0,
                 "untracked": 0,
                 "verdict": "new"
@@ -300,6 +302,7 @@
                 "size_kb": "<kb>",
                 "stale": false,
                 "state": "clean",
+                "stories": [],
                 "unpushed": 1,
                 "untracked": 0,
                 "verdict": "new"
@@ -399,6 +402,7 @@
                 "size_kb": "<kb>",
                 "stale": false,
                 "state": "clean",
+                "stories": [],
                 "unpushed": 1,
                 "untracked": 0,
                 "verdict": "new"

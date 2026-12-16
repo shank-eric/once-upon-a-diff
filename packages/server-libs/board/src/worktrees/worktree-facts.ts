@@ -37,6 +37,8 @@ export interface WorktreeFacts {
   reachable: boolean | null;
   /** ignored files that cannot be rebuilt (.env, *.local.json, ...), from the last status */
   ignored: string[];
+  /** the real story folders in its .once-upon/ (Clean up moves them to the once-upon home), from the last status */
+  stories?: string[];
   /** a removal failed or timed out: it needs a look, and Clean up is not offered again */
   attention?: string;
   /** read from worktrees.json and not yet confirmed by a scan in this process */
