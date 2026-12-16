@@ -16,7 +16,7 @@ import {
 } from '@once-upon-a-diff/core/features/review/story-lists';
 import type { InboxLocalStory, InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
+import { findWorkCard, recordedCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { isForeignOpenPr, localWaitsOnReview } from '../columns.ts';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
@@ -61,6 +61,7 @@ export function assignCards(
       repo: work.repo,
       number: work.number,
       story: work.story?.id ?? work.local?.id,
+      recorded: recordedOf(work),
       session: work.sessions[0]?.card.id,
       branch: branchOfWork(review, work),
     });
@@ -263,9 +264,23 @@ function worksOnBranch(
   );
 }
 
-/** Whether the work holds a story of its own (a PR story not merged) or is the card's own PR: the card's story needs no work of its own. */
-const alreadyShowsCard = (work: Work, card: BacklogItem): boolean =>
-  (!!work.story && !work.mergedAt) || (!!card.pr && work.number === card.pr);
+/** The card a work's PR story recorded (a merged work's story too). */
+export const recordedOf = (work: Work): string | undefined => work.story?.card ?? work.mergedCard;
+
+/** The stored card the work lands on by its record: a record on a dropped card, another repo's or one holding another PR is none. */
+const landedOnRecord = (work: Work, stored: BacklogItem[]): BacklogItem | undefined =>
+  recordedCard(stored, { repo: work.repo, number: work.number, recorded: recordedOf(work) });
+
+/** The work's PR story (not merged) is the card's: it recorded no card the work lands on, or recorded this one. */
+const prStoryStandsFor = (work: Work, card: BacklogItem, stored: BacklogItem[]): boolean =>
+  !!work.story && !work.mergedAt && (landedOnRecord(work, stored) ?? card).id === card.id;
+
+const isCardsOwnPr = (work: Work, card: BacklogItem): boolean =>
+  !!card.pr && work.number === card.pr;
+
+/** The card's story needs no work of its own when the work holds a story that is the card's or is the card's own PR. */
+const alreadyShowsCard = (work: Work, card: BacklogItem, stored: BacklogItem[]): boolean =>
+  prStoryStandsFor(work, card, stored) || isCardsOwnPr(work, card);
 
 /**
  * A story its card holds goes on a work on its branch that has no story yet, else on a work of its own. A PR story on the branch, or the
@@ -275,7 +290,7 @@ function placeBranchStory(
   works: Map<string, Work>,
   review: PrWatcher,
   start: Start,
-  { local, card }: { local: InboxLocalStory; card: BacklogItem },
+  { local, card, stored }: { local: InboxLocalStory; card: BacklogItem; stored: BacklogItem[] },
 ): void {
   const repo = local.repo as string;
   const here = worksOnBranch(works, review, local);
@@ -287,7 +302,7 @@ function placeBranchStory(
     }
     return;
   }
-  if (here.some((work) => alreadyShowsCard(work, card))) {
+  if (here.some((work) => alreadyShowsCard(work, card, stored))) {
     return;
   }
   const branchKeyed = branchWorkKey(repo, local.branch as string);
@@ -355,7 +370,7 @@ function placeLocalStories(
   held.sort((one, other) => Number(isClosed(one.card)) - Number(isClosed(other.card)));
   for (const { local, card } of held) {
     if (isFeatureBranch(local.branch)) {
-      placeBranchStory(works, review, start, { local, card });
+      placeBranchStory(works, review, start, { local, card, stored });
     } else {
       startStoryWork(works, start, local, card);
     }
@@ -496,6 +511,24 @@ function startStoredWorks(
   }
 }
 
+/**
+ * Each PR story in the list's order, standing for the one its PR shows: of two stories for one PR the one a card's slot names, else the
+ * one that recorded its card, else the last in the list (the work of the last one started wins: `startWork` overwrites). The order of the works is the list's.
+ */
+function shownStories(stories: InboxStory[], stored: BacklogItem[]): InboxStory[] {
+  const rank = (story: InboxStory) =>
+    (stored.some((card) => card.story === story.id) ? 2 : 0) + (story.card ? 1 : 0);
+  const shown = new Map<string, InboxStory>();
+  for (const story of stories) {
+    const key = prWorkKey(story.repo, story.number);
+    const held = shown.get(key);
+    if (!held || rank(story) >= rank(held)) {
+      shown.set(key, story);
+    }
+  }
+  return stories.map((story) => shown.get(prWorkKey(story.repo, story.number)) as InboxStory);
+}
+
 /** Reads the stories and the PR lists into works. Asks the GitHub watcher about what it reads (kick, kickRequested, kickLocal), in this order. */
 export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): CollectedWorks {
   const { nowMs } = ctx;
@@ -514,7 +547,7 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
           ? findWorkCard(stored, { repo: work.repo, number: work.number })?.branch
           : null,
     });
-  for (const story of stories) {
+  for (const story of shownStories(stories, stored)) {
     start({
       key: prWorkKey(story.repo, story.number),
       repo: story.repo,
@@ -538,6 +571,7 @@ export function collectWorks(ctx: BuildContext, stored: BacklogItem[] = []): Col
       branch: merged.branch,
       story: null,
       mergedStory: merged.id,
+      mergedCard: merged.card,
       mergedAt: merged.merged_at,
       title: merged.title,
       built: true,

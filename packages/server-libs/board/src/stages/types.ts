@@ -25,6 +25,8 @@ export interface Work {
   mergedAt: string | null;
   /** the id of the story built for a merged PR: its Done card links to it, and it takes no part in the column */
   mergedStory?: string;
+  /** the card that story recorded (`meta.card`): a merged work keeps it */
+  mergedCard?: string;
   title: string | null;
   /** a story was built for this PR (even one whose PR has since merged) */
   built: boolean;

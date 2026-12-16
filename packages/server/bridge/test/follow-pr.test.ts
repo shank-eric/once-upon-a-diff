@@ -13,6 +13,7 @@ import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { readReviewRecord } from '@once-upon-a-diff/stories/review-record';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
@@ -339,6 +340,41 @@ test('a follow that stopped after publishing finishes on the next pass: the stat
   ]);
   assert.equal(readApproval(store, id), null);
   assert.equal(readReviewRecord(store, id)?.mark?.by, 'pr');
+});
+
+/** the local story names a stored card, as `once-upon local` records it */
+function cardOnLocal(home: string, store: StoryStore, id: string): string {
+  const card = new BacklogStore(home).add({ title: 'A', repo: 'acme/widgets' });
+  const file = path.join(store.dirOf(id) as string, 'meta.json');
+  writeJsonAtomic(file, { ...JSON.parse(readFileSync(file, 'utf8')), card: card.id });
+  return card.id;
+}
+
+test('the PR story the follow publishes records the local story’s card', async () => {
+  const { id, store, home, pass } = await world(1);
+  const card = cardOnLocal(home, store, id);
+  await pass();
+  assert.equal(readMeta(store.dirOf(PR_STORY) as string).card, card);
+});
+
+test('a follow that stopped before the card was recorded records it when it finishes', async () => {
+  const { id, store, home, pass } = await world(1);
+  const card = cardOnLocal(home, store, id);
+  const write = store.writeState.bind(store);
+  let failed = false;
+  store.writeState = (key: string, name: string, value: unknown) => {
+    if (!failed && key.startsWith('pr-') && name === 'read.json') {
+      failed = true;
+      throw new Error('stopped');
+    }
+    write(key, name, value);
+  };
+  await pass();
+  const file = path.join(store.dirOf(PR_STORY) as string, 'meta.json');
+  const { card: _recorded, ...unrecorded } = JSON.parse(readFileSync(file, 'utf8'));
+  writeJsonAtomic(file, unrecorded);
+  await pass();
+  assert.equal(readMeta(store.dirOf(PR_STORY) as string).card, card);
 });
 
 /** a story for the PR's id that stories.json does not name, in the home or in the checkout's .once-upon */

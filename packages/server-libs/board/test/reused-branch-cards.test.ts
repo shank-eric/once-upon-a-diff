@@ -1,13 +1,15 @@
 import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tmp } from '@once-upon-a-diff/test-kit/files';
+import path from 'node:path';
+import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { CardKeeper } from '@once-upon-a-diff/core/features/cards/card-keeper';
 import { Board, noPrWatcher } from '../src/index.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { registrySource } from '../src/sessions/sources.ts';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
 import { fakeWatcher, prInfo } from './board-fixtures.ts';
 
@@ -24,7 +26,12 @@ const approval = (time: number) => ({
  * Card A landed on a branch and card B is open on the same branch, attached to it. A's story was told and approved `toldAgo`
  * minutes before the landing; the board is read `readAt` minutes after it.
  */
-async function reusedBranch(opts: { readAt: number; openStory: boolean; pr?: boolean }) {
+async function reusedBranch(opts: {
+  readAt: number;
+  openStory: boolean;
+  pr?: boolean;
+  prStory?: boolean;
+}) {
   const home = tmp('board-reused-cards');
   const checkout = checkoutOf('widgets', BRANCH);
   const store = new BacklogStore(home);
@@ -53,6 +60,18 @@ async function reusedBranch(opts: { readAt: number; openStory: boolean; pr?: boo
   }
   if (opts.pr) {
     store.link(open.id, { pr: 7 });
+  }
+  if (opts.prStory) {
+    writeJson(path.join(home, 'pr-story-7', 'meta.json'), {
+      kind: 'github',
+      repo: REPO,
+      number: 7,
+      pr_title: 'PR 7',
+      head_ref: BRANCH,
+      card: open.id,
+    });
+    writeJson(path.join(home, 'pr-story-7', 'chapters.json'), { title: 'PR 7', chapters: [] });
+    indexStory(home, 'pr-story-7', path.join(home, 'pr-story-7'));
   }
   const { watcher } = fakeWatcher(
     opts.pr ? [prInfo(7, { branch: BRANCH })] : [],
@@ -105,13 +124,18 @@ test('S1: an open card attached to a reused branch is its own card, not only lis
   ]);
 });
 
-test(
-  'S11: a landed card’s story is not put on a work whose PR is another card’s',
-  { todo: 'needs the PR-to-story join (Joins F2)' },
-  () => {
-    assert.fail('F2 builds the PR-to-story join');
-  },
-);
+test('S11: a landed card’s story is not put on a work whose PR is another card’s, when the PR’s story recorded the other card', async () => {
+  const { cards, landed, open } = await reusedBranch({
+    readAt: 12,
+    openStory: false,
+    pr: true,
+    prStory: true,
+  });
+  assert.deepEqual(summary(cards).sort(), [
+    `local-first:done:${landed.id}`,
+    `pr-story-7:pr_open:${open.id}`,
+  ]);
+});
 
 const DAY = 24 * 60 * MINUTE;
 

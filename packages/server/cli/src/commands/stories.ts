@@ -12,6 +12,7 @@ import { supersedeStoryteller } from '@once-upon-a-diff/core/features/runs/servi
 import { storyIdOf } from './inbox.ts';
 import {
   cardForTold,
+  recordPublishedCard,
   recordStoryCard,
   whyNotCard,
 } from '@once-upon-a-diff/core/features/cards/story-card';
@@ -319,16 +320,24 @@ function page(home: string, cfg: Config, opts: CliOpts) {
 
 /**
  * Publishes a once-upon folder where the bridge serves it and binds it to `--agent`, saying what it did on stderr; returns
- * where it went. Reads only `dir`, `id`, `allow-uncovered` and `agent`. It prints nothing on stdout: `publish` prints the
+ * where it went. Reads only `dir`, `id`, `allow-uncovered`, `agent`, `card` and `session` (the card the story is recorded on). It prints nothing on stdout: `publish` prints the
  * place, `story build` and `story publish` say it in their own words.
  */
 export function publishFolder(home: string, opts: CliOpts): string {
+  checkCardFlag(home, opts);
   const agent = agentOf(opts);
   const { id, dest } = publishPrStory(home, {
     dir: opts.dir as string,
     id: opts.id as string | undefined,
     allowUncovered: !!opts['allow-uncovered'],
     onNote: (note) => err(`${note}\n`),
+  });
+  const session = typeof opts.session === 'string' && opts.session ? opts.session : ownSession();
+  const named = { card: typeof opts.card === 'string' ? opts.card : null, agent, session };
+  recordPublishedCard(home, {
+    story: id,
+    card: cardForTold(home, { id, title: '', repo: null, branch: null }, named),
+    warn: (line) => err(`${line}\n`),
   });
   bindStory(home, id, agent);
   return dest;
@@ -401,7 +410,7 @@ export const storyCommands: Command[] = [
   {
     name: 'publish',
     usage: [
-      '  once-upon publish --dir DIR [--id ID] [--agent NAME] [--allow-uncovered]     copy a once-upon folder into <checkout>/.once-upon/<owner>-<repo>-<N>/ (or ~/.once-upon/)',
+      '  once-upon publish --dir DIR [--id ID] [--agent NAME] [--card ID] [--allow-uncovered]     copy a once-upon folder into <checkout>/.once-upon/<owner>-<repo>-<N>/ (or ~/.once-upon/)',
       "                                                                 and finish the PR's build request; a Rebuild must keep what it keeps, tell",
       '                                                                 every file and hunk, and keeps the drafts the new chapters dropped',
     ],

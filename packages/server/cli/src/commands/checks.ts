@@ -11,22 +11,42 @@ import {
   storyCardLines,
   undoStoryCards,
 } from '@once-upon-a-diff/core/orchestration/bridge/story-card-migration';
+import {
+  prStoriesToCard,
+  prStoryCardLines,
+  undoPrStoryCards,
+} from '@once-upon-a-diff/core/orchestration/bridge/pr-story-card-migration';
 import { sweepHome } from '@once-upon-a-diff/core/orchestration/bridge/home-retention';
 import { out } from '../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
 
-async function runDoctor(home: string, cfg: Config, opts: CliOpts) {
+/** The doctor flags that print or undo a migration (`--story-cards`, `--pr-story-cards` and their undos) instead of running the checks; false when none is given. */
+function runMigrationFlag(home: string, opts: CliOpts): boolean {
   if (opts['undo-story-cards'] === true) {
     const { undone, kept } = undoStoryCards(home);
     out(
       `${undone.length} stories no longer name a card${kept.length ? `; ${kept.length} changed since and were left` : ''}`,
     );
-    return;
-  }
-  if (opts['story-cards'] === true) {
+  } else if (opts['story-cards'] === true) {
     const lines = storyCardLines(storiesToCard(home));
     out(lines.length ? lines.join('\n') : 'no local story without a card');
+  } else if (opts['undo-pr-story-cards'] === true) {
+    const { undone, kept } = undoPrStoryCards(home);
+    out(
+      `${undone.length} PR stories no longer name a card${kept.length ? `; ${kept.length} changed since and were left` : ''}`,
+    );
+  } else if (opts['pr-story-cards'] === true) {
+    const lines = prStoryCardLines(prStoriesToCard(home));
+    out(lines.length ? lines.join('\n') : 'no PR story without a card');
+  } else {
+    return false;
+  }
+  return true;
+}
+
+async function runDoctor(home: string, cfg: Config, opts: CliOpts) {
+  if (runMigrationFlag(home, opts)) {
     return;
   }
   const days = opts['keep-days'];
@@ -84,6 +104,8 @@ export const checkCommands: Command[] = [
       "  once-upon doctor --fix [--keep-days N]                        compact the logs like `once-upon compact` (runs over N days old, 7, go) and fold a story's old reviewed.json and approved.json into review.json",
       '  once-upon doctor --story-cards                                print every link `doctor --fix` would make into a local story (with its step) and every story it leaves alone (with why); writes nothing',
       '  once-upon doctor --undo-story-cards                           take back the cards `doctor --fix` wrote into local stories (story-card.migration.json lists them)',
+      '  once-upon doctor --pr-story-cards                             print every link `doctor --fix` would make into a PR story that is not merged (with its step) and every one it leaves alone (with why); writes nothing',
+      '  once-upon doctor --undo-pr-story-cards                        take back the cards `doctor --fix` wrote into PR stories (pr-story-card.migration.json lists them)',
     ],
     run: runDoctor,
   },

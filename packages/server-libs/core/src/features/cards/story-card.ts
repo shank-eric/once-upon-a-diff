@@ -10,7 +10,7 @@ import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { isClosed, standingOf } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed, isLanded, standingOf } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { cardsOnBranch, ensureCard, findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
@@ -152,13 +152,36 @@ export function recordStoryCard(
   return card;
 }
 
-/** Why `id` cannot be a story's card (a flag with no value, no such card, an archived one), or null when it is a stored card. */
+/**
+ * Records the card a PR story was just published for: the one it already names (`publishPrStory` keeps it), else `card` (the local story's
+ * it follows, or the telling run's). The card's slot is filled only when empty, a PR story never replaces a local one, and no card is
+ * made: one that is not stored is left out.
+ */
+export function recordPublishedCard(
+  home: string,
+  {
+    story,
+    card,
+    warn = () => {},
+  }: { story: string; card?: string | null; warn?: (line: string) => void },
+): void {
+  const dir = new StoryStore({ home }).dirOf(story);
+  const kept = dir && readJson<StoryMeta>(path.join(dir, 'meta.json'), null)?.card;
+  const stored = new Set(new BacklogStore(home).items().map((one) => one.id));
+  const target = [card, kept].find((id): id is string => !!id && stored.has(id));
+  if (target) {
+    recordStoryCard(home, { story, card: target, takeSlot: false, warn });
+  }
+}
+
+/** Why `id` cannot be a story's card (a flag with no value, no such card, an archived or landed one), or null when it is a stored card. */
 export function whyNotCard(home: string, id: unknown): string | null {
   if (typeof id !== 'string' || !id) {
     return '--card needs a card id';
   }
-  if (new BacklogStore(home).items().some((one) => one.id === id)) {
-    return null;
+  const card = new BacklogStore(home).items().find((one) => one.id === id);
+  if (card) {
+    return isLanded(card) ? `card ${id} has landed: name an open card` : null;
   }
   return archivedCards(home).some((one) => one.id === id)
     ? `card ${id} is archived: restore it first, or name another card`

@@ -56,6 +56,8 @@ export interface InboxStory {
   reviewed_by: ReviewedBy | null;
   /** chapters published with no text yet: while there are any, the story is still being written (absent: none) */
   unwritten?: number;
+  /** the card the story was published for (absent: none recorded) */
+  card?: string;
 }
 
 /**

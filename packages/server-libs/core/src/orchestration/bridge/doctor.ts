@@ -24,6 +24,7 @@ import {
   storyCheck,
 } from './doctor/story-checks.ts';
 import { storiesIndexCheck } from './doctor/story-index-check.ts';
+import { prStoriesCardCheck } from './doctor/pr-story-card-check.ts';
 import { gitCheck, nodeCheck, windowsCheck } from './doctor/toolchain.ts';
 import {
   bridgeCheck,
@@ -71,6 +72,7 @@ const CHECKS: Check[] = [
   keptStoriesCheck,
   storiesHomeCheck,
   storiesCardCheck,
+  prStoriesCardCheck,
   repoCheck,
   logsCheck,
   backupCheck,

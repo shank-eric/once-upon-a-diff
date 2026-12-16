@@ -18,6 +18,8 @@ export interface LearnedCard {
   /** the PR number the work carries when GitHub has not answered for it (`pr` is then null), so the keeper still knows whose work it is */
   asked?: number | null;
   story: string | null;
+  /** the card the work's PR story recorded: the keeper writes the work's facts there, before any lookup by PR or branch */
+  recorded?: string | null;
   /** the full id of the first live session on the work */
   session: string | null;
 }

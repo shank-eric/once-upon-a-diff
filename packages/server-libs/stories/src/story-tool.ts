@@ -34,6 +34,8 @@ export interface StoryOpts {
   chapter?: string;
   /** the agent a published story binds to (a string only) */
   agent?: string;
+  /** the card a published PR story is recorded on (a string only) */
+  card?: string;
   final?: boolean;
   clear?: boolean;
   noBridge?: boolean;

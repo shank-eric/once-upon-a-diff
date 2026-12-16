@@ -35,6 +35,7 @@ import type { Plan } from '@once-upon-a-diff/stories/chapters';
 import type { StoryRun } from '@once-upon-a-diff/stories/story-tool';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
+import { recordPublishedCard } from '../../features/cards/story-card.ts';
 import { publishPrStory } from '../../features/publishing/publish.ts';
 import { remapRefs, type FollowOutcome, type Range } from '../../features/review/follow-pr.ts';
 import type { BranchPr } from '../../features/review/github-checks.ts';
@@ -125,7 +126,9 @@ async function publishFollowed(
     });
     await buildStory({ dir: scratch, noBridge: true, allowUncovered: false }, quiet);
     begin(); // from here on a stop leaves the PR story with no state: the note says so
-    return publishPrStory(deps.home, { dir: scratch, allowUncovered: false });
+    const published = publishPrStory(deps.home, { dir: scratch, allowUncovered: false });
+    recordPublishedCard(deps.home, { story: published.id, card: readMeta(dir)?.card });
+    return published;
   } finally {
     removeDir(scratch);
   }
@@ -145,6 +148,7 @@ function finishOwn(
   if (!begun || published !== begun.head) {
     return 'settled';
   }
+  recordPublishedCard(deps.home, { story: there.id, card: readMeta(told.dir)?.card });
   const prStory = { id: there.id, key: stateKeyForPr(told.repo, pr.number) };
   finishFollow(stories, { id, toldHead: told.head, now: pr.now }, prStory, begun);
   return 'followed';

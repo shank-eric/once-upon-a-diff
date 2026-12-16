@@ -28,7 +28,11 @@ const story: InboxStory = {
 
 const info = { number: 7, state: 'merged', merged_at: MERGED_AT } as PrInfo;
 
-async function kickWith(facts: PrFacts, setup: (store: BacklogStore) => string) {
+async function kickWith(
+  facts: PrFacts,
+  setup: (store: BacklogStore) => string,
+  told: (id: string) => InboxStory = () => story,
+) {
   const home = tmp('story-lands-home');
   const store = new BacklogStore(home);
   const id = setup(store);
@@ -36,9 +40,9 @@ async function kickWith(facts: PrFacts, setup: (store: BacklogStore) => string) 
     cacheMs: 1000,
     home,
   });
-  review.kick([story], 1000);
+  review.kick([told(id)], 1000);
   await review.idle();
-  review.kick([story], 5000);
+  review.kick([told(id)], 5000);
   await review.idle();
   return { store, card: store.items().find((one) => one.id === id)! };
 }
@@ -78,3 +82,36 @@ test('a PR closed with its branch deleted drops its stored card at closed_at, a 
   assert.equal(held.card.state, 'dropped');
   assert.equal(held.card.hold, false);
 });
+
+for (const recordedFirst of [true, false]) {
+  test(`a merge lands the card the story recorded, though another PR card holds the number (${recordedFirst ? 'recorded' : 'PR'} card stored first)`, async () => {
+    const ids = { recorded: '', other: '' };
+    const makeRecorded = (store: BacklogStore) => {
+      ids.recorded = store.add({
+        title: 'A',
+        repo: REPO,
+        branch: 'feat-b',
+        pr: 7,
+        source: 'story',
+      }).id;
+    };
+    const makeOther = (store: BacklogStore) => {
+      ids.other = store.add({ title: 'PR 7', repo: REPO, pr: 7, story: 'pr-7', source: 'pr' }).id;
+    };
+    const { store } = await kickWith(
+      { merged: true, why: null, info },
+      (store) => {
+        (recordedFirst ? [makeRecorded, makeOther] : [makeOther, makeRecorded]).forEach((make) =>
+          make(store),
+        );
+        return ids.recorded;
+      },
+      () => ({ ...story, card: ids.recorded }),
+    );
+    const firstDone = readFileSync(store.file, 'utf8')
+      .split('\n')
+      .find((line) => line.includes('"op":"done"'));
+    assert.ok(firstDone?.includes(ids.recorded), 'the first kick lands the recorded card');
+    assert.equal(store.items().find((one) => one.id === ids.recorded)?.landed_at, MERGED_AT);
+  });
+}

@@ -16,6 +16,7 @@ import {
   renameSync,
   statSync,
   unlinkSync,
+  utimesSync,
   writeSync,
 } from 'node:fs';
 import { open, rename, unlink } from 'node:fs/promises';
@@ -237,4 +238,11 @@ function discard(temp: string): void {
 /** Writes the value as 2-space indented JSON, atomically. */
 export function writeJsonAtomic(file: string, value: unknown, mode?: number): void {
   writeFileAtomic(file, JSON.stringify(value, null, 2), mode);
+}
+
+/** `writeJsonAtomic` that leaves the file's modification time as it was (a story's version is its files' newest time). */
+export function writeJsonKeepingTime(file: string, value: unknown): void {
+  const { atime, mtime } = statSync(file);
+  writeJsonAtomic(file, value);
+  utimesSync(file, atime, mtime);
 }

@@ -34,6 +34,7 @@ function entryOf(id: string, dir: string) {
     repo_path: typeof meta.repo_path === 'string' ? meta.repo_path : null,
     branch: typeof meta.branch === 'string' ? meta.branch : null,
     turn: typeof meta.turn === 'string' ? meta.turn : null,
+    card: typeof meta.card === 'string' ? meta.card : null,
     dir,
     version: storyVersion(dir),
   };

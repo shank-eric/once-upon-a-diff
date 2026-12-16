@@ -79,6 +79,8 @@ export function publishPrStory(
   }
   // into the repo's checkout (.once-upon/<id>, kept out of git) when the bridge knows it, else ~/.once-upon/<id>
   const dest = storyDirFor(home, id, { repo, kind: 'github' });
+  const servedFrom = new StoryStore({ home }).dirOf(id) ?? dest;
+  const kept = readJson<StoryMeta>(path.join(servedFrom, 'meta.json'), null)?.card;
   // every chapter has a key and its refs, and the story's text links by them: refused here, not drawn wrong later
   const plan = readJson<Plan>(path.join(source, 'chapters.json'), null);
   if (plan) {
@@ -113,6 +115,7 @@ export function publishPrStory(
     head_ref: prJson.headBranch || null, // the PR's branch, where a fix request's change goes
     source,
     published_at: new Date().toISOString(),
+    ...(kept && { card: kept }), // meta.json is written whole: a published story keeps the card it recorded
   });
   indexStory(home, id, dest);
   let note: string | null = null;

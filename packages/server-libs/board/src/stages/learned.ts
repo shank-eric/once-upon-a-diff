@@ -17,10 +17,11 @@ import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-li
 import type { LearnedCard, LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
-import { findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
+import { findCard, recordedCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { SessionLearned } from './sessions.ts';
 import type { BuildContext, Work } from './types.ts';
+import { recordedOf } from './works.ts';
 import { NEW_PR_MS } from '@once-upon-a-diff/terms/run-windows';
 
 /** A PR of yours opened this recently is a card of its own, with no story or session (the window is terms/run-windows). */
@@ -101,12 +102,14 @@ export async function learnCards(
     const ends = merged || info?.state === 'closed';
     const story = work.story?.id ?? work.local?.id ?? null;
     // the card the keeper would write this PR to, when the PR may be linked onto it (a PR that ended links only the card of its own story)
+    const recorded = recordedOf(work) ?? null;
     const target =
       info && work.number
-        ? findCard(
+        ? (recordedCard(stored, { repo: work.repo, number: work.number, recorded }) ??
+          findCard(
             stored.filter((card) => !card.pr || card.pr === work.number),
             { source: 'pr', repo: work.repo, pr: work.number, branch },
-          )
+          ))
         : undefined;
     const unlinked = !!target && mayLinkPr(target, { ended: !!ends, merged }, story);
     if (ends && work.number) {
@@ -148,6 +151,7 @@ export async function learnCards(
       pr,
       asked: pr ? null : (work.number ?? null),
       story,
+      recorded,
       session: work.sessions[0]?.card.id ?? null,
     });
   }

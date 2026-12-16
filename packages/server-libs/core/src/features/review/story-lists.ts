@@ -103,6 +103,7 @@ export function prStories(
       seen_at: seen,
       reviewed_at: state?.at || null,
       reviewed_by: state?.at ? state.by : null,
+      ...(story.card && { card: story.card }),
       ...(unwritten && { unwritten }),
     });
   }
@@ -289,6 +290,7 @@ export interface MergedStory {
   branch: string | null;
   url: string;
   merged_at: string;
+  card?: string;
 }
 
 /** The stories whose PR merged in the last `hours` hours (the board's `board_done_hours`): merged.json's `merged_at`, else when the bridge noticed. */
@@ -330,6 +332,7 @@ export function mergedStories(
       branch: story.head_ref,
       url: prUrl(story.repo, number),
       merged_at: new Date(mergedMs).toISOString(),
+      ...(story.card && { card: story.card }),
     });
   }
   return found;

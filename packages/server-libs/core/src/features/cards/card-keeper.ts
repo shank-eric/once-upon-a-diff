@@ -2,7 +2,8 @@
  * The card keeper (ADR-29, branch B): turns what a board build learned (learned.ts) into stored cards. It writes the card for a PR, a
  * story, a branch a session is on, or a build in flight, with the facts the build found; the board then reads those cards (agents,
  * sessions and works join them by id), and listed cards (a backlog card) are only given the facts they lack, never a worktree. A card's
- * story is recorded where a story is told, never moved here. A failure never reaches the board.
+ * story is recorded where a story is told, never moved here. A work whose PR story recorded a card is written to that card (open: it gets
+ * the facts; landed: left alone), never to one found by PR or branch, and no other card is made for it. A failure never reaches the board.
  *
  * How it stays cheap and quiet (`apply` runs on every board build, about every 2 s while a page polls):
  *   - it reads the cards once, lock-free, and takes the backlog lock (inside `ensureCard`) only for a card that lacks a fact the
@@ -20,11 +21,12 @@ import { prKey } from '@once-upon-a-diff/terms/ids';
 import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { ensureCard, findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
+import { ensureCard, findCard, recordedCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import type { EnsureInput } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LearnedCard, LearnedCards } from './learned.ts';
-import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { doubledTwin, mayDropTwin } from './twin-drop.ts';
+import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { cardOnlyInvariantProblems } from '@once-upon-a-diff/state/queues/backlog/invariants';
 
 /** Writes one build may attempt: after a restart every live work is new, and they are spread over the next builds. */
@@ -72,6 +74,7 @@ function hasCardFor(items: BacklogItem[], card: LearnedCard): boolean {
 }
 
 export class CardKeeper {
+  private home: string;
   private store: BacklogStore;
   private log: (line: string) => void;
   /** PRs seen merged or closed (`repo#number`), kept for as long as this bridge runs */
@@ -84,6 +87,7 @@ export class CardKeeper {
   private reported = new Set<string>();
 
   constructor(home: string, log: (line: string) => void) {
+    this.home = home;
     this.store = new BacklogStore(home);
     this.log = log;
   }
@@ -192,10 +196,28 @@ export class CardKeeper {
           session: card.session,
           worktree: card.worktree,
         };
-        const found = findCard(
-          items.filter((item) => !this.passedOver(item, card)),
-          facts,
-        );
+        const recorded = recordedCard(items, {
+          repo: card.repo,
+          number: card.pr ?? card.asked ?? null,
+          recorded: card.recorded,
+        });
+        if (recorded && isClosed(recorded)) {
+          continue;
+        }
+        const twin = doubledTwin(items, recorded, card);
+        if (twin && !mayDropTwin(this.home, twin, card)) {
+          continue;
+        }
+        if (twin) {
+          this.store.drop(twin.id, 'keeper:doubled');
+          items = this.store.items();
+        }
+        const found =
+          recorded ??
+          findCard(
+            items.filter((item) => !this.passedOver(item, card)),
+            facts,
+          );
         if (found && this.holds(found, card)) {
           continue;
         }

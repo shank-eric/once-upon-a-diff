@@ -1,6 +1,6 @@
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
+import { findCard, isRecordedCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { whyReviewed, type PrFacts } from '../github-checks.ts';
 import { markStoryDone, markStoryReviewed, storyHasState } from '../story-lists.ts';
 import type { InboxStory } from '@once-upon-a-diff/contracts/types';
@@ -67,7 +67,7 @@ export class PrChecks extends RequestedPrs {
    * per card). A failure is swallowed: merged.json is written after it.
    */
   protected settleStoredCard(
-    story: { repo: string; number: number; id: string },
+    story: { repo: string; number: number; id: string; card?: string },
     ended: { mergedAt: string | null } | { closedAt: string | null },
   ) {
     if (!this.home) {
@@ -75,12 +75,14 @@ export class PrChecks extends RequestedPrs {
     }
     try {
       const store = new BacklogStore(this.home);
-      const card = findCard(store.items(), {
-        source: 'story',
-        repo: story.repo,
-        pr: story.number,
-        story: story.id,
-      });
+      const items = store.items();
+      const card =
+        items.find(
+          (item) =>
+            !isClosed(item) &&
+            isRecordedCard(item, { repo: story.repo, number: story.number, recorded: story.card }),
+        ) ??
+        findCard(items, { source: 'story', repo: story.repo, pr: story.number, story: story.id });
       if (!card || isListed(card)) {
         return;
       }

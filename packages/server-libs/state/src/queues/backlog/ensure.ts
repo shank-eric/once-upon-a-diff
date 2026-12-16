@@ -100,9 +100,9 @@ function foundCard(store: BacklogStore, input: EnsureInput) {
 }
 
 /**
- * The stored card a piece of work is on (ADR-29), from recorded facts only: its PR number (an open card, else a landed one: a newer
- * open card on a reused branch is not a landed PR's), then on open cards its story, its session and the repo and branch its own
- * `attach` recorded, then its story on a landed card. No other branch name decides it (a reused name is a new card): the card keeper
+ * The stored card a piece of work is on (ADR-29), from recorded facts only: the card its PR story recorded (`recorded`, which decides over
+ * every lookup below; a landed one only while no open card holds the PR), then its PR number (an open card, else a landed one: a newer open card on a reused branch is not a landed PR's),
+ * then on open cards its story, its session and the repo and branch its own `attach` recorded, then its story on a landed card. No other branch name decides it (a reused name is a new card): the card keeper
  * links a card to its PR, story and session once, where it first learns the work. A session step takes only an open card of the
  * repo with no other PR whose branch is empty or the work's (a session that moved on keeps its id on its earlier card); a dropped
  * card never is the work's.
@@ -113,6 +113,8 @@ export function findWorkCard(
     repo: string | null;
     number: number | null;
     story?: string | null;
+    /** the card the work's PR story recorded (`meta.card`) */
+    recorded?: string | null;
     session?: string | null;
     branch?: string | null;
   },
@@ -122,6 +124,7 @@ export function findWorkCard(
   const byPr = (item: BacklogItem) => item.pr === work.number && inRepo(item.repo, work.repo);
   const byStory = (item: BacklogItem) => item.story === work.story;
   const steps: (() => BacklogItem | undefined)[] = [
+    () => recordedCard(mine, work),
     () => (work.number ? (live.find(byPr) ?? mine.find(byPr)) : undefined),
     () => (work.story ? live.find(byStory) : undefined),
     () => (work.session ? live.find((item) => onSession(item, work)) : undefined),
@@ -139,6 +142,38 @@ const inRepo = (repo: string | null, wanted: string | null) =>
 /** A card that holds another PR than the work's. */
 const ofAnotherPr = (item: BacklogItem, work: WorkFacts) =>
   !!work.number && !!item.pr && item.pr !== work.number;
+
+/** The card is the one the work's PR story recorded, and it is of the work's repo and holds no other PR (a stale record is none). */
+export const isRecordedCard = (item: BacklogItem, work: WorkFacts): boolean =>
+  !!work.recorded &&
+  item.id === work.recorded &&
+  !isDropped(item) &&
+  (!item.repo || inRepo(item.repo, work.repo)) &&
+  !ofAnotherPr(item, work);
+
+/** The card the work's PR story recorded: an open one, else a landed one only when no open card holds the work's PR. */
+export function recordedCard(items: BacklogItem[], work: WorkFacts): BacklogItem | undefined {
+  const named = items.filter((item) => isRecordedCard(item, work));
+  const holdsPr = (item: BacklogItem) =>
+    !isClosed(item) && !!work.number && item.pr === work.number && inRepo(item.repo, work.repo);
+  return named.find((item) => !isClosed(item)) ?? (items.some(holdsPr) ? undefined : named[0]);
+}
+
+/** The other open card (not `card`) that holds the work's PR. */
+export const otherOpenHolder = (
+  items: BacklogItem[],
+  card: BacklogItem,
+  work: Pick<WorkFacts, 'repo'> & { pr?: number | null },
+): BacklogItem | undefined =>
+  work.pr
+    ? items.find(
+        (item) =>
+          item.id !== card.id &&
+          !isClosed(item) &&
+          item.pr === work.pr &&
+          inRepo(item.repo, work.repo),
+      )
+    : undefined;
 
 /** The work's session is the card's: the card is of the work's repo, holds no other PR, and has no branch or the work's. */
 const onSession = (item: BacklogItem, work: WorkFacts) =>
