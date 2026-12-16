@@ -11,12 +11,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { isStoryDir } from '@once-upon-a-diff/stories/meta';
-import {
-  RESERVED_IDS,
-  indexStory,
-  keptDirOf,
-  readIndex,
-} from '@once-upon-a-diff/stories/placement';
+import { RESERVED_IDS, indexStory, keptDirOf } from '@once-upon-a-diff/stories/placement';
 import { readReviewRecord } from '@once-upon-a-diff/stories/review-record';
 import { isAutoMark } from '@once-upon-a-diff/stories/story-state';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
@@ -61,7 +56,7 @@ export function keepLandedStories(home: string, dryRun = false): string[] {
     }
     if (dryRun || moveDir(from, kept)) {
       moved.push(id);
-      if (!dryRun && readIndex(home)[id] === from) {
+      if (!dryRun) {
         indexStory(home, id, kept);
       }
     }

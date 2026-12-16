@@ -9,7 +9,7 @@ import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 import { createLocalStory } from '../src/local-story.ts';
 import { refreshLocal } from '../src/local-diff.ts';
 import { checkedMeta, isSafeRef, readMeta } from '../src/meta.ts';
-import { storyDirFor } from '../src/placement.ts';
+import { indexStory, storyDirFor } from '../src/placement.ts';
 import { StoryStore } from '../src/store.ts';
 import type { LocalMeta } from '../src/types.ts';
 
@@ -22,6 +22,7 @@ function toCheckout(home: string, repo: string, made: ReturnType<typeof createLo
   const dir = storyDirFor(home, made.id, { checkout: repo, kind: 'local' });
   cpSync(made.dir, dir, { recursive: true });
   rmSync(made.dir, { recursive: true });
+  indexStory(home, made.id, dir);
   return { ...made, dir };
 }
 
@@ -37,6 +38,7 @@ function githubStory(home: string, repo: string) {
   const dir = storyDirFor(home, 'acme-widgets-7', { checkout: repo, kind: 'github' });
   writeJson(path.join(dir, 'chapters.json'), { title: 'T', chapters: [] });
   overwrite(dir, { kind: 'github', repo: 'acme/widgets', number: 7, head_oid: 'a'.repeat(40) });
+  indexStory(home, 'acme-widgets-7', dir);
   return dir;
 }
 

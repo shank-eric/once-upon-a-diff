@@ -158,6 +158,17 @@ export function moveDir(source: string, target: string): boolean {
   }
 }
 
+export function moveAside(file: string): string {
+  const stamp = Date.now();
+  for (let attempt = 0; ; attempt++) {
+    const target = `${file}.broken-${stamp}-${attempt}`;
+    if (!existsSync(target)) {
+      renameSync(file, target);
+      return target;
+    }
+  }
+}
+
 /** The two reads a slow-prone scan needs, async so a timer can fire between them; a test gives slow ones. */
 export interface AsyncReads {
   readdir(dir: string): Promise<string[]>;

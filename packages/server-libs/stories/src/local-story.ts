@@ -27,7 +27,7 @@ import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { parseUnifiedDiff } from './diff.ts';
 import { refreshLocal, followsHead } from './local-diff.ts';
 import { entryOf } from './chapters.ts';
-import { mainCheckout, readIndex, storyDirFor } from './placement.ts';
+import { indexStory, mainCheckout, readIndex, storyDirFor } from './placement.ts';
 import { anchorsFor, readAnchors, writeAnchors } from './anchors.ts';
 import { repoOfCheckout, seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { plural } from '@once-upon-a-diff/terms/text';
@@ -212,6 +212,7 @@ export function createLocalStory({
 
   const plan: Plan = JSON.parse(readFileSync(chaptersFile, 'utf8'));
   noteSkeleton(dir, plan);
+  indexStory(home, id, dir);
   const placed = new Set(
     (plan.chapters || []).flatMap((chapter: PlanChapter) =>
       (chapter.files || []).map((e) => entryOf(e).rel),

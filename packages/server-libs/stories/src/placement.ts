@@ -22,9 +22,15 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { checkoutFor } from '@once-upon-a-diff/foundation/repos';
 import { homeDir } from '@once-upon-a-diff/foundation/settings';
-import { ownerOnly, ensureDir, appendText } from '@once-upon-a-diff/adapters/stores/fs/files';
-import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
-import { updateJson } from '@once-upon-a-diff/adapters/stores/fs/lock';
+import {
+  ownerOnly,
+  ensureDir,
+  appendText,
+  moveAside,
+  fileNamesIn,
+} from '@once-upon-a-diff/adapters/stores/fs/files';
+import { readJson, readJsonChecked } from '@once-upon-a-diff/adapters/stores/fs/json-file';
+import { updateJson, withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { readStoryKinds, type StoryKind } from '@once-upon-a-diff/contracts/files/story-kinds';
 import { runGit } from '@once-upon-a-diff/adapters/git';
 
@@ -132,17 +138,35 @@ export function inCheckout(dir: string, home: string = homeDir()): boolean {
 
 // ---------- the index
 const indexFile = (home: string) => path.join(home, 'stories.json');
-export function readIndex(home: string): Record<string, string> {
-  return readJson<Record<string, string>>(indexFile(home), {}) || {};
+const isPlainObject = (value: unknown): value is Record<string, string> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+/** 'unreadable' only for a file that was read and is bad JSON or not a plain object; a read error throws. */
+export function indexProblem(home: string): 'unreadable' | null {
+  const read = readJsonChecked(indexFile(home));
+  return read.kind === 'bad' || (read.kind === 'ok' && !isPlainObject(read.value))
+    ? 'unreadable'
+    : null;
 }
+export function readIndex(home: string): Record<string, string> {
+  const all = readJson<unknown>(indexFile(home), {});
+  return isPlainObject(all) ? all : {};
+}
+export function setAsideBrokenIndex(home: string): string | null {
+  return withLock(indexFile(home), () => (indexProblem(home) ? moveAside(indexFile(home)) : null));
+}
+export const brokenIndexFiles = (home: string): string[] =>
+  fileNamesIn(home).filter((name) => name.startsWith('stories.json.broken-'));
 export function indexStory(home: string, id: string, dir: string): void {
-  const all = readIndex(home);
-  if (all[id] === dir) {
+  if (readIndex(home)[id] === dir) {
     return;
   }
-  all[id] = dir;
   ensureDir(home);
-  writeJsonAtomic(indexFile(home), all);
+  withLock(indexFile(home), () => {
+    setAsideBrokenIndex(home);
+    updateJson(indexFile(home), {} as Record<string, string>, (all) => {
+      all[id] = dir;
+    });
+  });
 }
 
 // ---------- the kinds
@@ -168,7 +192,7 @@ function refuseReserved(id: string): void {
   }
 }
 
-/** The folder a new story goes in: <checkout>/.once-upon/<id>, made and excluded, or <home>/<id>. `kind` is recorded for the id. */
+/** The folder a new story goes in: <checkout>/.once-upon/<id>, made and excluded, or <home>/<id>. `kind` is recorded for the id. The writer indexes it once the story is written: a refused plan leaves a live entry alone. */
 export function storyDirFor(
   home: string,
   id: string,
@@ -189,7 +213,6 @@ export function storyDirFor(
     ownerOnly(path.join(top, STORY_FOLDER)); // PR text and draft comments: the user's alone, whatever the checkout's mode
     const dir = path.join(top, STORY_FOLDER, id);
     ensureDir(dir);
-    indexStory(home, id, dir);
     return dir;
   }
   const kept = keptDirOf(home, id);

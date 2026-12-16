@@ -30,6 +30,25 @@ export function readJson<T = unknown>(file: string, fallback: T | null = null): 
   }
 }
 
+/** Missing, bad JSON or parsed; any other read error (EACCES, EIO) throws, so a caller never mistakes it for bad JSON. */
+export type JsonRead = { kind: 'missing' } | { kind: 'bad' } | { kind: 'ok'; value: unknown };
+export function readJsonChecked(file: string): JsonRead {
+  let text: string;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { kind: 'missing' };
+    }
+    throw error;
+  }
+  try {
+    return { kind: 'ok', value: JSON.parse(text) };
+  } catch {
+    return { kind: 'bad' };
+  }
+}
+
 const reads = { count: 0 };
 /** How many files `readJsonCached` has read from disk (not answered from what it kept). */
 export const cachedJsonReads = reads;

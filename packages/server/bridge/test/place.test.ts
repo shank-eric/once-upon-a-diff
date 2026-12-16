@@ -19,7 +19,7 @@ test('a local story lives in the home, and leaves the checkout it diffs untouche
   assert.ok(existsSync(path.join(made.dir, 'local.diff')));
   assert.ok(!existsSync(path.join(repo, '.once-upon')), 'nothing written in the checkout');
   assert.equal(status(repo), '', 'git status stays clean');
-  assert.equal(readIndex(home)[made.id], undefined, 'only a story in a checkout is indexed');
+  assert.equal(readIndex(home)[made.id], made.dir, 'a story in the home is indexed too');
   const bridge = await startBridge({ home });
   try {
     assert.equal(

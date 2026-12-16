@@ -24,6 +24,18 @@ _regenerable() {
   return 1
 }
 
+# A failed index only prints a note: the move is done and `once-upon doctor --fix` indexes it later.
+_index_story() {
+  local id="$1" dir="$2" ok=1
+  if type bridge_dir >/dev/null 2>&1 && [ -f "$(bridge_dir)/bin/once-upon.mjs" ]; then
+    (cd "$(bridge_dir)" && node bin/once-upon.mjs stories index "$id" "$dir" </dev/null >/dev/null 2>&1) && ok=0
+  elif command -v once-upon >/dev/null 2>&1; then
+    once-upon stories index "$id" "$dir" </dev/null >/dev/null 2>&1 && ok=0
+  fi
+  [ "$ok" = 0 ] || echo "deploy-local: could not index story $id; run once-upon doctor --fix"
+  return 0
+}
+
 # Succeeds when commit $2 is in the line of $3 through a main commit with the same added and removed lines: some commit of
 # $3 since their merge base has the same zero-context patch-id (git hashes no context and no line numbers), and redoing
 # $2 onto that commit's own parent gives exactly that commit (`merge-tree --write-tree --merge-base=<$2's parent> <main
@@ -174,6 +186,7 @@ EOS
       return 0
     }
     echo "deploy-local: moved story folder .once-upon/$id to $kept/$id"
+    _index_story "$id" "$kept/$id"
   done
   if git -C "$repo" worktree remove --force "$wt" 2>/dev/null; then
     echo "deploy-local: removed worktree $wt"

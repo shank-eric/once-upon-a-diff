@@ -98,6 +98,7 @@ const HELP_ORDER = [
   'comment',
   'drafts',
   'doctor',
+  'stories',
   'compact',
   'backup',
   'restore',

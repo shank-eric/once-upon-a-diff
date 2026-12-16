@@ -169,6 +169,26 @@ out="$(cleanup_landed_worktree "$R" "$W" st6 main)"
 mk st5; mkdir -p "$W/st5/.once-upon/notes"; echo n >"$W/st5/.once-upon/notes/n.txt"
 out="$(cleanup_landed_worktree "$R" "$W" st5 main)"
 echo "$out" | grep -q "kept: it has changes" && [ -e "$W/st5" ] || fail "non-story: $out"
+# the moved folder is indexed through the CLI (stubbed on PATH here); a failing verb prints a note and the cleanup still finishes
+mkdir -p "$T/bin"; printf '#!/bin/sh\necho "$@" >>"%s"\n' "$T/index-calls" >"$T/bin/once-upon"; chmod +x "$T/bin/once-upon"
+mk ix; story ix local-ix
+out="$(PATH="$T/bin:$PATH" cleanup_landed_worktree "$R" "$W" ix main)"
+grep -q "stories index local-ix $T/home/kept-stories/local-ix" "$T/index-calls" && [ ! -e "$W/ix" ] || fail "index call: $out"
+printf '#!/bin/sh\nexit 1\n' >"$T/bin/once-upon"
+mk ix2; story ix2 local-ix2
+out="$(PATH="$T/bin:$PATH" cleanup_landed_worktree "$R" "$W" ix2 main)"
+echo "$out" | grep -q "could not index story local-ix2" && echo "$out" | grep -q "removed worktree $W/ix2" && [ -f "$T/home/kept-stories/local-ix2/meta.json" ] || fail "failing index verb: $out"
+# a deploy defines bridge_dir: that checkout's own CLI is called, and wins over once-upon on PATH (still the failing stub)
+mkdir -p "$T/bridge/bin"
+cat >"$T/bridge/bin/once-upon.mjs" <<'JS'
+import { appendFileSync } from 'node:fs';
+appendFileSync(`${process.env.ONCE_UPON_HOME}/../bridge-calls`, `${process.argv.slice(2).join(' ')}\n`);
+JS
+bridge_dir() { echo "$T/bridge"; }
+mk ix3; story ix3 local-ix3
+out="$(PATH="$T/bin:$PATH" cleanup_landed_worktree "$R" "$W" ix3 main)"
+grep -q "stories index local-ix3 $T/home/kept-stories/local-ix3" "$T/bridge-calls" && ! echo "$out" | grep -q "could not index" && [ ! -e "$W/ix3" ] || fail "bridge_dir index call: $out"
+unset -f bridge_dir
 unset ONCE_UPON_HOME
 # 15. a cherry-pick onto changed context is still landed (git cherry says "+": patch-id hashes context); a different change is not
 printf '%s\n' l1 l2 l3 l4 l5 l6 l7 l8 l9 l10 >"$R/ctx"; git -C "$R" add ctx; git -C "$R" commit -qm ctx

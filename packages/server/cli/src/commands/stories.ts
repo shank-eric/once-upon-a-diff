@@ -15,11 +15,13 @@ import {
   recordStoryCard,
   whyNotCard,
 } from '@once-upon-a-diff/core/features/cards/story-card';
+import { isStoryDir, readMeta } from '@once-upon-a-diff/stories/meta';
+import { RESERVED_IDS, indexStory } from '@once-upon-a-diff/stories/placement';
+import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 
 import { afterRebuild } from '@once-upon-a-diff/core/features/publishing/after-rebuild';
 import { vetRebuild, vetUpdate } from '@once-upon-a-diff/stories/rebuild';
 import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
-import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { clearStaleApproval } from '@once-upon-a-diff/core/features/review/approve';
 import { noteTiming } from '@once-upon-a-diff/stories/timings';
 import { findingsSummary, localStoryFindings } from '@once-upon-a-diff/stories/story-report';
@@ -337,6 +339,21 @@ function publish(home: string, _cfg: Config, opts: CliOpts) {
   out(publishFolder(home, opts));
 }
 
+function stories(home: string, _cfg: Config, opts: CliOpts) {
+  const [verb, id, dir] = (opts._ as string[] | undefined) ?? [];
+  if (verb !== 'index' || !id || !dir) {
+    throw new Error('usage: once-upon stories index ID DIR');
+  }
+  if (!STORY_ID_RE.test(id) || RESERVED_IDS.includes(id)) {
+    throw new Error(`"${id}" is not a story id`);
+  }
+  if (path.basename(dir) !== id || !isStoryDir(dir)) {
+    throw new Error(`${dir} is not the folder of story ${id}`);
+  }
+  indexStory(home, id, path.resolve(dir));
+  out(`indexed ${id}`);
+}
+
 export const storyCommands: Command[] = [
   {
     name: 'list',
@@ -344,6 +361,13 @@ export const storyCommands: Command[] = [
       '  once-upon list                                                stories the bridge can serve',
     ],
     run: list,
+  },
+  {
+    name: 'stories',
+    usage: [
+      '  once-upon stories index ID DIR                                record where a story folder is in stories.json (doctor --fix does it for all)',
+    ],
+    run: stories,
   },
   {
     name: 'local',

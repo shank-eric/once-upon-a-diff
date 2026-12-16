@@ -121,9 +121,7 @@ function writeHome(
   const file = path.join(target, 'meta.json');
   const { repo, checkout } = plan;
   writeJsonAtomic(file, { ...readJson<StoryMeta>(file, plan.meta), repo, checkout });
-  if (!one.kept) {
-    indexStory(home, one.id, target);
-  }
+  indexStory(home, one.id, target);
   return target;
 }
 

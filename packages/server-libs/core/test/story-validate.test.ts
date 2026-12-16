@@ -6,6 +6,7 @@ import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { publishPrStory } from '../src/features/publishing/publish.ts';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
+import { readIndex, indexStory } from '@once-upon-a-diff/stories/placement';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { assignKeys, chapterProblems } from '@once-upon-a-diff/stories/validate';
 import { parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
@@ -283,4 +284,23 @@ test('publish turns a chapter’s hunk ids into refs, in the served copy and the
     () => publishPrStory(home, { dir, allowUncovered: false }),
     /can't be published:\n {2}- chapter 1: hunk h7 is not in the diff \(it has h1-h1\)/,
   );
+});
+
+test('a republish refused after its checkout is gone still serves the old story; an accepted one serves the new', () => {
+  const home = tmp('validate-republish');
+  const old = path.join(tmp('validate-old-checkout'), '.once-upon', 'acme-widgets-7');
+  writeJson(path.join(old, 'meta.json'), { kind: 'github', repo: 'acme/widgets', number: 7 });
+  writeJson(path.join(old, 'chapters.json'), { chapters: [] });
+  indexStory(home, 'acme-widgets-7', old);
+  const dir = folder([{ title: 'Chapter 1: Start', files: ['src/a.js'], narrative: '' }]);
+  assert.throws(() => publishPrStory(home, { dir, allowUncovered: false }), /no refs list/);
+  assert.equal(readIndex(home)['acme-widgets-7'], old);
+  assert.equal(new StoryStore({ home }).dirOf('acme-widgets-7'), old);
+  writeJson(path.join(dir, 'chapters.json'), {
+    chapters: [{ title: 'Chapter 1: Start', files: ['src/a.js'], refs: [], narrative: '' }],
+  });
+  const { dest } = publishPrStory(home, { dir, allowUncovered: false });
+  assert.equal(dest, path.join(home, 'acme-widgets-7'));
+  assert.equal(readIndex(home)['acme-widgets-7'], dest);
+  assert.equal(new StoryStore({ home }).dirOf('acme-widgets-7'), dest);
 });

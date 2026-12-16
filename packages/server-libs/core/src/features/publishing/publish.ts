@@ -14,7 +14,7 @@ import { stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { afterRebuild } from './after-rebuild.ts';
 import { vetRebuild } from '@once-upon-a-diff/stories/rebuild';
 import { storyIdForPr } from '@once-upon-a-diff/terms/ids';
-import { storyDirFor } from '@once-upon-a-diff/stories/placement';
+import { indexStory, storyDirFor } from '@once-upon-a-diff/stories/placement';
 import { noteSkeleton } from '@once-upon-a-diff/stories/skeleton';
 import { readyPlan } from '@once-upon-a-diff/stories/validate';
 import { expandHunksForPublish } from '@once-upon-a-diff/stories/hunk-ids';
@@ -116,6 +116,7 @@ export function publishPrStory(
     source,
     published_at: new Date().toISOString(),
   });
+  indexStory(home, id, dest);
   let note: string | null = null;
   if (rebuilt) {
     note = afterRebuild(home, { id, stateKey: stateKeyOf(id, meta), ...rebuilt });
