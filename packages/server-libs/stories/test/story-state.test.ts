@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import {
   carriedApproval,
   carriedFrom,
+  isCarriableByFixer,
+  isRebaseCarriable,
+} from '../src/story-carried.ts';
+import {
   handMarkedAt,
   isAutoMark,
-  isCarriableByFixer,
   isLapsed,
-  isRebaseCarriable,
   isReviewedStory,
   lapsedApproval,
   namesHead,

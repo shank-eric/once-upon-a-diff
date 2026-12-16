@@ -16,9 +16,11 @@ const importsOf = (code: string): string[] =>
     ...code.matchAll(/(?:^|\n)\s*(?:import|export)\b(?!\s+type\b)[^;]*?\bfrom\s+['"]([^'"]+)['"]/g),
   ].map((hit) => hit[1]);
 
-/** The files that may import valibot: the schema index, the readers they share, each area's schemas, the files' strict checks and the schema files split out of schemas.ts (the readers, backlog.jsonl's events). */
+/** The files that may import valibot: the schema index, the readers they share, each area's schemas, the files' strict checks and the schema files split out of schemas.ts (the readers, backlog.jsonl's events, the request records, the shared helpers). */
 const isSchemaFile = (name: string): boolean =>
-  /^(schemas|schema-kit|[a-z-]+\/schemas|files\/(strict|readers|backlog-events))\.ts$/.test(name);
+  /^(schemas|schema-kit|[a-z-]+\/schemas|files\/(strict(-[a-z]+)?|readers|backlog-events|request-schemas|schema-helpers))\.ts$/.test(
+    name,
+  );
 
 test('the contracts package imports only itself, the domain and valibot, and only the schema files import valibot', () => {
   for (const file of files(SRC)) {

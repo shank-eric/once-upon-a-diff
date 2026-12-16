@@ -6,7 +6,8 @@ import {
 } from '@once-upon-a-diff/adapters/git';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { carriedFrom, readApproval } from '@once-upon-a-diff/stories/story-state';
+import { carriedFrom } from '@once-upon-a-diff/stories/story-carried';
+import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';

@@ -2,7 +2,7 @@
  * A local story's state, answered in one place: reviewed, approved, lapsed and carried (the card's round is the same kind of
  * module beside card-state.ts: state/queues/backlog/round.ts). The record's format and its parsing stay in review-record.ts;
  * the writers (review/approve.ts, review/carry-approval.ts, the watcher) stay in core and build what they write through the
- * builders here (`lapsedApproval`, `carriedApproval`), so the shape of a lapsed or a carried approval is written once.
+ * builders here and in story-carried.ts (`lapsedApproval`, `carriedApproval`), so the shape of a lapsed or a carried approval is written once.
  * Callers ask these; none writes `.lapsed`, `.carried` or the automatic-mark set out by hand (the bridge's
  * story-state-guard.test.ts refuses).
  *
@@ -18,7 +18,7 @@
  * (Not the same word: the board's `moved.carried` and phase.ts `carriedKeys` are about agents, not approvals.)
  */
 import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
-import { commitOf, isAncestor } from '@once-upon-a-diff/adapters/git';
+import { commitOf } from '@once-upon-a-diff/adapters/git';
 import type {
   InboxLocalStory,
   InboxStory,
@@ -28,7 +28,6 @@ import type {
 import {
   readReviewRecord,
   type Approval,
-  type CarryVia,
   type MarkBy,
   type ReviewRecord,
 } from './review-record.ts';
@@ -189,8 +188,7 @@ export function approvalAtTip(
     checkout?: unknown;
     branch?: unknown;
   },
-  now = Date.now(),
-  tipReader: TipReader = tipOf,
+  { now = Date.now(), tipReader = tipOf }: { now?: number; tipReader?: TipReader } = {},
 ): Approval | null {
   const counted = approvalOf(
     stories,
@@ -219,77 +217,3 @@ export const stillAt = (
   current: Approval | null,
   approval: Pick<Approval, 'head_oid'>,
 ): current is Approval => !!current && !isLapsed(current) && current.head_oid === approval.head_oid;
-
-// ---- carried ----
-
-type StoredApproval = Approval;
-
-/** Whether an approval is one a rebase could carry: it names the base it was given over, has not lapsed and is still fresh. */
-export function isRebaseCarriable(
-  approval: StoredApproval | null,
-  now: number,
-): approval is StoredApproval & { base_oid: string } {
-  return !!approval?.base_oid && !isLapsed(approval) && approvalFresh(approval, now);
-}
-
-/** Whether a rebase, deploy fix or conflict fix may carry the approval: fresh (a lapsed one may still be carried, unlike a rebase's). */
-export const isCarriableByFixer = (
-  approval: StoredApproval | null | undefined,
-  now: number,
-): approval is StoredApproval => !!approval && approvalFresh(approval, now);
-
-/** The commit an approval was first given for, through any number of carries. */
-export const carriedFrom = (approval: Pick<Approval, 'head_oid' | 'carried'>): string =>
-  approval.carried?.from ?? approval.head_oid;
-
-/** The `carried` note of an approval moved from `from` by a run (or a rebase with no run: ''), at `now`. */
-export const carriedNote = (
-  from: string,
-  run: string,
-  now: number,
-  via?: CarryVia,
-): NonNullable<Approval['carried']> => ({
-  from,
-  at: new Date(now).toISOString(),
-  run,
-  ...(via && { via }),
-});
-
-/**
- * The approval moved to `tip` (`base` its base there): `at` stays the first approval's time, so APPROVED_DAYS counts from it; it
- * is no longer lapsed, and says where it was first given for.
- */
-export function carriedApproval(
-  approval: Approval,
-  {
-    tip,
-    base,
-    run,
-    now,
-    via,
-  }: {
-    tip: string;
-    base: string | null;
-    run: string;
-    now: number;
-    via?: CarryVia;
-  },
-): Approval {
-  const { lapsed: _lapsed, lapse: _lapse, ...kept } = approval;
-  return {
-    ...kept,
-    head_oid: tip,
-    base_oid: base,
-    carried: carriedNote(carriedFrom(approval), run, now, via),
-  };
-}
-
-/**
- * Whether the approved commit is already on the branch's origin (the local `origin/<branch>` ref, shared by every worktree): the
- * approval was spent by the push, so a fixer's commit after it is a later round, reviewed and approved on its own. A missing
- * ref reads as not pushed. A ref left stale by a push from another clone misses the push, and the approval carries as before.
- */
-export function isApprovalPushed(repo: string, branch: string, approvedHead: string): boolean {
-  const origin = commitOf(repo, `refs/remotes/origin/${branch}`);
-  return !!origin && isAncestor(repo, approvedHead, origin);
-}

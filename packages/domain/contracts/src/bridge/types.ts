@@ -4,7 +4,7 @@
  */
 
 import type { StoryKind } from '../files/story-kinds.ts';
-import type { DiffView } from '../story/types.ts';
+import type { DiffView } from '../story/answer-types.ts';
 
 /** A built local story: a branch's story before any PR. The board's Open story goes to its local page, `once-upon reviewed` ticks it off. */
 export interface InboxLocalStory {

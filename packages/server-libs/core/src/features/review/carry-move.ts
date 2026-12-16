@@ -15,9 +15,8 @@ import {
   carriedApproval,
   isCarriableByFixer,
   isRebaseCarriable,
-  readApproval,
-  type Approval,
-} from '@once-upon-a-diff/stories/story-state';
+} from '@once-upon-a-diff/stories/story-carried';
+import { readApproval, type Approval } from '@once-upon-a-diff/stories/story-state';
 import type { CarryVia } from '@once-upon-a-diff/stories/review-record';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
 import { localEntries, type LocalEntry } from './story-lists.ts';

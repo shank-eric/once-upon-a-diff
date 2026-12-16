@@ -1,9 +1,6 @@
 import { commitLog, commitOf, isAncestor } from '@once-upon-a-diff/adapters/git';
-import {
-  isApprovalPushed,
-  isCarriableByFixer,
-  type Approval,
-} from '@once-upon-a-diff/stories/story-state';
+import { isApprovalPushed, isCarriableByFixer } from '@once-upon-a-diff/stories/story-carried';
+import type { Approval } from '@once-upon-a-diff/stories/story-state';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import { rebasedOnto } from './carry-rebase.ts';

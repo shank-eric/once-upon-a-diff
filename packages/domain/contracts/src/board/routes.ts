@@ -4,7 +4,7 @@
  */
 import { api, type In } from '../route-kit.ts';
 import type { ListenQueued, ListenSessions, Ok } from '../bridge/types.ts';
-import type { PrDraft } from '../story/types.ts';
+import type { PrDraft } from '../story/answer-types.ts';
 import type { BoardData, BoardVoiceLine, WorktreeCleaned } from './types.ts';
 
 export const BOARD_ROUTES = {

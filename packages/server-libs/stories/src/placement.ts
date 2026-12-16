@@ -202,28 +202,37 @@ function refuseReserved(id: string): void {
   }
 }
 
+function recordedMainCheckout(home: string, repo: string | null): string | null {
+  const recorded = repo ? checkoutFor(home, repo) : null;
+  return recorded ? mainCheckout(recorded) : null;
+}
+
+function checkoutStoryDir(top: string | null, id: string): string | null {
+  if (!top || !existsSync(top) || !excludeStories(top)) {
+    return null;
+  }
+  ownerOnly(path.join(top, STORY_FOLDER)); // PR text and draft comments: the user's alone, whatever the checkout's mode
+  const dir = path.join(top, STORY_FOLDER, id);
+  ensureDir(dir);
+  return dir;
+}
+
 /** The folder a new story goes in: <checkout>/.once-upon/<id>, made and excluded, or <home>/<id>. `kind` is recorded for the id. The writer indexes it once the story is written: a refused plan leaves a live entry alone. */
 export function storyDirFor(
   home: string,
   id: string,
-  {
-    checkout = null,
-    repo = null,
-    kind = null,
-  }: { checkout?: string | null; repo?: string | null; kind?: StoryKind | null } = {},
+  options: { checkout?: string | null; repo?: string | null; kind?: StoryKind | null } = {},
 ): string {
   refuseReserved(id);
-  if (kind) {
-    recordKind(home, id, kind);
+  if (options.kind) {
+    recordKind(home, id, options.kind);
   }
-  const top =
-    checkout ||
-    (repo ? checkoutFor(home, repo) && mainCheckout(checkoutFor(home, repo) as string) : null);
-  if (top && existsSync(top) && excludeStories(top)) {
-    ownerOnly(path.join(top, STORY_FOLDER)); // PR text and draft comments: the user's alone, whatever the checkout's mode
-    const dir = path.join(top, STORY_FOLDER, id);
-    ensureDir(dir);
-    return dir;
+  const inCheckout = checkoutStoryDir(
+    options.checkout || recordedMainCheckout(home, options.repo ?? null),
+    id,
+  );
+  if (inCheckout) {
+    return inCheckout;
   }
   const kept = keptDirOf(home, id);
   const dir = existsSync(kept) ? kept : path.join(home, id); // a moved story keeps its place: a new folder at the root would hide it

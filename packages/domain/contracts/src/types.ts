@@ -9,8 +9,10 @@
 export type * from './board/agent-types.ts';
 export type * from './board/card-types.ts';
 export type * from './board/types.ts';
+export type * from './board/worktree-types.ts';
 export type * from './bridge/types.ts';
 export type * from './github/types.ts';
 export type * from './panel/types.ts';
 export type * from './review/types.ts';
+export type * from './story/answer-types.ts';
 export type * from './story/types.ts';

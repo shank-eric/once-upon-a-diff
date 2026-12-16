@@ -118,13 +118,28 @@ function readLapse(raw: unknown): LocalLapse | undefined {
 export const isOptionalOid = (value: unknown): value is string | null | undefined =>
   value === null || value === undefined || typeof value === 'string';
 
-function readApprovalFacet(raw: unknown): Approval | undefined {
+function readCarried(carried: unknown): Approval['carried'] {
   if (
-    !isObject(raw) ||
-    typeof raw.at !== 'string' ||
-    typeof raw.head_oid !== 'string' ||
-    !isOptionalOid(raw.base_oid)
+    !isObject(carried) ||
+    typeof carried.from !== 'string' ||
+    typeof carried.at !== 'string' ||
+    typeof carried.run !== 'string'
   ) {
+    return undefined;
+  }
+  return {
+    from: carried.from,
+    at: carried.at,
+    run: carried.run,
+    ...(isCarryVia(carried.via) && { via: carried.via }),
+  };
+}
+
+function readApprovalFacet(raw: unknown): Approval | undefined {
+  if (!isObject(raw) || typeof raw.at !== 'string' || typeof raw.head_oid !== 'string') {
+    return undefined;
+  }
+  if (!isOptionalOid(raw.base_oid)) {
     return undefined;
   }
   const approval: Approval = {
@@ -140,19 +155,9 @@ function readApprovalFacet(raw: unknown): Approval | undefined {
       approval.lapse = lapse;
     }
   }
-  const carried = raw.carried;
-  if (
-    isObject(carried) &&
-    typeof carried.from === 'string' &&
-    typeof carried.at === 'string' &&
-    typeof carried.run === 'string'
-  ) {
-    approval.carried = {
-      from: carried.from,
-      at: carried.at,
-      run: carried.run,
-      ...(isCarryVia(carried.via) && { via: carried.via }),
-    };
+  const carried = readCarried(raw.carried);
+  if (carried) {
+    approval.carried = carried;
   }
   return approval;
 }

@@ -10,37 +10,6 @@
     "sonarjs/cognitive-complexity"
   ],
   "files": {
-    "packages/client/web/public/board/columns/card.ts": {
-      "complexity": 6,
-      "max-lines": 1
-    },
-    "packages/client/web/public/board/worktree-text.ts": {
-      "complexity": 1
-    },
-    "packages/client/web/public/local/ship/pull-request.ts": {
-      "max-lines": 1,
-      "max-params": 1
-    },
-    "packages/client/web/test/board-page.test.ts": {
-      "complexity": 2
-    },
-    "packages/domain/contracts/src/board/card-types.ts": {
-      "max-lines": 1
-    },
-    "packages/domain/contracts/src/files/schemas.ts": {
-      "max-lines": 1
-    },
-    "packages/domain/contracts/src/files/strict.ts": {
-      "max-lines": 1
-    },
-    "packages/domain/contracts/src/story/types.ts": {
-      "max-lines": 1
-    },
-    "packages/server-libs/adapters/src/git.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-params": 1
-    },
     "packages/server-libs/board/src/actions.ts": {
       "complexity": 1,
       "max-lines": 1,
@@ -272,28 +241,6 @@
     },
     "packages/server-libs/state/test/phase-rows.test.ts": {
       "complexity": 4
-    },
-    "packages/server-libs/stories/src/local-story.ts": {
-      "complexity": 3,
-      "guards/long-guard": 1,
-      "max-lines": 1,
-      "max-lines-per-function": 1
-    },
-    "packages/server-libs/stories/src/meta.ts": {
-      "max-lines": 1
-    },
-    "packages/server-libs/stories/src/placement.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/stories/src/review-record.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/stories/src/story-data.ts": {
-      "max-params": 1
-    },
-    "packages/server-libs/stories/src/story-state.ts": {
-      "max-lines": 1,
-      "max-params": 1
     },
     "packages/server/bridge/test/backlog.test.ts": {
       "complexity": 1

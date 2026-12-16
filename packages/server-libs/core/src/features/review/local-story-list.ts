@@ -74,8 +74,7 @@ function localEntry(
     stories,
     story.id,
     { ...meta, repo_path: story.repo_path },
-    now,
-    tips,
+    { now, tipReader: tips },
   );
   // an approval that counts is shown as the `approved` mark; it goes with the approval (a new commit, or a week), so the
   // story is back in Ready at once instead of when the background check next lapses it

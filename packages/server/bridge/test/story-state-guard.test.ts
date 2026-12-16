@@ -1,7 +1,7 @@
 /**
- * A story answers its own state questions (stories/src/story-state.ts): no source reads an approval's `.lapsed` or `.carried`
+ * A story answers its own state questions (stories/src/story-state.ts and story-carried.ts): no source reads an approval's `.lapsed` or `.carried`
  * property, the approval's age (`approvalFresh`, `APPROVED_DAYS`) or the automatic-mark set, or tests `reviewed_by ===`,
- * written out. The story-state module and the record's reader (stories/src/review-record.ts, which parses them from the file)
+ * written out. The story-state and story-carried modules and the record's reader (stories/src/review-record.ts, which parses them from the file)
  * are the only places that touch them raw. Writers build what they write through `lapsedApproval`, `carriedApproval` and
  * `carriedNote`. (`moved.carried` on the board and a CLI result's `carried.from` are other things: only `.carried` on an
  * approval is refused, as `.carried?.` or `.carried.`, and the board never has one.)
@@ -14,6 +14,7 @@ import path from 'node:path';
 const PACKAGES = path.join(path.resolve(import.meta.dirname, '../../../..'), 'packages');
 const ALLOWED = [
   'server-libs/stories/src/story-state.ts',
+  'server-libs/stories/src/story-carried.ts',
   'server-libs/stories/src/review-record.ts',
 ];
 const OPEN_CODED = [
@@ -55,6 +56,6 @@ test('no source writes out a story state rule outside story-state.ts and the rec
   assert.deepEqual(
     found,
     [],
-    'use isLapsed, namesHead, carriedFrom, approvalOf, isAutoMark or isReviewedStory from story-state.ts',
+    'use isLapsed, namesHead, approvalOf, isAutoMark or isReviewedStory from story-state.ts, or carriedFrom from story-carried.ts',
   );
 });

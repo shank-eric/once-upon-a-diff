@@ -100,7 +100,7 @@ The tag turns to Ready. On `/changes` the panel loads `GET /api/stories/<id>` an
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| B1 | `app` | the card's button, after a confirm | `packages/client/web/public/board/columns/card.ts` (`typeInto`) |
+| B1 | `app` | the card's button, after a confirm | `packages/client/web/public/board/columns/card-parts.ts` (`typeInto`) |
 | B2 | `app` | `POST /api/board/type {kind: 'build'}` with the board's key | `packages/client/web/public/board/columns/actions.ts` (`ROUTES.boardType`) |
 | B3 | `app` | the route hands it to the Sessions service | `packages/server/server/src/routes/board.ts` (`app.sessions.type(`) |
 | B4 | `service` | checks the session is at its prompt, and takes the prompt from the card the board built | `packages/server-libs/board/src/sessions/sessions.ts` (`build?.session === sessionId`) |
@@ -299,7 +299,7 @@ flowchart LR
 | 18 | `app` | `land` reads the commit each agent's finish recorded | `packages/server/cli/src/commands/backlog.ts` (`recordedTips`) |
 | 19 | `service` | the last recorded commit per card | `packages/server-libs/state/src/queues/backlog/landing.ts` (`recordedTips`) |
 | 20 | `service` | which cards' commits went live: the recorded tip itself is in the range; or a commit with its patch id is (a rebase or a clean pick); or, for a batch deploy's picked sha whose patch changed, the commit with the tip's author stamp (`packages/server-libs/state/src/queues/backlog/landing.ts` (`pickOf`)) | `packages/server-libs/state/src/queues/backlog/landing.ts` (`landItems`) |
-| 21 | `adapter` | `git rev-list` over the range | `packages/server-libs/adapters/src/git.ts` (`commitsInRange`) |
+| 21 | `adapter` | `git rev-list` over the range | `packages/server-libs/adapters/src/git-history.ts` (`commitsInRange`) |
 | 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog.ts` (`store.done(`) |
 | 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/store.ts` (`done(id: string`) |
 

@@ -24,6 +24,10 @@ const VERDICT: Record<BoardWorktree['verdict'], string> = {
 
 /** Plain-text chips in reading order: age (given), clean or dirty, merged or not, unpushed, PR, size, who is in it. */
 export function worktreeChips(tree: BoardWorktree, age: string): string[] {
+  return [...checkoutChips(tree, age), ...sizeChips(tree), ...noticeChips(tree)];
+}
+
+function checkoutChips(tree: BoardWorktree, age: string): string[] {
   const chips: string[] = [];
   if (age) {
     chips.push(`last commit ${age}`);
@@ -37,6 +41,11 @@ export function worktreeChips(tree: BoardWorktree, age: string): string[] {
   if (tree.unpushed) {
     chips.push(`${tree.unpushed} unpushed`);
   }
+  return chips;
+}
+
+function sizeChips(tree: BoardWorktree): string[] {
+  const chips: string[] = [];
   if (tree.pr.state === 'open' || tree.pr.state === 'merged') {
     chips.push(`PR #${tree.pr.number} ${tree.pr.state}`);
   }
@@ -51,6 +60,11 @@ export function worktreeChips(tree: BoardWorktree, age: string): string[] {
       `${tree.ignored.length} ignored ${tree.ignored.length === 1 ? 'file' : 'files'} to lose`,
     );
   }
+  return chips;
+}
+
+function noticeChips(tree: BoardWorktree): string[] {
+  const chips: string[] = [];
   if (tree.attention) {
     chips.push('needs attention');
   }

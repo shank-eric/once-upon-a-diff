@@ -97,7 +97,7 @@ export function stopReason({
   if (!dir) {
     return 'the story is no longer there';
   }
-  return approvalAtTip(stories, story, readMeta(dir), Date.now(), tipReader)
+  return approvalAtTip(stories, story, readMeta(dir), { tipReader })
     ? 'the story is approved'
     : null;
 }

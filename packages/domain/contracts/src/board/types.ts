@@ -4,7 +4,8 @@
  */
 
 import type { BoardEditor, BoardSubagents } from './agent-types.ts';
-import type { BoardCard, BoardListening, BoardWorktree } from './card-types.ts';
+import type { BoardCard } from './card-types.ts';
+import type { BoardListening, BoardWorktree } from './worktree-types.ts';
 
 /** GET /api/board: lanes (one per repo), each with its cards. */
 export interface BoardData {

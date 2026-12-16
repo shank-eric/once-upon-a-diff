@@ -11,65 +11,38 @@
  * Each function returns the problems, empty when the value may be written.
  */
 import {
-  array,
   boolean,
   check,
   integer,
   literal,
   looseObject,
-  minLength,
   minValue,
-  nullable,
   number,
-  optional,
   picklist,
   pipe,
   regex,
-  safeParse,
   string,
   union,
-  unknown,
   variant,
-  type GenericSchema,
 } from 'valibot';
+import { AGENT_NAME_RE, SID_RE, SESSION_RE } from '@once-upon-a-diff/terms/patterns';
+import { RUN_ID_RE, agentId } from '@once-upon-a-diff/terms/ids';
 import {
-  AGENT_NAME_RE,
-  BACKLOG_ID_RE,
-  CARD_BRANCH_RE,
-  REPO_RE,
-  SID_RE,
-  STORY_ID_RE,
-  SESSION_RE,
-} from '@once-upon-a-diff/terms/patterns';
-import { RUN_ID_RE, agentId, prKey } from '@once-upon-a-diff/terms/ids';
-import { SHA_RE } from '@once-upon-a-diff/terms/text';
+  problemsOf,
+  maybe,
+  matches,
+  time,
+  repo,
+  card,
+  branch,
+  sha,
+  story,
+  text,
+  absolute,
+  filled,
+} from './strict-kit.ts';
 import { AGENT_KINDS, CARD_SOURCES } from './schemas.ts';
 import { END_STATES, OPEN_STATES } from './agent-states.ts';
-
-const problemsOf = (schema: GenericSchema, value: unknown): string[] => {
-  const result = safeParse(schema, value);
-  return result.success
-    ? []
-    : result.issues.map(
-        (issue) =>
-          `${issue.path?.map((step) => String(step.key)).join('.') || 'the value'}: ${issue.message}`,
-      );
-};
-
-/** Absent, null or valid: what a writer gives for an optional field. */
-const maybe = <S extends GenericSchema>(schema: S) => optional(nullable(schema));
-const matches = (pattern: RegExp, what: string) => pipe(string(), regex(pattern, `is not ${what}`));
-
-/** What every writer stamps its time with (`toISOString`). */
-const time = matches(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/, 'an ISO time');
-const repo = matches(REPO_RE, 'owner/name');
-const card = matches(BACKLOG_ID_RE, 'a card id (bl_...)');
-const branch = matches(CARD_BRANCH_RE, 'a branch name');
-const sha = matches(SHA_RE, 'a commit id');
-const story = matches(STORY_ID_RE, 'a story id');
-const text = string();
-const absolute = matches(/^\/.+/, 'an absolute path');
-const filled = pipe(string(), minLength(1, 'is empty'));
 
 // ---- agents.jsonl ----
 
@@ -232,139 +205,5 @@ const StrictBacklogEvent = variant('op', [
 export const strictBacklogEvent = (value: unknown): string[] =>
   problemsOf(StrictBacklogEvent, value);
 
-// ---- inbox.jsonl ----
-
-const entry = <T extends string, E extends Record<string, GenericSchema>>(type: T, fields: E) =>
-  looseObject({
-    type: literal(type),
-    id: filled,
-    at: time,
-    kind: maybe(text),
-    title: maybe(text),
-    // a repo is a story's own, never typed: it is not checked for its shape
-    repo: maybe(text),
-    story: maybe(story),
-    ...fields,
-  });
-
-const StrictInboxEntry = variant('type', [
-  entry('question', {
-    story,
-    step: maybe(number()),
-    chapter: maybe(text),
-    file: maybe(text),
-    text: filled,
-    url: maybe(text),
-    channel: maybe(literal('voice')),
-  }),
-  entry('answer', {
-    question: filled,
-    text,
-    by: maybe(text),
-    refs: maybe(array(looseObject({}))),
-  }),
-  entry('note', {
-    action: picklist(['added', 'updated', 'deleted']),
-    from_draft: maybe(boolean()),
-    note: looseObject({}),
-  }),
-  entry('fix', {
-    action: picklist(['sent', 'fixed', 'failed']),
-    request: filled,
-    notes: maybe(array(text)),
-    to: maybe(text),
-    sha: maybe(text),
-    by: maybe(text),
-  }),
-  entry('read', {
-    chapter: filled,
-    step: maybe(number()),
-    head_sha: maybe(text),
-    story_head: maybe(text),
-    reason: maybe(text),
-  }),
-  entry('approved', {
-    story,
-    branch: maybe(text),
-    checkout: maybe(text),
-    base: maybe(text),
-    head_sha: filled,
-    via: maybe(text),
-  }),
-  entry('review_comment', {
-    chapter: maybe(number()),
-    path: filled,
-    line: number(),
-    url: maybe(text),
-    started: maybe(boolean()),
-  }),
-  entry('comment', { chapter: number(), comment: unknown() }),
-]);
-
-/** The problems with an inbox.jsonl entry a writer is about to append (with its id and time). */
-export const strictInboxEntry = (value: unknown): string[] => problemsOf(StrictInboxEntry, value);
-
-// ---- builds.json and fixes.json ----
-
-/** a request's time as the writers put it (`toISOString`, or an older writer's without milliseconds): any time `Date` reads */
-const when = pipe(
-  string(),
-  check((value) => !Number.isNaN(Date.parse(value)), 'is not an ISO time'),
-);
-const requested = { id: filled, requested_at: when };
-
-const StrictBuild = looseObject({
-  ...requested,
-  status: picklist(['pending', 'done', 'failed']),
-  number: maybe(pipe(number(), integer())),
-  story: maybe(story),
-});
-
-/**
- * The problems with a build request a writer is about to put in builds.json under `key`: `owner/repo#N` (lower case) for a
- * PR's, `story:<id>` for a local story's rebuild. A PR's repo is `owner/name`.
- */
-export function strictBuild(value: unknown, key: string): string[] {
-  const found = problemsOf(StrictBuild, value);
-  if (found.length || typeof value !== 'object' || value === null) {
-    return found;
-  }
-  const build = value as { repo?: unknown; number?: unknown };
-  if (typeof build.number === 'number') {
-    if (typeof build.repo !== 'string' || !REPO_RE.test(build.repo)) {
-      found.push('repo: is not owner/name');
-    } else if (key !== prKey(build.repo, build.number)) {
-      found.push(`key ${key} is not the PR's key`);
-    }
-  } else if (!key.startsWith('story:')) {
-    found.push(`key ${key} has no PR number and is not story:<id>`);
-  }
-  return found;
-}
-
-const StrictFix = looseObject({
-  ...requested,
-  story,
-  kind: picklist(['github', 'local']),
-  status: picklist(['pending', 'done', 'failed', 'taken_back']),
-  notes: maybe(
-    array(
-      looseObject({
-        id: filled,
-        path: filled,
-        side: picklist(['L', 'R']),
-        body: text,
-      }),
-    ),
-  ),
-});
-
-/** The problems with a fix request a writer is about to put in fixes.json under `key` (its id). */
-export function strictFixRequest(value: unknown, key: string): string[] {
-  const found = problemsOf(StrictFix, value);
-  const id = (value as { id?: unknown } | null)?.id;
-  if (!found.length && id !== key) {
-    found.push(`key ${key} is not the request's id`);
-  }
-  return found;
-}
+export { strictInboxEntry } from './strict-inbox.ts';
+export { strictBuild, strictFixRequest } from './strict-requests.ts';

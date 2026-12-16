@@ -30,11 +30,11 @@ import type {
   PrPushAnswer,
   PrView,
   SinceReadView,
-  ShotData,
   StoryData,
   ViewedAnswer,
   FileLines,
-} from './types.ts';
+} from './answer-types.ts';
+import type { ShotData } from './types.ts';
 
 /** The story panel's saved state, as GET and POST .../ui answer. */
 export type SavedUi = Partial<PanelUi> & { hidden?: boolean; at?: string };

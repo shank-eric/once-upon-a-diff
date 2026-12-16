@@ -2328,15 +2328,7 @@ const menuLabels = () => menuItems().map((one) => one.querySelector('.ou-menu-la
 const press = (name: string) => fire(document as unknown as Element, 'keydown', { key: name });
 const focusedItem = () => menuItems().indexOf(document.activeElement as HTMLElement);
 
-/** Drives one menu button through everything a menu does, ending with a pick of `pick` (an item's position), which the caller then checks. */
-async function menuBehaves(
-  trigger: () => HTMLElement | null,
-  label: string,
-  labels: string[],
-  pick: number,
-  /** The menu is in a panel that also closes on Escape: a browser runs the menu's key first and the panel sees it marked, which linkedom's listener order can't show, so the keys that close are left to the end. */
-  inPanel = false,
-) {
+async function menuKeysMove(trigger: () => HTMLElement | null, label: string, labels: string[]) {
   assert.equal(menuEl(), null, 'no menu is open to begin with');
   assert.equal(trigger()?.getAttribute('aria-haspopup'), 'menu');
   assert.equal(trigger()?.getAttribute('aria-expanded'), 'false');
@@ -2358,24 +2350,28 @@ async function menuBehaves(
   assert.equal(focusedItem(), labels.length - 1, 'up from the first wraps to the last');
   press('Home');
   assert.equal(focusedItem(), 0);
-  if (!inPanel) {
-    // Escape closes it and the button has the focus again
-    const escape = press('Escape');
-    await tick();
-    assert.ok(
-      escape.defaultPrevented,
-      'the key is marked, so a panel under the menu keeps itself open',
-    );
-    assert.equal(menuEl(), null);
-    assert.equal(trigger()?.getAttribute('aria-expanded'), 'false');
-    assert.ok(document.activeElement === trigger(), 'Escape gives the focus back to the button');
-    // Tab closes it the same way
-    await click(trigger());
-    press('Tab');
-    await tick();
-    assert.equal(menuEl(), null);
-    assert.ok(document.activeElement === trigger(), 'Tab gives the focus back too');
-  }
+}
+
+async function menuKeysClose(trigger: () => HTMLElement | null) {
+  // Escape closes it and the button has the focus again
+  const escape = press('Escape');
+  await tick();
+  assert.ok(
+    escape.defaultPrevented,
+    'the key is marked, so a panel under the menu keeps itself open',
+  );
+  assert.equal(menuEl(), null);
+  assert.equal(trigger()?.getAttribute('aria-expanded'), 'false');
+  assert.ok(document.activeElement === trigger(), 'Escape gives the focus back to the button');
+  // Tab closes it the same way
+  await click(trigger());
+  press('Tab');
+  await tick();
+  assert.equal(menuEl(), null);
+  assert.ok(document.activeElement === trigger(), 'Tab gives the focus back too');
+}
+
+async function menuPointerCloses(trigger: () => HTMLElement | null, pick: number) {
   // a click elsewhere closes it
   await click(trigger());
   fire(document.body as unknown as Element, 'pointerdown');
@@ -2396,6 +2392,22 @@ async function menuBehaves(
   assert.equal(menuEl(), null, 'a pick closes it');
   assert.equal(trigger()?.getAttribute('aria-expanded'), 'false');
   assert.ok(document.activeElement === trigger(), 'and gives the focus back');
+}
+
+/** Drives one menu button through everything a menu does, ending with a pick of `pick` (an item's position), which the caller then checks. */
+async function menuBehaves(
+  trigger: () => HTMLElement | null,
+  label: string,
+  labels: string[],
+  pick: number,
+  /** The menu is in a panel that also closes on Escape: a browser runs the menu's key first and the panel sees it marked, which linkedom's listener order can't show, so the keys that close are left to the end. */
+  inPanel = false,
+) {
+  await menuKeysMove(trigger, label, labels);
+  if (!inPanel) {
+    await menuKeysClose(trigger);
+  }
+  await menuPointerCloses(trigger, pick);
 }
 
 test('the repo filter menu behaves as a menu', async () => {
@@ -3290,10 +3302,11 @@ test('a card parked in Agent checks or On hold a day shows one age chip beside i
     );
   await pollNow();
   const chip = (id: string) => $(`[data-card="${id}"] [data-parked-age]`);
+  const metaOf = (id: string) => $(`[data-card="${id}"] .ou-board-meta`)?.textContent ?? '';
   assert.ok(chip('checks-fresh') === null, 'under 24 h: no chip');
   assert.ok(chip('waiting-old') === null, 'other columns: no chip');
   assert.ok(chip('hold-fresh') === null, 'a fresh hold does not age from since');
-  const holdMeta = $('[data-card="hold-fresh"] .ou-board-meta')?.textContent ?? '';
+  const holdMeta = metaOf('hold-fresh');
   assert.match(holdMeta, /20h/, 'under a day the meta line reads the hold time');
   assert.doesNotMatch(holdMeta, /20d/, 'not the old since');
   assert.equal(chip('checks-day')?.textContent, '1d');
@@ -3302,14 +3315,11 @@ test('a card parked in Agent checks or On hold a day shows one age chip beside i
   assert.equal(chip('checks-old')?.getAttribute('data-parked-age'), 'warn');
   assert.equal(chip('hold-old')?.textContent, '1d', 'On hold ages from on_hold.at');
   assert.doesNotMatch(
-    $('[data-card="hold-old"] .ou-board-meta')?.textContent ?? '',
+    metaOf('hold-old'),
     /\d+[dh]/,
     'past a day the chip is the one age, no meta age',
   );
-  assert.ok(
-    ($('[data-card="checks-day"] .ou-board-meta')?.textContent ?? '').indexOf('1d') === -1,
-    'the chip is the card’s one age',
-  );
+  assert.ok(metaOf('checks-day').indexOf('1d') === -1, 'the chip is the card’s one age');
   answer = () => board();
   await pollNow();
 });

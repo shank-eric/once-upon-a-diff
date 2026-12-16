@@ -9,8 +9,8 @@
  * The story's own mark, hand made or a check's, is a separate part of the record: approving and clearing never touch it.
  */
 import { updateReviewRecord } from './review-record.ts';
+import { carriedNote } from '@once-upon-a-diff/stories/story-carried';
 import {
-  carriedNote,
   isLapsed,
   lapsedApproval,
   namesHead,

@@ -118,9 +118,11 @@ export const clientRules = [
   ),
   rule(
     'schemas-are-server-side',
-    "the schema files (schemas.ts, schema-kit.ts and each area's schemas.ts) import valibot, which no page or extension loads: only the server and the contracts package itself import them",
+    "the schema files (schemas.ts, schema-kit.ts, each area's schemas.ts and the valibot files split out of files/schemas.ts) import valibot, which no page or extension loads: only the server and the contracts package itself import them",
     { path: `${WEB}|${EXTENSION}|${PANEL}|${GITHUB_PAGE}|${BRIDGE_CLIENT}|${UI_PKG}` },
-    { path: '^packages/domain/contracts/src/(schemas|schema-kit|[a-z-]+/schemas)\\.ts$' },
+    {
+      path: '^packages/domain/contracts/src/(schemas|schema-kit|[a-z-]+/schemas|files/(request-schemas|schema-helpers|strict|strict-inbox|strict-kit|strict-requests))\\.ts$',
+    },
   ),
   rule(
     'pages-are-an-app',

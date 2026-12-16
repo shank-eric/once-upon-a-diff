@@ -6,7 +6,14 @@
 import { approvalAtTip, isLapsed, readApproval } from './story-state.ts';
 import path from 'node:path';
 import { pathSha } from './diff.ts';
-import type { Prefs } from '@once-upon-a-diff/contracts/types';
+import type {
+  Prefs,
+  Chapter,
+  DiffFile,
+  LocalNote,
+  StoryData,
+  UncoveredFile,
+} from '@once-upon-a-diff/contracts/types';
 import { readPrefs } from '@once-upon-a-diff/foundation/settings';
 import { readJson, readJsonCached } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { checkedMeta, readMeta, storyVersion, localVersion } from './meta.ts';
@@ -20,13 +27,6 @@ import {
   diffIgnoringWhitespace,
   localFilesOf,
 } from './local-diff.ts';
-import type {
-  Chapter,
-  DiffFile,
-  LocalNote,
-  StoryData,
-  UncoveredFile,
-} from '@once-upon-a-diff/contracts/types';
 import { skeletonKeys } from './skeleton.ts';
 import { isStoryless } from './local-story.ts';
 import type { Plan } from './chapters.ts';
@@ -79,13 +79,19 @@ function trustedMeta(
  * The plan's chapters and overview refs as the panel draws them. Each leaves its chapters' files out of `rels` when the diff has no such file any more, and adds to `rels`
  * the files the chapters name that it lacks.
  */
-function tellChapters(
-  dir: string,
-  meta: ReturnType<typeof readMeta>,
-  plan: Plan,
-  diff: Map<string, DiffFile> | null,
-  rels: string[],
-) {
+function tellChapters({
+  dir,
+  meta,
+  plan,
+  diff,
+  rels,
+}: {
+  dir: string;
+  meta: ReturnType<typeof readMeta>;
+  plan: Plan;
+  diff: Map<string, DiffFile> | null;
+  rels: string[];
+}) {
   const chapters = chaptersOf(plan);
   // screens are a local story's: a PR story's folder has no shots/ to show them from
   if (meta.kind !== 'local') {
@@ -198,7 +204,7 @@ export function storyData(store: StoryStateReader, id: string, dir: string): Sto
   const diff = loadDiff(dir, meta);
   const map = readJson<FileMap>(path.join(dir, 'file-map.json'), null);
   const rels = relsOf(map, diff);
-  const { chapters, overviewRefs } = tellChapters(dir, meta, plan, diff, rels);
+  const { chapters, overviewRefs } = tellChapters({ dir, meta, plan, diff, rels });
   // hunks no chapter points at: a build allowed to publish with them says so in file-map.json, a local story's diff is here
   const { uncovered, thin } = hunkCoverage(chapters, diff, map);
   addLeftoverChapter(chapters, rels);
