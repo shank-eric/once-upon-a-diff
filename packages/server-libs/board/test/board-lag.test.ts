@@ -158,7 +158,7 @@ test('the board holds an approval until its background tip look says the branch 
   assert.equal(asked.length, 1, 'one look for the pair, not one per build');
   // the branch moves: the kept tip is looked at again when it is older than the keep time (the clock is real here)
   tip = 'b'.repeat(40);
-  board['looks']['tips'].set(`${checkout}\0HEAD`, { at: 0, tip: approved, asking: false });
+  board['looks']['tipLooks'].kept.set(`${checkout}\0HEAD`, { at: 0, tip: approved, asking: false });
   assert.equal(await column(), 'ship', 'still the kept tip: the build did not wait on git');
   assert.equal(
     await until(column, (found) => found === 'ready', 5),
@@ -251,21 +251,21 @@ test('a stale branch or worktree list answers at once, is looked at again in the
   let clock = Date.now();
   const settled = () =>
     until(
-      () => board['looks']['refreshing'].size,
+      () => board['looks']['git'].refreshing.size,
       (running) => running === 0,
     );
-  assert.equal(await board['looks']['branchOf'](checkout, clock), 'main');
+  assert.equal(await board['looks'].lookups.branchOf(checkout, clock), 'main');
   git(checkout, 'checkout', '-q', '-b', 'feat/next');
   clock += 60000;
   const before = board['cache']['generation'];
   assert.equal(
-    await board['looks']['branchOf'](checkout, clock),
+    await board['looks'].lookups.branchOf(checkout, clock),
     'main',
     'the kept answer, without waiting',
   );
   await settled();
   assert.equal(
-    await board['looks']['branchOf'](checkout, clock),
+    await board['looks'].lookups.branchOf(checkout, clock),
     'feat/next',
     'the background look landed',
   );
@@ -273,23 +273,23 @@ test('a stale branch or worktree list answers at once, is looked at again in the
   // unchanged answers leave the snapshot alone
   clock += 60000;
   const same = board['cache']['generation'];
-  await board['looks']['branchOf'](checkout, clock);
+  await board['looks'].lookups.branchOf(checkout, clock);
   await settled();
   assert.equal(board['cache']['generation'], same);
   // the worktree list the same way
   assert.deepEqual(
-    (await board['looks']['worktreesOf'](checkout, clock)).map((tree) => tree.branch),
+    (await board['looks'].lookups.worktreesOf(checkout, clock)).map((tree) => tree.branch),
     ['feat/next'],
   );
   git(checkout, 'checkout', '-q', 'main');
   clock += 60000;
   assert.deepEqual(
-    (await board['looks']['worktreesOf'](checkout, clock)).map((tree) => tree.branch),
+    (await board['looks'].lookups.worktreesOf(checkout, clock)).map((tree) => tree.branch),
     ['feat/next'],
   );
   await settled();
   assert.deepEqual(
-    (await board['looks']['worktreesOf'](checkout, clock)).map((tree) => tree.branch),
+    (await board['looks'].lookups.worktreesOf(checkout, clock)).map((tree) => tree.branch),
     ['main'],
   );
 });
@@ -338,8 +338,8 @@ test('an approved story whose branch moved and was then deleted stays approved o
       .flatMap((lane) => lane.cards)
       .find((card) => card.story?.id === 'local-told')?.column;
   const age = () =>
-    board['looks']['tips'].set(`${checkout}\0HEAD`, {
-      ...board['looks']['tips'].get(`${checkout}\0HEAD`)!,
+    board['looks']['tipLooks'].kept.set(`${checkout}\0HEAD`, {
+      ...board['looks']['tipLooks'].kept.get(`${checkout}\0HEAD`)!,
       at: 0,
       asking: false,
     });
@@ -398,7 +398,7 @@ test('idle() waits for a build in flight and the looks it starts after idle() wa
     source: registrySource,
     now: () => NOW,
   });
-  const cache = board['cache'] as unknown as { building: Promise<unknown> | null };
+  const cache = board['cache']['watch'] as unknown as { building: Promise<unknown> | null };
   const looks = board['looks'] as unknown as { track(look: Promise<unknown>): void };
   let lookDone = false;
   // a build that reaches its look (a git child) only after idle() has begun, as a stage does

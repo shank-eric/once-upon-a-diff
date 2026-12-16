@@ -6,26 +6,22 @@
  */
 import { noPrWatcher, type PrWatcher } from './stages/pr-watcher.ts';
 import { liveSessions } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
-import { readSettings } from '@once-upon-a-diff/foundation/settings';
-import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { AddInput, EditInput, MoveTo } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
 import { WorktreeScanner } from './worktrees/worktrees.ts';
-import type { CleanResult } from './worktrees/worktree-clean.ts';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { BoardData, BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
-import { onBackgroundChange } from '@once-upon-a-diff/adapters/change-signal';
-import { Sessions } from './sessions/sessions.ts';
+import type { CleanResult } from './worktrees/worktree-clean.ts';
+import type { Sessions } from './sessions/sessions.ts';
+import { wireBoard } from './board-wiring.ts';
 import { BoardActions } from './actions.ts';
 import { BoardBuilder, type BuildTiming } from './build.ts';
 import { BoardCache } from './cache.ts';
 import type { BoardOptions } from './options.ts';
 import { KeptLooks } from './kept-looks.ts';
-import { SLOW_CAP, SpawnGate, gatedRunner } from './spawn-gate.ts';
-import { runCommand } from '@once-upon-a-diff/adapters/os';
 
 export { liveSessions, noPrWatcher };
 export type { PrWatcher };
@@ -65,75 +61,25 @@ export class Board {
   ) {
     this.home = home;
     this.options = options;
-    this.cache = new BoardCache({
-      build: (now) => this.builder.build(now),
-      beforeBuild: () => this.landMerged(),
-      now: () => this.now(),
-      staleMs: () => this.options.staleMs ?? 0,
-      limitMs: this.options.buildLimitMs,
-      log: this.options.log,
-    });
-    const invalidate = () => this.cache.invalidate();
-    const invalidateBackground = () => this.cache.invalidateBackground();
-    const invalidateSoft = () => this.cache.invalidateSoft();
-    // the looks', the scan's and the review watcher's quick git calls start through one gate, so a burst of them never stalls the loop in one tick
-    const gate = options.spawnGate ?? new SpawnGate();
-    // the slow calls (an ahead look's ls-remote, the scan's du, the review watcher's gh asks) have a small gate of their own: a quick look a build waits on never queues behind one
-    const slowGate = options.slowGate ?? new SpawnGate(SLOW_CAP);
-    this.looks = new KeptLooks({
-      home,
-      options,
-      gate,
-      slowGate,
-      invalidate: invalidateBackground,
-      invalidateSoft,
-    });
-    // a background look in an adapter (iTerm's tabs, Larmor's lines) that found a change: the next poll must show it
-    this.stopBackground = onBackgroundChange(invalidateSoft);
-    // the review watcher wrote a mark or approval (merged, head moved): a background change, so the last board is served while the rebuild runs
-    review.onWrite = invalidateBackground;
-    this.backlog = new BacklogStore(home);
-    this.lander = new MergeLander(
-      this.backlog,
-      options.checkMerged ?? (async () => null),
-      () => this.now().getTime(),
-      { agents: () => readAgents(this.home).agents },
-    );
-    this.sessions = new Sessions(
-      home,
-      stories,
-      {
-        snapshot: () => this.snapshot(),
-        listening: () => this.builder.listening(),
-        invalidate,
-      },
-      { typeLine: options.typeLine, source: options.source },
-    );
-    this.scanner = new WorktreeScanner({
-      home,
-      dirs: () => readSettings(home).checkoutDirs,
-      onChange: invalidateSoft,
-      run: gatedRunner(gate, slowGate, options.worktreeRun ?? runCommand),
-    });
-    this.builder = new BoardBuilder({
+    const parts = wireBoard({
       home,
       stories,
       review,
       builds,
       options,
-      backlog: this.backlog,
-      scanner: this.scanner,
-      looks: this.looks,
-    });
-    this.actions = new BoardActions({
-      home,
-      backlog: this.backlog,
-      scanner: this.scanner,
-      review,
-      liveness: this.builder.liveness,
       now: () => this.now(),
-      invalidate,
+      beforeBuild: () => this.landMerged(),
+      snapshot: () => this.snapshot(),
     });
+    this.cache = parts.cache;
+    this.looks = parts.looks;
+    this.stopBackground = parts.stopBackground;
+    this.backlog = parts.backlog;
+    this.lander = parts.lander;
+    this.sessions = parts.sessions;
+    this.scanner = parts.scanner;
+    this.builder = parts.builder;
+    this.actions = parts.actions;
   }
 
   private now(): Date {
@@ -201,6 +147,73 @@ export class Board {
         })
         .catch(() => undefined),
     );
+  }
+
+  /** The board last built, or null before the first build; never starts a build (the health reply's board check reads it). */
+  lastBuilt(): BoardData | null {
+    return this.cache.built();
+  }
+
+  /** Invariant (c) of ADR-26 for a board `lastBuilt` gave: card status against the board's column, worked out inside the build. */
+  columnProblemsOf(data: BoardData): string[] | undefined {
+    return this.builder.columnProblemsOf(data);
+  }
+
+  async snapshot(): Promise<BoardData> {
+    return this.cache.snapshot();
+  }
+
+  /**
+   * The board page's poll: like snapshot(), but a board under `staleMs` old is answered at once while a new build runs behind it.
+   * `staleForMs` is how old that answer is, 0 when it is not a stale one.
+   */
+  async poll(): Promise<{ data: BoardData; staleForMs: number; refreshError: string | null }> {
+    return this.cache.poll();
+  }
+
+  /**
+   * Drops the kept answer and answers with a snapshot built after this call. A build already running started before whatever
+   * changed (so its asks to GitHub predate it): it is waited out, and not used.
+   */
+  async rebuild(): Promise<BoardData> {
+    return this.cache.rebuild();
+  }
+
+  /*
+   * Build story, Start listening and focus live in Sessions (`board.sessions`, which the bridge's routes call). These
+   * stay for callers that hold a Board.
+   */
+  focus(sessionId: string): Promise<void> {
+    return this.sessions.focus(sessionId);
+  }
+
+  storyRepoOf(storyId: string): string | null {
+    return this.sessions.storyRepoOf(storyId);
+  }
+
+  listenSessions(repo: string): ReturnType<Sessions['listenSessions']> {
+    return this.sessions.listenSessions(repo);
+  }
+
+  listenOffer(repo: string): ReturnType<Sessions['listenOffer']> {
+    return this.sessions.listenOffer(repo);
+  }
+
+  queueListen(repo: string | null, story: string | null): ReturnType<Sessions['queueListen']> {
+    return this.sessions.queueListen(repo, story);
+  }
+
+  storyListenSessions(storyId: string): ReturnType<Sessions['storyListenSessions']> {
+    return this.sessions.storyListenSessions(storyId);
+  }
+
+  type(
+    kind: 'build' | 'listen',
+    sessionId: string,
+    repo: string | null,
+    story: string | null = null,
+  ): Promise<string> {
+    return this.sessions.type(kind, sessionId, repo, story);
   }
 
   addBacklog(input: AddInput): BacklogItem {
@@ -278,72 +291,5 @@ export class Board {
 
   stopListening(repo: string): void {
     return this.actions.stopListening(repo);
-  }
-
-  /** The board last built, or null before the first build; never starts a build (the health reply's board check reads it). */
-  lastBuilt(): BoardData | null {
-    return this.cache.built();
-  }
-
-  /** Invariant (c) of ADR-26 for a board `lastBuilt` gave: card status against the board's column, worked out inside the build. */
-  columnProblemsOf(data: BoardData): string[] | undefined {
-    return this.builder.columnProblemsOf(data);
-  }
-
-  async snapshot(): Promise<BoardData> {
-    return this.cache.snapshot();
-  }
-
-  /**
-   * The board page's poll: like snapshot(), but a board under `staleMs` old is answered at once while a new build runs behind it.
-   * `staleForMs` is how old that answer is, 0 when it is not a stale one.
-   */
-  async poll(): Promise<{ data: BoardData; staleForMs: number; refreshError: string | null }> {
-    return this.cache.poll();
-  }
-
-  /**
-   * Drops the kept answer and answers with a snapshot built after this call. A build already running started before whatever
-   * changed (so its asks to GitHub predate it): it is waited out, and not used.
-   */
-  async rebuild(): Promise<BoardData> {
-    return this.cache.rebuild();
-  }
-
-  /*
-   * Build story, Start listening and focus live in Sessions (`board.sessions`, which the bridge's routes call). These
-   * stay for callers that hold a Board.
-   */
-  focus(sessionId: string): Promise<void> {
-    return this.sessions.focus(sessionId);
-  }
-
-  storyRepoOf(storyId: string): string | null {
-    return this.sessions.storyRepoOf(storyId);
-  }
-
-  listenSessions(repo: string): ReturnType<Sessions['listenSessions']> {
-    return this.sessions.listenSessions(repo);
-  }
-
-  listenOffer(repo: string): ReturnType<Sessions['listenOffer']> {
-    return this.sessions.listenOffer(repo);
-  }
-
-  queueListen(repo: string | null, story: string | null): ReturnType<Sessions['queueListen']> {
-    return this.sessions.queueListen(repo, story);
-  }
-
-  storyListenSessions(storyId: string): ReturnType<Sessions['storyListenSessions']> {
-    return this.sessions.storyListenSessions(storyId);
-  }
-
-  type(
-    kind: 'build' | 'listen',
-    sessionId: string,
-    repo: string | null,
-    story: string | null = null,
-  ): Promise<string> {
-    return this.sessions.type(kind, sessionId, repo, story);
   }
 }

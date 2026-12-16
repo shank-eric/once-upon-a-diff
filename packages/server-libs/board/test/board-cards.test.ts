@@ -60,6 +60,37 @@ test("someone else's PR with a built story stays in PR open despite an unread an
   assert.equal(columnOf({ ...none, pr: { ...theirs, author: null }, story }), 'pr_open', 'stub');
 });
 
+/** What the board's PR cards say of their story, their building and their PR (each looked up by card id). */
+function assertPrCards(card: (id: string) => BoardCard): void {
+  assert.equal(card('pr:acme/widgets#17').story?.unread, true);
+  assert.equal(card('pr:acme/widgets#11').story?.unread, false);
+  assert.equal(
+    card('pr:acme/widgets#8').story?.unread,
+    false,
+    'never opened: ready, not back to you',
+  );
+  assert.deepEqual(
+    [card('pr:acme/widgets#16').building?.kind, card('pr:acme/widgets#16').building?.by],
+    ['rebuild', 'session-b'],
+  );
+  assert.equal(card('pr:acme/widgets#16').detail, 'rebuilding story');
+  assert.equal(card('pr:acme/widgets#18').building?.kind, 'fix');
+  assert.equal(card('pr:acme/widgets#16').story, null);
+  assert.equal(card('pr:acme/widgets#19').pr?.review_requested, true);
+  assert.equal(card('pr:acme/widgets#19').story, null);
+  assert.equal(
+    card('pr:acme/widgets#20'),
+    undefined,
+    'someone else’s draft is not on the board, review request or not',
+  );
+  assert.equal(
+    card('pr:acme/widgets#23'),
+    undefined,
+    'someone else’s draft is not on the board even with a story built for you',
+  );
+  assert.equal(card('pr:acme/widgets#14').pr?.mine, false);
+}
+
 test('the board: a card per branch or PR with its sessions and agents, columns to merge, lanes by repo', async () => {
   const home = tmp('board-home');
   const sessions = tmp('board-sessions');
@@ -336,33 +367,7 @@ test('the board: a card per branch or PR with its sessions and agents, columns t
     undefined,
     'merged two hours ago: gone, the Done hour is up',
   );
-  assert.equal(card('pr:acme/widgets#17').story?.unread, true);
-  assert.equal(card('pr:acme/widgets#11').story?.unread, false);
-  assert.equal(
-    card('pr:acme/widgets#8').story?.unread,
-    false,
-    'never opened: ready, not back to you',
-  );
-  assert.deepEqual(
-    [card('pr:acme/widgets#16').building?.kind, card('pr:acme/widgets#16').building?.by],
-    ['rebuild', 'session-b'],
-  );
-  assert.equal(card('pr:acme/widgets#16').detail, 'rebuilding story');
-  assert.equal(card('pr:acme/widgets#18').building?.kind, 'fix');
-  assert.equal(card('pr:acme/widgets#16').story, null);
-  assert.equal(card('pr:acme/widgets#19').pr?.review_requested, true);
-  assert.equal(card('pr:acme/widgets#19').story, null);
-  assert.equal(
-    card('pr:acme/widgets#20'),
-    undefined,
-    'someone else’s draft is not on the board, review request or not',
-  );
-  assert.equal(
-    card('pr:acme/widgets#23'),
-    undefined,
-    'someone else’s draft is not on the board even with a story built for you',
-  );
-  assert.equal(card('pr:acme/widgets#14').pr?.mine, false);
+  assertPrCards(card);
   // a finished agent sits in Done (finished or stopped) or Error (failed) for 30 minutes after its last event
   // (finished-agents.test.ts has the timing), then has no card, not even in the Idle lane
   assert.equal(card(`agent:${sid(onStory)}:nested-old`), undefined, 'hours ago');

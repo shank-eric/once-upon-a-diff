@@ -1,122 +1,25 @@
 /** WorktreeScanner: the background scan that keeps the facts about every worktree on this Mac. */
-import { existsSync, statSync } from 'node:fs';
-import path from 'node:path';
-import { repoOfRemote } from '@once-upon-a-diff/foundation/repos';
-import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { type RunResult, type Runner, runCommand } from '@once-upon-a-diff/adapters/os';
-import {
-  defaultBranchOfAsync,
-  gitVia,
-  parseWorktreeEntries,
-  type WorktreeEntry,
-} from '@once-upon-a-diff/adapters/git';
-import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
-import { foldersWithGit, hiddenWorktree, irreplaceableIgnored, real } from './worktree-parse.ts';
-import { splitStoryFolders } from './worktree-stories.ts';
+import { gitVia, parseWorktreeEntries } from '@once-upon-a-diff/adapters/git';
+import { real } from './worktree-parse.ts';
 import type { WorktreeFacts } from './worktree-facts.ts';
+import {
+  DISCOVER_MS,
+  REFRESH_MS,
+  SHORT_MS,
+  SIZE_MS,
+  SIZE_TTL_MS,
+  STATUS_TTL_MS,
+  pool,
+} from './scan-util.ts';
+import { RepoTargets } from './scan-targets.ts';
+import { WorktreeReader } from './scan-facts.ts';
+import { discoverMains } from './scan-discover.ts';
+import { listRepos } from './scan-list.ts';
+import { loadSavedItems, saveItems } from './scan-store.ts';
+import type { MainInfo, Scan, ScannerOptions } from './scan-types.ts';
 
-const SHORT_MS = 5000;
-const STATUS_MS = 15000;
-const SIZE_MS = 120000;
-/** how long a scan's answers are kept before the next scan starts (it waits at least three times the last scan's length) */
-const REFRESH_MS = 60 * 1000;
-const DISCOVER_MS = 10 * 60 * 1000;
-const STATUS_TTL_MS = 5 * 60 * 1000;
-const SIZE_TTL_MS = 60 * 60 * 1000;
-
-const MAX_CHERRY = 300;
-
-interface MainInfo {
-  path: string;
-  repo: string | null;
-  branch: string | null;
-}
-
-interface Target {
-  ref: string;
-  sha: string;
-}
-
-/**
- * What a branch counts as merged into: the default branch (local and origin's) and the main checkout's own branch when
- * that is built on the default. The main checkout's detached HEAD is never a target: a commit only it holds is one
- * rebuilt checkout from being lost.
- */
-interface Targets {
-  defaultBranch: string | null;
-  list: Target[];
-}
-
-export interface Scan {
-  /** when the last scan finished (ms), null before the first */
-  finished: number | null;
-  scanning: boolean;
-  items: WorktreeFacts[];
-  prunable: { path: string; repo: string | null; line: string }[];
-}
-
-export interface ScannerOptions {
-  home: string;
-  /** config.json's checkout_dirs */
-  dirs: () => string[];
-  /** called when what read() returns changed */
-  onChange?: () => void;
-  run?: Runner;
-  now?: () => number;
-}
-
-/** Runs `fn` over `items`, at most `size` at once. */
-async function pool<T>(items: T[], size: number, work: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(size, items.length) }, async () => {
-      while (next < items.length) {
-        const item = items[next++];
-        await work(item).catch(() => undefined);
-      }
-    }),
-  );
-}
-
-/** The branch a ref names (`refs/heads/x` or `refs/remotes/origin/x`). */
-const branchOfRef = (ref: string): string => ref.replace(/^refs\/(heads|remotes\/origin)\//, '');
-
-const finiteOrNull = (value: number): number | null => (Number.isFinite(value) ? value : null);
-
-/** What an earlier scan saved of a worktree. What an earlier bridge saved is not a clean or dirty answer until a status confirms it. */
-function savedFacts(before: WorktreeFacts | undefined) {
-  const fresh = !before?.loaded;
-  return {
-    modified: fresh ? (before?.modified ?? null) : null,
-    untracked: fresh ? (before?.untracked ?? null) : null,
-    statusHead: before?.statusHead ?? null,
-    statusAt: fresh ? (before?.statusAt ?? null) : null,
-    sizeKb: before?.sizeKb ?? null,
-    sizeAt: before?.sizeAt ?? null,
-    ignored: fresh ? (before?.ignored ?? []) : [],
-    stories: fresh ? (before?.stories ?? []) : [],
-    ...(before?.attention ? { attention: before.attention } : {}),
-  };
-}
-
-/** When a folder was created, null when the platform does not say or the folder is gone. */
-function birthOf(dir: string): number | null {
-  try {
-    return statSync(dir).birthtimeMs || null;
-  } catch {
-    return null;
-  }
-}
-
-/** A check that timed out keeps the last answer for the same tip: a branch must not read unknown for one scan. */
-function keptOutcome(
-  before: WorktreeFacts | undefined,
-  tip: string | null,
-): { merged: boolean; superseded: boolean } | null {
-  return before && before.head === tip && before.merged !== null && before.superseded !== null
-    ? { merged: before.merged, superseded: before.superseded }
-    : null;
-}
+export type { Scan, ScannerOptions } from './scan-types.ts';
 
 export class WorktreeScanner {
   private home: string;
@@ -133,10 +36,8 @@ export class WorktreeScanner {
   private running: Promise<void> | null = null;
   private lastStart = 0;
   private lastLength = 0;
-  /** merged and superseded answers, by tip and targets */
-  private judged = new Map<string, { merged: boolean; superseded: boolean }>();
-  /** whether a branch has never moved, by branch and tip */
-  private unmovedBy = new Map<string, boolean>();
+  private targets: RepoTargets;
+  private reader: WorktreeReader;
   /** paths just removed and when, so a scan that began before cannot bring them back */
   private forgotten = new Map<string, number>();
 
@@ -146,17 +47,15 @@ export class WorktreeScanner {
     this.onChange = options.onChange ?? (() => undefined);
     this.run = options.run ?? runCommand;
     this.now = options.now ?? Date.now;
-    const saved = readJson<{ at?: number; items?: WorktreeFacts[] }>(this.file(), {}) || {};
-    for (const item of Array.isArray(saved.items) ? saved.items : []) {
-      if (item && typeof item.path === 'string' && typeof item.main === 'string') {
-        // what an earlier bridge saw of clean or dirty is not an answer until a status confirms it
-        this.items.set(item.path, { ...item, modified: null, untracked: null, loaded: true });
-      }
+    this.targets = new RepoTargets((cwd, args, timeoutMs) => this.git(cwd, args, timeoutMs));
+    this.reader = new WorktreeReader(
+      (cwd, args, timeoutMs) => this.git(cwd, args, timeoutMs),
+      this.targets,
+      this.now,
+    );
+    for (const item of loadSavedItems(this.home)) {
+      this.items.set(item.path, item);
     }
-  }
-
-  private file(): string {
-    return path.join(this.home, 'worktrees.json');
   }
 
   /** What the scanner knows now. Memory only. */
@@ -235,50 +134,29 @@ export class WorktreeScanner {
   }
 
   private save(): void {
-    try {
-      ensureDir(this.home);
-      writeJsonAtomic(this.file(), { at: this.finishedAt, items: [...this.items.values()] });
-    } catch {
-      /* a convenience */
-    }
+    saveItems(this.home, this.finishedAt, [...this.items.values()]);
   }
 
   private async scan(): Promise<void> {
     if (!this.mains.size || this.now() - this.discoveredAt > DISCOVER_MS) {
-      await this.discover();
+      this.mains = await discoverMains(this.seeds, this.dirs(), (cwd, args, timeoutMs) =>
+        this.git(cwd, args, timeoutMs),
+      );
+      this.discoveredAt = this.now();
     }
-    const next = new Map<string, WorktreeFacts>();
-    const prunable: Scan['prunable'] = [];
-    const queue: { entry: WorktreeEntry; main: MainInfo; targets: Targets }[] = [];
     const began = this.now();
-    await pool([...this.mains.values()], 4, async (main) => {
-      const listed = await this.git(main.path, ['worktree', 'list', '--porcelain']);
-      if (listed.code !== 0) {
-        // keep what was known of this repo, except the worktrees whose folder is gone
-        for (const [key, item] of this.items) {
-          if (item.main === main.path && existsSync(item.path)) {
-            next.set(key, item);
-          }
-        }
-        return;
-      }
-      const entries = parseWorktreeEntries(listed.stdout);
-      const targets = await this.targetsOf(main);
-      for (const entry of entries.slice(1)) {
-        if (entry.prunable) {
-          prunable.push({
-            path: entry.path,
-            repo: main.repo,
-            line: `git -C ${main.path} worktree prune`,
-          });
-        } else if (!hiddenWorktree(entry.path)) {
-          queue.push({ entry, main, targets });
-        }
-      }
-    });
+    const { next, prunable, queue } = await listRepos(
+      [...this.mains.values()],
+      this.items,
+      (cwd, args, timeoutMs) => this.git(cwd, args, timeoutMs),
+      this.targets,
+    );
     // stage 1: the cheap facts, and merged or superseded
     await pool(queue, 4, async ({ entry, main, targets }) => {
-      next.set(entry.path, await this.cheap(entry, main, targets, this.items.get(entry.path)));
+      next.set(
+        entry.path,
+        await this.reader.cheap(entry, main, targets, this.items.get(entry.path)),
+      );
     });
     // a worktree removed while this scan ran stays gone, and a forgotten path git no longer lists is let go
     for (const [gone, when] of this.forgotten) {
@@ -288,16 +166,16 @@ export class WorktreeScanner {
         this.forgotten.delete(gone);
       }
     }
-    if (this.judged.size > 2000) {
-      this.judged.clear();
-    }
-    if (this.unmovedBy.size > 2000) {
-      this.unmovedBy.clear();
-    }
+    this.targets.trim();
+    this.reader.trim();
     this.items = next;
     this.prunable = prunable;
     this.onChange();
-    // stage 2: clean or dirty, for those not looked at lately (or whose HEAD moved)
+    await this.slowFacts();
+  }
+
+  /** Stage 2: clean or dirty, for those not looked at lately (or whose HEAD moved); stage 3: size, one at a time. */
+  private async slowFacts(): Promise<void> {
     const now = this.now();
     const due = [...this.items.values()].filter(
       (item) =>
@@ -306,10 +184,9 @@ export class WorktreeScanner {
         item.statusHead !== item.head,
     );
     await pool(due, 2, async (item) => {
-      await this.status(item);
+      await this.reader.status(item);
     });
     this.onChange();
-    // stage 3: size, one at a time
     const sized = [...this.items.values()].filter(
       (item) => item.sizeAt === null || now - item.sizeAt > SIZE_TTL_MS,
     );
@@ -321,282 +198,6 @@ export class WorktreeScanner {
         item.sizeAt = this.now();
       }
     });
-  }
-
-  /** The main checkouts of the repos with linked worktrees. */
-  private async discover(): Promise<void> {
-    const candidates = new Set<string>(this.seeds);
-    for (const dir of this.dirs()) {
-      for (const found of await foldersWithGit(dir, 2)) {
-        candidates.add(found);
-      }
-    }
-    const mains = new Map<string, MainInfo>();
-    await pool([...candidates], 4, async (dir) => {
-      const listed = await this.git(dir, ['worktree', 'list', '--porcelain']);
-      if (listed.code !== 0) {
-        return;
-      }
-      const entries = parseWorktreeEntries(listed.stdout);
-      if (entries.length < 2) {
-        return;
-      }
-      const key = real(entries[0].path);
-      if (mains.has(key)) {
-        return;
-      }
-      const remote = await this.git(entries[0].path, ['remote', 'get-url', 'origin']);
-      mains.set(key, {
-        path: entries[0].path,
-        repo: remote.code === 0 ? repoOfRemote(remote.stdout) : null,
-        branch: entries[0].branch,
-      });
-    });
-    this.mains = mains;
-    this.discoveredAt = this.now();
-  }
-
-  /**
-   * What the repo's work is merged into (see Targets). The default branch is origin/HEAD's, else init.defaultBranch, else
-   * main or master, whichever has a ref.
-   */
-  private async targetsOf(main: MainInfo): Promise<Targets> {
-    const name = await defaultBranchOfAsync(main.path, (cwd, args) => this.git(cwd, args));
-    const list = name ? await this.lookupTargets(main, [name]) : [];
-    const defaultBranch = list.length ? branchOfRef(list[0].ref) : null;
-    await this.addCheckedOutBranch(main, list);
-    return { defaultBranch, list };
-  }
-
-  /** The refs, local and on origin, of these branch names, with the commit each is at. */
-  private async lookupTargets(main: MainInfo, candidates: string[]): Promise<Target[]> {
-    const found: Target[] = [];
-    if (!candidates.length) {
-      return found;
-    }
-    const refs = await this.git(main.path, [
-      'for-each-ref',
-      '--format=%(objectname) %(refname)',
-      ...candidates.flatMap((name) => [`refs/heads/${name}`, `refs/remotes/origin/${name}`]),
-    ]);
-    for (const line of refs.code === 0 ? refs.stdout.split('\n') : []) {
-      const [sha, ref] = line.trim().split(' ');
-      if (sha && ref) {
-        found.push({ ref, sha });
-      }
-    }
-    return found;
-  }
-
-  /** The main checkout's own branch joins the targets when it is built on one of them: work in it is not lost. */
-  private async addCheckedOutBranch(main: MainInfo, list: Target[]): Promise<void> {
-    const attached = await this.git(main.path, ['symbolic-ref', '--quiet', '--short', 'HEAD']);
-    const branch = attached.code === 0 ? attached.stdout.trim() : '';
-    if (!branch || list.some((target) => target.ref === `refs/heads/${branch}`)) {
-      return;
-    }
-    const tip = await this.git(main.path, [
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      `refs/heads/${branch}`,
-    ]);
-    const sha = tip.code === 0 ? tip.stdout.trim() : '';
-    const builtOn = list.length
-      ? await Promise.all(
-          list.map((target) =>
-            this.git(main.path, ['merge-base', '--is-ancestor', target.sha, sha]),
-          ),
-        )
-      : [];
-    if (sha && builtOn.some((check) => check.code === 0)) {
-      list.push({ ref: `refs/heads/${branch}`, sha });
-    }
-  }
-
-  private async cheap(
-    entry: WorktreeEntry,
-    main: MainInfo,
-    targets: Targets,
-    before: WorktreeFacts | undefined,
-  ): Promise<WorktreeFacts> {
-    const dir = entry.path;
-    const ref = entry.branch && !entry.detached ? `refs/heads/${entry.branch}` : 'HEAD';
-    const [date, unpushed] = await Promise.all([
-      this.git(dir, ['log', '-1', '--format=%ct', 'HEAD']),
-      this.git(dir, ['rev-list', '--count', ref, '--not', '--remotes', '--']),
-    ]);
-    const seconds = date.code === 0 ? Number(date.stdout.trim()) : NaN;
-    const tip = entry.head;
-    const outcome =
-      (tip ? await this.mergeState(main, targets, entry, tip) : null) ?? keptOutcome(before, tip);
-    const branch = entry.detached ? null : entry.branch;
-    const onRemote = await this.onRemote(main, branch, tip);
-    const reachable = await this.reachableOf(entry, main, tip);
-    return {
-      path: dir,
-      main: main.path,
-      mainBranch: main.branch,
-      repo: main.repo,
-      branch,
-      head: tip,
-      detached: entry.detached,
-      locked: entry.locked,
-      lastCommitMs: Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : null,
-      created: birthOf(dir),
-      unmoved: entry.branch && tip ? await this.neverMoved(main, entry.branch, tip) : false,
-      ...savedFacts(before),
-      unpushed: unpushed.code === 0 ? finiteOrNull(Number.parseInt(unpushed.stdout)) : null,
-      defaultBranch: targets.defaultBranch,
-      merged: outcome ? outcome.merged : null,
-      superseded: outcome ? outcome.superseded : null,
-      onRemote,
-      reachable,
-    };
-  }
-
-  /** A branch's commits are safe; a detached HEAD's only if some branch reaches it (null: not known). */
-  private async reachableOf(
-    entry: WorktreeEntry,
-    main: MainInfo,
-    tip: string | null,
-  ): Promise<boolean | null> {
-    if (!entry.detached) {
-      return true;
-    }
-    return tip ? await this.reaches(main, tip) : null;
-  }
-
-  /** Whether origin has the branch at this commit. */
-  private async onRemote(
-    main: MainInfo,
-    branch: string | null,
-    tip: string | null,
-  ): Promise<boolean> {
-    if (!branch) {
-      return false;
-    }
-    const remote = await this.git(main.path, [
-      'rev-parse',
-      '--verify',
-      '--quiet',
-      `refs/remotes/origin/${branch}`,
-    ]);
-    return remote.code === 0 && !!tip && remote.stdout.trim() === tip;
-  }
-
-  /** Whether some branch, local or remote, reaches a commit (a detached HEAD's commits are safe only if one does). null: could not tell. */
-  private async reaches(main: MainInfo, sha: string): Promise<boolean | null> {
-    const out = await this.git(main.path, [
-      'for-each-ref',
-      '--count=1',
-      '--contains',
-      sha,
-      '--format=%(refname)',
-      'refs/heads',
-      'refs/remotes',
-    ]);
-    if (out.code !== 0 || out.timedOut) {
-      return null;
-    }
-    return out.stdout.trim().length > 0;
-  }
-
-  /** Whether the branch still stands where it was created: its reflog has one entry (or its first and last are the same). */
-  private async neverMoved(main: MainInfo, branch: string, tip: string): Promise<boolean> {
-    const key = `${main.path}@${branch}@${tip}`;
-    const kept = this.unmovedBy.get(key);
-    if (kept !== undefined) {
-      return kept;
-    }
-    const log = await this.git(main.path, [
-      'reflog',
-      'show',
-      '--format=%H',
-      `refs/heads/${branch}`,
-    ]);
-    const shas = log.code === 0 ? log.stdout.split('\n').filter(Boolean) : [];
-    const unmoved = shas.length <= 1 || shas[0] === shas[shas.length - 1];
-    this.unmovedBy.set(key, unmoved);
-    return unmoved;
-  }
-
-  /** Merged (the tip is an ancestor of a target) or superseded (each commit has a copy in a target), kept per tip and targets. */
-  private async mergeState(
-    main: MainInfo,
-    targets: Targets,
-    entry: WorktreeEntry,
-    tip: string,
-  ): Promise<{ merged: boolean; superseded: boolean } | null> {
-    // the worktree's own branch is not something it is merged into
-    const own = entry.branch ? `refs/heads/${entry.branch}` : null;
-    const into = targets.list.filter((target) => target.ref !== own && target.sha !== tip);
-    const intoAll = targets.list.filter((target) => target.ref !== own);
-    const key = `${tip}|${intoAll.map((target) => target.sha).join(',')}|${own ?? ''}`;
-    const kept = this.judged.get(key);
-    if (kept) {
-      return kept;
-    }
-    if (!intoAll.length) {
-      return null;
-    }
-    let merged = false;
-    for (const target of intoAll) {
-      const check = await this.git(main.path, ['merge-base', '--is-ancestor', tip, target.sha]);
-      if (check.timedOut) {
-        return null;
-      }
-      if (check.code === 0) {
-        merged = true;
-        break;
-      }
-    }
-    let superseded = false;
-    if (!merged) {
-      for (const target of into) {
-        if (await this.copiedIn(main, tip, target)) {
-          superseded = true;
-          break;
-        }
-      }
-    }
-    const result = { merged, superseded };
-    this.judged.set(key, result);
-    return result;
-  }
-
-  /** Whether every commit of the tip that the target lacks has a copy there: `git cherry` says so (the same patch). */
-  private async copiedIn(main: MainInfo, tip: string, target: Target): Promise<boolean> {
-    const cherry = await this.git(main.path, ['cherry', target.sha, tip], 20000);
-    if (cherry.code !== 0 || cherry.timedOut) {
-      return false;
-    }
-    const lines = cherry.stdout.split('\n').filter(Boolean);
-    if (!lines.length || lines.length > MAX_CHERRY) {
-      return false;
-    }
-    return !lines.some((line) => line.startsWith('+ '));
-  }
-
-  /** Clean or dirty. A timeout or failure keeps the last answer. */
-  private async status(item: WorktreeFacts, timeoutMs = STATUS_MS): Promise<void> {
-    const out = await this.git(
-      item.path,
-      ['status', '--porcelain', '--untracked-files=normal', '--ignored=matching'],
-      timeoutMs,
-    );
-    if (out.code !== 0 || out.timedOut) {
-      return;
-    }
-    const lines = out.stdout.split('\n').filter(Boolean);
-    item.untracked = lines.filter((line) => line.startsWith('??')).length;
-    item.modified = lines.filter((line) => !line.startsWith('??') && !line.startsWith('!!')).length;
-    const split = splitStoryFolders(item.path, lines);
-    item.ignored = [...irreplaceableIgnored(split.lines), ...split.others].sort();
-    item.stories = split.stories;
-    item.statusHead = item.head;
-    item.statusAt = this.now();
-    item.loaded = false;
   }
 
   /**
@@ -623,8 +224,8 @@ export class WorktreeScanner {
     if (!entry || entry.prunable) {
       return null;
     }
-    const targets = await this.targetsOf(main);
-    const fresh = await this.cheap(entry, main, targets, {
+    const targets = await this.targets.targetsOf(main);
+    const fresh = await this.reader.cheap(entry, main, targets, {
       ...known,
       statusAt: null,
       loaded: false,
@@ -634,7 +235,7 @@ export class WorktreeScanner {
     fresh.modified = null;
     fresh.untracked = null;
     fresh.statusAt = null;
-    await this.status(fresh);
+    await this.reader.status(fresh);
     this.items.set(fresh.path, fresh);
     this.onChange();
     return fresh;

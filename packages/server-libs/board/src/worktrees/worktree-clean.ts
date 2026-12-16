@@ -23,18 +23,24 @@
 import path from 'node:path';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
 import { judge } from './worktrees.ts';
-import { gitVia, parseWorktreeEntries } from '@once-upon-a-diff/adapters/git';
+import { gitVia } from '@once-upon-a-diff/adapters/git';
 import { runCommand } from '@once-upon-a-diff/adapters/os';
 import type { JudgeContext, WorktreeFacts, WorktreeScanner } from './worktrees.ts';
 import type { RunResult, Runner } from '@once-upon-a-diff/adapters/os';
 import { ensureDir, appendText } from '@once-upon-a-diff/adapters/stores/fs/files';
-import { shortSha } from '@once-upon-a-diff/terms/text';
 import { trackedInStories, unaccountedStories } from './worktree-stories.ts';
 import { moveStories } from './worktree-story-move.ts';
+import {
+  REMOVE_MS,
+  SHORT_MS,
+  removalError,
+  removalState,
+  restoreLine,
+  shellQuote,
+} from './worktree-removal.ts';
 
-/** `git worktree remove` deletes node_modules too, which can take minutes: a kill partway leaves half a folder, so the limit is long. */
-const REMOVE_MS = 30 * 60 * 1000;
-const SHORT_MS = 10000;
+export { removalError, removalState, shellQuote };
+export type { RemovalState } from './worktree-removal.ts';
 
 export interface CleanInput {
   scanner: WorktreeScanner;
@@ -64,69 +70,6 @@ export interface CleanResult {
 
 /** Paths being cleaned right now, so a second click waits out the first. */
 const inFlight = new Set<string>();
-
-/** A word for a shell: single-quoted, so a path with spaces or commas pastes right. */
-export const shellQuote = (text: string): string => `'${text.replace(/'/g, `'\\''`)}'`;
-
-/** What git says about a worktree after it refused to be removed: edits git would lose, or a lock. */
-export interface RemovalState {
-  dirty: boolean;
-  locked: boolean;
-}
-
-/**
- * Asks git why a removal failed: `git status` lists modified or untracked files (what `worktree remove` refuses), and
- * `git worktree list --porcelain` says whether the worktree is locked. A question git can't answer counts as no.
- */
-export async function removalState(
-  run: Runner,
-  main: string,
-  worktree: string,
-): Promise<RemovalState> {
-  const status = await gitVia(
-    run,
-    worktree,
-    ['status', '--porcelain', '--untracked-files=all'],
-    SHORT_MS,
-  );
-  const listed = await gitVia(run, main, ['worktree', 'list', '--porcelain'], SHORT_MS);
-  return {
-    dirty: status.code === 0 && status.stdout.trim() !== '',
-    locked:
-      listed.code === 0 &&
-      parseWorktreeEntries(listed.stdout).some((entry) => entry.path === worktree && entry.locked),
-  };
-}
-
-/** What went wrong with a removal, in words: a timeout, a dirty or locked worktree (from `state`), or git's own line. */
-export function removalError(result: RunResult, state: RemovalState): string {
-  if (result.timedOut) {
-    return `git worktree remove did not finish in ${REMOVE_MS / 60000} minutes and was stopped; the folder may be partly deleted`;
-  }
-  // git checks the lock first
-  if (state.locked) {
-    return 'git refused: the worktree is locked';
-  }
-  if (state.dirty) {
-    return 'git refused: the worktree has modified or untracked files';
-  }
-  const first = (result.stderr || '')
-    .trim()
-    .split('\n')
-    .find((line) => line.trim());
-  return first
-    ? `git refused: ${first.replace(/^(fatal|error): /, '')}`
-    : 'git worktree remove failed';
-}
-
-/** The line that brings back the commits: the branch, or for a detached HEAD a branch made at its commit. */
-function restoreLine(facts: WorktreeFacts, sha: string | null): string {
-  if (!sha) {
-    return '';
-  }
-  const name = facts.branch ?? `restored-${shortSha(sha)}`;
-  return `git -C ${shellQuote(facts.main)} branch ${shellQuote(name)} ${shellQuote(sha)}`;
-}
 
 function log(home: string, now: () => number, entry: Record<string, unknown>): void {
   try {

@@ -151,12 +151,12 @@ test('worktreesOf keeps the last good list when git times out, and gives none fo
   const listed = async () => {
     clock += 60000; // past the few seconds a list is kept
     // the stale list answers at once and git is asked again in the background: wait for that, then read what it kept
-    await board['looks']['worktreesOf']('/d/widgets', clock);
+    await board['looks'].lookups.worktreesOf('/d/widgets', clock);
     await until(
-      () => board['looks']['refreshing'].size,
+      () => board['looks']['git'].refreshing.size,
       (running) => running === 0,
     );
-    const trees = await board['looks']['worktreesOf']('/d/widgets', clock);
+    const trees = await board['looks'].lookups.worktreesOf('/d/widgets', clock);
     return trees.map((one) => one.path);
   };
   assert.deepEqual(await listed(), ['/d/widgets']);

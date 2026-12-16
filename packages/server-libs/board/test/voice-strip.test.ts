@@ -207,9 +207,10 @@ test('the voice session is pinned above the columns, off every card, with its ag
   });
   // its agents keep their own cards, still "from" the voice session
   const helper = cards.find((card) => card.id === `agent:${sid(voice)}:helper-two`);
-  assert.equal(helper?.column, 'waiting');
-  assert.equal(helper?.parent, 'Voice session', 'named for what it is, not its tab title');
-  assert.equal(helper?.lane, 'acme/widgets', 'in its parent’s lane');
+  assert.ok(helper);
+  assert.equal(helper.column, 'waiting');
+  assert.equal(helper.parent, 'Voice session', 'named for what it is, not its tab title');
+  assert.equal(helper.lane, 'acme/widgets', 'in its parent’s lane');
   assert.equal(
     cards.find((card) => card.id === `agent:${sid(voice)}:helper-one`)?.lane,
     'acme/widgets',

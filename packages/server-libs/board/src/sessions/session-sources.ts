@@ -61,6 +61,65 @@ export interface SessionSourceInput {
   reads?: AsyncReads;
 }
 
+/** The resting sessions (not the voice one) whose tab shows nothing yet. */
+async function blankSessions(
+  { blank, settings, nowMs }: SessionSourceInput,
+  live: LiveSession[],
+  known: Map<string, SourceStatus>,
+  voiced: string | undefined,
+): Promise<Set<string>> {
+  const blankChecked = new Set<string>();
+  await Promise.all(
+    live.map(async (session) => {
+      const seen = known.get(session.session)?.status;
+      if (
+        isResting(session, seen) &&
+        session.session !== voiced &&
+        (await blank.isBlank(settings.projectsDir, session.session, session.cwd, nowMs))
+      ) {
+        blankChecked.add(session.session);
+      }
+    }),
+  );
+  return blankChecked;
+}
+
+async function sessionTitles(
+  { titles: titleTracker, settings, nowMs }: SessionSourceInput,
+  live: LiveSession[],
+): Promise<Map<string, string>> {
+  const titles = new Map<string, string>();
+  await Promise.all(
+    live.map(async (session) => {
+      const title = await titleTracker.titleOf(
+        settings.projectsDir,
+        session.session,
+        session.cwd,
+        nowMs,
+      );
+      if (title) {
+        titles.set(session.session, title);
+      }
+    }),
+  );
+  return titles;
+}
+
+/** The voice session's lines, asked only while it is among the live sessions (it is pinned then). */
+async function pinnedVoiceLines(
+  { settings, nowMs }: SessionSourceInput,
+  larmor: SessionSources['larmor'],
+  voiced: string | undefined,
+  ids: Set<string>,
+): Promise<BoardVoiceLine[]> {
+  const larmorDir = settings.larmorDir;
+  const pinned = !!voiced && ids.has(voiced);
+  if (!pinned || !larmorDir) {
+    return [];
+  }
+  return voiceLines(larmorDir, voiced, !!readVoice(larmor, nowMs)?.on);
+}
+
 /** Reads the live sessions and everything memory-bound about them, once, for the build. */
 export async function loadSessionSources(input: SessionSourceInput): Promise<SessionSources> {
   const { home, nowMs, settings, git, blank, titles: titleTracker, reads } = input;
@@ -77,42 +136,12 @@ export async function loadSessionSources(input: SessionSourceInput): Promise<Ses
   ]);
   const larmor = settings.larmorDir ? await voiceState(settings.larmorDir) : null;
   const voiced = readVoice(larmor, nowMs)?.session;
-  const blankChecked = new Set<string>();
-  await Promise.all(
-    live.map(async (session) => {
-      const seen = known.get(session.session)?.status;
-      if (
-        isResting(session, seen) &&
-        session.session !== voiced &&
-        (await blank.isBlank(settings.projectsDir, session.session, session.cwd, nowMs))
-      ) {
-        blankChecked.add(session.session);
-      }
-    }),
-  );
+  const blankChecked = await blankSessions(input, live, known, voiced);
   const ids = new Set(live.map((session) => session.session));
   blank.keep(ids);
-  const titles = new Map<string, string>();
-  await Promise.all(
-    live.map(async (session) => {
-      const title = await titleTracker.titleOf(
-        settings.projectsDir,
-        session.session,
-        session.cwd,
-        nowMs,
-      );
-      if (title) {
-        titles.set(session.session, title);
-      }
-    }),
-  );
+  const titles = await sessionTitles(input, live);
   titleTracker.keep(ids);
-  // the voice session is pinned only while it is among the live sessions: its lines are asked then
-  const pinned = !!voiced && ids.has(voiced);
-  const lines =
-    pinned && settings.larmorDir
-      ? await voiceLines(settings.larmorDir, voiced, !!readVoice(larmor, nowMs)?.on)
-      : [];
+  const lines = await pinnedVoiceLines(input, larmor, voiced, ids);
   return {
     sourceName: source.name,
     warning,

@@ -1097,9 +1097,10 @@ test('a finished author whose branch moved past its commit is Working until anot
   const covered = placeWith([committer(), going], { tree: { head: tip }, moved: true }).find(
     (one) => one.title === 'ou-commit',
   );
-  assert.equal(covered?.column, 'checks');
-  assert.equal(covered?.outside, undefined);
-  assert.equal(covered?.agents[0].summary?.why, 'committed c80964d, branch moved on');
+  assert.ok(covered);
+  assert.equal(covered.column, 'checks');
+  assert.equal(covered.outside, undefined);
+  assert.equal(covered.agents[0].summary?.why, 'committed c80964d, branch moved on');
   // the same run under another card does not: the commit's own card has none
   const strayGoing = { ...going, card: 'ic_bbbbbbbbbbbb' };
   const [stray] = placeWith([committer(), strayGoing], { tree: { head: tip }, moved: true }).filter(

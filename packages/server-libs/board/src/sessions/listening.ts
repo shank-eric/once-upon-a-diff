@@ -114,6 +114,20 @@ export function hasStory(card: BoardCard): boolean {
   return !!card.story && !card.story.storyless;
 }
 
+const isStorylessWork = (card: BoardCard): boolean =>
+  card.kind === 'work' && !hasStory(card) && card.sessions.length > 0;
+
+function storyPrompt(card: BoardCard, repo: string): string | null {
+  const number = card.pr?.number;
+  if (number) {
+    return `/once-upon ${prUrl(repo, number)}`;
+  }
+  if (card.branch && SAFE_BRANCH.test(card.branch)) {
+    return `/once-upon tell the story of the unpushed commits on branch ${card.branch}`;
+  }
+  return null;
+}
+
 /**
  * What Build story types into a session for a card, or null when the card has no use for it: a card with a session and a
  * PR or branch, and no story yet (a storyless review counts as none). The line is the once-upon skill's own command:
@@ -126,16 +140,10 @@ export function buildFor(card: BoardCard, idle: Set<string>): BoardBuild | null 
   if (card.kind === 'agent') {
     return authorBuild(card, idle);
   }
-  if (card.kind !== 'work' || hasStory(card) || !card.sessions.length || !card.repo) {
+  if (!isStorylessWork(card) || !card.repo) {
     return null;
   }
-  const number = card.pr?.number;
-  let prompt: string | null = null;
-  if (number) {
-    prompt = `/once-upon ${prUrl(card.repo, number)}`;
-  } else if (card.branch && SAFE_BRANCH.test(card.branch)) {
-    prompt = `/once-upon tell the story of the unpushed commits on branch ${card.branch}`;
-  }
+  const prompt = storyPrompt(card, card.repo);
   if (!prompt) {
     return null;
   }
@@ -166,6 +174,14 @@ function authorBuild(card: BoardCard, idle: Set<string>): BoardBuild | null {
     : { session: null, prompt, blocked: 'session busy' };
 }
 
+const isStorylessBranchCard = (card: BoardCard): boolean =>
+  (card.kind === 'work' || card.kind === 'session') && !hasStory(card) && !card.pr;
+
+function reviewPath(card: BoardCard): string | null {
+  const there = card.sessions.find((session) => session.branch === card.branch);
+  return there?.cwd ?? (card.story && card.review?.path) ?? null;
+}
+
 /**
  * Review on a work or session card, or null: a branch (not a default one) with no PR and no story, or only a storyless
  * review (Review again re-pins it to the branch's tip), whose work has not shipped (`shipped`: its PR merged, or the
@@ -178,17 +194,14 @@ export function reviewFor(
   shipped: (repo: string, branch: string) => boolean = () => false,
 ): BoardReview | null {
   if (
-    (card.kind !== 'work' && card.kind !== 'session') ||
-    hasStory(card) ||
-    card.pr ||
+    !isStorylessBranchCard(card) ||
     !hasRepoAndBranch(card) ||
     !isFeatureBranch(card.branch) ||
     shipped(card.repo, card.branch)
   ) {
     return null;
   }
-  const there = card.sessions.find((session) => session.branch === card.branch);
-  const path = there?.cwd ?? (card.story && card.review?.path) ?? null;
+  const path = reviewPath(card);
   return path ? { branch: card.branch, path } : null;
 }
 

@@ -1,9 +1,7 @@
 /** BoardCache: the snapshot kept for CACHE_MS, stale-while-revalidate, and the invalidation that drops it. */
-import { BUILD_LIMIT_MS, CACHE_MS, MAX_REBUILD_BACKOFF_MS } from './constants.ts';
+import { CACHE_MS, MAX_REBUILD_BACKOFF_MS } from './constants.ts';
+import { BuildWatch, GivenUpError } from './build-watch.ts';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';
-
-/** The error a waiter gets when the build it waits on runs past the limit. */
-class GivenUpError extends Error {}
 
 /** What the cache needs of the Board: how to build, what to do before a build, the clock and how old a board may be and still be answered at once. */
 export interface CacheDeps {
@@ -21,25 +19,9 @@ export interface CacheDeps {
 export class BoardCache {
   private deps: CacheDeps;
 
+  private watch: BuildWatch;
+
   private cache: { at: number; data: BoardData } | null = null;
-
-  /** The build in flight, so callers arriving while it runs share it instead of starting another. */
-  private building: Promise<BoardData> | null = null;
-
-  /** When the build in flight started (the board's clock), so one that hangs past BUILD_LIMIT_MS can be forgotten. */
-  private buildStartedAt = 0;
-
-  /** Builds forgotten as hung that have not settled yet: their outcome is ignored. No cap on them (a cap could stop every later build); the count is in the log line. */
-  private forgotten = new Set<Promise<BoardData>>();
-
-  /** Every build ever forgotten (not pruned on settle), so a failure that lands after it settled is still known to be one to ignore. */
-  private abandoned = new WeakSet<Promise<BoardData>>();
-
-  /** Per build: the promise that rejects when the build is given up (its one timer, started with the build, or a forget), and how to reject it. */
-  private watches = new WeakMap<
-    Promise<BoardData>,
-    { givenUp: Promise<never>; release(error: Error): void }
-  >();
 
   /** Bumped when what a build read is out of date, so a build that started before it does not fill the cache. */
   private generation = 0;
@@ -50,9 +32,6 @@ export class BoardCache {
   /** the last finished build, kept through a background invalidate (a click's clears it) until a newer build lands: what a poll gets at once while the next build runs (STALE_MS) */
   private last: { at: number; data: BoardData } | null = null;
 
-  /** The last build's failure message, until a build succeeds: the stale answer carries it so the page can say the refresh failed. */
-  private lastError: string | null = null;
-
   /** How long the last finished build ran: a soft-invalidated board is rebuilt in the background no sooner than this after it landed (see `backoffMs`). */
   private lastBuildMs = 0;
 
@@ -61,6 +40,7 @@ export class BoardCache {
 
   constructor(deps: CacheDeps) {
     this.deps = deps;
+    this.watch = new BuildWatch(deps);
   }
 
   /** The board this cache last built (kept even when stale), or null before the first build: no build is started to answer. */
@@ -93,7 +73,7 @@ export class BoardCache {
     }
     const stale = allowStale && this.isServable(kept, age) ? kept : null;
     if (stale && this.isBackingOff(age)) {
-      return { data: stale.data, staleForMs: age, refreshError: this.lastError };
+      return { data: stale.data, staleForMs: age, refreshError: this.watch.lastError };
     }
     return this.buildFor(stale, age, now);
   }
@@ -104,17 +84,17 @@ export class BoardCache {
     age: number,
     now: Date,
   ): Promise<{ data: BoardData; staleForMs: number; refreshError: string | null }> {
-    this.forgetHungBuild(now);
-    const building = this.building ?? this.startBuild(now);
-    const waited = this.limited(building);
+    this.watch.forgetHungBuild(now);
+    const building = this.watch.building ?? this.startBuild(now);
+    const waited = this.watch.limited(building);
     if (stale) {
       // the build runs behind the answer: nobody awaits it, so its failure is logged here (an awaited one reaches its caller)
       waited.catch((error: unknown) => {
-        if (!this.abandoned.has(building)) {
-          this.noteFailure(error);
+        if (!this.watch.isAbandoned(building)) {
+          this.watch.noteFailure(error);
         }
       });
-      return { data: stale.data, staleForMs: age, refreshError: this.lastError };
+      return { data: stale.data, staleForMs: age, refreshError: this.watch.lastError };
     }
     return { data: await waited, staleForMs: 0, refreshError: null };
   }
@@ -126,13 +106,7 @@ export class BoardCache {
 
   /** Whether a poll should serve the kept board without starting a build: no build runs, no hard change waits, and the board landed less than the backoff ago. */
   private isBackingOff(age: number): boolean {
-    return !this.building && !this.hardPending && age < this.backoffMs();
-  }
-
-  /** The one way to wait on a build: it answers, or the build's shared "given up" promise (one timer per build, from its start) rejects every waiter together. */
-  private limited(running: Promise<BoardData>): Promise<BoardData> {
-    const watch = this.watches.get(running);
-    return watch ? Promise.race([running, watch.givenUp]) : running;
+    return !this.watch.building && !this.hardPending && age < this.backoffMs();
   }
 
   /** Whether a kept board is young enough (under `staleMs`) to be answered while a build runs. */
@@ -140,57 +114,23 @@ export class BoardCache {
     return kept !== null && age >= 0 && age < this.deps.staleMs();
   }
 
-  /** The clock's view of the limit: a build in flight for BUILD_LIMIT_MS is forgotten, so the next build starts at once. */
-  private forgetHungBuild(now: Date): Error | null {
-    if (
-      !this.building ||
-      now.getTime() - this.buildStartedAt < (this.deps.limitMs ?? BUILD_LIMIT_MS)
-    ) {
-      return null;
-    }
-    return this.forget(this.building);
-  }
-
-  /** Gives up on a build: its late result is dropped, the failure is logged once (with how many forgotten builds are still pending) and flagged as a failed refresh. Returns the error its waiters get. */
-  private forget(running: Promise<BoardData>): Error {
-    const minutes = Math.round((this.deps.limitMs ?? BUILD_LIMIT_MS) / 60000);
-    if (this.building === running) {
-      this.building = null;
-      this.forgotten.add(running);
-      this.abandoned.add(running);
-      const forget = (): void => {
-        this.forgotten.delete(running);
-      };
-      running.then(forget, forget);
-      const pending = this.forgotten.size;
-      this.noteFailure(
-        new Error(
-          `build still running after ${minutes} min, given up${pending > 1 ? ` (${pending} forgotten builds pending)` : ''}`,
-        ),
-      );
-    }
-    const error = new GivenUpError(`build still running after ${minutes} min, given up`);
-    this.watches.get(running)?.release(error);
-    return error;
-  }
-
   /** Starts the one build behind the answers; it fills the kept boards when it lands (unless a change outdated what it read) and notes its failure. */
   private startBuild(now: Date): Promise<BoardData> {
     this.deps.beforeBuild();
     const generation = this.generation;
     const hardGeneration = this.hardGeneration;
-    this.buildStartedAt = now.getTime();
+    this.watch.buildStartedAt = now.getTime();
     this.hardPending = false;
     const running = this.deps
       .build(now)
       .then(
         (data) => {
           // aged from when the build finished: a 2-minute build is fresh when it lands
-          if (this.building !== running) {
+          if (this.watch.building !== running) {
             return data; // forgotten as hung: what it read is too old to keep
           }
           const builtAt = this.deps.now().getTime();
-          this.lastError = null;
+          this.watch.lastError = null;
           this.lastBuildMs = Math.max(0, builtAt - now.getTime());
           if (generation === this.generation) {
             this.cache = { at: builtAt, data };
@@ -206,46 +146,23 @@ export class BoardCache {
         },
       )
       .finally(() => {
-        if (this.building === running) {
-          this.building = null;
+        if (this.watch.building === running) {
+          this.watch.building = null;
         }
       });
-    this.watchLimit(running);
-    this.building = running;
+    this.watch.watchLimit(running);
+    this.watch.building = running;
     return running;
   }
 
-  /** Starts the build's one timer (unref'd, cleared when the build settles): at start + limit it forgets the build and releases all its waiters at once. */
-  private watchLimit(running: Promise<BoardData>): void {
-    let release: (error: Error) => void = () => undefined;
-    const givenUp = new Promise<never>((_resolve, reject) => {
-      release = reject;
-    });
-    givenUp.catch(() => undefined); // a build nobody waits on must not leave an unhandled rejection
-    this.watches.set(running, { givenUp, release });
-    const timer = setTimeout(() => this.forget(running), this.deps.limitMs ?? BUILD_LIMIT_MS);
-    timer.unref();
-    const clear = (): void => clearTimeout(timer);
-    running.then(clear, clear);
-  }
-
-  /** A failed build is logged once per distinct message (a poll that retries a broken build does not repeat the line). */
-  private noteFailure(error: unknown): void {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message !== this.lastError) {
-      this.deps.log?.(`board build failed, still answering the last board: ${message}`);
-    }
-    this.lastError = message;
-  }
-
   /** Resolves once the build in flight (if any) is over, whatever it found. */
-  async settled(): Promise<void> {
-    await this.building?.catch(() => undefined);
+  settled(): Promise<void> {
+    return this.watch.settled();
   }
 
   /** Whether a build is in flight. */
   get isBuilding(): boolean {
-    return this.building !== null;
+    return this.watch.isBuilding;
   }
 
   /**
@@ -254,13 +171,13 @@ export class BoardCache {
    */
   async rebuild(): Promise<BoardData> {
     this.invalidate();
-    const hung = this.forgetHungBuild(this.deps.now());
+    const hung = this.watch.forgetHungBuild(this.deps.now());
     if (hung) {
       throw hung; // the build the refresh would wait for is past its limit: answer with that, not never
     }
-    if (this.building) {
+    if (this.watch.building) {
       // a build that hangs from here ends the wait at the limit with the error; any other outcome of it is not this call's business
-      await this.limited(this.building).catch((error: unknown) => {
+      await this.watch.limited(this.watch.building).catch((error: unknown) => {
         if (error instanceof GivenUpError) {
           throw error;
         }

@@ -1,20 +1,17 @@
 /** BoardActions: the board's writes, each ending by dropping the kept snapshot (ADR-11). */
-import { agentId } from '@once-upon-a-diff/terms/ids';
-import path from 'node:path';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { REPO_RE, canonicalCasing, typedRepoNote } from '@once-upon-a-diff/foundation/repos';
-import { lastActivity } from '@once-upon-a-diff/state/records/agents/ledger';
 import { dropRunsProblem } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
-import { finishRun } from '@once-upon-a-diff/core/features/runs/service';
-import { markFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { AddInput, EditInput, MoveTo } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BoardVoiceLine } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { WorktreeScanner, workingIn } from './worktrees/worktrees.ts';
+import { WorktreeScanner } from './worktrees/worktrees.ts';
 import { cleanWorktree } from './worktrees/worktree-clean.ts';
+import { cleanContext } from './clean-context.ts';
+import { finishAgent } from './finish-agent.ts';
 import type { CleanResult } from './worktrees/worktree-clean.ts';
 import {
   forgetProbes,
@@ -29,22 +26,7 @@ import {
 } from '@once-upon-a-diff/adapters/larmor';
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
-import { isFinished } from './stages/agents.ts';
-import { prOfFacts } from './stages/worktrees.ts';
-import { endDeadRuns } from './stages/dead-runs.ts';
-import { liveSessions } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import { type PrWatcher } from './stages/pr-watcher.ts';
-import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
-
-/**
- * Why Finish was refused, for the alert the page shows (it has no CLI beside it). A waiting critic of a card has no
- * findings count to record, and the board will not invent one: a null count reads as a pass.
- */
-function finishRefusal(agent: { name: string }, err: Error): string {
-  return /findings count/.test(err.message)
-    ? `${agent.name} is a critic on a card and has no findings count, so finishing it would read as a pass: run \`once-upon agent finish ${agent.name} --findings N\` (N is 0 if it found none)`
-    : err.message;
-}
 
 /** What the board's actions need of the Board: its stores, its clock and the way to drop the kept snapshot. */
 export interface ActionContext {
@@ -238,18 +220,7 @@ export class BoardActions {
       home: this.ctx.home,
       keepBranches: settings.keepBranches,
       now: clock,
-      contextOf: async (facts) => {
-        const sessions = (await liveSessions(settings.sessionsDir)).map((session) => ({
-          id: session.session,
-          title: session.name ?? path.basename(session.cwd),
-          cwd: session.cwd,
-        }));
-        const { agents } = readAgents(this.ctx.home);
-        return {
-          inUse: workingIn(facts.path, sessions, agents, facts),
-          pr: prOfFacts(this.ctx.review, facts, clock()),
-        };
-      },
+      contextOf: (facts) => cleanContext(this.ctx, settings.sessionsDir, facts, clock),
     });
     this.ctx.invalidate();
     return result;
@@ -263,59 +234,7 @@ export class BoardActions {
    * refused.
    */
   finishAgent(sid: string, name: string): { ledger: boolean } {
-    const now = this.ctx.now();
-    // the agents as the board shows them: a run the liveness rule shows dead is finished here too (the last build's answer)
-    const agents = endDeadRuns(
-      readAgents(this.ctx.home).agents,
-      this.ctx.liveness.lastAnswer(),
-      now.getTime(),
-    );
-    const agent = agents.find((one) => one.sid === sid && one.name === name);
-    if (!agent) {
-      throw new BoardError(404, 'no registered agent with that sid and name');
-    }
-    if (agent.review) {
-      throw new BoardError(409, 'that agent is parked on your story review: approve the story');
-    }
-    const open = agent.state === 'waiting';
-    if (!open && !isFinished(agent)) {
-      throw new BoardError(409, 'that agent is still working');
-    }
-    // closed by an event, which writes its own ledger line when the settings name a ledger
-    if (open) {
-      try {
-        // the ledger line only: the board has never written a progress line. A carded critic still needs its findings count
-        finishRun(
-          this.ctx.home,
-          name,
-          { sid, outcome: 'finished from the board', by: 'board', at: now },
-          { mirror: 'ledger' },
-        );
-      } catch (err) {
-        throw new BoardError(409, finishRefusal(agent, err as Error));
-      }
-    }
-    // the click counts as at least the agent's latest line, which may be ahead of this clock (a wrong zone, a typo), so the card goes either way
-    const latest = lastActivity(agent)?.getTime() ?? 0;
-    markFinished(this.ctx.home, agentId(sid, name), Math.max(now.getTime(), latest));
-    // an agent's card's other finished runs (a critic of the work) are on this card: Finish clears the piece of work, not one run of it
-    const own = agent.card
-      ? this.ctx.backlog.items().find((one) => one.id === agent.card)
-      : undefined;
-    if (own && !isListed(own)) {
-      for (const other of agents) {
-        if (other !== agent && other.card === agent.card && isFinished(other)) {
-          const seen = lastActivity(other)?.getTime() ?? 0;
-          markFinished(
-            this.ctx.home,
-            agentId(other.sid, other.name),
-            Math.max(now.getTime(), seen),
-          );
-        }
-      }
-    }
-    this.ctx.invalidate();
-    return { ledger: open };
+    return finishAgent(this.ctx, sid, name);
   }
 
   /** The board's Stop listening: every `wait --repo` for the repo ends on its next look, within a couple of seconds. */

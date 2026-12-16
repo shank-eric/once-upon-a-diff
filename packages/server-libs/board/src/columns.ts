@@ -37,269 +37,104 @@
  */
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { decidesColumn } from '@once-upon-a-diff/terms/listed-sessions';
-import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
-import { holdsError, holdsWaiting } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
+import { holdsError } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isLaterRound } from '@once-upon-a-diff/state/queues/backlog/round';
-import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
-import type {
-  BoardAgent,
-  BoardCard,
-  BoardColumn,
-  BoardSession,
-  InboxLocalStory,
-  PrInfo,
-} from '@once-upon-a-diff/contracts/types';
+import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
+import type { ColumnInput } from './column-input.ts';
+import { inProgressColumn } from './column-in-progress.ts';
+import {
+  isApprovedLocal,
+  isAskedOfYou,
+  isForeignOpenPr,
+  isLandedLocal,
+  isReviewed,
+  onLocalSide,
+} from './column-predicates.ts';
 
-export interface ColumnInput {
-  sessions: (Pick<BoardSession, 'status' | 'thinking' | 'researched' | 'listed'> & {
-    id?: string;
-  })[];
-  agents: (Pick<BoardAgent, 'status' | 'state'> & {
-    sid?: string;
-    kind?: BoardAgent['kind'];
-    started_at?: BoardAgent['started_at'];
-    stale?: boolean;
-    gate?: BoardAgent['gate'];
-    review?: boolean;
-  })[];
-  pr: PrInfo | null;
-  /**
-   * The built PR story: whether you have reviewed it, when you marked it by hand (ms; an auto-mark carries the time the
-   * bridge noticed, so it doesn't count as your activity), and whether it was built after you last opened or reviewed
-   * it (`unread`: false when you have never opened it, which is "ready for your review", not "back to you").
-   */
-  story: {
-    reviewed: boolean;
-    manualReviewedAt: number | null;
-    unread: boolean;
-    /** a local story (no PR): it waits in Ready for your review, never in Back to you, which is the GitHub side's */
-    local?: boolean;
-    /** a local story approved for its current head (Approve on its page): ready to ship, so Ready to ship while it has no PR */
-    approved?: boolean;
-    /** questions you asked in the story whose answers you haven't read: Claude handed something back, so Back to you on your own PR (Ready with no PR); on someone else's PR it is only a chip */
-    answered?: number;
-    /** its card landed (`backlog done`): a local story with no PR is Done, approved or not */
-    landed?: boolean;
-  } | null;
-  /** a session is building, rebuilding or fixing for it */
-  building?: boolean;
-  /** a session's own card: how many agents it launched are running now (stages/dispatching.ts), which keep it Working below a question or a gate */
-  launched?: { running: number };
-  /** the branch has moved past the commit the story was told over (stages/moved.ts): a card that would be Ready is in Agent checks (retell owed) */
-  moved?: boolean;
-  /** an open PR whose branch has local commits origin lacks (yours, or someone else's with a local story): its work is on the Mac again (see `onLocalSide`) */
-  ahead?: boolean;
-}
-
-/** When you last acted on the PR (ms): on GitHub, or by marking its story reviewed by hand. null when there is no sign. */
-function baselineOf({ pr, story }: Pick<ColumnInput, 'pr' | 'story'>): number | null {
-  const times = [
-    pr?.viewer_at ? Date.parse(pr.viewer_at) : null,
-    story?.manualReviewedAt ?? null,
-  ].filter((time): time is number => time !== null && !Number.isNaN(time));
-  return times.length ? Math.max(...times) : null;
-}
-
-/** Whether someone asked something of you since your last activity (needs a sign of that activity to compare with). */
-export function isBackToYou(input: Pick<ColumnInput, 'pr' | 'story'>): boolean {
-  const baseline = baselineOf(input);
-  const others = input.pr?.others_at ? Date.parse(input.pr.others_at) : NaN;
-  return baseline !== null && !Number.isNaN(others) && others > baseline;
-}
-
-type BoardLocalStory = NonNullable<BoardCard['story']> & { kind: 'local' };
+export type { ColumnInput } from './column-input.ts';
+export {
+  couldBeReady,
+  countsAhead,
+  isApprovedLocal,
+  isBackToYou,
+  isForeignOpenPr,
+  isLandedLocal,
+  isLocalStoryCard,
+  localWaitsOnReview,
+  onLocalSide,
+} from './column-predicates.ts';
+export {
+  ALLOWED_COLUMN_DISAGREEMENTS,
+  isAllowedColumnDisagreement,
+  isAllowedFileDisagreement,
+  type ColumnDisagreement,
+} from './column-disagreements.ts';
 
 /**
- * A card with a local story and no PR: the Mac's side, before GitHub has the work. Whether it is Ready, Ready to ship or Done
- * is `columnOf`'s call; this is only the shape they share.
+ * Whether the card's work is on the Mac's side as its story sees it. An ahead PR is on the Mac's side through its local story only:
+ * a PR story keeps the GitHub side's rules for its own arms. Someone else's open PR does the same for a local story that is not
+ * approved, and for an approved one while its checkout has commits on top of their branch (countsAhead: onLocalSide); an approved
+ * one with nothing on top falls through to pr_open. A PR card never goes to Agent checks for a moved branch (couldBeReady needs no PR)
  */
-export function isLocalStoryCard<T extends Pick<BoardCard, 'story' | 'pr'>>(
-  card: T,
-): card is T & { story: BoardLocalStory; pr: null } {
-  return card.story?.kind === 'local' && !card.pr;
-}
-
-/**
- * A card that could be Ready, which is the cards whose branch can have moved past what you were to review (stages/moved.ts): a
- * work or session card with a local story and no PR, on a repo and branch, not landed, and not approved (that is Ready to ship).
- * A local story has no reviewed state (`isReviewed`). `columnOf` has other ways into Ready (an agent's `[review]`, a story
- * that is unread though reviewed) that are not about a moving branch, so this is the narrower rule, not a copy of it.
- */
-export function couldBeReady(
-  card: BoardCard,
-): card is BoardCard & { story: BoardLocalStory; pr: null; repo: string; branch: string } {
+function isLocalWork(input: ColumnInput): boolean {
+  const { pr, story } = input;
   return (
-    card.kind !== 'agent' &&
-    isLocalStoryCard(card) &&
-    !card.landed &&
-    !card.story.approved_at &&
-    hasRepoAndBranch(card)
+    !pr ||
+    (onLocalSide(input) && !!story?.local) ||
+    (isForeignOpenPr(pr) && !!story?.local && !story.approved)
   );
 }
 
-/** Whether a story counts as reviewed: a PR story's own state, and for a local one only a check's mark (`pr`, `delivered`), never a hand mark. */
-function isReviewed(story: NonNullable<ColumnInput['story']>): boolean {
-  return story.reviewed;
+/**
+ * An answer to a question you asked, unread: back to you on the GitHub side for your own PR, in Ready while there is no PR. On
+ * someone else's PR the answer is a chip on the card, not a reason to leave PR open (you asked about their code while
+ * reviewing it; the ball is theirs unless GitHub requests you or its story has a new version). A stub PR (before GitHub says
+ * who wrote it) is not known to be yours: it stays in PR open, marked unconfirmed, until it fills in
+ */
+function hasAnswerForYou({ pr, story }: Pick<ColumnInput, 'pr' | 'story'>): boolean {
+  return !!story?.answered && (!pr || pr.mine);
 }
 
-/** Whether someone asked something of you on your PR: GitHub requests your review, or they wrote since your last activity. */
-function isAskedOfYou(input: Pick<ColumnInput, 'pr' | 'story'>): boolean {
-  return !!input.pr && (isBackToYou(input) || input.pr.review_requested);
-}
-
-/** A local story whose card landed (`backlog done`) with no PR: Done, approved or not. */
-export function isLandedLocal({ story, pr }: Pick<ColumnInput, 'story' | 'pr'>): boolean {
-  return !!story?.local && !!story.landed && !pr;
+/** A story you have marked reviewed takes the card out of Ready even while the agent's [review] line stands. */
+function isParkedForReview(input: ColumnInput, local: boolean): boolean {
+  const { story, agents } = input;
+  return local && !(story && isReviewed(story)) && agents.some((agent) => agent.review);
 }
 
 /**
- * Whether the card's work is on the Mac's side: it has no PR, or it is in a later round (`isLaterRound`: its branch has commits not pushed
- * yet, on your PR or on a foreign one with a local story).
+ * Ready for your review is the Mac's side: a story whose work has no PR. Once a PR exists (even with a local story of its
+ * branch, or a PR story you haven't opened), the card follows the PR's rules on the GitHub side, except for the local story of
+ * someone else's open PR (`local`)
  */
-export function onLocalSide({ pr, ahead }: Pick<ColumnInput, 'pr' | 'ahead'>): boolean {
-  return !pr || isLaterRound({ pr }, ahead);
-}
-
-/**
- * An open PR that GitHub says someone else wrote (Dependabot, a colleague): not the place your local story is reviewed. A stub
- * PR (no author yet) is not known to be anyone's, so it is not foreign. Who committed or pushed does not matter.
- */
-export function isForeignOpenPr(pr: Pick<PrInfo, 'state' | 'author' | 'mine'> | null): boolean {
-  return !!pr && pr.state === 'open' && pr.author !== null && !pr.mine;
-}
-
-/**
- * Whether the branch's commits not on origin count for the card's column: the PR is open and is yours, or is someone else's and a
- * local story stands on the checkout (`ahead.story`), so approving it ships the commits on top of their branch. Without a
- * local story a foreign PR's checkout is no news (a PR story keeps the GitHub side's rules).
- */
-export function countsAhead(
-  pr: Parameters<typeof isForeignOpenPr>[0],
-  ahead: { story: string | null } | null | undefined,
-): boolean {
-  if (!ahead || pr?.state !== 'open') {
-    return false;
+function unreadColumn(
+  story: ColumnInput['story'],
+  local: boolean,
+  ready: BoardColumn,
+): BoardColumn | null {
+  if (!story?.unread) {
+    return null;
   }
-  return !!pr.mine || (isForeignOpenPr(pr) && !!ahead.story);
-}
-
-/**
- * A local story that still waits on your review on its card: not approved, and not yet reviewed. On someone else's open PR
- * (`isForeignOpenPr`) the watcher's `pr` mark (a PR exists, true of Dependabot's too) is not a review, so it waits until you
- * approve it. The one rule for reviewed-ness of a local story on a card (works, cards and the story's `reviewed` flag).
- */
-export function localWaitsOnReview(
-  local: InboxLocalStory,
-  pr: Parameters<typeof isForeignOpenPr>[0],
-): boolean {
-  return !local.approved_at && (isForeignOpenPr(pr) || !isReviewedStory(local));
-}
-
-/** A local story approved for its current head, with no PR yet (or a PR with commits not pushed): ready to ship. */
-export function isApprovedLocal(input: Pick<ColumnInput, 'story' | 'pr' | 'ahead'>): boolean {
-  return !!input.story?.local && !!input.story.approved && onLocalSide(input);
-}
-
-/**
- * A session on the card is waiting, and not on a story review its own run is parked on: that session's idle notice is the
- * review, which is Ready (a session's runs put it on the card, `sessionHomes`; it may be one an app restart left behind).
- */
-function isAsking(
-  session: ColumnInput['sessions'][number],
-  agents: ColumnInput['agents'],
-): boolean {
-  const onReview = agents.some(
-    (agent) => agent.review && !!agent.sid && !!session.id?.startsWith(agent.sid),
-  );
-  return session.status === 'waiting' && !onReview;
-}
-
-/** A session or agent on the card is blocked on a question (`holdsWaiting`: the agents that ask you, phase rows 1 and 3b). */
-function isWaiting({ sessions, agents }: Pick<ColumnInput, 'sessions' | 'agents'>): boolean {
-  return sessions.some((session) => isAsking(session, agents)) || agents.some(holdsWaiting);
-}
-
-/** An agent on the card is at an automated gate (a plan to check, a critic running, a story being written, findings being fixed). */
-function hasGate({ agents }: Pick<ColumnInput, 'agents'>): boolean {
-  return agents.some((agent) => agent.gate);
-}
-
-/** A session or agent on the card is busy, or a session is building its story, or an agent a session launched is running. */
-function isWorking({
-  sessions,
-  agents,
-  building,
-  launched,
-}: Pick<ColumnInput, 'sessions' | 'agents' | 'building' | 'launched'>): boolean {
-  return (
-    !!building ||
-    (launched?.running ?? 0) > 0 ||
-    sessions.some((session) => session.status === 'working' && !session.thinking) ||
-    // a storyteller silent for an hour is dead: it is not working, and holds no gate (stages/agents.ts)
-    agents.some(
-      (agent) =>
-        agent.state === 'running' &&
-        !((isStoryteller(agent) || agent.kind === 'helper') && agent.stale),
-    )
-  );
-}
-
-/** The column of a card that is being worked on or waits on an answer: Waiting, Checks, Working or Thinking, else null. */
-function inProgressColumn({
-  sessions,
-  agents,
-  building,
-  launched,
-}: ColumnInput): BoardColumn | null {
-  if (isWaiting({ sessions, agents })) {
-    return 'waiting';
+  if (local) {
+    return ready;
   }
-  if (hasGate({ agents })) {
-    return 'checks';
-  }
-  if (isWorking({ sessions, agents, building, launched })) {
-    return 'working';
-  }
-  if (sessions.some((session) => session.status === 'working' && session.thinking)) {
-    return 'thinking';
-  }
-  return null;
+  return story.local ? null : 'back';
 }
 
 /** The column a story puts its card in (Ready, or back to you) while its work has no PR or the PR is yours, else null. */
 function storyColumn(input: ColumnInput): BoardColumn | null {
-  const { agents, pr, story, moved } = input;
+  const { pr, story, moved } = input;
   // a moved story with nothing running is a retell owed: Agent checks (a running agent was Working already, above)
   const ready = moved ? 'checks' : 'ready';
-  // an ahead PR is on the Mac's side through its local story only: a PR story keeps the GitHub side's rules for its own arms.
-  // Someone else's open PR does the same for a local story that is not approved, and for an approved one while its checkout has
-  // commits on top of their branch (countsAhead: onLocalSide); an approved one with nothing on top falls through to pr_open. A PR card never goes to Agent checks for a moved branch (couldBeReady needs no PR)
-  const local =
-    !pr ||
-    (onLocalSide(input) && !!story?.local) ||
-    (isForeignOpenPr(pr) && !!story?.local && !story.approved);
-  // an answer to a question you asked, unread: back to you on the GitHub side for your own PR, in Ready while there is
-  // no PR. On someone else's PR the answer is a chip on the card, not a reason to leave PR open (you asked about their
-  // code while reviewing it; the ball is theirs unless GitHub requests you or its story has a new version)
-  // a stub PR (before GitHub says who wrote it) is not known to be yours: it stays in PR open, marked unconfirmed, until it fills in
-  if (story?.answered && (!pr || pr.mine)) {
+  const local = isLocalWork(input);
+  if (hasAnswerForYou(input)) {
     return local ? ready : 'back';
   }
-  // a story you have marked reviewed takes the card out of Ready even while the agent's [review] line stands
-  if (local && !(story && isReviewed(story)) && agents.some((agent) => agent.review)) {
+  if (isParkedForReview(input, local)) {
     return ready;
   }
-  // Ready for your review is the Mac's side: a story whose work has no PR. Once a PR exists (even with a local story
-  // of its branch, or a PR story you haven't opened), the card follows the PR's rules on the GitHub side, except for
-  // the local story of someone else's open PR (`local`, above)
-  if (story?.unread) {
-    if (local) {
-      return ready;
-    }
-    if (!story.local) {
-      return 'back';
-    }
+  const unread = unreadColumn(story, local, ready);
+  if (unread) {
+    return unread;
   }
   if (story && !isReviewed(story) && local) {
     return ready;
@@ -315,9 +150,25 @@ function storyColumn(input: ColumnInput): BoardColumn | null {
 const startedMs = (agent: ColumnInput['agents'][number]): number =>
   Date.parse(agent.started_at ?? '') || 0;
 
+/** The column of a card its story does not place: a PR's, a session's error or research, else idle. */
+function withoutStoryColumn(input: ColumnInput): BoardColumn {
+  const { sessions, pr } = input;
+  if (pr) {
+    return isAskedOfYou(input) ? 'back' : 'pr_open';
+  }
+  if (sessions.some((session) => session.status === 'error')) {
+    return 'error';
+  }
+  // a side-tab session that finished a thinking turn is a finished research for a while (the Research timer)
+  if (sessions.some((session) => session.researched)) {
+    return 'research';
+  }
+  return 'idle';
+}
+
 export function columnOf(whole: ColumnInput): BoardColumn {
   const input = { ...whole, sessions: whole.sessions.filter(decidesColumn) };
-  const { sessions, agents, pr } = input;
+  const { agents, pr } = input;
   // a merged PR is Done whatever still runs on it: the running agent shows on the card
   if (isShipped({ pr })) {
     return 'done';
@@ -338,81 +189,5 @@ export function columnOf(whole: ColumnInput): BoardColumn {
   if (isApprovedLocal(input)) {
     return isAskedOfYou(input) ? 'back' : 'ship';
   }
-  const fromStory = storyColumn(input);
-  if (fromStory) {
-    return fromStory;
-  }
-  if (pr) {
-    return isAskedOfYou(input) ? 'back' : 'pr_open';
-  }
-  if (sessions.some((session) => session.status === 'error')) {
-    return 'error';
-  }
-  // a side-tab session that finished a thinking turn is a finished research for a while (the Research timer)
-  if (sessions.some((session) => session.researched)) {
-    return 'research';
-  }
-  return 'idle';
-}
-
-/** One way the board's column for a stored card may differ from `cardPhase`'s (state/src/queues/backlog/phase.ts) for the same card. */
-export interface ColumnDisagreement {
-  /** the column `columnOf` (or the backlog card's own place) gave the card the board shows for it */
-  board: BoardColumn;
-  /** the column `cardPhase` gives the card from its runs: `off` when it returns null (the card is off the board) */
-  phase: BoardColumn | 'off';
-  why: string;
-  /** still a difference when the files name the card's column (the story, a run, the PR as the board read them), not only its runs */
-  files?: true;
-}
-
-/**
- * The written list of every pair of columns a stored card may have on the board and from its runs. `cardPhase` reads only the card's
- * runs, branch facts and the repo's setting; `columnOf` also reads the story, the PR and the sessions, so these pairs are where the
- * second knows what the first cannot. Any other pair is a bug in one of the two: bridge/test/board-snapshot.test.ts compares them
- * over every board world, so a new pair needs a row here, with its reason.
- */
-export const ALLOWED_COLUMN_DISAGREEMENTS: readonly ColumnDisagreement[] = [
-  {
-    board: 'ship',
-    phase: 'ready',
-    why: 'a local story approved for its head is Ready to ship; the runs know nothing of approvals',
-  },
-  {
-    board: 'back',
-    phase: 'pr_open',
-    why: 'a PR with something asked of you (a review requested, a comment since you last looked) is Back to you; the runs know only that the PR is open',
-    files: true,
-  },
-  {
-    board: 'idle',
-    phase: 'off',
-    why: 'the card left the board after its Done hour (phase null); a session or branch card still on its work stays, as a card of its own',
-  },
-  {
-    board: 'ready',
-    phase: 'hold',
-    why: 'a card held for a base whose approving PR review frees it (world 48): the board reads the review from GitHub, the files (`card status`) do not, so they keep it held',
-    files: true,
-  },
-  {
-    board: 'ready',
-    phase: 'checks',
-    why: 'a built card with a local story you have not reviewed is Ready for your review whatever its critic owes (world 11): the story is yours to read; only a `backlog after` wait moves it to Agent checks, and a card with no story is in Agent checks',
-  },
-];
-
-/** Whether the board may add this column to the one the files give a stored card (`card status`): only the rows marked `files`. */
-export function isAllowedFileDisagreement(board: BoardColumn, files: BoardColumn): boolean {
-  return ALLOWED_COLUMN_DISAGREEMENTS.some(
-    (row) => row.files && row.board === board && row.phase === files,
-  );
-}
-
-/** Whether the board and the card's runs may put it in these two columns (`ALLOWED_COLUMN_DISAGREEMENTS`). */
-export function isAllowedColumnDisagreement(
-  board: BoardColumn,
-  phase: BoardColumn | 'off',
-): boolean {
-  return ALLOWED_COLUMN_DISAGREEMENTS.some((row) => row.board === board && row.phase === phase);
+  return storyColumn(input) ?? withoutStoryColumn(input);
 }

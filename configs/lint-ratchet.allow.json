@@ -10,83 +10,18 @@
     "sonarjs/cognitive-complexity"
   ],
   "files": {
-    "packages/server-libs/board/src/actions.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/board/src/agent-home.ts": {
-      "complexity": 3,
-      "guards/long-guard": 1,
-      "max-lines": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/board/src/build.ts": {
-      "complexity": 1,
-      "max-lines": 1
-    },
-    "packages/server-libs/board/src/cache.ts": {
-      "max-lines": 1
-    },
-    "packages/server-libs/board/src/columns.ts": {
-      "complexity": 2,
-      "max-lines": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server-libs/board/src/facts.ts": {
-      "max-lines": 1,
       "max-params": 1
     },
     "packages/server-libs/board/src/index.ts": {
       "max-lines": 1,
       "max-params": 1
     },
-    "packages/server-libs/board/src/kept-looks.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server-libs/board/src/listeners/board-view.ts": {
-      "complexity": 1,
       "max-params": 1
     },
-    "packages/server-libs/board/src/sessions/listening.ts": {
-      "complexity": 2,
-      "guards/long-guard": 1
-    },
-    "packages/server-libs/board/src/sessions/session-sources.ts": {
-      "complexity": 1
-    },
     "packages/server-libs/board/src/sessions/sessions.ts": {
-      "complexity": 2,
-      "max-lines": 1,
-      "max-params": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/board/src/worktrees/worktree-clean.ts": {
-      "max-lines": 1
-    },
-    "packages/server-libs/board/src/worktrees/worktree-lookup.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/board/src/worktrees/worktree-scanner.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/board/src/worktrees/worktree-verdict.ts": {
-      "complexity": 2
-    },
-    "packages/server-libs/board/test/agent-placement.test.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/board/test/backlog-links.test.ts": {
-      "complexity": 4
-    },
-    "packages/server-libs/board/test/board-cards.test.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/board/test/voice-strip.test.ts": {
-      "complexity": 1
+      "max-params": 1
     },
     "packages/server-libs/core/src/features/cards/card-keeper.ts": {
       "complexity": 3,

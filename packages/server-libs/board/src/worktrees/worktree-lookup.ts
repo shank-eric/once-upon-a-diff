@@ -27,6 +27,15 @@ export function findTree<T extends { repo: string | null; branch: string | null 
   return trees.find((one) => !!one.repo && sameRepo(one.repo, repo) && one.branch === branch);
 }
 
+/** Whether an agent registered the worktree's branch (and its repo, when both name one). */
+const isOnBranch = (
+  agent: RegisteredAgent,
+  tree: { repo: string | null; branch: string | null },
+): boolean =>
+  !!tree.branch &&
+  agent.branch === tree.branch &&
+  (!agent.repo || !tree.repo || sameRepo(agent.repo, tree.repo));
+
 /**
  * Who is working in a worktree: live sessions whose folder is in it, and open registered agents whose cwd is in it or
  * whose registered repo and branch are the worktree's (an agent is registered from the launcher's folder, so its cwd
@@ -48,11 +57,7 @@ export function workingIn(
     if (!isOpenRunState(agent.state)) {
       continue;
     }
-    const onBranch =
-      !!tree.branch &&
-      agent.branch === tree.branch &&
-      (!agent.repo || !tree.repo || sameRepo(agent.repo, tree.repo));
-    if (onBranch || (!!agent.cwd && within(agent.cwd))) {
+    if (isOnBranch(agent, tree) || (!!agent.cwd && within(agent.cwd))) {
       who.push({ kind: 'agent', id: agentId(agent.sid, agent.name), label: agent.name });
     }
   }

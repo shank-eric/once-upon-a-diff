@@ -77,6 +77,9 @@ export function sessionOfPid(
   return null;
 }
 
+const liveNamed = (wait: Listener, pidOf: Map<string, number>): string | undefined =>
+  wait.session && pidOf.has(wait.session) ? wait.session : undefined;
+
 /**
  * Lets a handling listener find its session after its wait has exited. A wait that hands a request over writes its
  * handling beat and ends, so its pid is gone from `ps` and the parent chain no longer leads to a session. While the wait
@@ -98,8 +101,7 @@ export function adoptHandlers(
       memory.set(wait.consumer, found);
       continue;
     }
-    const named = wait.session && pidOf.has(wait.session) ? wait.session : undefined;
-    const remembered = memory.get(wait.consumer) ?? named;
+    const remembered = memory.get(wait.consumer) ?? liveNamed(wait, pidOf);
     const pid = remembered ? pidOf.get(remembered) : undefined;
     if (wait.state === 'handling' && pid) {
       parents.set(wait.pid, pid);

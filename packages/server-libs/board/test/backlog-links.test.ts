@@ -163,6 +163,8 @@ function boardOf(home: string, now: Date, review: PrWatcher = noPrWatcher) {
   });
 }
 
+const linksOf = (card: BoardCard | undefined) => card?.backlog?.started?.links;
+
 const backlogCard = async (board: Board, id: string): Promise<BoardCard | undefined> =>
   (await board.snapshot()).lanes
     .flatMap((lane) => lane.cards)
@@ -210,7 +212,7 @@ test('the Retire-the-inbox case: a claimed, started card is one Working card wit
   assert.equal(only[0].title, 'Retire the inbox page?');
   assert.equal(only[0].column, 'working');
   assert.deepEqual(only[0].agents[0].beat?.step, 'code');
-  assert.equal(only[0].backlog?.started?.links?.agent?.name, 'ou-kill-inbox');
+  assert.equal(linksOf(only[0])?.agent?.name, 'ou-kill-inbox');
 
   // still one card two days on, while the agent is running
   const later = new Date(Date.now() + 2 * 24 * 3600 * 1000); // the start events are stamped with the real clock
@@ -228,9 +230,9 @@ test('the Retire-the-inbox case: a claimed, started card is one Working card wit
   store.skipCritic(item.id, true);
   const done = await backlogCard(boardOf(home, later), item.id);
   assert.equal(done?.column, 'ready');
-  assert.equal(done?.backlog?.started?.links?.agent?.state, 'done');
+  assert.equal(linksOf(done)?.agent?.state, 'done');
   assert.deepEqual(
-    done?.backlog?.started?.links?.worktrees.map((tree) => tree.name),
+    linksOf(done)?.worktrees.map((tree) => tree.name),
     ['kill-inbox'],
   );
 });
@@ -316,8 +318,9 @@ test('a claimed card (no start) is out of Backlog while the run that names it ru
     false,
   );
   const mine = cards.find((one) => one.backlog?.id === item.id);
-  assert.equal(mine?.column, 'working');
-  assert.equal(mine?.agents[0].name, 'ou-scout');
+  assert.ok(mine);
+  assert.equal(mine.column, 'working');
+  assert.equal(mine.agents[0].name, 'ou-scout');
   // it fails: the card is in Error, not marked tried
   registry.finish('ou-scout', {
     state: 'failed',
@@ -325,9 +328,10 @@ test('a claimed card (no start) is out of Backlog while the run that names it ru
     at: new Date('2026-10-26T18:45:00Z'),
   });
   const back = await backlogCard(boardOf(home, NOW), item.id);
-  assert.equal(back?.column, 'error');
-  assert.equal(back?.backlog?.agent?.tried, false);
-  assert.equal(back?.backlog?.agent?.links.agent?.name, 'ou-scout');
+  assert.ok(back);
+  assert.equal(back.column, 'error');
+  assert.equal(back.backlog?.agent?.tried, false);
+  assert.equal(back.backlog?.agent?.links.agent?.name, 'ou-scout');
   // a task that names a card, for a reviewer or in passing, claims nothing; neither does a claim no run names
   const other = store.add({ title: 'Another card', repo: 'acme/widgets' });
   registerRuns(
@@ -427,7 +431,7 @@ test('a started card with no session, agent or worktree yet is a Backlog card', 
   store.start(item.id, { branch: 'not-yet', repo: 'acme/widgets', by: 'nobody' });
   const card = await backlogCard(boardOf(home, new Date()), item.id);
   assert.equal(card?.column, 'backlog');
-  assert.equal(card?.backlog?.started?.links?.active, false);
+  assert.equal(linksOf(card)?.active, false);
 });
 
 test('a merged branch shows merged, and an unlinked started card stays in Backlog after the day', async () => {
@@ -454,9 +458,9 @@ test('a merged branch shows merged, and an unlinked started card stays in Backlo
       }),
   };
   const card = await backlogCard(boardOf(home, NOW, merged), item.id);
-  assert.equal(card?.backlog?.started?.links?.merged, true);
-  assert.equal(card?.backlog?.started?.links?.active, false);
-  assert.equal(card?.backlog?.started?.links?.merged_at, NOW.toISOString());
+  assert.equal(linksOf(card)?.merged, true);
+  assert.equal(linksOf(card)?.active, false);
+  assert.equal(linksOf(card)?.merged_at, NOW.toISOString());
   assert.equal(card?.column, 'done', 'merged work is a Done card, not a Backlog one');
   const later = new Date(Date.now() + 2 * 24 * 3600 * 1000); // the start events are stamped with the real clock
   assert.equal(await backlogCard(boardOf(home, later, merged), item.id), undefined);
@@ -476,19 +480,19 @@ test('work fast-forwarded into the main checkout’s branch shows merged; a bran
   store.start(item.id, { branch: 'kill-inbox', repo: 'acme/widgets', by: 'nobody' });
   // created, nothing committed yet: its tip is in phone/live, but it is not merged work
   let card = await backlogCard(boardOf(home, NOW), item.id);
-  assert.equal(card?.backlog?.started?.links?.merged, false);
-  assert.equal(card?.backlog?.started?.links?.active, true);
+  assert.equal(linksOf(card)?.merged, false);
+  assert.equal(linksOf(card)?.active, true);
   // a commit in the worktree, then fast-forwarded into the main checkout's branch
   writeFileSync(path.join(tree, 'b.txt'), 'b\n');
   git(tree, 'add', '.');
   git(tree, 'commit', '-q', '-m', 'work');
   card = await backlogCard(boardOf(home, NOW), item.id);
-  assert.equal(card?.backlog?.started?.links?.merged, false, 'committed but not in phone/live yet');
+  assert.equal(linksOf(card)?.merged, false, 'committed but not in phone/live yet');
   git(checkout, 'merge', '-q', '--ff-only', 'kill-inbox');
   card = await backlogCard(boardOf(home, NOW), item.id);
-  assert.equal(card?.backlog?.started?.links?.merged, true);
-  assert.equal(card?.backlog?.started?.links?.active, false);
-  assert.ok(card?.backlog?.started?.links?.merged_at, 'dated by the branch tip’s commit');
+  assert.equal(linksOf(card)?.merged, true);
+  assert.equal(linksOf(card)?.active, false);
+  assert.ok(linksOf(card)?.merged_at, 'dated by the branch tip’s commit');
   assert.equal(card?.column, 'done');
 });
 

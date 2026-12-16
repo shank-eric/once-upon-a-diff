@@ -9,29 +9,33 @@
  * `SessionsFeed`, so nothing here imports the Board.
  */
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
-import { REPO_RE, repoOfCheckoutAsync, sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
-import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
+import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
-import { findIt2, focusTab, typeLine } from '@once-upon-a-diff/adapters/iterm';
+import { findIt2, typeLine } from '@once-upon-a-diff/adapters/iterm';
 import type { StatusSource } from '@once-upon-a-diff/adapters/status-source';
 import {
   liveSessions,
   type LiveSession,
 } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
-import { hasHookFile } from '@once-upon-a-diff/adapters/claude-sessions/hook-status';
-import { hookSource } from './sources.ts';
+import {
+  buildPromptOf,
+  focusSession,
+  hookedStatus,
+  listenRepoPrompt,
+  listenStoryPrompt,
+  liveSessionOf,
+  queueListenFor,
+  refuseTyping,
+  storyCheckoutOf,
+  storyRepoOf,
+} from './session-typing.ts';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
 import {
   listenCandidates,
   listenCandidatesIn,
   listenKeepPromptFor,
   listenKeepStoryPromptFor,
-  listenPromptFor,
-  listenStoryPromptFor,
-  withinDir,
 } from './listening.ts';
-import { queueListen } from './pending.ts';
 import type { ListeningInput } from './listening.ts';
 import type { BoardData, ListenQueued, ListenSessions } from '@once-upon-a-diff/contracts/types';
 
@@ -83,21 +87,7 @@ export class Sessions {
    * found from its tty here, so nothing the page sent is run or passed on but the session id it names.
    */
   async focus(sessionId: string): Promise<void> {
-    const settings = readSettings(this.home).board;
-    const it2 = findIt2(settings.it2Path);
-    if (!it2) {
-      throw new BoardError(409, 'iTerm2 (the it2 CLI) is not set up, so there is no tab to raise');
-    }
-    const session = (await liveSessions(settings.sessionsDir)).find(
-      (live) => live.session === sessionId,
-    );
-    if (!session) {
-      throw new BoardError(404, 'no live Claude Code session with that id');
-    }
-    const failed = await focusTab(it2, session.tty);
-    if (failed) {
-      throw new BoardError(409, failed);
-    }
+    return focusSession(this.home, sessionId);
   }
 
   /**
@@ -116,30 +106,10 @@ export class Sessions {
         'iTerm2 (the it2 CLI) is not set up, so there is no tab to type into',
       );
     }
-    const session = (await liveSessions(readSettings(this.home).board.sessionsDir)).find(
-      (live) => live.session === sessionId,
-    );
-    if (!session) {
-      throw new BoardError(404, 'no live Claude Code session with that id');
-    }
+    const session = await liveSessionOf(this.home, sessionId);
     // what the status hook wrote (Waiting or Done), else the registry's busy or idle
-    const hooked = this.options.source
-      ? (await this.options.source.statuses([session])).get(sessionId)
-      : (await hookSource(this.home).statuses([session])).get(sessionId);
-    if (allowBusy && !hooked && !hasHookFile(this.home, sessionId)) {
-      // a working session takes the line only when the hook says it is not waiting on you: no word from the hook means no
-      throw new BoardError(
-        409,
-        'the status hook has not written for that session, so it is not safe to type into',
-      );
-    }
-    const status = hooked?.status ?? (session.status === 'busy' ? 'working' : 'idle');
-    if (!allowBusy && (session.status === 'busy' || status === 'working')) {
-      throw new BoardError(409, 'session busy');
-    }
-    if (status === 'waiting') {
-      throw new BoardError(409, 'the session is waiting for you');
-    }
+    const hooked = await hookedStatus(this.home, this.options.source, session);
+    refuseTyping(this.home, session, hooked, allowBusy);
     return { it2, session };
   }
 
@@ -148,11 +118,7 @@ export class Sessions {
    * story that does not exist.
    */
   storyRepoOf(storyId: string): string | null {
-    const dir = this.stories.dirOf(storyId);
-    if (!dir) {
-      throw new BoardError(404, 'no story with that id');
-    }
-    return storyRepo(readMeta(dir));
+    return storyRepoOf(this.stories, storyId);
   }
 
   /**
@@ -193,7 +159,7 @@ export class Sessions {
     if (repo) {
       return { ...(await this.listenOffer(repo)), storyLine };
     }
-    const dir = this.storyCheckoutOf(storyId);
+    const dir = storyCheckoutOf(this.stories, storyId);
     if (!dir) {
       throw new BoardError(
         400,
@@ -219,31 +185,7 @@ export class Sessions {
    * are the bridge's own (a story's meta), never the page's.
    */
   queueListen(repo: string | null, story: string | null): ListenQueued {
-    if (story) {
-      if (!STORY_ID_RE.test(story)) {
-        throw new BoardError(400, 'a story id is needed');
-      }
-      const owner = this.storyRepoOf(story);
-      const checkout = owner ? null : this.storyCheckoutOf(story);
-      if (!owner && !checkout) {
-        throw new BoardError(400, 'this story has no repo or checkout to find a session by');
-      }
-      return { ok: true, ...queueListen(this.home, { repo: owner, story, checkout }) };
-    }
-    if (!repo || !REPO_RE.test(repo)) {
-      throw new BoardError(400, 'a repo (owner/name) or a story is needed');
-    }
-    return { ok: true, ...queueListen(this.home, { repo, story: null, checkout: null }) };
-  }
-
-  /** A local story's checkout folder, when it names one (a PR story has none here). A 404 for a story that does not exist. */
-  private storyCheckoutOf(storyId: string): string | null {
-    const dir = this.stories.dirOf(storyId);
-    if (!dir) {
-      throw new BoardError(404, 'no story with that id');
-    }
-    const meta = readMeta(dir);
-    return meta.kind === 'local' && meta.repo_path ? meta.repo_path : null;
+    return queueListenFor(this.home, this.stories, repo, story);
   }
 
   /** The it2 CLI, or null: Start listening types into iTerm tabs, so without it there is only the line to run by hand. */
@@ -254,6 +196,24 @@ export class Sessions {
   /** Whether a line can be typed into a tab at all: the one rule `typeable` refuses by and the routes' `typing` reports. */
   private typing(): boolean {
     return this.it2() !== null;
+  }
+
+  /** The line to type: Build story's card prompt, or Start listening's for a story or a repo (the same rule as the offer, against a fresh look: a chooser can be stale). */
+  private async promptFor(
+    kind: 'build' | 'listen',
+    session: LiveSession,
+    ask: { repo: string | null; story: string | null; card: string | null },
+  ): Promise<string> {
+    if (kind === 'build') {
+      return buildPromptOf(await this.feed.snapshot(), session.session, ask.card);
+    }
+    await this.feed.snapshot();
+    if (this.feed.listening()?.apart.has(session.session)) {
+      throw new BoardError(409, 'that session is the voice session or already listens');
+    }
+    return ask.story
+      ? listenStoryPrompt(this.stories, session, ask.story)
+      : listenRepoPrompt(session, ask.repo);
   }
 
   /**
@@ -271,51 +231,7 @@ export class Sessions {
     card: string | null = null,
   ): Promise<string> {
     const { it2, session } = await this.typeable(sessionId);
-    if (kind === 'listen') {
-      // the same rule as the offer, against a fresh look: a chooser can be stale, and a direct call can name anyone
-      await this.feed.snapshot();
-      if (this.feed.listening()?.apart.has(sessionId)) {
-        throw new BoardError(409, 'that session is the voice session or already listens');
-      }
-    }
-    let prompt: string | null = null;
-    if (kind === 'listen' && story) {
-      if (!STORY_ID_RE.test(story)) {
-        throw new BoardError(400, 'a story id is needed');
-      }
-      // the story's own repo, else its checkout folder: the session has to be there
-      const owner = this.storyRepoOf(story);
-      if (owner) {
-        if (!sameRepo(await repoOfCheckoutAsync(session.cwd), owner)) {
-          throw new BoardError(409, `that session is not in a checkout of ${owner}`);
-        }
-      } else {
-        const dir = this.storyCheckoutOf(story);
-        if (!dir) {
-          throw new BoardError(409, 'this story has no repo or checkout to find a session by');
-        }
-        if (!withinDir(session.cwd, dir)) {
-          throw new BoardError(409, `that session is not in ${dir}`);
-        }
-      }
-      prompt = listenStoryPromptFor(story);
-    } else if (kind === 'listen') {
-      if (!repo || !REPO_RE.test(repo)) {
-        throw new BoardError(400, 'a repo (owner/name) is needed');
-      }
-      if (!sameRepo(await repoOfCheckoutAsync(session.cwd), repo)) {
-        throw new BoardError(409, `that session is not in a checkout of ${repo}`);
-      }
-      prompt = listenPromptFor(repo);
-    } else {
-      const cards = (await this.feed.snapshot()).lanes.flatMap((lane) => lane.cards);
-      prompt =
-        cards.find((one) => (!card || one.id === card) && one.build?.session === sessionId)?.build
-          ?.prompt ?? null;
-      if (!prompt) {
-        throw new BoardError(409, 'there is nothing to build for that session');
-      }
-    }
+    const prompt = await this.promptFor(kind, session, { repo, story, card });
     const failed = await (this.options.typeLine || typeLine)(it2, session.tty, prompt);
     if (failed) {
       throw new BoardError(409, failed);
