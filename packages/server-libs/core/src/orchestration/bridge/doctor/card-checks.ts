@@ -25,7 +25,9 @@ import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
 import {
   closedCardRunProblems,
   landedOpenProblems,
+  prWithoutBranchProblems,
   sharedBranchProblems,
+  sharedPrProblems,
   sharedStoryProblems,
 } from '@once-upon-a-diff/state/queues/backlog/invariants';
 import { repoProblems, type RepoUse } from '../doctor-joins.ts';
@@ -134,6 +136,16 @@ export const cardInvariantsCheck: Check = ({ home, agents }) => {
       'One card per story',
       sharedStoryProblems(items),
       'no story is named by more than one open card',
+    ),
+    lookAt(
+      'One card per PR',
+      sharedPrProblems(items),
+      'no repo’s PR is held by more than one open card',
+    ),
+    lookAt(
+      'PR cards have a branch',
+      prWithoutBranchProblems(items),
+      'every open card that holds a PR records its branch',
     ),
     lookAt(
       'Landed cards',

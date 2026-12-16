@@ -8,7 +8,7 @@ import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
 import { keepLandedStories, landedRootStories } from '../keep-stories.ts';
 import { homeStoryFolders } from '../story-index-repair.ts';
 import { storiesToHome } from '../story-home.ts';
-import { storiesToCard } from '../story-card-migration.ts';
+import { storiesToCard, storyCardDisagreements } from '../story-card-migration.ts';
 import { STEP_WORDS, type LinkStep } from '../story-card-rule.ts';
 import { inboxStoryProblems, stateFolderProblems } from '../doctor-joins.ts';
 import { type Check, type Finding, type DoctorStoryFacts, firstFive, lookAt } from './finding.ts';
@@ -206,8 +206,8 @@ const stepCounts = (done: { step: LinkStep }[]): string =>
  * A local story records its card (story-card-migration.ts, the rule in story-card-rule.ts). A plain doctor counts what would be
  * written, by step, and what is left alone, and names `doctor --story-cards`, which prints each one; `--fix` writes (and journals it: `doctor --undo-story-cards` takes it back).
  */
-export const storiesCardCheck: Check = ({ home, fix }) => {
-  const { done, listed, disagree } = storiesToCard(home, { write: fix });
+export const storiesCardCheck: Check = ({ home, fix, stories: facts }) => {
+  const { done, listed } = storiesToCard(home, { write: fix });
   const found: Finding[] = [];
   if (done.length) {
     const steps = stepCounts(done);
@@ -233,6 +233,10 @@ export const storiesCardCheck: Check = ({ home, fix }) => {
       detail: `${listed.length} local stories left alone, each with why: once-upon doctor --story-cards`,
     });
   }
+  const disagree = storyCardDisagreements(
+    home,
+    facts().stories.map(({ id, meta }) => ({ id, ...meta })),
+  );
   if (disagree.length) {
     found.push({
       level: 'WARN',

@@ -3,6 +3,7 @@
  * what is working it: worktrees on its branch, sessions, its registered agent, and whether it merged (backlog-links.ts).
  */
 import { branchKey, repoKey } from '@once-upon-a-diff/terms/ids';
+import { typedPrOf } from '@once-upon-a-diff/core/features/cards/ready-facts';
 import { releasedForReview } from '@once-upon-a-diff/core/features/cards/released';
 import { checkoutFor, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { repoSettings } from '@once-upon-a-diff/foundation/settings';
@@ -387,7 +388,7 @@ export function readyOfCard(
   const latestWork = latestWorkOf(runs);
   return readyFactsFor(
     ctx.facts.review,
-    { repo: item.repo ?? null, branch: item.branch, typedPr: latestWork?.result?.pr },
+    { repo: item.repo ?? null, branch: item.branch, typedPr: typedPrOf(item, runs) },
     trees,
     ctx.nowMs,
     { commit: latestWork?.result?.commit, movedPast: ctx.facts.looks.movedPast },

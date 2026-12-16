@@ -6,9 +6,13 @@ import {
   cardOnlyInvariantProblems,
   closedCardRunProblems,
   landedOpenProblems,
+  prWithoutBranchProblems,
   sharedBranchProblems,
+  sharedPrProblems,
   sharedStoryProblems,
+  storyCardProblems,
 } from '../src/queues/backlog/invariants.ts';
+import { setRepoAliases } from '@once-upon-a-diff/terms/ids';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { readAgents } from '../src/records/agents/read.ts';
 import { registerRuns } from './helpers.ts';
@@ -20,6 +24,7 @@ const card = (id: string, more: Record<string, unknown> = {}) => ({
   story: null as string | null,
   state: 'open' as 'open' | 'started' | 'dropped',
   landed_at: null as string | null,
+  pr: null as number | null,
   ...more,
 });
 
@@ -113,4 +118,157 @@ test('(d) an open run of a closed card is reported; a finished run, or an open c
   assert.equal(found.length, 1);
   assert.match(found[0]!, /live is running on closed card bl_aaaaaaaa/);
   assert.deepEqual(closedCardRunProblems([card('bl_aaaaaaaa'), card('bl_bbbbbbbb')], agents), []);
+});
+
+const story = (id: string, more: Record<string, unknown> = {}) => ({
+  id,
+  kind: 'local' as 'local' | 'github',
+  card: null as string | null,
+  repo: 'acme/widgets' as string | null,
+  number: null as number | null,
+  ...more,
+});
+
+test('(e) a story that names no card, or an open card whose slot is not this story, is reported', () => {
+  const cards = [card('a', { story: 's-a' }), card('b', { story: 's-b' })];
+  assert.deepEqual(storyCardProblems([story('s-a', { card: 'a' })], cards, []), []);
+  assert.match(
+    storyCardProblems([story('s-x', { card: 'gone' })], cards, [])[0]!,
+    /s-x.*gone.*not a card/,
+  );
+  assert.deepEqual(
+    storyCardProblems([story('s-x', { card: 'old' })], cards, [card('old')]),
+    [],
+    'an archived card is a card',
+  );
+  assert.deepEqual(
+    storyCardProblems([story('s-x')], cards, []),
+    [],
+    'a story with no card is the migration’s',
+  );
+  assert.deepEqual(
+    storyCardProblems([story('s-b', { card: 'a' })], [card('a')], []),
+    [],
+    'an empty slot is a reopen or the migration’s link, never a disagreement',
+  );
+  const closedOther = storyCardProblems(
+    [story('s-k', { card: 'A' })],
+    [card('B', { story: 's-k' })],
+    [card('A', { story: 's-else', landed_at: '2026-12-01' })],
+  );
+  assert.match(closedOther[0]!, /B's story s-k names A/, 'an archived card is looked up too');
+  const other = [card('a', { story: 's-other' })];
+  assert.equal(
+    storyCardProblems(
+      [story('s-a', { card: 'a' }), story('s-other', { card: 'z' })],
+      [...other, card('z', { story: 's-other' })],
+      [],
+    ).length,
+    1,
+  );
+});
+
+test('(e) quiet on a correct home: a retold story, a PR story beside its local story, a reused branch, an archived card', () => {
+  const retold = [card('a', { story: 's-new' })];
+  assert.deepEqual(
+    storyCardProblems([story('s-old', { card: 'a' }), story('s-new', { card: 'a' })], retold, []),
+    [],
+    'the slot owner names the card too',
+  );
+  assert.deepEqual(
+    storyCardProblems(
+      [story('s-1', { card: 'a' }), story('prStory', { kind: 'github', card: 'a', number: 7 })],
+      [card('a', { story: 's-1', pr: 7 })],
+      [],
+    ),
+    [],
+  );
+  assert.deepEqual(
+    storyCardProblems(
+      [story('s-1', { card: 'landed' })],
+      [card('landed', { story: 's-1', landed_at: '2026-12-01' }), card('fresh', { story: 's-1' })],
+      [],
+    ),
+    [],
+    'a story that names a closed card is history',
+  );
+  assert.deepEqual(
+    storyCardProblems(
+      [story('s-1', { card: 'arch' })],
+      [],
+      [card('arch', { landed_at: '2026-11-01' })],
+    ),
+    [],
+  );
+  assert.deepEqual(
+    storyCardProblems([story('s-1', { card: 'a' })], [card('a', { story: 'gone' })], []),
+    [],
+    'a slot story that is not indexed is not judged',
+  );
+});
+
+test('(e) a PR story’s open card that holds another PR or repo is reported; an empty pr or a closed card is not', () => {
+  const prStory = (more: Record<string, unknown> = {}) =>
+    story('prStory', { kind: 'github', card: 'a', number: 7, ...more });
+  assert.deepEqual(
+    storyCardProblems([prStory()], [card('a', { pr: 7, repo: 'ACME/Widgets' })], []),
+    [],
+  );
+  assert.deepEqual(storyCardProblems([prStory()], [card('a')], []), [], 'no pr yet');
+  assert.deepEqual(storyCardProblems([prStory()], [card('a', { repo: null })], []), [], 'no repo');
+  assert.match(storyCardProblems([prStory()], [card('a', { pr: 8 })], [])[0]!, /prStory.*a.*8/);
+  assert.equal(
+    storyCardProblems([prStory()], [card('a', { pr: 7, repo: 'acme/gadgets' })], []).length,
+    1,
+  );
+  assert.deepEqual(
+    storyCardProblems([prStory()], [card('a', { pr: 8, landed_at: '2026-12-01' })], []),
+    [],
+  );
+});
+
+test('(f) an open card with a pr and no branch is reported; one with a branch, or closed, is not', () => {
+  assert.deepEqual(
+    prWithoutBranchProblems([card('a', { pr: 7, branch: 'feat/x' }), card('b')]),
+    [],
+  );
+  const found = prWithoutBranchProblems([card('a', { pr: 7 })]);
+  assert.equal(found.length, 1);
+  assert.match(found[0]!, /a.*7.*no branch/);
+  assert.deepEqual(prWithoutBranchProblems([card('a', { pr: 7, state: 'dropped' })]), []);
+  assert.deepEqual(
+    prWithoutBranchProblems([card('a', { pr: 7, reset_at: '2026-12-02' })]),
+    [],
+    'a reset card’s branch was put back on purpose',
+  );
+});
+
+test('(g) two open cards on one PR under aliased repo names are one problem', () => {
+  setRepoAliases({ 'shank-eric/larmor': 'naveenvasou/larmor' });
+  try {
+    const two = [
+      card('a', { pr: 7, branch: 'x', repo: 'shank-eric/larmor' }),
+      card('b', { pr: 7, branch: 'y', repo: 'naveenvasou/larmor' }),
+    ];
+    assert.equal(sharedPrProblems(two).length, 1);
+  } finally {
+    setRepoAliases(null);
+  }
+});
+
+test('(g) two open cards with one repo and pr are one problem; a closed card, another repo or pr is not', () => {
+  const two = [
+    card('a', { pr: 7, branch: 'x' }),
+    card('b', { pr: 7, branch: 'y', repo: 'ACME/Widgets' }),
+  ];
+  assert.equal(sharedPrProblems(two).length, 1);
+  assert.match(sharedPrProblems(two)[0]!, /a, b.*7/);
+  assert.deepEqual(sharedPrProblems([two[0]!, { ...two[1]!, landed_at: '2026-12-01' }]), []);
+  assert.deepEqual(sharedPrProblems([two[0]!, { ...two[1]!, repo: 'acme/gadgets' }]), []);
+  assert.deepEqual(sharedPrProblems([two[0]!, { ...two[1]!, pr: 8 }]), []);
+  assert.deepEqual(cardOnlyInvariantProblems(two), [
+    ...sharedBranchProblems(two),
+    ...sharedStoryProblems(two),
+    ...sharedPrProblems(two),
+  ]);
 });

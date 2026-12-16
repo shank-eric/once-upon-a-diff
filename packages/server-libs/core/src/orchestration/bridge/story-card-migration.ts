@@ -12,7 +12,10 @@ import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
-import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
+import {
+  storyCardProblems,
+  type StoryFact,
+} from '@once-upon-a-diff/state/queues/backlog/invariants';
 import { archivedAgentEvents } from '@once-upon-a-diff/state/records/agents/archive';
 import { agentEventsIn } from '@once-upon-a-diff/state/records/agents/events-file';
 import { agentsFile } from '@once-upon-a-diff/state/records/agents/read';
@@ -25,8 +28,6 @@ export interface StoryCardResult {
   done: { id: string; card: string; step: LinkStep }[];
   /** left alone, with why */
   listed: { id: string; why: string }[];
-  /** a card's story names a local story that names another card, or a story names a card that is not there */
-  disagree: string[];
 }
 
 interface Journal {
@@ -44,33 +45,9 @@ function localStories(home: string): { id: string; file: string; meta: StoryMeta
   });
 }
 
-/** A card whose story names a local story that names another card, which does not name the story back. */
-function cardsAgainstStories(
-  byId: Map<string, StoryMeta>,
-  stored: BacklogItem[],
-  cards: BacklogItem[],
-): string[] {
-  return stored.flatMap((item) => {
-    const card = item.story ? byId.get(item.story)?.card : null;
-    const keeper = card ? cards.find((one) => one.id === card) : null;
-    return card && card !== item.id && keeper?.story !== item.story
-      ? [`${item.id}'s story ${item.story} names ${card}`]
-      : [];
-  });
-}
-
-/** Where a story and its card disagree: see cardsAgainstStories, or a story's card is unknown. */
-function disagreements(
-  stories: { id: string; meta: StoryMeta }[],
-  stored: BacklogItem[],
-  cards: BacklogItem[],
-): string[] {
-  const byId = new Map(stories.map((one) => [one.id, one.meta]));
-  const unknown = stories
-    .filter(({ meta }) => meta.card && !cards.some((one) => one.id === meta.card))
-    .map(({ id, meta }) => `story ${id} names ${meta.card}, which is not a card`);
-  return [...cardsAgainstStories(byId, stored, cards), ...unknown];
-}
+/** Where the told stories and the cards disagree (state's storyCardProblems), read from the home's cards. */
+export const storyCardDisagreements = (home: string, stories: StoryFact[]): string[] =>
+  storyCardProblems(stories, new BacklogStore(home).items(), archivedCards(home));
 
 /** Every link (with its step) and every story left alone (with why), one line each: what `doctor --story-cards` prints. */
 export const storyCardLines = ({ done, listed }: StoryCardResult): string[] => [
@@ -94,11 +71,7 @@ export function storiesToCard(
   const stored = new BacklogStore(home).items();
   const cards = [...stored, ...archivedCards(home)];
   const stories = localStories(home);
-  const result: StoryCardResult = {
-    done: [],
-    listed: [],
-    disagree: disagreements(stories, stored, cards),
-  };
+  const result: StoryCardResult = { done: [], listed: [] };
   const facts = ledgerFacts(cards, [
     ...archivedAgentEvents(home),
     ...agentEventsIn(agentsFile(home)),

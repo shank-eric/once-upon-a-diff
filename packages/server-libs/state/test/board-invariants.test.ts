@@ -139,3 +139,12 @@ test('an open run that a later run on its card left behind is not asked to show'
     ],
   );
 });
+
+test('(a) a card holding a PR is not asked to carry a later PR from its reused branch; one with no PR still is', () => {
+  const next = work('ready', { id: 'pr:acme/widgets#7267' });
+  const items = [item('bl_a', { attached: ATTACH, pr: 7266 })];
+  assert.deepEqual(cardsOnceProblems({ cards: [own('bl_a', 'backlog'), next], items }), []);
+  const loose = [own('bl_c', 'hold'), work('ready')];
+  const noPr = [item('bl_c', { attached: ATTACH, pr: null })];
+  assert.equal(cardsOnceProblems({ cards: loose, items: noPr }).length, 1);
+});

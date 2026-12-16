@@ -44,6 +44,10 @@ export const isOnHold = (item: Pick<BacklogItem, 'hold'>): boolean => !!item.hol
 export const resetAtMs = (item: Pick<BacklogItem, 'reset_at'>): number =>
   item.reset_at ? Date.parse(item.reset_at) : NaN;
 
+/** Whether the card's slate was ever wiped (reopened or set aside as someday). */
+export const wasReset = (item: Pick<BacklogItem, 'reset_at'>): boolean =>
+  !Number.isNaN(resetAtMs(item));
+
 /** Where a card stands: one answer from its state, landing, hold and someday marks. */
 export function standingOf(
   item: Pick<BacklogItem, 'state' | 'landed_at' | 'hold' | 'someday'>,

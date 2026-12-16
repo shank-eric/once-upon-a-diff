@@ -54,6 +54,30 @@ test('two open cards that name one story are reported', async () => {
   assert.match(found, /local-thing/);
 });
 
+test('two open cards that hold one PR are reported; a dropped one is not', async () => {
+  const home = tmp('doctor-inv-pr');
+  const store = new BacklogStore(home);
+  store.add({ title: 'one', repo: REPO, branch: 'feat/a', pr: 7, source: 'pr' });
+  assert.match(line(await lines(home), 'One card per PR'), /^PASS/);
+  const second = store.add({ title: 'two', repo: 'Acme/Widgets', branch: 'feat/b', pr: 7 });
+  const found = line(await lines(home), 'One card per PR');
+  assert.match(found, /^WARN/);
+  assert.match(found, new RegExp(`${second.id}.*#7`));
+  store.drop(second.id);
+  assert.match(line(await lines(home), 'One card per PR'), /^PASS/);
+});
+
+test('an open card with a PR and no branch is reported', async () => {
+  const home = tmp('doctor-inv-pr-branch');
+  const store = new BacklogStore(home);
+  store.add({ title: 'one', repo: REPO, branch: 'feat/a', pr: 7, source: 'pr' });
+  assert.match(line(await lines(home), 'PR cards have a branch'), /^PASS/);
+  const bare = store.add({ title: 'two', repo: REPO, pr: 8, source: 'pr' });
+  const found = line(await lines(home), 'PR cards have a branch');
+  assert.match(found, /^WARN/);
+  assert.match(found, new RegExp(`${bare.id}.*PR 8`));
+});
+
 test('an open card whose recorded tip is in the default branch is reported; one whose tip is not, is not', async () => {
   const home = tmp('doctor-inv-landed');
   const fixture = worktreeFixture('widgets', `git@github.com:${REPO}.git`);

@@ -9,7 +9,12 @@ import { readGithubAnswers } from '@once-upon-a-diff/adapters/stores/github-answ
 import { unpushedCount } from '@once-upon-a-diff/adapters/git';
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
-import { readyFactsOf, type ReadyFacts } from '@once-upon-a-diff/state/queues/backlog/ready';
+import {
+  notLandedElsewhere,
+  readyFactsOf,
+  type ReadyFacts,
+} from '@once-upon-a-diff/state/queues/backlog/ready';
+import { wasReset } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
@@ -30,9 +35,16 @@ function checkoutOf(runs: LedgerAgent[]): string | null {
   return work.at(-1)?.cwd ?? null;
 }
 
+/** The latest work run's PR number first, else the card's own (a reset card's may be the landed one: never). */
+export const typedPrOf = (
+  item: Pick<BacklogItem, 'pr' | 'reset_at'>,
+  runs: LedgerAgent[],
+): number | null | undefined =>
+  [...runs].reverse().find(isWorkRun)?.result?.pr ?? (wasReset(item) ? null : item.pr);
+
 export function readyFactsFromFiles(
   home: string,
-  item: Pick<BacklogItem, 'repo' | 'branch' | 'pr'>,
+  item: Pick<BacklogItem, 'repo' | 'branch' | 'pr' | 'reset_at'>,
   runs: LedgerAgent[],
   now = Date.now(),
 ): FileReadyFacts {
@@ -47,8 +59,10 @@ export function readyFactsFromFiles(
   }
   const answers = readGithubAnswers(home, now);
   const answer = answers.branches[branchKey(item.repo, item.branch)];
-  const typedPr = item.pr ?? [...runs].reverse().find(isWorkRun)?.result?.pr;
-  const typed = typedPr ? answers.prs[prKey(item.repo, typedPr)]?.info : null;
+  const typedPr = typedPrOf(item, runs);
+  const typed = typedPr
+    ? notLandedElsewhere(answers.prs[prKey(item.repo, typedPr)]?.info, item.branch)
+    : null;
   const dir = checkoutOf(runs);
   const unpushed = dir ? unpushedCount(dir, item.branch) : null;
   return {

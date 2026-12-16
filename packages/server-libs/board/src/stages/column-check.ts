@@ -3,9 +3,9 @@ import {
   fileColumnsOf,
   type FileSettings,
 } from '@once-upon-a-diff/core/features/cards/card-column';
-import type { FileReadyFacts } from '@once-upon-a-diff/core/features/cards/ready-facts';
+import { typedPrOf, type FileReadyFacts } from '@once-upon-a-diff/core/features/cards/ready-facts';
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
-import { UNKNOWN_READY } from '@once-upon-a-diff/state/queues/backlog/ready';
+import { notLandedElsewhere, UNKNOWN_READY } from '@once-upon-a-diff/state/queues/backlog/ready';
 import {
   carriedBy,
   columnAgreementProblems,
@@ -20,8 +20,8 @@ import type {
   BoardData,
   InboxLocalStory,
 } from '@once-upon-a-diff/contracts/types';
-import { isAllowedFileDisagreement, isForeignOpenPr } from '../columns.ts';
-import { isPhased, latestWorkOf, readyOfCard } from './backlog.ts';
+import { countsAhead, isAllowedFileDisagreement, isForeignOpenPr } from '../columns.ts';
+import { isPhased, readyOfCard } from './backlog.ts';
 import type { Launched } from './dispatching.ts';
 import type { BuildContext } from './types.ts';
 import type { WorktreeFacts } from '../worktrees/worktrees.ts';
@@ -43,6 +43,10 @@ const FILE_BLIND_SPOTS: { why: string; holds: (card: BoardCard, only: BoardOnly)
   },
   { why: 'its branch moved past the told commit', holds: (card, only) => only.moved.has(card) },
   { why: "the open PR is someone else's", holds: (card) => isForeignOpenPr(card.pr) },
+  {
+    why: 'an open PR of yours has commits not pushed',
+    holds: (card) => countsAhead(card.pr, card.ahead),
+  },
 ];
 
 export const isBlindToFiles = (card: BoardCard, only: BoardOnly): boolean =>
@@ -54,10 +58,13 @@ function answersFor(
   item: BacklogItem,
   runs: LedgerAgent[],
 ) {
-  const typedPr = latestWorkOf(runs)?.result?.pr;
+  const typedPr = typedPrOf(item, runs);
   return {
     branchPr: item.repo && item.branch ? review.branchPr(item.repo, item.branch) : null,
-    typed: item.repo && typedPr ? review.info(item.repo, typedPr) : null,
+    typed:
+      item.repo && typedPr
+        ? notLandedElsewhere(review.info(item.repo, typedPr), item.branch)
+        : null,
   };
 }
 

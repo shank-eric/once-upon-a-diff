@@ -26,6 +26,7 @@ export interface InvariantCard {
 }
 
 type Item = Pick<BacklogItem, 'id' | 'source' | 'state' | 'landed_at' | 'hold' | 'attached'> & {
+  pr?: number | null;
   someday?: boolean;
 };
 
@@ -70,7 +71,8 @@ const shownItems = <T extends Item>(items: T[]): T[] =>
 /** The work and session cards on the repo and branch a card's `attach` names. */
 function onAttachBranch(item: Item, cards: InvariantCard[]): InvariantCard[] {
   const attached = attachedTo(item);
-  return attached
+  // a card with a PR sits only on that PR's card, never on whatever else is on its branch
+  return attached && !item.pr
     ? cards.filter(
         (card) =>
           (card.kind === 'work' || card.kind === 'session') &&

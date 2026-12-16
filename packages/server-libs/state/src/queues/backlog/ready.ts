@@ -21,6 +21,17 @@ export interface ReadyFacts {
   moved?: { tip: string; path: string };
 }
 
+/** A shipped PR on another head branch is a restarted card's old landed one; an open PR is the card's whatever its head branch. */
+export const notLandedElsewhere = <
+  T extends Pick<PrInfo, 'branch' | 'state'> & { merged_at?: string | null },
+>(
+  info: T | null | undefined,
+  branch: string | null | undefined,
+): T | null =>
+  info && (!info.branch || !branch || info.branch === branch || !isShipped({ pr: info }))
+    ? info
+    : null;
+
 export const UNKNOWN_READY: ReadyFacts = { pr: 'unknown', pushed: null };
 
 /**

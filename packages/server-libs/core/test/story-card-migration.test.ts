@@ -15,7 +15,10 @@ import {
   storyCardLines,
   undoStoryCards,
 } from '../src/orchestration/bridge/story-card-migration.ts';
-import { storiesCardCheck } from '../src/orchestration/bridge/doctor/story-checks.ts';
+import {
+  readStoryFacts,
+  storiesCardCheck,
+} from '../src/orchestration/bridge/doctor/story-checks.ts';
 import { indexStory } from '@once-upon-a-diff/stories/placement';
 
 function storyIn(home: string, id: string, extra: object = {}): string {
@@ -138,7 +141,7 @@ test('an undo leaves a story whose card changed since', () => {
 
 test('doctor: a plain run only reports, --fix writes; a story and card that disagree are a WARN', () => {
   const { home, one, files } = world();
-  const env = (fix: boolean) => ({ home, fix }) as never;
+  const env = (fix: boolean) => ({ home, fix, stories: () => readStoryFacts(home) }) as never;
   const dry = storiesCardCheck(env(false)) as { level: string; name: string }[];
   assert.ok(
     dry.some((found) => found.name === 'Stories name their card' && found.level === 'INFO'),
@@ -545,13 +548,26 @@ test('doctor names how many stories each step links', () => {
   const { home, add } = cardsHome();
   add('feat/b');
   storyIn(home, 'local-b', { branch: 'feat/b' });
-  const dry = storiesCardCheck({ home, fix: false } as never) as { detail: string }[];
+  const dry = storiesCardCheck({
+    home,
+    fix: false,
+    stories: () => readStoryFacts(home),
+  } as never) as { detail: string }[];
   assert.match(
     dry[0].detail,
     /1 local stories would record their card \(1 branch\); every link, each with its step: once-upon doctor --story-cards/,
   );
-  const fixed = storiesCardCheck({ home, fix: true } as never) as { detail: string }[];
+  const fixed = storiesCardCheck({
+    home,
+    fix: true,
+    stories: () => readStoryFacts(home),
+  } as never) as { detail: string; level: string }[];
   assert.match(fixed[0].detail, /1 local stories now record their card \(1 branch\)/);
+  assert.deepEqual(
+    fixed.filter((one) => one.level === 'WARN'),
+    [],
+    'the empty slot the branch step leaves is no disagreement',
+  );
 });
 
 test('step named: a card with no recorded work is not linked when another card on its branch has the work', () => {
@@ -677,16 +693,41 @@ test('archived runs count: a storyteller run and recorded work that were archive
   assert.match(whyOf(home, 'local-c') ?? '', /storyteller outcomes that are its id name 2 cards/);
 });
 
-test('disagreements: a card that also names the story is no disagreement; one that does not is', () => {
+test('doctor: a card that also names the story is no disagreement; one that does not is, and a story with no card or a closed one is not', () => {
   const { home, add } = cardsHome();
   const keeper = add('feat/a', { story: 'local-a' });
-  const dup = add('feat/a', { story: 'local-a' });
+  add('feat/a', { story: 'local-a' });
   const wrong = add('feat/b', { story: 'local-b' });
   const other = add('feat/b');
   storyIn(home, 'local-a', { card: keeper.id });
   storyIn(home, 'local-b', { card: other.id });
-  assert.deepEqual(storiesToCard(home).disagree, [`${wrong.id}'s story local-b names ${other.id}`]);
-  assert.ok(dup);
+  storyIn(home, 'local-c');
+  const warn = (
+    storiesCardCheck({ home, fix: false, stories: () => readStoryFacts(home) } as never) as {
+      level: string;
+      name: string;
+      detail: string;
+    }[]
+  ).filter((one) => one.name === 'Story and card disagree');
+  assert.equal(warn.length, 1);
+  assert.equal(warn[0]!.level, 'WARN');
+  assert.match(warn[0]!.detail, new RegExp(`${wrong.id}'s story local-b names ${other.id}`));
+  assert.doesNotMatch(warn[0]!.detail, /local-a|local-c/);
+});
+
+test('doctor: a local story whose card holds another story in its slot is a WARN', () => {
+  const { home, add } = cardsHome();
+  const card = add('feat/a', { story: 'local-slot' });
+  storyIn(home, 'local-slot');
+  storyIn(home, 'local-told', { card: card.id });
+  const out = storiesCardCheck({
+    home,
+    fix: false,
+    stories: () => readStoryFacts(home),
+  } as never) as { name: string; detail: string }[];
+  const found = out.find((one) => one.name === 'Story and card disagree');
+  assert.match(found?.detail ?? '', /local-told.*whose story is local-slot/);
+  assert.doesNotMatch(found?.detail ?? '', /local-slot names/);
 });
 
 test('storyCardLines prints every link with its step and every story left alone with why, and writes nothing', () => {

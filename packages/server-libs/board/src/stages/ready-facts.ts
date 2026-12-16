@@ -9,6 +9,7 @@
  */
 import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import {
+  notLandedElsewhere,
   readyFactsOf,
   UNKNOWN_READY,
   type ReadyFacts,
@@ -33,7 +34,7 @@ export function readyFactsFor(
   }
   const facts = readyFactsOf({
     branchPr: review.branchPr(repo, name),
-    typedPr: typedPr ? review.info(repo, typedPr) : null,
+    typedPr: typedPr ? notLandedElsewhere(review.info(repo, typedPr), name) : null,
     unpushed: tree?.unpushed,
   });
   const commit = reviewed?.commit?.toLowerCase();

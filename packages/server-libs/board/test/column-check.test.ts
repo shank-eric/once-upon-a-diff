@@ -1,7 +1,7 @@
 import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { columnProblemsOf, type BoardOnly } from '../src/stages/column-check.ts';
+import { boardReadyOf, columnProblemsOf, type BoardOnly } from '../src/stages/column-check.ts';
 import type { FileReadyFacts } from '@once-upon-a-diff/core/features/cards/ready-facts';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
@@ -122,6 +122,10 @@ test('a card the board knows more of than the files is not compared', () => {
       { moved: new Set(), launched: new Map([['abcdef01', { running: [built] }]]) },
     ],
     ["someone else's open PR", { pr: { state: 'open', author: 'bot', mine: false } }],
+    [
+      'an open PR of yours with commits not pushed',
+      { pr: { state: 'open', mine: true }, ahead: { count: 1, story: null } },
+    ],
   ];
   for (const [what, more, only] of cases) {
     const card = boardOf('ready', more);
@@ -159,4 +163,46 @@ test('a card held for a base whose review frees it is not reported', () => {
     });
   assert.deepEqual(found('ready'), []);
   assert.deepEqual(found('working'), says('working', 'hold'));
+});
+
+test('the PR number is the card’s own pr first, as card status reads it: a card whose branch was renamed still answers for its PR', () => {
+  const info = { number: 7, state: 'open' };
+  const ctx = {
+    nowMs: NOW,
+    facts: {
+      looks: { movedPast: () => false },
+      review: {
+        branchPr: () => null,
+        kickInfo: () => {},
+        info: (_repo: string, number: number) => (number === 7 ? info : null),
+      },
+    },
+  } as never;
+  const answered = boardReadyOf(ctx, [])({ ...stored, pr: 7 } as BacklogItem, [built]);
+  assert.equal(answered.prNumber, 7);
+  assert.equal(answered.facts.pr, 'open');
+});
+
+test('a restarted card’s landed PR on another branch reads as no PR, and a run’s newer number beats it', () => {
+  const infos: Record<number, unknown> = {
+    5: { number: 5, state: 'merged', branch: 'feat/old', merged_at: '2026-12-01T00:00:00Z' },
+    9: { number: 9, state: 'open', branch: stored.branch },
+  };
+  const ctx = {
+    nowMs: NOW,
+    facts: {
+      looks: { movedPast: () => false },
+      review: {
+        branchPr: () => null,
+        kickInfo: () => {},
+        info: (_repo: string, number: number) => infos[number] ?? null,
+      },
+    },
+  } as never;
+  const landed = { ...stored, pr: 5 } as BacklogItem;
+  const none = boardReadyOf(ctx, [])(landed, [built]);
+  assert.equal(none.facts.pr, 'none');
+  assert.equal(none.prNumber, null);
+  const typed = { ...built, result: { pr: 9 } } as LedgerAgent;
+  assert.equal(boardReadyOf(ctx, [])(landed, [typed]).prNumber, 9);
 });

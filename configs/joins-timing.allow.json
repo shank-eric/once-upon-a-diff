@@ -13,5 +13,10 @@
     "file": "packages/server-libs/board/src/stages/works.ts",
     "line": "if (landedMs < shippedAtMs(found.mergedAt)) {",
     "reason": "Joins F6: the earlier of a landing and a PR's merge time is the card's merge time"
+  },
+  {
+    "file": "packages/server-libs/board/src/stages/subagents.ts",
+    "line": "(started === undefined || file.endedMs === null || started <= file.endedMs) &&",
+    "reason": "An observed subagent file window against its own run's times: no card or story involved"
   }
 ]

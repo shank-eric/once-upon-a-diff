@@ -1,7 +1,7 @@
 /*
  * Joins are recorded, never inferred (ADR-26): the board's stages never pick a story or a run for a card by comparing times. A line
  * of packages/server-libs/board/src/stages that compares one of a story's or a card's times (built, approved, started, landed,
- * closed, reset) fails unless configs/joins-timing.allow.json names it with its reason. That list only shrinks.
+ * closed, reset, ended, created, published, merge-noticed) fails unless configs/joins-timing.allow.json names it with its reason. That list only shrinks.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,7 @@ import path from 'node:path';
 const REPO = path.resolve(import.meta.dirname, '../../../..');
 const STAGES = 'packages/server-libs/board/src/stages';
 const TIME =
-  /\b(built_at|builtMs|storyBuiltAt|approved_at|approvedMs|started_at|beganMs|landed_at|landedMs|closed_at|closedAtMs|reset_at|resetAtMs)\b/;
+  /\b(built_at|builtMs|storyBuiltAt|approved_at|approvedMs|started_at|beganMs|landed_at|landedMs|closed_at|closedAtMs|reset_at|resetAtMs|ended_at|endedMs|created_at|createdMs|published_at|merge_noticed_at)\b/;
 const COMPARISON = / (<=|>=|<|>) /;
 const isComment = (line: string) => /^\s*(\/\/|\/?\*)/.test(line);
 
@@ -55,5 +55,8 @@ test('the scan catches a time comparison and skips comments', () => {
     timeComparisons('if (builtMs > landedMs) {\n// builtMs > landedMs\n * landedMs < x'),
     ['if (builtMs > landedMs) {'],
   );
+  assert.deepEqual(timeComparisons('if (endedMs > x || created_at < y) {'), [
+    'if (endedMs > x || created_at < y) {',
+  ]);
   assert.deepEqual(timeComparisons('const a = new Map<string, number>();'), []);
 });

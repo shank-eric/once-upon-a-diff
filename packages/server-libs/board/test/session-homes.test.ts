@@ -95,6 +95,27 @@ test('a session’s open runs on one card place it there, a parked one included'
   }
 });
 
+test('only a run places a session: a card whose session field names it, with no run, gives it no home', () => {
+  const agents = [
+    run('aaaaaaa1', 'ou-open', 'running', { ended: null, card: 'ic_card00000001' }),
+    run('aaaaaaa2', 'ou-done', 'done', { card: 'ic_card00000002', branch: 'feat/two' }),
+  ];
+  const byField = [
+    item({ id: 'bl_field000001', session: 'aaaaaaa3', branch: 'feat/three' }),
+    item({ id: 'bl_field000002', session: 'aaaaaaa1', branch: 'feat/four' }),
+  ];
+  const found = homes(agents, byField);
+  assert.deepEqual([...found.keys()].sort(), ['aaaaaaa1', 'aaaaaaa2']);
+  for (const [sid, home] of found) {
+    const named = agents.filter((one) => one.sid === sid && one.card === home.card);
+    assert.ok(named.length, `${sid} is placed on ${home.card}, which none of its runs name`);
+    assert.equal(
+      home.open,
+      named.some((one) => !one.ended),
+    );
+  }
+});
+
 test('a session whose open runs name two cards, or whose only run names none, has no home', () => {
   const two = [
     run('aaaaaaa1', 'ou-one', 'running', { ended: null }),
