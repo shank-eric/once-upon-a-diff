@@ -54,17 +54,7 @@ const BOOLEAN = new Set([
   'required',
 ]);
 
-/** An element and what is under it, one line each: the tag, its attributes sorted, then its text and children indented. */
-function serialize(node: Node, depth = 0): string[] {
-  const pad = '  '.repeat(depth);
-  if (node.nodeType === 3) {
-    const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
-    return text ? [`${pad}"${text}"`] : [];
-  }
-  if (node.nodeType !== 1) {
-    return [];
-  }
-  const el = node as HTMLElement;
+function attrsOf(el: HTMLElement): string[] {
   const attrs = [...el.attributes]
     .filter((attr) => !(attr.name === 'class' && !attr.value)) // an empty class says nothing
     .filter((attr) => attr.name !== 'data-label') // the old Copy as gh script button noted its own label there; nothing read it
@@ -81,6 +71,20 @@ function serialize(node: Node, depth = 0): string[] {
     attrs.push('checked');
     attrs.sort();
   }
+  return attrs;
+}
+
+function serialize(node: Node, depth = 0): string[] {
+  const pad = '  '.repeat(depth);
+  if (node.nodeType === 3) {
+    const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
+    return text ? [`${pad}"${text}"`] : [];
+  }
+  if (node.nodeType !== 1) {
+    return [];
+  }
+  const el = node as HTMLElement;
+  const attrs = attrsOf(el);
   const own: string[] = [];
   if (el.tagName === 'TEXTAREA' && (el as HTMLTextAreaElement).value) {
     own.push(`${pad}  value=${JSON.stringify((el as HTMLTextAreaElement).value)}`);

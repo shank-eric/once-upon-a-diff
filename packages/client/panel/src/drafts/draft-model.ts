@@ -4,10 +4,10 @@
  * the draft store. A draft whose add is confirmed is handed to onSettle, which asks the bridge to drop its mark.
  */
 import { scriptDrafts } from './review-script.ts';
-import { hasLine, modelComment } from './draft-comment-model.ts';
+import { hasLine, modelComment, type Deps } from './draft-comment-model.ts';
 import { keyOf, type DraftStore, type Model } from './draft-store.ts';
 import type { PanelContext } from '../host/context.ts';
-import type { Chapter, DraftRow } from '@once-upon-a-diff/contracts/types';
+import type { Chapter, DraftComment, DraftRow } from '@once-upon-a-diff/contracts/types';
 
 type Counts = { posted: number; pending: number; dismissed: number; fix: number };
 
@@ -22,6 +22,60 @@ function summaryParts(counts: Counts, shownCount: number, commentCount: number) 
     pending && `${pending} pending`,
     dismissed && `${dismissed} dismissed`,
   ].filter(Boolean);
+}
+
+type Settle = { step: number; index: number; key: string }[];
+type OnScreen = { step: number; index: number; comment: DraftComment }[];
+
+function commentsOnScreen(context: PanelContext, overview: boolean): OnScreen {
+  const { state, story } = context;
+  const chapters = overview
+    ? story.data.chapters.map((chapter, i) => ({ step: i + 1, chapter }))
+    : [{ step: state.n, chapter: context.chapter() as Chapter }];
+  return chapters.flatMap(({ step, chapter }) =>
+    ((chapter && chapter.comments) || []).map((comment, index) => ({ step, index, comment })),
+  );
+}
+
+function rowsShown(context: PanelContext, store: DraftStore, overview: boolean): DraftRow[] {
+  const { state, story } = context;
+  return store.rows.filter((row) => {
+    if (overview) {
+      const chapter = story.data.chapters[row.chapter - 1];
+      return chapter && (chapter.comments || [])[row.index];
+    }
+    return row.chapter === state.n;
+  });
+}
+
+const countShow = (counts: Counts, show: string) => {
+  if (show === 'added') {
+    counts.pending++;
+  } else if (show in counts) {
+    counts[show as keyof Counts]++;
+  }
+};
+
+function modelAll(
+  deps: Deps,
+  comments: OnScreen,
+  shown: DraftRow[],
+): { next: Map<string, Model>; counts: Counts } {
+  const { store } = deps;
+  const byKey = new Map(shown.map((row) => [keyOf(row.chapter, row.index), row]));
+  const counts: Counts = { posted: 0, pending: 0, dismissed: 0, fix: 0 };
+  const next = new Map<string, Model>();
+  for (const { step, index, comment } of comments) {
+    const row: DraftRow =
+      byKey.get(keyOf(step, index)) || ({ status: 'draft', dismissed: false } as DraftRow);
+    if (row.key && !store.drawnKeys.has(comment)) {
+      store.drawnKeys.set(comment, row.key);
+    }
+    const { show, model } = modelComment(deps, row, comment, { step, index });
+    next.set(keyOf(step, index), model);
+    countShow(counts, show);
+  }
+  return { next, counts };
 }
 
 export function createDraftModel(
@@ -51,43 +105,13 @@ export function createDraftModel(
       return; // a late answer after the panel was closed
     }
     const overview = !state.n; // the Overview lists every chapter's drafts
-    const chapters = overview
-      ? data.chapters.map((chapter, i) => ({ step: i + 1, chapter }))
-      : [{ step: state.n, chapter: context.chapter() as Chapter }];
-    const comments = chapters.flatMap(({ step, chapter }) =>
-      ((chapter && chapter.comments) || []).map((comment, index) => ({ step, index, comment })),
-    );
+    const comments = commentsOnScreen(context, overview);
     if (!comments.length) {
       return;
     }
-    const shown = store.rows.filter((row) => {
-      if (overview) {
-        const chapter = data.chapters[row.chapter - 1];
-        return chapter && (chapter.comments || [])[row.index];
-      }
-      return row.chapter === state.n;
-    });
-    const byKey = new Map(shown.map((row) => [keyOf(row.chapter, row.index), row]));
-    const counts: Counts = { posted: 0, pending: 0, dismissed: 0, fix: 0 };
-    const settle: { step: number; index: number; key: string }[] = [];
-    const next = new Map<string, Model>();
-    for (const { step, index, comment } of comments) {
-      const row: DraftRow =
-        byKey.get(keyOf(step, index)) || ({ status: 'draft', dismissed: false } as DraftRow);
-      if (row.key && !store.drawnKeys.has(comment)) {
-        store.drawnKeys.set(comment, row.key);
-      }
-      const { show, model } = modelComment({ context, store, settle }, row, comment, {
-        step,
-        index,
-      });
-      next.set(keyOf(step, index), model);
-      if (show === 'added') {
-        counts.pending++;
-      } else if (show in counts) {
-        counts[show as keyof typeof counts]++;
-      }
-    }
+    const shown = rowsShown(context, store, overview);
+    const settle: Settle = [];
+    const { next, counts } = modelAll({ context, store, settle }, comments, shown);
     const { posted, dismissed } = counts;
     const parts = summaryParts(counts, shown.length, comments.length);
     const forScript = overview ? scriptable() : null;

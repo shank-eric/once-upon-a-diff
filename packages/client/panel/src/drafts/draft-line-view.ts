@@ -33,6 +33,31 @@ const lineJump = (
 ) =>
   html`<${LinkButton} ...${context.refs.jumpProps(rel, { side: toSide(side), start: Number(line), end: Number(line) })}>Jump to line ${line}</${LinkButton}>`;
 
+type LineOf<K extends Line['kind']> = Extract<Line, { kind: K }>;
+
+function addedView(context: PanelContext, line: LineOf<'added'>, reloadPage: () => void) {
+  const jump = line.rel && html` · ${lineJump(context, line.rel, line.side, line.line)}`;
+  const reload = line.reload
+    ? html` <${LinkButton} data-draft-reload="" title="Reloads this page. The panel stays on this chapter." onClick=${reloadPage}>Reload page</${LinkButton}>`
+    : null;
+  return html`<span class="ou-pend">In your pending review</span>, on ${line.path} line ${line.line}${jump}${line.link && githubLink(line.link)}<span class="ou-cnote">GitHub shows it after a reload.${reload}</span>`;
+}
+
+function draftNoteView(line: LineOf<'unmapped' | 'stale' | 'carried' | 'notposted' | 'error'>) {
+  switch (line.kind) {
+    case 'unmapped':
+      return html`<span class="ou-cstale">Kept from before the rebuild, but its line isn't in the diff any more. Check where it belongs before posting it.</span>`;
+    case 'stale':
+      return html`<span class="ou-cstale">May be out of date: a newer commit changed this line after you read the chapter.</span>`;
+    case 'carried':
+      return html`<span class="ou-cdraft">Draft</span>, kept from before the rebuild`;
+    case 'notposted':
+      return html`<span class="ou-cdraft">Draft</span>, not posted`;
+    case 'error':
+      return html`<span class="ou-cerr">${line.error}</span>`;
+  }
+}
+
 /** What a comment's state line says. */
 export function lineView(context: PanelContext, line: Line, reloadPage: () => void) {
   switch (line.kind) {
@@ -46,22 +71,9 @@ export function lineView(context: PanelContext, line: Line, reloadPage: () => vo
       return html`<span class="ou-ok">Posted ✓</span>${line.link && githubLink(line.link)}`;
     case 'pending':
       return html`<span class="ou-pend">In your pending review</span>, not submitted yet${line.link && githubLink(line.link)}`;
-    case 'added': {
-      const jump = line.rel && html` · ${lineJump(context, line.rel, line.side, line.line)}`;
-      const reload = line.reload
-        ? html` <${LinkButton} data-draft-reload="" title="Reloads this page. The panel stays on this chapter." onClick=${reloadPage}>Reload page</${LinkButton}>`
-        : null;
-      return html`<span class="ou-pend">In your pending review</span>, on ${line.path} line ${line.line}${jump}${line.link && githubLink(line.link)}<span class="ou-cnote">GitHub shows it after a reload.${reload}</span>`;
-    }
-    case 'unmapped':
-      return html`<span class="ou-cstale">Kept from before the rebuild, but its line isn't in the diff any more. Check where it belongs before posting it.</span>`;
-    case 'stale':
-      return html`<span class="ou-cstale">May be out of date: a newer commit changed this line after you read the chapter.</span>`;
-    case 'carried':
-      return html`<span class="ou-cdraft">Draft</span>, kept from before the rebuild`;
-    case 'notposted':
-      return html`<span class="ou-cdraft">Draft</span>, not posted`;
-    case 'error':
-      return html`<span class="ou-cerr">${line.error}</span>`;
+    case 'added':
+      return addedView(context, line, reloadPage);
+    default:
+      return draftNoteView(line);
   }
 }

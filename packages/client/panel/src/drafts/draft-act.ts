@@ -2,6 +2,7 @@
  * A button's action on a drafted comment (Add to my review, Add to fix before push, Dismiss, Restore): sent to the bridge,
  * with the answer kept in the draft store.
  */
+import { errorText } from '../host/error-text.ts';
 import { keyOf, reviewErrors, type DraftStore } from './draft-store.ts';
 import type { PanelContext } from '../host/context.ts';
 import type { DraftAction } from '@once-upon-a-diff/contracts/types';
@@ -13,9 +14,29 @@ const rowKey = (store: DraftStore, step: number, index: number) => {
   return row && row.key ? row.key : keyOf(step, index);
 };
 
+type Act = { context: PanelContext; store: DraftStore; render: () => void };
+type ActResult = Awaited<ReturnType<NonNullable<PanelContext['opts']['drafts']>['act']>>;
+
+const keepResult = (store: DraftStore, result: ActResult) => {
+  store.rows = result.drafts || store.rows;
+  store.loadError = result.error || null;
+  store.loadedAt = Date.now();
+};
+
+const afterAct = (context: PanelContext, action: DraftAction, result: ActResult) => {
+  if (action === 'fix') {
+    context.fixes.refresh(); // it's in Fix before push now
+  }
+  if (action === 'review' && result.added) {
+    context.shell.message(
+      `Added to your pending review${result.added.started ? ' (started a new one)' : ''}. Nobody else sees it until you submit the review.`,
+    );
+  }
+};
+
 /** A button's action on a draft, sent to the bridge: the draft store takes the answer, and the comments are drawn again. */
 export async function actOnDraft(
-  { context, store, render }: { context: PanelContext; store: DraftStore; render: () => void },
+  { context, store, render }: Act,
   step: number,
   index: number,
   action: DraftAction,
@@ -36,22 +57,13 @@ export async function actOnDraft(
       action,
       store.drawnKeys.get(data.chapters[step - 1]?.comments?.[index] as object),
     ); // its buttons show only with opts.drafts
-    store.rows = result.drafts || store.rows;
-    store.loadError = result.error || null;
-    store.loadedAt = Date.now();
+    keepResult(store, result);
     if (addingNow) {
       reviewErrors.delete(key);
     }
-    if (action === 'fix') {
-      context.fixes.refresh(); // it's in Fix before push now
-    }
-    if (action === 'review' && result.added) {
-      shell.message(
-        `Added to your pending review${result.added.started ? ' (started a new one)' : ''}. Nobody else sees it until you submit the review.`,
-      );
-    }
+    afterAct(context, action, result);
   } catch (e) {
-    const why = e && (e as Error).message ? (e as Error).message : String(e);
+    const why = String(errorText(e));
     if (addingNow) {
       reviewErrors.set(key, why); // shown on the draft, which keeps its buttons
     } else {

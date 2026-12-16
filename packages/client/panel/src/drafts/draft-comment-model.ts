@@ -66,6 +66,19 @@ const dealtWith = (
   buttons,
 });
 
+/** Add to my review worked, but this page won't show the comment until it's reloaded. */
+function addedLine(context: PanelContext, row: DraftRow, comment: DraftComment | undefined): Line {
+  return {
+    kind: 'added',
+    path: comment ? comment.path : '',
+    line: comment ? comment.line : '',
+    rel: comment ? context.refs.fileOf(comment.path) : null,
+    side: comment ? comment.side : undefined,
+    link: row.added!.url || null, // GitHub may return no comment URL
+    reload: !!context.opts.reloadPage,
+  };
+}
+
 /** The parts of a comment draftView says is dealt with, or null for a draft that is still open. */
 function dealtWithParts(
   { context }: Deps,
@@ -73,7 +86,7 @@ function dealtWithParts(
   row: DraftRow,
   comment: DraftComment | undefined,
 ): CommentParts | null {
-  const { state, opts } = context;
+  const { state } = context;
   switch (show) {
     case 'dismissed':
       return dealtWith(
@@ -96,19 +109,7 @@ function dealtWithParts(
         { pending: true },
       );
     case 'added':
-      // Add to my review worked, but this page won't show the comment until it's reloaded
-      return dealtWith(
-        {
-          kind: 'added',
-          path: comment ? comment.path : '',
-          line: comment ? comment.line : '',
-          rel: comment ? context.refs.fileOf(comment.path) : null,
-          side: comment ? comment.side : undefined,
-          link: row.added!.url || null, // GitHub may return no comment URL
-          reload: !!opts.reloadPage,
-        },
-        { pending: true },
-      );
+      return dealtWith(addedLine(context, row, comment), { pending: true });
     default:
       return null;
   }
@@ -134,19 +135,7 @@ function openLine(
   return state.n ? null : { kind: 'notposted' };
 }
 
-/** The parts of a draft that is still open: its state line, and Dismiss, Add to fix before push and Add to my review. */
-function openParts(
-  context: PanelContext,
-  row: DraftRow,
-  comment: DraftComment | undefined,
-  slot: { step: number; index: number; key: string },
-): CommentParts {
-  const { opts } = context;
-  const { step, index, key } = slot;
-  const onLine = hasLine(comment) && !comment.unmapped;
-  const canFix = !!opts.fixes && onLine && context.fixes.canAdd();
-  const canReview = context.canPostDrafts && onLine;
-  const error = canFix || canReview ? reviewErrors.get(row.key || key) : undefined;
+function openButtons(canReview: boolean, canFix: boolean): Button[] {
   const buttons: Button[] = [];
   if (canReview) {
     buttons.push({
@@ -169,6 +158,22 @@ function openParts(
     label: 'Dismiss',
     title: "Not a comment you want: hide it, and don't suggest it again",
   });
+  return buttons;
+}
+
+function openParts(
+  context: PanelContext,
+  row: DraftRow,
+  comment: DraftComment | undefined,
+  slot: { step: number; index: number; key: string },
+): CommentParts {
+  const { opts } = context;
+  const { step, index, key } = slot;
+  const onLine = hasLine(comment) && !comment.unmapped;
+  const canFix = !!opts.fixes && onLine && context.fixes.canAdd();
+  const canReview = context.canPostDrafts && onLine;
+  const error = canFix || canReview ? reviewErrors.get(row.key || key) : undefined;
+  const buttons = openButtons(canReview, canFix);
   return {
     classes: ['ou-comment'],
     hidden: false,

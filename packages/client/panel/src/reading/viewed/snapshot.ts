@@ -23,6 +23,31 @@ export interface Snapshot {
   rows: StepProgress[] | null;
 }
 
+function readProgress(
+  context: PanelContext,
+  step: number,
+  blocks: ReturnType<PanelContext['page']['blocksByPath']>,
+): StepProgress[] | null {
+  if (!context.body.ready()) {
+    return null;
+  }
+  const all = context.story.data.chapters.map((chapter, index) =>
+    progressOf(context, index + 1, blocks),
+  );
+  const noToggles =
+    all.some((each) => each.noToggle) && !all.some((each) => each.viewed || each.unviewed.length);
+  if (noToggles) {
+    return null;
+  }
+  context.reading.noteProgress(all);
+  if (step > 0) {
+    const mine = all[step - 1];
+    // ticking the last of a chapter's files counts as reading it (only a change seen here, not a chapter already complete on load)
+    context.reading.noteComplete(step, !!(mine && mine.due && mine.viewed === mine.due));
+  }
+  return all;
+}
+
 /**
  * Reads the page's Viewed toggles, and tells the reading part what they say. `fresh` is a step change, which draws anyway: the
  * body is drawn again, so the step list starts blank until there are toggles to read.
@@ -51,21 +76,7 @@ export function readSnapshot(
   const earlyList = step
     ? story.allRels.filter((rel) => earlyFor(rel) && page.isViewed(rel, blocks) === true)
     : [];
-  let progress: StepProgress[] | null = null;
-  if (context.body.ready()) {
-    const all = data.chapters.map((chapter, index) => progressOf(context, index + 1, blocks));
-    const noToggles =
-      all.some((each) => each.noToggle) && !all.some((each) => each.viewed || each.unviewed.length);
-    if (!noToggles) {
-      progress = all;
-      context.reading.noteProgress(all);
-      if (step > 0) {
-        const mine = all[step - 1];
-        // ticking the last of a chapter's files counts as reading it (only a change seen here, not a chapter already complete on load)
-        context.reading.noteComplete(step, !!(mine && mine.due && mine.viewed === mine.due));
-      }
-    }
-  }
+  const progress = readProgress(context, step, blocks);
   const rows = progress ?? (fresh ? null : (previous?.rows ?? null));
   return { step, states, early, earlyList, progress, rows };
 }

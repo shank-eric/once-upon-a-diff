@@ -6,6 +6,8 @@
 import type { Answer, Question } from '@once-upon-a-diff/contracts/types';
 import { chapterNumbers } from '@once-upon-a-diff/terms/chapters';
 
+export { waitingText } from './waiting-text.ts';
+
 /** A chapter's title is all the label needs; its key and `since` say which chapter it is and whether it is numbered. */
 type Titled = { title: string; key?: string; since?: unknown };
 
@@ -68,67 +70,6 @@ export function questionTotals(list: Question[]) {
     working,
     unread: open.filter((question) => question.unread).length,
     dismissed: list.length - open.length,
-  };
-}
-
-/**
- * The line under a question with no answer: what a session says it is doing, that none has it yet, or that the one
- * that had it went quiet. `listening` is the status light's word on whether a session is listening at all (null: not
- * known yet).
- */
-export function waitingText(
-  question: Pick<Question, 'handed_to' | 'status'>,
-  { listening = null, quietAt = '' }: { listening?: boolean | null; quietAt?: string } = {},
-): { state: 'queued' | 'working' | 'stalled' | 'expired'; text: string; note: string | null } {
-  const status = question.status;
-  const session = status?.by || question.handed_to || 'the Claude session';
-  if (status?.state === 'working') {
-    // relayed to the agent that built the story: the session that sent it on is named too
-    const text = status.via
-      ? `Sent to ${session}, which built this story, through ${status.via}`
-      : `${session} is working on it`;
-    return { state: 'working', text, note: status.note };
-  }
-  if (status?.state === 'relaying') {
-    // the relay printed it, and the agent has said nothing yet
-    return {
-      state: 'queued',
-      text: `Waiting for ${status.via || 'the relay'} to pass it to ${session}, which built this story`,
-      note: null,
-    };
-  }
-  if (status?.state === 'expired') {
-    return {
-      state: 'expired',
-      text: 'Nobody will pick this up: ask again, or dismiss it.',
-      note: null,
-    };
-  }
-  if (status?.state === 'stalled') {
-    const who = status.via
-      ? `Nothing from ${session} since ${quietAt || 'it was handed over'}, and ${status.via} may not have passed it on`
-      : `${session} took it${quietAt ? ` and has been quiet since ${quietAt}` : ' and has gone quiet'}`;
-    return {
-      state: 'stalled',
-      text: `${who}. No session will pick it up again: ask it again, or dismiss it.`,
-      note: status.note,
-    };
-  }
-  // queued, or an older bridge that gives no status: handed over means a session has it
-  if (question.handed_to) {
-    return {
-      state: 'working',
-      text: `Waiting for an answer from ${question.handed_to}`,
-      note: null,
-    };
-  }
-  return {
-    state: 'queued',
-    text:
-      listening === false
-        ? 'Queued. No Claude session is listening yet.'
-        : 'Queued. No session has picked it up yet.',
-    note: null,
   };
 }
 

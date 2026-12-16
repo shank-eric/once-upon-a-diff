@@ -11,6 +11,17 @@ import { createLineScroller } from './line.ts';
 import { createSettler } from './settle.ts';
 import type { LineRef } from '@once-upon-a-diff/terms/line-refs';
 
+// a file not on the page counts as ready: there is nothing to open
+function ready(page: PanelContext['page'], rel: string, line?: LineRef | null): boolean {
+  const block = page.blockOf(rel);
+  return (
+    !block ||
+    (!page.collapsedToggle(block.el) &&
+      !page.loadDiffButton(block.el) &&
+      (!line || page.isDrawn(page.lineCell(rel, line.side, line.start))))
+  );
+}
+
 export function createScroller(context: PanelContext) {
   const { opts, page, shell } = context;
   const { message } = shell;
@@ -42,6 +53,18 @@ export function createScroller(context: PanelContext) {
 
   const { scrollToLine } = createLineScroller(context, flash, settler, scrollToFile);
 
+  async function openFirst(rel: string, line?: LineRef | null): Promise<boolean> {
+    message(`Opening ${baseName(rel)}${line ? ` at line ${line.start}` : ''}…`);
+    scrollToFile(rel, true);
+    const token = context.expander.token + 1; // expandTo takes this one
+    await context.expander.expandTo(rel, line ? line.side : null, line ? line.start : null);
+    if (token !== context.expander.token || !shell.host.isConnected) {
+      return false;
+    }
+    message('');
+    return true;
+  }
+
   /**
    * A click on a file or line link in the panel: open the file if it's collapsed (or
    * not drawn until asked) and the hunks around the line, then scroll and highlight.
@@ -55,21 +78,8 @@ export function createScroller(context: PanelContext) {
         opts.reveal(rel);
       }
     }
-    const block = page.blockOf(rel);
-    const ready =
-      !block ||
-      (!page.collapsedToggle(block.el) &&
-        !page.loadDiffButton(block.el) &&
-        (!line || page.isDrawn(page.lineCell(rel, line.side, line.start))));
-    if (!ready) {
-      message(`Opening ${baseName(rel)}${line ? ` at line ${line.start}` : ''}…`);
-      scrollToFile(rel, true);
-      const token = context.expander.token + 1; // expandTo takes this one
-      await context.expander.expandTo(rel, line ? line.side : null, line ? line.start : null);
-      if (token !== context.expander.token || !shell.host.isConnected) {
-        return; // a newer click took over, or the panel closed
-      }
-      message('');
+    if (!ready(page, rel, line) && !(await openFirst(rel, line))) {
+      return; // a newer click took over, or the panel closed
     }
     if (line) {
       scrollToLine(rel, line.side, line.start, line.end);

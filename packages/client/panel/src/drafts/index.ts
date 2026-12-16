@@ -31,11 +31,19 @@ export function draftView(
   if (!draft.added) {
     return { show: known, settle: false };
   }
-  const fromGithub = draft.source === 'github';
-  if (draft.status === 'posted') {
+  return addedShow(draft.status, draft.source === 'github', draft.added, { pageAt, onPage });
+}
+
+function addedShow(
+  status: DraftRow['status'] | undefined,
+  fromGithub: boolean,
+  added: NonNullable<DraftRow['added']>,
+  { pageAt, onPage }: { pageAt: number; onPage: boolean },
+): { show: DraftShow; settle: boolean } {
+  if (status === 'posted') {
     return { show: 'posted', settle: fromGithub };
   }
-  if (fromGithub && draft.status === 'pending' && pageAt > (Date.parse(draft.added.at) || 0)) {
+  if (fromGithub && status === 'pending' && pageAt > (Date.parse(added.at) || 0)) {
     return { show: 'pending', settle: true };
   }
   if (onPage) {

@@ -81,6 +81,38 @@ export function scriptDrafts(
   return out;
 }
 
+function scriptNotes({
+  repo,
+  number,
+  count,
+  general,
+  inReview,
+}: {
+  repo: string | null;
+  number: number | null;
+  count: number;
+  general: number;
+  inReview: number;
+}): string[] {
+  const drafted = count === 1 ? '1 drafted comment' : `${count} drafted comments`;
+  const notes = [
+    `# Once Upon a Diff: ${drafted} on ${repo}#${number}, as one pending review.`,
+    "# It starts a review in your name and doesn't submit it: nobody else sees it until you submit it on GitHub.",
+    '# GitHub allows one pending review per PR, so this fails if you already have one.',
+  ];
+  if (inReview) {
+    notes.push(
+      `# You do: ${inReview === 1 ? '1 draft is' : `${inReview} drafts are`} in it already. Submit or delete it first, or use Add to my review in the panel for these.`,
+    );
+  }
+  if (general) {
+    notes.push(
+      `# Left out: ${general === 1 ? '1 general comment with no line. Copy it' : `${general} general comments with no line. Copy them`} from the panel.`,
+    );
+  }
+  return notes;
+}
+
 /**
  * The script itself. It runs in a subshell, so its `unset GITHUB_TOKEN` (when Once Upon a Diff's config asks for it)
  * doesn't touch the reviewer's own shell.
@@ -106,22 +138,7 @@ export function reviewScript({
     throw new Error('the story has no PR to add a review to');
   }
   const payload = JSON.stringify({ comments }, null, 2);
-  const count = comments.length === 1 ? '1 drafted comment' : `${comments.length} drafted comments`;
-  const notes = [
-    `# Once Upon a Diff: ${count} on ${repo}#${number}, as one pending review.`,
-    "# It starts a review in your name and doesn't submit it: nobody else sees it until you submit it on GitHub.",
-    '# GitHub allows one pending review per PR, so this fails if you already have one.',
-  ];
-  if (inReview) {
-    notes.push(
-      `# You do: ${inReview === 1 ? '1 draft is' : `${inReview} drafts are`} in it already. Submit or delete it first, or use Add to my review in the panel for these.`,
-    );
-  }
-  if (general) {
-    notes.push(
-      `# Left out: ${general === 1 ? '1 general comment with no line. Copy it' : `${general} general comments with no line. Copy them`} from the panel.`,
-    );
-  }
+  const notes = scriptNotes({ repo, number, count: comments.length, general, inReview });
   return [
     ...notes,
     '(',

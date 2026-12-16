@@ -95,6 +95,20 @@ function hideOutsideChapter(context: PanelContext, wanted: Set<string>, showAll:
   };
 }
 
+function nextWantedIndex(
+  blocks: { rel: string }[],
+  wanted: Set<string>,
+  index: number,
+  direction: 1 | -1,
+): number {
+  for (let i = index + direction; i >= 0 && i < blocks.length; i += direction) {
+    if (wanted.has(blocks[i].rel)) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 function hashJump(context: PanelContext, lastHashIndex: number): number {
   const { state, page, story, shell } = context;
   const rel = page.fileOfHash();
@@ -107,13 +121,10 @@ function hashJump(context: PanelContext, lastHashIndex: number): number {
   if (state.all || state.n === 0 || wanted.has(rel) || index < 0) {
     return index;
   }
-  const direction = index >= lastHashIndex ? 1 : -1;
-  for (let i = index + direction; i >= 0 && i < blocks.length; i += direction) {
-    if (!wanted.has(blocks[i].rel)) {
-      continue;
-    }
-    page.hashToFile(blocks[i].rel);
-    return i;
+  const next = nextWantedIndex(blocks, wanted, index, index >= lastHashIndex ? 1 : -1);
+  if (next >= 0) {
+    page.hashToFile(blocks[next].rel);
+    return next;
   }
   const where = story.chaptersOf(rel);
   shell.message(

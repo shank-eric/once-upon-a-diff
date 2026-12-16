@@ -4,6 +4,7 @@
  */
 import { html } from '/assets/preact.mjs';
 import { askDrafts } from '../question-list.ts';
+import { errorText } from '../../host/error-text.ts';
 import type { QState } from './state.ts';
 import type { PanelContext } from '../../host/context.ts';
 
@@ -20,9 +21,26 @@ export function createAsk(context: PanelContext, memo: QState, refresh: () => Pr
     askText = textarea;
   };
 
+  const typedText = () => (askText?.value ?? '').trim();
+
+  /** What was typed while the question was out stays (and stays kept). */
+  const forgetSent = (text: string) => {
+    if (askText && askText.value.trim() === text) {
+      askText.value = '';
+      askDrafts.forget(storyId);
+    }
+  };
+
+  const sentMessage = () => {
+    const health = context.statusLight.current;
+    return health && !health.listening
+      ? 'Queued in the bridge inbox. No Claude session is listening yet, so it will wait.'
+      : 'Sent to the bridge inbox.';
+  };
+
   async function send(event: Event) {
     event.preventDefault();
-    const text = (askText?.value ?? '').trim();
+    const text = typedText();
     if (memo.sending || !text || !opts.ask || !askText) {
       return; // one send at a time: Cmd+Enter submits whatever the button says
     }
@@ -36,23 +54,12 @@ export function createAsk(context: PanelContext, memo: QState, refresh: () => Pr
         chapter_key: context.chapter()?.key ?? null,
         file: context.navigation.topFile || context.page.fileAtTop(),
       });
-      // what was typed while the question was out stays (and stays kept)
-      if (askText && askText.value.trim() === text) {
-        askText.value = '';
-        askDrafts.forget(storyId);
-      }
-      const health = context.statusLight.current;
-      shell.message(
-        health && !health.listening
-          ? 'Queued in the bridge inbox. No Claude session is listening yet, so it will wait.'
-          : 'Sent to the bridge inbox.',
-      );
+      forgetSent(text);
+      shell.message(sentMessage());
       await refresh();
       context.chatDock.scrollToLatest();
     } catch (err) {
-      shell.message(
-        `Couldn't send the question: ${err && (err as Error).message ? (err as Error).message : err}`,
-      );
+      shell.message(`Couldn't send the question: ${errorText(err)}`);
     } finally {
       memo.sending = false;
       shell.redraw();

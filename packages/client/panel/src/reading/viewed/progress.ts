@@ -46,6 +46,11 @@ export function progressOf(
   };
 }
 
+const stillToGo = (left: number[], chapterName: (step: number) => string) =>
+  left.length
+    ? ` · ${left.map(chapterName).join(', ')} still ${left.length > 1 ? 'have' : 'has'} some to go`
+    : '';
+
 export function overviewProgress(context: PanelContext, all: StepProgress[]): ProgressLine {
   const { story } = context;
   const { data } = story;
@@ -73,9 +78,7 @@ export function overviewProgress(context: PanelContext, all: StepProgress[]): Pr
       content: html`<span class="ou-done">✓ All ${due} files marked viewed</span>`,
     };
   }
-  const still = left.length
-    ? ` · ${left.map(story.chapterName).join(', ')} still ${left.length > 1 ? 'have' : 'has'} some to go`
-    : '';
+  const still = stillToGo(left, story.chapterName);
   return {
     complete,
     content: html`<b>${viewed} of ${due}</b> files marked viewed${still}${stillWriting}`,

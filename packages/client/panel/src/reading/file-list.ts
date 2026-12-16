@@ -49,20 +49,26 @@ function lineItems(context: PanelContext, file: FileEntry) {
   });
 }
 
+function whyView(context: PanelContext, file: FileEntry, step: number) {
+  const status = context.fileStatus(file.rel, step);
+  const why = whyText(context.story, file, step, status);
+  // a file this chapter finishes: a Mark viewed button, which the viewed tracker keeps in step with its Viewed toggle
+  const mark = !!(step && status && status.kind === 'mark');
+  const whyContent = mark
+    ? html`${context.viewed.markButton(file.rel, false)}${why.slice((status as FileStatus).text.length)}`
+    : why;
+  const whyKind = status && status.kind !== 'later' ? ` ou-st-${status.kind}` : '';
+  const whyNode = why ? html`<span class=${`ou-why${whyKind}`}>${whyContent}</span>` : null;
+  return { mark, whyNode };
+}
+
 export function createFileList(context: PanelContext) {
   const { story, state } = context;
   const { data } = story;
 
   /** One file's row in step `step`'s list. */
   function fileItem(file: FileEntry, step: number): VNode {
-    const status = context.fileStatus(file.rel, step);
-    const why = whyText(story, file, step, status);
-    // a file this chapter finishes: a Mark viewed button, which the viewed tracker keeps in step with its Viewed toggle
-    const mark = !!(step && status && status.kind === 'mark');
-    const whyContent = mark
-      ? html`${context.viewed.markButton(file.rel, false)}${why.slice((status as FileStatus).text.length)}`
-      : why;
-    const whyKind = status && status.kind !== 'later' ? ` ou-st-${status.kind}` : '';
+    const { mark, whyNode } = whyView(context, file, step);
     const lines = lineItems(context, file);
     const viewed = context.viewed.fileMark(file.rel, mark);
     const classes = [
@@ -71,7 +77,7 @@ export function createFileList(context: PanelContext) {
     ]
       .filter(Boolean)
       .join(' ');
-    return html`<li data-file=${file.rel} class=${classes || undefined}><code ...${context.refs.jumpProps(file.rel, null)}>${file.rel}</code>${context.working.fileTag(file.rel)}${context.marks.fileTags(file.rel)}<span class=${viewed?.early ? 'ou-viewed ou-early' : 'ou-viewed'} data-viewed-for=${file.rel} title=${viewed ? viewed.title : undefined}>${viewed?.text || null}</span>${why ? html`<span class=${`ou-why${whyKind}`}>${whyContent}</span>` : null}${lines.length > 0 ? html`<ul class="ou-lines">${lines}</ul>` : null}</li>`;
+    return html`<li data-file=${file.rel} class=${classes || undefined}><code ...${context.refs.jumpProps(file.rel, null)}>${file.rel}</code>${context.working.fileTag(file.rel)}${context.marks.fileTags(file.rel)}<span class=${viewed?.early ? 'ou-viewed ou-early' : 'ou-viewed'} data-viewed-for=${file.rel} title=${viewed ? viewed.title : undefined}>${viewed?.text || null}</span>${whyNode}${lines.length > 0 ? html`<ul class="ou-lines">${lines}</ul>` : null}</li>`;
   }
 
   /** "4 to mark viewed · 2 come back later · 1 already finished" for chapter `step`. */

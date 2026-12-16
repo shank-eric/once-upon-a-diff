@@ -9,11 +9,24 @@ import { LinkButton } from '@once-upon-a-diff/ui-kit/components/link-button';
 import { capitalize } from '@once-upon-a-diff/terms/text';
 import { lineView } from './draft-line-view.ts';
 import { togglesView } from './draft-toggles.ts';
-import { keyOf, type DraftStore } from './draft-store.ts';
+import { keyOf, type DraftStore, type Model } from './draft-store.ts';
 import type { DraftEvents } from './draft-events.ts';
 import type { PanelContext } from '../host/context.ts';
 import type { Chapter, DraftComment } from '@once-upon-a-diff/contracts/types';
 import { toSide } from '@once-upon-a-diff/terms/line-refs';
+
+function whereView(context: PanelContext, comment: DraftComment) {
+  const general = !comment.line || /^\(/.test(comment.path || '');
+  if (general) {
+    return 'General PR comment';
+  }
+  const rel = context.refs.fileOf(comment.path);
+  if (!rel) {
+    return html`On <code>${comment.path}${`:${comment.line}`}</code>`;
+  }
+  const line = { side: toSide(comment.side), start: comment.line, end: comment.line };
+  return html`On <code ...${context.refs.jumpProps(rel, line)}>${comment.path}:${comment.line}</code>`;
+}
 
 const ALL_COMMENTS_OPEN = 4; // more drafts than this and the Overview's list starts folded
 export function createDraftViews(
@@ -26,28 +39,19 @@ export function createDraftViews(
   const { data } = story;
   const { act, copyComment, copyScript, reloadPage } = events;
 
+  function buttonsView(model: Model | undefined, step: number, index: number) {
+    return (model?.buttons || []).map((button) => {
+      const adds = store.adding.has(`${keyOf(step, index)}:${button.action}`);
+      return html`<button key=${button.action} data-draft-act=${button.action} title=${button.title} disabled=${adds} onClick=${() => act(step, index, button.action)}>${adds ? 'Adding…' : button.label}</button>`;
+    });
+  }
+
   /** One drafted comment, with its step and index: its state and buttons are what render() worked out for it. */
   function commentView(comment: DraftComment, step: number, index: number) {
     const key = keyOf(step, index);
     const model = store.models.get(key);
-    const general = !comment.line || /^\(/.test(comment.path || '');
-    const rel = general ? null : context.refs.fileOf(comment.path);
-    let name;
-    if (rel) {
-      const line = {
-        side: toSide(comment.side),
-        start: comment.line,
-        end: comment.line,
-      };
-      name = html`<code ...${context.refs.jumpProps(rel, line)}>${comment.path}:${comment.line}</code>`;
-    } else {
-      name = html`<code>${comment.path}${!general && `:${comment.line}`}</code>`;
-    }
-    const where = general ? 'General PR comment' : html`On ${name}`;
-    const buttons = (model?.buttons || []).map((button) => {
-      const adds = store.adding.has(`${key}:${button.action}`);
-      return html`<button key=${button.action} data-draft-act=${button.action} title=${button.title} disabled=${adds} onClick=${() => act(step, index, button.action)}>${adds ? 'Adding…' : button.label}</button>`;
-    });
+    const where = whereView(context, comment);
+    const buttons = buttonsView(model, step, index);
     return html`<div class=${model?.classes || 'ou-comment'} data-n=${step} data-i=${index} hidden=${model?.hidden || false}><div class="ou-where"><span>${where}</span><span class="ou-cbtns">${buttons}<button class="ou-copy" onClick=${() => copyComment(step, index, comment.body)}>${store.copied.get(key) || 'Copy'}</button></span></div><pre>${comment.body}</pre><div class="ou-cstate" hidden=${!model?.line}>${model?.content ? lineView(context, model.content, reloadPage) : null}</div></div>`;
   }
 

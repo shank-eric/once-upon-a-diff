@@ -26,6 +26,21 @@ export function rebuildAsk(step: number, guidance = ''): RebuildAsk {
 export const rebuildPending = (rebuild: RebuildView | null): boolean =>
   !!rebuild && (rebuild.state === 'queued' || rebuild.state === 'building');
 
+const wholeOr = (from: string, whole: string) => from || whole;
+
+function finishedLine(rebuild: Partial<RebuildView>, from: string, now: number): string {
+  const finished = Date.parse(rebuild.done_at || '');
+  if (!Number.isFinite(finished) || now - finished > DONE_SHOWN_MS) {
+    return '';
+  }
+  const finishedAt = clockTime(rebuild.done_at);
+  const when = finishedAt ? ` at ${finishedAt}` : '';
+  if (rebuild.state === 'failed') {
+    return `The rebuild ${wholeOr(from, 'of the whole story')} failed${when}${rebuild.note ? `: ${rebuild.note}` : '.'}`;
+  }
+  return `Rebuilt ${wholeOr(from, 'the whole story')}${when}.${rebuild.note ? ` ${rebuild.note}` : ''}`;
+}
+
 /** The status line for the story's rebuild ('' when there's nothing to say). */
 export function rebuildLine(rebuild: Partial<RebuildView> | null, now = Date.now()): string {
   if (!rebuild) {
@@ -34,20 +49,11 @@ export function rebuildLine(rebuild: Partial<RebuildView> | null, now = Date.now
   const from = rebuild.from_step ? `from chapter ${rebuild.from_step}` : '';
   const asked = clockTime(rebuild.requested_at);
   if (rebuild.state === 'queued') {
-    return `Rebuild ${from || 'of the whole story'} queued${asked ? ` at ${asked}` : ''}. No Claude session has taken it yet.`;
+    return `Rebuild ${wholeOr(from, 'of the whole story')} queued${asked ? ` at ${asked}` : ''}. No Claude session has taken it yet.`;
   }
   if (rebuild.state === 'building') {
     const details = [rebuild.claimed_by || '', asked ? `asked at ${asked}` : ''].filter(Boolean);
-    return `Rebuilding ${from || 'the whole story'}…${details.length ? ` (${details.join(', ')})` : ''}`;
+    return `Rebuilding ${wholeOr(from, 'the whole story')}…${details.length ? ` (${details.join(', ')})` : ''}`;
   }
-  const finished = Date.parse(rebuild.done_at || '');
-  if (!Number.isFinite(finished) || now - finished > DONE_SHOWN_MS) {
-    return '';
-  }
-  const finishedAt = clockTime(rebuild.done_at);
-  const when = finishedAt ? ` at ${finishedAt}` : '';
-  if (rebuild.state === 'failed') {
-    return `The rebuild ${from || 'of the whole story'} failed${when}${rebuild.note ? `: ${rebuild.note}` : '.'}`;
-  }
-  return `Rebuilt ${from || 'the whole story'}${when}.${rebuild.note ? ` ${rebuild.note}` : ''}`;
+  return finishedLine(rebuild, from, now);
 }

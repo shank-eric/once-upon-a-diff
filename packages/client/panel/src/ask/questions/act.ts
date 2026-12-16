@@ -4,6 +4,7 @@
  */
 import { plural } from '@once-upon-a-diff/terms/text';
 import { latestAnswerAt, withRead } from '../question-list.ts';
+import { errorText } from '../../host/error-text.ts';
 import type { Act, QState } from './state.ts';
 import type { PanelContext } from '../../host/context.ts';
 import type {
@@ -90,21 +91,60 @@ export async function mark(
     }
     return answer;
   } catch (err) {
-    shell.message(
-      `Couldn't save that: ${err && (err as Error).message ? (err as Error).message : err}`,
-    );
+    shell.message(`Couldn't save that: ${errorText(err)}`);
     await refresh();
     return null;
   }
 }
 
+const COUNTED: Partial<Record<Act, Parameters<PanelContext['count']>[0]>> = {
+  expand: 'panel.qa.expand',
+  collapse: 'panel.qa.collapse',
+};
+
+async function undoLast(env: ActEnv) {
+  const ids = env.memo.undo ? env.memo.undo.ids : [];
+  setUndo(env, null);
+  await mark(env, 'restore', ids);
+}
+
+async function readAll(env: ActEnv) {
+  // what the panel has drawn: an answer that comes in while this is on its way stays unread
+  const drawn = env.memo.questions.filter((question) => question.unread);
+  await mark(
+    env,
+    'read_all',
+    drawn.map((question) => question.id),
+    { seen: seenOf(drawn) },
+  );
+}
+
+async function clearAll(env: ActEnv) {
+  const { memo } = env;
+  const ids = memo.questions
+    .filter((question) => !question.dismissed)
+    .map((question) => question.id);
+  setUndo(env, { label: `Cleared ${plural(ids.length, 'question')}.`, ids });
+  const answer = await mark(env, 'clear', ids);
+  if (answer && Array.isArray(answer.cleared) && memo.undo) {
+    memo.undo.ids = answer.cleared;
+  }
+}
+
+async function markOne(env: ActEnv, action: QuestionMark, id: string) {
+  if (action === 'dismiss') {
+    setUndo(env, { label: 'Dismissed 1 question.', ids: [id] });
+  }
+  const asked = env.memo.questions.find((question) => question.id === id);
+  await mark(env, action, [id], action === 'read' && asked ? { seen: seenOf([asked]) } : {});
+}
+
 /** A click on one of the list's buttons: `id` is the question it is on. */
 export async function act(env: ActEnv, action: Act, id?: string) {
   const { context, memo, render } = env;
-  if (action === 'expand') {
-    context.count('panel.qa.expand');
-  } else if (action === 'collapse') {
-    context.count('panel.qa.collapse');
+  const counted = COUNTED[action];
+  if (counted) {
+    context.count(counted);
   }
   if (action === 'show-dismissed') {
     memo.showDismissed = !memo.showDismissed;
@@ -112,39 +152,16 @@ export async function act(env: ActEnv, action: Act, id?: string) {
     return;
   }
   if (action === 'undo') {
-    const ids = memo.undo ? memo.undo.ids : [];
-    setUndo(env, null);
-    await mark(env, 'restore', ids);
-    return;
+    return undoLast(env);
   }
   if (action === 'read-all') {
-    // what the panel has drawn: an answer that comes in while this is on its way stays unread
-    const drawn = memo.questions.filter((question) => question.unread);
-    await mark(
-      env,
-      'read_all',
-      drawn.map((question) => question.id),
-      { seen: seenOf(drawn) },
-    );
-    return;
+    return readAll(env);
   }
   if (action === 'clear') {
-    const ids = memo.questions
-      .filter((question) => !question.dismissed)
-      .map((question) => question.id);
-    setUndo(env, { label: `Cleared ${plural(ids.length, 'question')}.`, ids });
-    const answer = await mark(env, 'clear', ids);
-    if (answer && Array.isArray(answer.cleared) && memo.undo) {
-      memo.undo.ids = answer.cleared;
-    }
-    return;
+    return clearAll(env);
   }
   if (id === undefined || !MARK_FIELDS[action]) {
     return;
   }
-  if (action === 'dismiss') {
-    setUndo(env, { label: 'Dismissed 1 question.', ids: [id] });
-  }
-  const asked = memo.questions.find((question) => question.id === id);
-  await mark(env, action, [id], action === 'read' && asked ? { seen: seenOf([asked]) } : {});
+  await markOne(env, action, id);
 }

@@ -47,9 +47,7 @@ function answerRows(context: PanelContext, question: Question): AnswerRow[] {
   }));
 }
 
-function rowOf(context: PanelContext, question: Question): Row {
-  const { state } = context;
-  const when = shortDateTime(question.at);
+function metaOf(context: PanelContext, question: Question): string {
   const where = [
     questionStepLabel(question, context.steps()),
     question.file ? baseName(question.file) : '',
@@ -57,38 +55,48 @@ function rowOf(context: PanelContext, question: Question): Row {
     .filter(Boolean)
     .join(', ');
   const answerCount = (question.answers || []).length;
-  const collapsed = !!question.collapsed;
-  const meta = [
-    when,
+  return [
+    shortDateTime(question.at),
     where,
     question.channel === 'voice' ? 'By voice' : '',
-    collapsed && answerCount ? plural(answerCount, 'answer') : '',
+    question.collapsed && answerCount ? plural(answerCount, 'answer') : '',
     question.unread ? 'New answer' : '',
   ]
     .filter(Boolean)
     .join(' · ');
-  const classes = [
+}
+
+function classesOf(context: PanelContext, question: Question): string {
+  return [
     'ou-qa',
-    askedOnStep(question, state.n, context.steps()) && 'ou-qa-here',
-    collapsed && 'ou-qa-collapsed',
+    askedOnStep(question, context.state.n, context.steps()) && 'ou-qa-here',
+    question.collapsed && 'ou-qa-collapsed',
     question.dismissed && 'ou-qa-dismissed',
     question.unread && 'ou-qa-new',
   ]
     .filter(Boolean)
     .join(' ');
-  let keep: Row['keep'] = null;
-  if (answerCount > 0 && !question.dismissed) {
-    keep = question.unread ? 'read' : 'unread';
+}
+
+function keepOf(question: Question): Row['keep'] {
+  if (!(question.answers || []).length || question.dismissed) {
+    return null;
   }
+  return question.unread ? 'read' : 'unread';
+}
+
+function rowOf(context: PanelContext, question: Question): Row {
+  const answerCount = (question.answers || []).length;
+  const collapsed = !!question.collapsed;
   const open = !collapsed;
   return {
     question,
-    classes,
-    meta,
+    classes: classesOf(context, question),
+    meta: metaOf(context, question),
     collapsed,
     answers: open ? answerRows(context, question) : [],
     wait: open && !answerCount ? waitRow(context, question) : null,
-    keep,
+    keep: keepOf(question),
   };
 }
 

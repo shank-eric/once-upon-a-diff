@@ -106,11 +106,9 @@ async function waitFor<T>(test: () => T, milliseconds: number): Promise<T> {
 /** One click on whichever expander moves the diff toward `line`: false when it can't (no block, no step, an unsafe control, nothing moved). */
 async function clickExpander(
   page: PanelContext['page'],
-  rel: string,
-  sha: string,
-  side: Side,
-  line: number,
+  target: { rel: string; sha: string; side: Side; line: number },
 ): Promise<boolean> {
+  const { rel, sha, side, line } = target;
   const block = page.blockOf(rel);
   if (!block) {
     return false;
@@ -141,6 +139,31 @@ async function clickExpander(
   return !!moved;
 }
 
+async function unfoldFile(
+  page: PanelContext['page'],
+  rel: string,
+  block: NonNullable<ReturnType<PanelContext['page']['blockOf']>>,
+  live: () => boolean,
+) {
+  const toggle = page.collapsedToggle(block.el);
+  if (toggle) {
+    toggle.click();
+    await waitFor(() => {
+      const current = page.blockOf(rel);
+      return current && !page.collapsedToggle(current.el) && current.el.querySelector('tr');
+    }, 6000);
+  }
+  const reloaded = page.blockOf(rel);
+  const loadButton = reloaded && page.loadDiffButton(reloaded.el);
+  if (live() && loadButton) {
+    loadButton.click();
+    await waitFor(() => {
+      const current = page.blockOf(rel);
+      return current && !page.loadDiffButton(current.el) && current.el.querySelector('tr');
+    }, 10000);
+  }
+}
+
 /** expandTo, for one panel. A newer call (or cancel) makes an older one stop between clicks. */
 export function createExpander(context: PanelContext) {
   const { page } = context;
@@ -156,27 +179,11 @@ export function createExpander(context: PanelContext) {
     const mine = ++token;
     const live = () => mine === token && context.shell.host.isConnected;
     const sha = context.story.pathToSha.get(rel);
-    let block = page.blockOf(rel);
+    const block = page.blockOf(rel);
     if (!block || !sha) {
       return false;
     }
-    const toggle = page.collapsedToggle(block.el);
-    if (toggle) {
-      toggle.click();
-      await waitFor(() => {
-        const current = page.blockOf(rel);
-        return current && !page.collapsedToggle(current.el) && current.el.querySelector('tr');
-      }, 6000);
-    }
-    block = page.blockOf(rel);
-    const loadButton = block && page.loadDiffButton(block.el);
-    if (live() && loadButton) {
-      loadButton.click();
-      await waitFor(() => {
-        const current = page.blockOf(rel);
-        return current && !page.loadDiffButton(current.el) && current.el.querySelector('tr');
-      }, 10000);
-    }
+    await unfoldFile(page, rel, block, live);
     if (line == null) {
       return live();
     }
@@ -184,7 +191,7 @@ export function createExpander(context: PanelContext) {
       if (page.isDrawn(page.lineCell(rel, side as Side, line))) {
         return true;
       }
-      if (!(await clickExpander(page, rel, sha, side as Side, line))) {
+      if (!(await clickExpander(page, { rel, sha, side: side as Side, line }))) {
         return false;
       }
     }

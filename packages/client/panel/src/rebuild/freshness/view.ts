@@ -59,40 +59,39 @@ function updatedView(context: PanelContext, freshness: Freshness) {
   return html`<b>${commits} since ${shortSha(updated.from)}</b>: the story was ${how}${changed}.${link} <span class="ou-why">Up to date with ${shortSha(freshness.story_head)}</span>`;
 }
 
-/** What the line under the toolbar holds. */
-function lineView(
-  context: PanelContext,
-  state: FreshState,
-  freshness: Freshness | null,
-  ask: (retell: boolean) => void,
-) {
-  const { opts } = context;
+const askLabel = (
+  asked: FreshState['asked'],
+  which: 'update' | 'retell',
+  text: string,
+  askedText: string,
+) => (asked === which ? askedText : text);
+
+function retellButton(state: FreshState, ask: (retell: boolean) => void) {
   const { asking, asked } = state;
-  const line = progressView(state.progress);
-  if (!freshness || freshness.state === 'n/a') {
-    return line;
-  }
-  if (freshness.state === 'current') {
-    return html`${updatedView(context, freshness) || html`<span class="ou-why">Up to date with ${shortSha(freshness.story_head)}</span>`}${line && ' '}${line}`;
-  }
-  const label = (which: 'update' | 'retell', text: string, askedText: string) =>
-    asked === which ? askedText : text;
-  const retell = html`<button class="ou-update" data-retell="1" title=${RETELL_TITLE} disabled=${asking || !!asked} onClick=${() => ask(true)}>${label('retell', 'Re-tell from scratch', 'Re-tell asked for')}</button>`;
-  if (freshness.state === 'unknown') {
-    // a local story whose told commit git can't read has nothing to update from: it falls back to Re-tell
-    const fallback = !line && freshness.local && opts.requestUpdate && html` ${retell}`;
-    return html`${freshness.error && html`<span class="ou-why" title=${freshness.error}>Can't tell whether the story is up to date</span>`}${line}${fallback}`;
-  }
-  const newer = freshness.newer;
+  return html`<button class="ou-update" data-retell="1" title=${RETELL_TITLE} disabled=${asking || !!asked} onClick=${() => ask(true)}>${askLabel(asked, 'retell', 'Re-tell from scratch', 'Re-tell asked for')}</button>`;
+}
+
+function staleWhat(freshness: Freshness): string {
   const subject = freshness.local ? 'the branch' : 'the PR';
-  let what = `${subject} has newer commits`;
   if (freshness.rewritten) {
-    what = freshness.local
+    return freshness.local
       ? 'the branch was amended or rebased since'
       : 'the PR was rebased or force-pushed since';
-  } else if (newer != null) {
-    what = `${subject} has ${plural(newer, 'newer commit')}`;
   }
+  return freshness.newer == null
+    ? `${subject} has newer commits`
+    : `${subject} has ${plural(freshness.newer, 'newer commit')}`;
+}
+
+function staleView(
+  context: PanelContext,
+  state: FreshState,
+  freshness: Freshness,
+  ask: (retell: boolean) => void,
+) {
+  const { asking, asked } = state;
+  const line = progressView(state.progress);
+  const retell = retellButton(state, ask);
   const files = (freshness.changed_files || []).length;
   const changed = files
     ? ` (${plural(files, 'file')} changed${inChapters(context, freshness.chapters_touched || [])})`
@@ -102,10 +101,42 @@ function lineView(
     freshness.rewritten &&
     !freshness.local &&
     html`<span class="ou-why">It was rebased, so a re-tell is likely the better fit.</span>`;
-  const update = html`<button class="ou-update" data-retell="0" title=${UPDATE_TITLE} disabled=${asking || !!asked} onClick=${() => ask(false)}>${label('update', 'Update (new commits)', 'Update asked for')}</button>`;
+  const update = html`<button class="ou-update" data-retell="0" title=${UPDATE_TITLE} disabled=${asking || !!asked} onClick=${() => ask(false)}>${askLabel(asked, 'update', 'Update (new commits)', 'Update asked for')}</button>`;
   // no Update or Re-tell while a session is at work on the story: it would only queue a second request
-  const buttons = line || (opts.requestUpdate && html`${update}${retell}${rebased}`);
-  return html`Story is for ${shortSha(freshness.story_head)}; ${what}${changed}.${buttons}`;
+  const buttons = line || (context.opts.requestUpdate && html`${update}${retell}${rebased}`);
+  return html`Story is for ${shortSha(freshness.story_head)}; ${staleWhat(freshness)}${changed}.${buttons}`;
+}
+
+function unknownView(
+  context: PanelContext,
+  state: FreshState,
+  freshness: Freshness,
+  ask: (retell: boolean) => void,
+) {
+  const line = progressView(state.progress);
+  // a local story whose told commit git can't read has nothing to update from: it falls back to Re-tell
+  const fallback =
+    !line && freshness.local && context.opts.requestUpdate && html` ${retellButton(state, ask)}`;
+  return html`${freshness.error && html`<span class="ou-why" title=${freshness.error}>Can't tell whether the story is up to date</span>`}${line}${fallback}`;
+}
+
+function lineView(
+  context: PanelContext,
+  state: FreshState,
+  freshness: Freshness | null,
+  ask: (retell: boolean) => void,
+) {
+  const line = progressView(state.progress);
+  if (!freshness || freshness.state === 'n/a') {
+    return line;
+  }
+  if (freshness.state === 'current') {
+    return html`${updatedView(context, freshness) || html`<span class="ou-why">Up to date with ${shortSha(freshness.story_head)}</span>`}${line && ' '}${line}`;
+  }
+  if (freshness.state === 'unknown') {
+    return unknownView(context, state, freshness, ask);
+  }
+  return staleView(context, state, freshness, ask);
 }
 
 /** The line under the toolbar. */
@@ -119,6 +150,21 @@ export function freshnessView(
   return html`<div class=${stale ? 'ou-fresh ou-stale' : 'ou-fresh'}>${lineView(context, state, fresh, ask)}</div>`;
 }
 
+/** GitHub's diff of just a "Since you read it" chapter's commits (the filter here shows the files they touched, but each file's whole PR diff). */
+function sinceLink(
+  context: PanelContext,
+  since: NonNullable<Chapter['since']>,
+  range: string,
+): SinceModel['link'] {
+  const prUrl = context.story.data.pr && context.story.data.pr.url;
+  const url = context.rangeLink(prUrl, since);
+  const all = url && context.backFromRange(prUrl, since);
+  if (url && all) {
+    return { kind: 'here', all };
+  }
+  return url ? { kind: 'url', url, range } : null;
+}
+
 /** At the top of a "Since you read it" chapter: which commits it covers, and that the rest is as they read it. */
 export function sinceModel(context: PanelContext, chapter: Chapter | null): SinceModel | null {
   const { data } = context.story;
@@ -130,17 +176,8 @@ export function sinceModel(context: PanelContext, chapter: Chapter | null): Sinc
   const rest = data.chapters.some((other) => !other.since)
     ? ' The chapters after this one are as you read them.'
     : '';
-  // GitHub's diff of just these commits (the filter here shows the files they touched, but each file's whole PR diff)
-  const url = context.rangeLink(data.pr && data.pr.url, chapter.since);
-  const all = url && context.backFromRange(data.pr && data.pr.url, chapter.since);
   const range = `${shortSha(chapter.since.from)}..${shortSha(chapter.since.to)}`;
-  let link: SinceModel['link'] = null;
-  if (url && all) {
-    link = { kind: 'here', all };
-  } else if (url) {
-    link = { kind: 'url', url, range };
-  }
-  return { what, range, rest, link };
+  return { what, range, rest, link: sinceLink(context, chapter.since, range) };
 }
 
 export function sinceView(since: SinceModel | null) {

@@ -64,6 +64,44 @@ const coverOf = (consumer: ListenerView) => {
   return consumer.repo ? ' (whole repo)' : '';
 };
 
+const storyCheck = (story: NonNullable<BridgeStatus['story']>): HealthCheck => ({
+  ok: story.ok,
+  name: 'Story',
+  detail: story.ok ? `found (${story.id})` : 'not found for this page',
+});
+
+const listeningCheck = (listening: Partial<Listening>): HealthCheck => {
+  if (!listening.ok) {
+    return {
+      ok: false,
+      name: 'Claude listening',
+      detail: 'no Claude session is listening; questions will wait in the inbox',
+      fix: listening.start || 'once-upon wait --consumer once-upon',
+    };
+  }
+  return {
+    ok: true,
+    name: 'Claude listening',
+    detail: (listening.consumers || [])
+      .map(
+        (consumer) =>
+          `${consumer.consumer}${coverOf(consumer)}${consumer.state === 'handling' ? ', answering a question' : ''}`,
+      )
+      .join(', '),
+  };
+};
+
+const listeningFields = (listening: Partial<Listening>) => ({
+  listening: listening.ok,
+  prompt: listening.prompt || null,
+  details: listening.details || null,
+  repo: listening.repo || null,
+  checkout: listening.checkout || null,
+  answering: listening.answering || null,
+  agent: listening.agent || null,
+  storyPrompt: listening.story_prompt || null,
+});
+
 /**
  * {level: 'ok'|'warn'|'error', checks, listening, prompt, details, repo, checkout, answering, storyPrompt} from
  * opts.status()'s answer, or its error.
@@ -77,47 +115,16 @@ export function healthChecks(
     return { level: 'error', checks: [{ ok: false, bad: true, name: 'Bridge', detail, fix }] };
   }
   const status = health as BridgeStatus; // there's always one without an error
+  const listening: Partial<Listening> = status.listening || {};
   const checks: HealthCheck[] = [
     { ok: true, name: 'Bridge', detail: `reachable, token accepted (${status.bridge.version})` },
+    ...(status.story ? [storyCheck(status.story)] : []),
+    listeningCheck(listening),
   ];
-  if (status.story) {
-    checks.push({
-      ok: status.story.ok,
-      name: 'Story',
-      detail: status.story.ok ? `found (${status.story.id})` : 'not found for this page',
-    });
-  }
-  const listening: Partial<Listening> = status.listening || {};
-  if (listening.ok) {
-    checks.push({
-      ok: true,
-      name: 'Claude listening',
-      detail: (listening.consumers || [])
-        .map(
-          (consumer) =>
-            `${consumer.consumer}${coverOf(consumer)}${consumer.state === 'handling' ? ', answering a question' : ''}`,
-        )
-        .join(', '),
-    });
-  } else {
-    checks.push({
-      ok: false,
-      name: 'Claude listening',
-      detail: 'no Claude session is listening; questions will wait in the inbox',
-      fix: listening.start || 'once-upon wait --consumer once-upon',
-    });
-  }
   return {
     level: !listening.ok || (status.story && !status.story.ok) ? 'warn' : 'ok',
     checks,
-    listening: listening.ok,
-    prompt: listening.prompt || null,
-    details: listening.details || null,
-    repo: listening.repo || null,
-    checkout: listening.checkout || null,
-    answering: listening.answering || null,
-    agent: listening.agent || null,
-    storyPrompt: listening.story_prompt || null,
+    ...listeningFields(listening),
   };
 }
 
@@ -160,19 +167,33 @@ export function askHintHtml(result: StatusLightHealth, canStart = false) {
   return html`<div>No Claude session is listening${forRepo}; questions will wait.${start}</div>${note}<div>${where} <code>${result.prompt}</code>${more}</div>${long}`;
 }
 
-/** The line under the Ask box: who answers this story's questions, and the prompt that gives them to one session. */
-export function askWhoHtml(result: StatusLightHealth, canStart = false) {
-  if (result.level === 'error') {
-    return html``;
+function storyStartHtml(result: StatusLightHealth, canStart: boolean) {
+  const { storyPrompt } = result;
+  if (!(canStart && storyPrompt && storyPrompt.prompt !== result.prompt)) {
+    return null;
   }
+  const startTitle =
+    `Types ${storyPrompt.prompt} into an idle Claude Code session in the repo and presses Enter: ` +
+    "it answers this story's questions from then on, ahead of the repo's listener.";
+  return html` <button type="button" class="ou-startstory" title="${startTitle}">Start listening for this story</button><div class="ou-startnote" role="status" hidden></div>`;
+}
+
+// built by an agent, with no live wait in the session that launched it: only that session can reach the agent, so
+// Start listening (which types into an idle session in the repo) isn't offered. The line to run by hand is plain,
+// selectable text: there is no copy button anywhere.
+function agentBuiltHtml(result: StatusLightHealth, agent: string) {
   const { answering, storyPrompt } = result;
-  let start = null;
-  if (canStart && storyPrompt && storyPrompt.prompt !== result.prompt) {
-    const startTitle =
-      `Types ${storyPrompt.prompt} into an idle Claude Code session in the repo and presses Enter: ` +
-      "it answers this story's questions from then on, ahead of the repo's listener.";
-    start = html` <button type="button" class="ou-startstory" title="${startTitle}">Start listening for this story</button><div class="ou-startnote" role="status" hidden></div>`;
-  }
+  const agentNote = html`<b>${agent}</b> built this story and has its context.
+      Only the Claude session that launched it can pass this story's questions on to it: it does that while it listens.`;
+  const byHand =
+    storyPrompt &&
+    html` To start that, run <code>${storyPrompt.prompt}</code> in the session that launched ${agent}.`;
+  return answering
+    ? html`${agentNote} Until it does, <b>${answering.consumer}</b> answers.${byHand}`
+    : html`${agentNote}${byHand}`;
+}
+
+function namedAnswerHtml(answering: StatusLightHealth['answering']) {
   // a live wait in the session that launched the agent relays to it, whatever the wait covers
   if (answering && answering.agent) {
     return html`Questions go to <b>${answering.agent}</b>, the agent that built this story, through <b>${answering.consumer}</b>.`;
@@ -180,18 +201,21 @@ export function askWhoHtml(result: StatusLightHealth, canStart = false) {
   if (answering && answering.scope === 'story') {
     return html`Answered by <b>${answering.consumer}</b>, the session listening for this story.`;
   }
-  // built by an agent, with no live wait in the session that launched it: only that session can reach the agent, so
-  // Start listening (which types into an idle session in the repo) isn't offered. The line to run by hand is plain,
-  // selectable text: there is no copy button anywhere.
+  return null;
+}
+
+export function askWhoHtml(result: StatusLightHealth, canStart = false) {
+  if (result.level === 'error') {
+    return html``;
+  }
+  const { answering } = result;
+  const start = storyStartHtml(result, canStart);
+  const named = namedAnswerHtml(answering);
+  if (named) {
+    return named;
+  }
   if (result.agent) {
-    const agentNote = html`<b>${result.agent}</b> built this story and has its context.
-      Only the Claude session that launched it can pass this story's questions on to it: it does that while it listens.`;
-    const byHand =
-      storyPrompt &&
-      html` To start that, run <code>${storyPrompt.prompt}</code> in the session that launched ${result.agent}.`;
-    return answering
-      ? html`${agentNote} Until it does, <b>${answering.consumer}</b> answers.${byHand}`
-      : html`${agentNote}${byHand}`;
+    return agentBuiltHtml(result, result.agent);
   }
   if (answering) {
     const cover =

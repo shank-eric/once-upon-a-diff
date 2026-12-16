@@ -40,21 +40,33 @@ function placeView(context: PanelContext, note: FixNote) {
   return html`<code ...${props}>${where}</code>`;
 }
 
+function fixedView(note: FixNote) {
+  const fixer = note.fixed!.by && ` by ${note.fixed!.by}`;
+  return html`<span class="ou-ok">Fixed in ${shortSha(note.fixed!.sha)} ✓</span>${fixer}`;
+}
+
+function sentView(note: FixNote) {
+  const sentTo = note.sent!.to || 'the next Claude session that listens';
+  return html`<span class="ou-pend">Sent to ${sentTo}</span> · ${shortDateTime(note.sent!.at)}`;
+}
+
+function returnedView(returned: NonNullable<FixNote['returned']>) {
+  const from = returned.sha && ` from ${shortSha(returned.sha)}`;
+  return html`<span class="ou-cstale">Back${from}: ${returned.why || ''}</span>`;
+}
+
 /** Where the note has got, under its text. */
 function stateView(state: FixState, note: FixNote) {
   const { view } = state;
   // a note is fixed when it has `fixed`, sent when it has `sent`
   if (note.state === 'fixed') {
-    const fixer = note.fixed!.by && ` by ${note.fixed!.by}`;
-    return html`<span class="ou-ok">Fixed in ${shortSha(note.fixed!.sha)} ✓</span>${fixer}`;
+    return fixedView(note);
   }
   if (note.state === 'sent') {
-    const sentTo = note.sent!.to || 'the next Claude session that listens';
-    return html`<span class="ou-pend">Sent to ${sentTo}</span> · ${shortDateTime(note.sent!.at)}`;
+    return sentView(note);
   }
   if (note.returned) {
-    const from = note.returned.sha && ` from ${shortSha(note.returned.sha)}`;
-    return html`<span class="ou-cstale">Back${from}: ${note.returned.why || ''}</span>`;
+    return returnedView(note.returned);
   }
   const waits =
     note.draft &&
