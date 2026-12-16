@@ -74,51 +74,11 @@
       "max-lines-per-function": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/client/web/public/board.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-lines-per-function": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/client/web/public/board/backlog/backlog.ts": {
-      "complexity": 2,
-      "max-lines": 1,
-      "max-lines-per-function": 2,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/client/web/public/board/backlog/started-chips.ts": {
-      "complexity": 1
-    },
-    "packages/client/web/public/board/columns/actions.ts": {
-      "max-params": 1
-    },
-    "packages/client/web/public/board/columns/agent.ts": {
-      "complexity": 1
-    },
     "packages/client/web/public/board/columns/card.ts": {
       "complexity": 6,
       "max-lines": 1
     },
-    "packages/client/web/public/board/columns/columns.ts": {
-      "complexity": 1
-    },
-    "packages/client/web/public/board/columns/listeners.ts": {
-      "complexity": 1
-    },
-    "packages/client/web/public/board/header/header.ts": {
-      "complexity": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/client/web/public/board/voice/voice-panel.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-lines-per-function": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/client/web/public/board/worktree-text.ts": {
-      "complexity": 1
-    },
-    "packages/client/web/public/board/worktrees/worktrees.ts": {
       "complexity": 1
     },
     "packages/client/web/public/local/ship/pull-request.ts": {
@@ -127,9 +87,6 @@
     },
     "packages/client/web/test/board-page.test.ts": {
       "complexity": 2
-    },
-    "packages/client/web/test/dom-env.ts": {
-      "complexity": 1
     },
     "packages/domain/contracts/src/board/card-types.ts": {
       "max-lines": 1

@@ -106,7 +106,15 @@ function Build(props: { card: BoardCard; api: Api }) {
   const label = build.blocked ? `Build story (${build.blocked})` : 'Build story';
   const title = build.blocked || `Types ${build.prompt} into the session`;
   const run = () =>
-    build.session ? typeInto(api, 'build', build.session, build.prompt, null, card.id) : undefined;
+    build.session
+      ? typeInto(api, {
+          kind: 'build',
+          session: build.session,
+          line: build.prompt,
+          repo: null,
+          card: card.id,
+        })
+      : undefined;
   const copy =
     build.blocked &&
     html`<${CopyButton} text=${build.prompt} class="ou-ui-copy" title=${`Copy: ${build.prompt}`} attrs=${{ 'data-copy-build': card.id }}>Copy</${CopyButton}>`;

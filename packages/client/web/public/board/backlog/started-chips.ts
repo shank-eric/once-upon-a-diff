@@ -29,30 +29,29 @@ export function waitsChip(other: { title: string; released?: true }): string {
   return `${other.released ? 'ships after' : 'waits for'} ${title}`;
 }
 
+function sessionChips(
+  startedOn: string | null,
+  links: BoardStartedLinks | null | undefined,
+): string[] {
+  const titles = [
+    ...(startedOn ? [startedOn] : []),
+    ...(links?.sessions ?? []).map((session) => session.title),
+  ];
+  return [...new Set(titles)].map((title) => `session ${title}`);
+}
+
 /** Plain-text chips, in the order they read: the branch, then what is working it or that it merged. */
 export function startedChips(started: {
   branch: string | null;
   on: string | null;
   links?: BoardStartedLinks | null;
 }): string[] {
-  const chips = [`started on ${started.branch}`];
   const links = started.links;
-  if (links?.merged) {
-    chips.push('merged');
-  }
-  const agent = links?.agent;
-  if (agent) {
-    chips.push(agentChip(agent));
-  }
-  for (const tree of links?.worktrees ?? []) {
-    chips.push(`worktree ${tree.name}`);
-  }
-  const titles = [
-    ...(started.on ? [started.on] : []),
-    ...(links?.sessions ?? []).map((session) => session.title),
+  return [
+    `started on ${started.branch}`,
+    ...(links?.merged ? ['merged'] : []),
+    ...(links?.agent ? [agentChip(links.agent)] : []),
+    ...(links?.worktrees ?? []).map((tree) => `worktree ${tree.name}`),
+    ...sessionChips(started.on, links),
   ];
-  for (const title of [...new Set(titles)]) {
-    chips.push(`session ${title}`);
-  }
-  return chips;
 }

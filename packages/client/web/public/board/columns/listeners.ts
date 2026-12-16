@@ -11,32 +11,35 @@ import { listenPlan } from '/assets/ui-kit/listen.ts';
 import { CopyButton } from '/assets/ui-kit/components/copy-button.ts';
 import { SubagentList } from '/assets/ui-kit/components/subagents.ts';
 
-/** One listener row: who listens (with Stop), or when it last did (with Start). */
-function Listener(props: { entry: BoardListenerRepo; now: number; api: Api }) {
-  const { entry, now, api } = props;
-  const active = entry.active;
-  if (active) {
-    const parts = [
-      active.since && `for ${since(active.since, now)}`,
-      active.last_handled_at
-        ? `last request ${since(active.last_handled_at, now)} ago`
-        : 'no request yet',
-      active.state === 'handling' ? 'handling one now' : active.busy && 'busy now',
-    ].filter(Boolean);
-    const stop = () =>
-      window.confirm(
-        `Stop listening for ${entry.repo}? Its session's wait ends within a couple of seconds.`,
-      )
-        ? act(
-            'stop it',
-            () => api.bridge.ask(ROUTES.boardStopListening, { body: { repo: entry.repo } }),
-            api,
-          )
-        : undefined;
-    return html`<li class="ou-board-listener"><strong>${entry.repo}</strong> <span class="ou-board-voice-status">Listening</span> <span class="ou-local-muted"><${SessionLink} bridge=${api.bridge} session=${active.session} canFocus=${active.can_focus} name=${active.title || active.consumer} title="Bring the listening session to the front" /> · ${parts.join(' · ')}</span>${' '}
-      <${ActionButton} attrs=${{ 'data-stop-listening': entry.repo }} onClick=${stop}>Stop listening</${ActionButton}>
-      ${active.subagents && html`<${SubagentList} subagents=${active.subagents} now=${now} />`}</li>`;
-  }
+function activeRow(
+  entry: BoardListenerRepo,
+  active: NonNullable<BoardListenerRepo['active']>,
+  now: number,
+  api: Api,
+) {
+  const parts = [
+    active.since && `for ${since(active.since, now)}`,
+    active.last_handled_at
+      ? `last request ${since(active.last_handled_at, now)} ago`
+      : 'no request yet',
+    active.state === 'handling' ? 'handling one now' : active.busy && 'busy now',
+  ].filter(Boolean);
+  const stop = () =>
+    window.confirm(
+      `Stop listening for ${entry.repo}? Its session's wait ends within a couple of seconds.`,
+    )
+      ? act(
+          'stop it',
+          () => api.bridge.ask(ROUTES.boardStopListening, { body: { repo: entry.repo } }),
+          api,
+        )
+      : undefined;
+  return html`<li class="ou-board-listener"><strong>${entry.repo}</strong> <span class="ou-board-voice-status">Listening</span> <span class="ou-local-muted"><${SessionLink} bridge=${api.bridge} session=${active.session} canFocus=${active.can_focus} name=${active.title || active.consumer} title="Bring the listening session to the front" /> · ${parts.join(' · ')}</span>${' '}
+    <${ActionButton} attrs=${{ 'data-stop-listening': entry.repo }} onClick=${stop}>Stop listening</${ActionButton}>
+    ${active.subagents && html`<${SubagentList} subagents=${active.subagents} now=${now} />`}</li>`;
+}
+
+function idleRow(entry: BoardListenerRepo, now: number, api: Api) {
   const seen = entry.last_seen ? ` · last listened ${since(entry.last_seen, now)} ago` : '';
   // one obvious session (the only one, or clearly the freshest): the button uses it; else it opens a menu of them, freshest first
   const plan = listenPlan(entry.candidates);
@@ -50,7 +53,7 @@ function Listener(props: { entry: BoardListenerRepo; now: number; api: Api }) {
   }
   const start = () => {
     if (plan.kind === 'one') {
-      void typeInto(api, 'listen', plan.session.id, line, entry.repo);
+      void typeInto(api, { kind: 'listen', session: plan.session.id, line, repo: entry.repo });
     }
   };
   const sessions = () =>
@@ -60,7 +63,7 @@ function Listener(props: { entry: BoardListenerRepo; now: number; api: Api }) {
       detail: `${one.status}${one.since ? ` ${compactAge(one.since, Date.now())}` : ''} · ${entry.repo}`,
     }));
   const button = choosing
-    ? html`<${MenuButton} data-start-listening=${entry.repo} items=${sessions} onPick=${(id: string) => void typeInto(api, 'listen', id, line, entry.repo)} label=${`Sessions in ${entry.repo}`} title=${title}>Start listening ▾</${MenuButton}>`
+    ? html`<${MenuButton} data-start-listening=${entry.repo} items=${sessions} onPick=${(id: string) => void typeInto(api, { kind: 'listen', session: id, line, repo: entry.repo })} label=${`Sessions in ${entry.repo}`} title=${title}>Start listening ▾</${MenuButton}>`
     : html`<button type="button" data-start-listening=${entry.repo} disabled=${!entry.candidates.length} onClick=${start} title=${title}>Start listening</button>`;
   // nothing to type into: the line to run by hand in Claude Code, with --keep (a hand-started listener has no idle stop)
   const copy = entry.candidates.length
@@ -68,6 +71,12 @@ function Listener(props: { entry: BoardListenerRepo; now: number; api: Api }) {
     : html` <${CopyButton} text=${`${line} --keep`} class="ou-ui-copy" title=${`Copy: ${line} --keep`} attrs=${{ 'data-copy-listen': entry.repo }}>Copy</${CopyButton}>`;
   return html`<li class="ou-board-listener"><strong>${entry.repo}</strong> <span class="ou-local-muted">not listening${seen}</span>${' '}
     ${button}${copy}</li>`;
+}
+
+/** One listener row: who listens (with Stop), or when it last did (with Start). */
+function Listener(props: { entry: BoardListenerRepo; now: number; api: Api }) {
+  const { entry, now, api } = props;
+  return entry.active ? activeRow(entry, entry.active, now, api) : idleRow(entry, now, api);
 }
 
 /** The Listeners lane: a row per repo, who listens (with Stop) or when it last did (with Start). */

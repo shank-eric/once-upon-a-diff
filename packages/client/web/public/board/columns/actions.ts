@@ -5,12 +5,15 @@ import { titleOf, type Api } from '/assets/board/shared.ts';
 /** Asks first, then has the bridge type the line into the session's tab (it refuses a session that is busy). Build story names its card. */
 export async function typeInto(
   api: Api,
-  kind: 'build' | 'listen',
-  session: string,
-  line: string,
-  repo: string | null,
-  card: string | null = null,
+  typed: {
+    kind: 'build' | 'listen';
+    session: string;
+    line: string;
+    repo: string | null;
+    card?: string | null;
+  },
 ) {
+  const { kind, session, line, repo, card } = typed;
   if (
     !window.confirm(`Type this into "${titleOf(api.board, session)}" and press Enter?\n\n${line}`)
   ) {

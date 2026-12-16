@@ -3,11 +3,9 @@
  * Add panel, and drag and drop (and Alt+Up/Down) to reorder a lane. The page root calls the two hooks, so the Backlog
  * column (the columns region) gets its button, its panel and its drag handlers handed in and imports none of this.
  */
-import { html, useEffect, useLayoutEffect, useRef, useState } from '/assets/preact.mjs';
+import { html, useLayoutEffect, useRef, useState } from '/assets/preact.mjs';
 import { ROUTES } from '/assets/contracts/routes.ts';
-import { sameLaneKey } from '/assets/terms/lane-key.ts';
-import { MenuButton } from '/assets/ui-kit/components/menu.ts';
-import type { BoardCard, BoardData } from '/assets/types.ts';
+import type { BoardCard } from '/assets/types.ts';
 import {
   CardTrees,
   FINDINGS_CHIPS,
@@ -22,33 +20,10 @@ import { ago } from '/assets/terms/time.ts';
 import { HoldControl } from '/assets/board/hold.ts';
 import { agentOnlyChips, startedChips, waitsChip } from '/assets/board/backlog/started-chips.ts';
 import { BACKLOG_NOTE_MAX, repoName } from '/assets/terms/text.ts';
+import type { CardDnd } from '/assets/board/backlog/backlog-dnd.ts';
 
-/** The ids of the Backlog cards in a card's lane, in the order the board shows them. */
-function backlogLane(card: BoardCard, board: BoardData | null): string[] {
-  const lane = board?.lanes.find((one) => sameLaneKey(one.key, card.lane));
-  return (lane?.cards ?? [])
-    .filter((one) => one.column === 'backlog' && one.backlog && !one.backlog.someday)
-    .map((one) => (one.backlog as { id: string }).id);
-}
-
-/** Where `dragged` goes in its lane's ids if put before (or after) `target`: before the item now there, or the bottom. */
-function placeAmong(
-  ids: string[],
-  dragged: string,
-  target: string,
-  after: boolean,
-): { before: string } | { edge: 'top' | 'bottom' } | null {
-  const rest = ids.filter((one) => one !== dragged);
-  const slot = rest.indexOf(target) + (after ? 1 : 0);
-  if (rest.indexOf(target) < 0 || slot === ids.indexOf(dragged)) {
-    return null;
-  }
-  return slot >= rest.length ? { edge: 'bottom' } : { before: rest[slot] };
-}
-
-type Where = { before: string } | { edge: 'top' | 'bottom' };
-const findItem = (board: BoardData, id: string) =>
-  board.lanes.flatMap((lane) => lane.cards).find((one) => one.backlog?.id === id);
+export { useAddPanel } from '/assets/board/backlog/add-panel.ts';
+export { useBacklogDnd, type CardDnd } from '/assets/board/backlog/backlog-dnd.ts';
 
 /**
  * Edit: a form on the card with its title, note and repo (empty for none). Save sends only the fields that changed, and
@@ -111,304 +86,103 @@ function EditForm(props: { card: BoardCard; id: string; api: Api; close: () => v
   </form>`;
 }
 
-/** What a Backlog card needs for drag and drop (from useBacklogDnd): its marks and its handlers. */
-export type CardDnd = {
-  dragging: boolean;
-  mark: 'before' | 'after' | null;
-  onDragStart: (event: DragEvent) => void;
-  onDragEnd: () => void;
-  onKeyDown: (event: KeyboardEvent) => void;
-};
+type Item = NonNullable<BoardCard['backlog']>;
 
-/** A Backlog card: what was kept, who kept it and when, and the line that starts it (to paste into a session). */
-export function BacklogCard(props: { card: BoardCard; now: number; api: Api; dnd: CardDnd }) {
-  const { card, now, api, dnd } = props;
-  const item = card.backlog;
-  const [editing, setEditing] = useState(false);
-  const meta = [
+function cardMeta(card: BoardCard, item: BoardCard['backlog'], now: number): string {
+  return [
     repoName(card.repo),
     // a started card's branch is in its "started on" chip
     !item?.started && card.branch,
     ago(card.since, now) && `added ${ago(card.since, now)}`,
     item && item.added_by !== 'board' && item.added_by !== 'you' && `by ${item.added_by}`,
-  ].filter(Boolean);
-  const classes = [
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const dropItem = async (api: Api, id: string) => {
+  try {
+    await api.bridge.ask(ROUTES.boardBacklogDrop, { body: { id } });
+  } catch (err) {
+    alert(`Couldn't drop it: ${(err as Error).message}`);
+  }
+  await api.refresh();
+};
+
+const setAside = async (api: Api, id: string, aside: boolean) => {
+  try {
+    await api.bridge.ask(ROUTES.boardBacklogSomeday, { body: { id, on: aside } });
+  } catch (err) {
+    alert(`Couldn't ${aside ? 'set it aside' : 'bring it back'}: ${(err as Error).message}`);
+  }
+  await api.refresh();
+};
+
+function noteRows(card: BoardCard) {
+  return html`${card.on_hold?.reason && html`<div class="ou-board-detail ou-board-note" data-on-hold-note>${card.on_hold.reason}</div>`}
+    ${card.detail && html`<div class="ou-board-detail ou-board-note" title=${card.detail}>${card.detail}</div>`}
+    ${card.story_ready && html`<div class="ou-board-detail ou-board-note" data-story-ready>story ready to read</div>`}`;
+}
+
+function startedRows(item: BoardCard['backlog']) {
+  return html`${item?.started && html`<${Chips} items=${startedChips(item.started)} />`}
+    ${item?.agent && !item.started && html`<${Chips} items=${agentOnlyChips(item.agent)} />`}
+    ${item?.waits_for && html`<div class="ou-board-detail ou-board-note" data-waits-for>${waitsChip(item.waits_for)}</div>`}`;
+}
+
+function chipRows(card: BoardCard, item: BoardCard['backlog']) {
+  return html`${card.outside && html`<${Chips} items=${[OUTSIDE_CHIP]} />`}
+    ${card.findings && html`<${Chips} items=${[FINDINGS_CHIPS[card.findings]]} />`}
+    ${item && !item.started && !(item.agent && !item.agent.tried) && html`<div class="ou-board-startline"><code>${item.start_line}</code></div>`}`;
+}
+
+function somedayButton(item: Item, api: Api) {
+  return html`<${ActionButton} attrs=${{ 'data-backlog-someday': item.id }} onClick=${() => setAside(api, item.id, !item.someday)} title=${item.someday ? 'Back in the main Backlog, in its old place' : 'Maybe someday: out of the main Backlog, into the Someday section'}>${item.someday ? 'Back to backlog' : 'Someday'}</${ActionButton}>`;
+}
+
+function itemButtons(parts: {
+  card: BoardCard;
+  item: Item;
+  editing: boolean;
+  edit: () => void;
+  api: Api;
+}) {
+  const { card, item, editing, edit, api } = parts;
+  return html`${!item.started && !editing && html`<button type="button" data-backlog-edit=${item.id} onClick=${edit} title="Change its title, note or repo">Edit</button>`}
+      ${card.column === 'backlog' && !item.started && somedayButton(item, api)}
+      <${HoldControl} id=${item.id} hold=${item.hold} api=${api} />
+      <${ActionButton} attrs=${{ 'data-backlog-drop': item.id }} onClick=${() => dropItem(api, item.id)} title="Drop it from the backlog (the line stays in the file)">Drop</${ActionButton}>`;
+}
+
+const cardClasses = (card: BoardCard, dnd: CardDnd) =>
+  [
     `ou-board-card ou-board-c-${card.column}`,
     dnd.dragging && 'ou-board-dragging',
     dnd.mark && `ou-board-drop-${dnd.mark}`,
   ]
     .filter(Boolean)
     .join(' ');
-  const drop = async (id: string) => {
-    try {
-      await api.bridge.ask(ROUTES.boardBacklogDrop, { body: { id } });
-    } catch (err) {
-      alert(`Couldn't drop it: ${(err as Error).message}`);
-    }
-    await api.refresh();
-  };
-  const someday = async (id: string, aside: boolean) => {
-    try {
-      await api.bridge.ask(ROUTES.boardBacklogSomeday, { body: { id, on: aside } });
-    } catch (err) {
-      alert(`Couldn't ${aside ? 'set it aside' : 'bring it back'}: ${(err as Error).message}`);
-    }
-    await api.refresh();
-  };
-  return html`<li class=${classes} data-card=${card.id} data-backlog-card=${item?.id ?? ''} data-lane=${card.lane} draggable=${!item?.started && !item?.someday && !editing} tabindex="0" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+
+const isDraggable = (item: BoardCard['backlog'], editing: boolean) =>
+  !item?.started && !item?.someday && !editing;
+
+/** A Backlog card: what was kept, who kept it and when, and the line that starts it (to paste into a session). */
+export function BacklogCard(props: { card: BoardCard; now: number; api: Api; dnd: CardDnd }) {
+  const { card, now, api, dnd } = props;
+  const item = card.backlog;
+  const [editing, setEditing] = useState(false);
+  return html`<li class=${cardClasses(card, dnd)} data-card=${card.id} data-backlog-card=${item?.id ?? ''} data-lane=${card.lane} draggable=${isDraggable(item, editing)} tabindex="0" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
       onDragStart=${dnd.onDragStart} onDragEnd=${dnd.onDragEnd} onKeyDown=${dnd.onKeyDown}>
     <div class="ou-board-title" title=${card.title}>${card.title}</div>
-    <div class="ou-local-muted ou-board-meta">${meta.join(' · ')}</div>
+    <div class="ou-local-muted ou-board-meta">${cardMeta(card, item, now)}</div>
     ${editing && item && html`<${EditForm} card=${card} id=${item.id} api=${api} close=${() => setEditing(false)} />`}
-    ${card.on_hold?.reason && html`<div class="ou-board-detail ou-board-note" data-on-hold-note>${card.on_hold.reason}</div>`}
-    ${card.detail && html`<div class="ou-board-detail ou-board-note" title=${card.detail}>${card.detail}</div>`}
-    ${card.story_ready && html`<div class="ou-board-detail ou-board-note" data-story-ready>story ready to read</div>`}
-    ${item?.started && html`<${Chips} items=${startedChips(item.started)} />`}
-    ${item?.agent && !item.started && html`<${Chips} items=${agentOnlyChips(item.agent)} />`}
-    ${item?.waits_for && html`<div class="ou-board-detail ou-board-note" data-waits-for>${waitsChip(item.waits_for)}</div>`}
-    ${card.outside && html`<${Chips} items=${[OUTSIDE_CHIP]} />`}
-    ${card.findings && html`<${Chips} items=${[FINDINGS_CHIPS[card.findings]]} />`}
-    ${item && !item.started && !(item.agent && !item.agent.tried) && html`<div class="ou-board-startline"><code>${item.start_line}</code></div>`}
+    ${noteRows(card)}
+    ${startedRows(item)}
+    ${chipRows(card, item)}
     <${CardTrees} card=${card} now=${now} api=${api} />
     <div class="ou-board-actions">
       ${card.outside && html`<${RecordFix} card=${card} api=${api} />`}
-      ${item && !item.started && !editing && html`<button type="button" data-backlog-edit=${item.id} onClick=${() => setEditing(true)} title="Change its title, note or repo">Edit</button>`}
-      ${item && card.column === 'backlog' && !item.started && html`<${ActionButton} attrs=${{ 'data-backlog-someday': item.id }} onClick=${() => someday(item.id, !item.someday)} title=${item.someday ? 'Back in the main Backlog, in its old place' : 'Maybe someday: out of the main Backlog, into the Someday section'}>${item.someday ? 'Back to backlog' : 'Someday'}</${ActionButton}>`}
-      ${item && html`<${HoldControl} id=${item.id} hold=${item.hold} api=${api} />`}
-      ${item && html`<${ActionButton} attrs=${{ 'data-backlog-drop': item.id }} onClick=${() => drop(item.id)} title="Drop it from the backlog (the line stays in the file)">Drop</${ActionButton}>`}
+      ${item && itemButtons({ card, item, editing, edit: () => setEditing(true), api })}
     </div>
   </li>`;
-}
-
-/**
- * The + Add button (for the Backlog column's heading) and the Add panel (a title, the repo the item is for and a note), which
- * is closed until asked for, and closes after an add or Escape. The repo stays between adds. What is typed stays through
- * every redraw, since Preact keeps the inputs.
- */
-export function useAddPanel(api: Api) {
-  const [open, setOpen] = useState(false);
-  const [repo, setRepo] = useState('');
-  /** An add is in flight (its refresh too): a second submit waits for it. */
-  const { busy: adding, run } = useBusy();
-  /** The panel was just opened: its title takes the focus once, when it first appears (not again when the board comes back after an error). */
-  const justOpened = useRef(false);
-  const focusIt = (element: HTMLElement | null) => {
-    if (element && justOpened.current) {
-      justOpened.current = false;
-      element.focus();
-    }
-  };
-  const openPanel = () => {
-    api.count('board.backlog.addOpen');
-    justOpened.current = true;
-    setOpen(true);
-  };
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    // (Escape in the repo menu is the menu's: it handles the key first and marks it, so the panel stays open with its text)
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
-
-  const repoItems = () => {
-    // one entry a repo, whatever its casing (the first spelling met)
-    const spelled = new Map<string, string>();
-    for (const one of api.board.lanes.flatMap((lane) => lane.cards).map((card) => card.repo)) {
-      if (one && !spelled.has(one.toLowerCase())) {
-        spelled.set(one.toLowerCase(), one);
-      }
-    }
-    const repos = [...spelled.values()].sort();
-    return [
-      { value: '', label: 'No repo', detail: 'in the General lane', checked: !repo },
-      ...repos.map((one) => ({
-        value: one,
-        label: repoName(one),
-        detail: one,
-        checked: sameLaneKey(one, repo),
-      })),
-    ];
-  };
-
-  const submit = (event: Event) => {
-    event.preventDefault();
-    const form = event.currentTarget as HTMLElement;
-    const input = (name: string) => form.querySelector(`[name="${name}"]`) as HTMLInputElement;
-    const item = {
-      title: input('title').value.trim(),
-      repo: repo || undefined,
-      note: input('note').value.trim() || undefined,
-    };
-    return run('add', async () => {
-      // cleared before the request goes out, so a redraw while it is out can't bring the text back and invite a second add
-      input('title').value = '';
-      input('note').value = '';
-      try {
-        await api.bridge.ask(ROUTES.boardBacklogAdd, { body: item });
-        setOpen(false);
-      } catch (err) {
-        const title = input('title');
-        const note = input('note');
-        if (title && !title.value) {
-          title.value = item.title;
-        }
-        if (note && !note.value) {
-          note.value = item.note ?? '';
-        }
-        alert(`Couldn't add it: ${(err as Error).message}`);
-      }
-      await api.refresh();
-    });
-  };
-
-  const repoLabel = repo ? repoName(repo) : 'none';
-  return {
-    head: open
-      ? null
-      : html` <button type="button" data-backlog-add-open onClick=${openPanel} title="Keep something for later">+ Add</button>`,
-    form: open
-      ? html`<form class="ou-board-add" data-backlog-add onSubmit=${submit}>
-    <input type="text" name="title" data-backlog-title placeholder="Keep something for later" maxlength="200" required aria-label="Backlog item title" ref=${focusIt} />
-    <${MenuButton} class="ou-board-add-repo" data-backlog-repo items=${repoItems} onPick=${setRepo} label="Repo for the new item" title="The repo the new item is for: its card goes in that repo's lane">Repo: ${repoLabel} ▾</${MenuButton}>
-    <input type="text" name="note" placeholder="Note (optional)" maxlength=${BACKLOG_NOTE_MAX} aria-label="Note" />
-    <div class="ou-board-add-actions"><button type="submit" disabled=${adding !== null}>Add</button> <button type="button" data-backlog-cancel onClick=${() => setOpen(false)}>Cancel</button></div>
-  </form>`
-      : null,
-  };
-}
-
-/**
- * Reordering a Backlog lane: drag a card, or Alt+Up and Alt+Down on a focused one. `cardDnd` is what each card is given and
- * `listProps` goes on the lane's list (the drop target: the gaps between cards count too). The slot is before the first
- * card whose middle is below the pointer, else after the last, and none for a slot that leaves the order as it is.
- */
-export function useBacklogDnd(api: Api) {
-  const dragged = useRef('');
-  const [dragId, setDragId] = useState('');
-  /** The card the drop line is on, and which side: "<id>|before" or "<id>|after" ('' for none). */
-  const [mark, setMark] = useState('');
-
-  /** Moves a card. `keepFocus` (the keyboard's move) puts the keyboard back on the card once the move's own redraw has placed it. */
-  const move = async (id: string, where: Where, keepFocus = false) => {
-    try {
-      await api.bridge.ask(ROUTES.boardBacklogMove, { body: { id, ...where } });
-    } catch (err) {
-      alert(`Couldn't move it: ${(err as Error).message}`);
-    }
-    await api.refresh();
-    // the redraw is done (a poll before it left the card where it was, and no redraw after this one has moved it yet)
-    if (keepFocus) {
-      document.querySelector<HTMLElement>(`[data-backlog-card="${id}"]`)?.focus();
-    }
-  };
-
-  function dropTarget(event: DragEvent) {
-    const first = dragged.current ? findItem(api.board, dragged.current) : null;
-    const list = event.currentTarget as Element;
-    if (!first) {
-      return null;
-    }
-    const cards = [...list.children].filter(
-      (card) =>
-        card.hasAttribute('data-backlog-card') &&
-        sameLaneKey(card.getAttribute('data-lane') ?? '', first.lane),
-    ) as HTMLElement[];
-    if (!cards.length) {
-      return null;
-    }
-    const below = cards.find((card) => {
-      const box = card.getBoundingClientRect();
-      return event.clientY < box.top + box.height / 2;
-    });
-    const card = below || cards[cards.length - 1];
-    const after = !below;
-    const id = card.dataset.backlogCard || '';
-    const where = placeAmong(backlogLane(first, api.board), dragged.current, id, after);
-    return where ? { id, after, where } : null;
-  }
-
-  const endDrag = () => {
-    dragged.current = '';
-    setDragId('');
-    setMark('');
-  };
-
-  return {
-    cardDnd(card: BoardCard): CardDnd {
-      const id = card.backlog?.id ?? '';
-      const [markId, side] = mark.split('|');
-      return {
-        dragging: dragId === id,
-        mark: markId === id && id ? (side as 'before' | 'after') : null,
-        onDragStart(event) {
-          dragged.current = id;
-          setDragId(id);
-          event.dataTransfer?.setData('text/plain', id);
-          if (event.dataTransfer) {
-            event.dataTransfer.effectAllowed = 'move';
-          }
-        },
-        onDragEnd: endDrag,
-        // Alt+Up or Alt+Down on a focused Backlog card moves it within its lane (the keyboard's way to reorder)
-        onKeyDown(event) {
-          if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) {
-            return;
-          }
-          // (a someday card is not in the lane's order: moving it would lose its old place)
-          if (card.backlog?.someday) {
-            return;
-          }
-          // (typing in the card's edit form is not a reorder)
-          if ((event.target as HTMLElement | null)?.closest?.('form, input, textarea')) {
-            return;
-          }
-          event.preventDefault();
-          const ids = backlogLane(card, api.board);
-          const goingUp = event.key === 'ArrowUp';
-          const neighbour = ids[ids.indexOf(id) + (goingUp ? -1 : 1)];
-          const where = neighbour ? placeAmong(ids, id, neighbour, !goingUp) : null;
-          if (where) {
-            void move(id, where, true);
-          }
-        },
-      };
-    },
-    listProps: {
-      onDragOver(event: DragEvent) {
-        const over = dropTarget(event);
-        if (over) {
-          event.preventDefault();
-        }
-        // a pointer still over the same slot keeps its line
-        setMark(over ? `${over.id}|${over.after ? 'after' : 'before'}` : '');
-      },
-      // the pointer left the list (onto a heading, the gap between lanes, another column): no drop line there
-      onDragLeave(event: DragEvent) {
-        const list = event.currentTarget as Element;
-        const entered = event.relatedTarget as Node | null;
-        if (!entered || !list.contains(entered)) {
-          setMark('');
-        }
-      },
-      onDrop(event: DragEvent) {
-        const over = dropTarget(event);
-        const id = dragged.current;
-        setMark('');
-        if (!over || !id) {
-          return;
-        }
-        event.preventDefault();
-        dragged.current = '';
-        setDragId('');
-        void move(id, over.where);
-      },
-    },
-  };
 }

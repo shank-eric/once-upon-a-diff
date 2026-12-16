@@ -57,6 +57,83 @@ function Usage(props: { usage: BoardUsage | null; now: number }) {
  */
 type VoiceBusy = ReturnType<typeof useBusy>;
 
+type VoiceStart = NonNullable<BoardData['voice_start']>;
+
+function voiceCalls(api: Api, run: VoiceBusy['run']) {
+  const voiceCallOf = (key: string, what: string, call: () => Promise<unknown>) =>
+    run(key, async () => {
+      try {
+        await call();
+      } catch (err) {
+        alert(`Couldn't ${what}: ${(err as Error).message}`);
+      }
+      await api.refresh();
+    });
+  return {
+    pause: (paused: boolean) =>
+      voiceCallOf('pause', paused ? 'pause voice' : 'resume voice', () =>
+        api.bridge.ask(ROUTES.boardVoicePause, { body: { paused } }),
+      ),
+    start: (session?: string) =>
+      voiceCallOf('start', 'start voice', () =>
+        api.bridge.ask(ROUTES.boardVoiceStart, { body: session ? { session } : {} }),
+      ),
+    stop: () => voiceCallOf('stop', 'stop voice', () => api.bridge.ask(ROUTES.boardVoiceStop)),
+  };
+}
+
+const lastTitleOf = (last: { idle: boolean } | undefined, voiceStart: VoiceStart) =>
+  last?.idle
+    ? 'Type /larmor into that session, as the menu bar does'
+    : `${voiceStart.last?.name} is busy: pick another session`;
+
+function startButtons(
+  voiceStart: VoiceStart,
+  busy: string | null,
+  start: (session?: string) => Promise<void>,
+) {
+  const waiting = busy !== null;
+  // the sessions at their prompt, the last one ticked: with none there is nothing to choose, and the click says so
+  const idleSessions = () => voiceStart.candidates.filter((one) => one.idle);
+  const pickItems = () =>
+    idleSessions().map((one) => ({
+      value: one.id,
+      label: one.name,
+      checked: one.id === voiceStart.last?.id,
+    }));
+  const pickOpen = () => {
+    if (idleSessions().length === 0) {
+      alert("Couldn't start voice: no Claude Code session is waiting at its prompt");
+      return false;
+    }
+  };
+  const last = voiceStart.last
+    ? voiceStart.candidates.find((one) => one.id === voiceStart.last?.id)
+    : undefined;
+  const starting = busy === 'start';
+  const lastTitle = lastTitleOf(last, voiceStart);
+  return [
+    last && voiceStart.last
+      ? html`<button type="button" data-voice-start="last" disabled=${waiting || !last.idle} onClick=${() => start(voiceStart.last?.id)} title=${lastTitle}>${starting ? 'Starting…' : `Start voice in ${voiceStart.last.name}`}</button>`
+      : html`<${MenuButton} key="start-pick" data-voice-start="pick" disabled=${waiting} items=${pickItems} onOpen=${pickOpen} onPick=${(id: string) => void start(id)} label="Start voice in" title="Choose a session to start voice in">${starting ? 'Starting…' : 'Start voice'} ▾</${MenuButton}>`,
+    last &&
+      html`<${MenuButton} key="start-menu" data-voice-start-menu disabled=${waiting} items=${pickItems} onOpen=${pickOpen} onPick=${(id: string) => void start(id)} label="Start voice in" aria-label="Start voice in another session">▾</${MenuButton}>`,
+  ];
+}
+
+function pauseButton(paused: boolean, waiting: boolean, pause: (paused: boolean) => Promise<void>) {
+  const pauseTitle = paused
+    ? 'Resume voice (removes ~/.larmor/paused, as the menu bar does)'
+    : 'Pause voice: the mic is released and replies come as text';
+  return html`<button type="button" data-voice-pause=${paused ? 'resume' : 'pause'} disabled=${waiting} onClick=${() => pause(!paused)} title=${pauseTitle}>${paused ? 'Resume' : 'Pause'}</button>`;
+}
+
+const isVoiceOn = (voice: BoardData['voice']) => !!voice && voice.status !== 'ended';
+
+function stopButton(busy: string | null, stop: () => Promise<void>) {
+  return html`<button type="button" data-voice-stop disabled=${busy !== null} onClick=${stop} title="Stop voice, as the menu bar's Stop voice does">${busy === 'stop' ? 'Stopping…' : 'Stop voice'}</button>`;
+}
+
 /**
  * The voice controls in the board's top header, the rightmost items (past the repo dropdown):
  *  - voice off: Start voice in the last voice session, and a menu of the other sessions at their prompt (Larmor types
@@ -74,66 +151,14 @@ function VoiceControls(props: {
   const { voice, voiceStart, voicePaused, api } = props;
   const { busy, run } = props.busy;
   const waiting = busy !== null;
-  const voiceOn = !!voice && voice.status !== 'ended';
-  const voiceCallOf = (key: string, what: string, call: () => Promise<unknown>) =>
-    run(key, async () => {
-      try {
-        await call();
-      } catch (err) {
-        alert(`Couldn't ${what}: ${(err as Error).message}`);
-      }
-      await api.refresh();
-    });
-  const pause = (paused: boolean) =>
-    voiceCallOf('pause', paused ? 'pause voice' : 'resume voice', () =>
-      api.bridge.ask(ROUTES.boardVoicePause, { body: { paused } }),
-    );
-  const start = (session?: string) =>
-    voiceCallOf('start', 'start voice', () =>
-      api.bridge.ask(ROUTES.boardVoiceStart, { body: session ? { session } : {} }),
-    );
-  const stop = () => voiceCallOf('stop', 'stop voice', () => api.bridge.ask(ROUTES.boardVoiceStop));
-  // the sessions at their prompt, the last one ticked: with none there is nothing to choose, and the click says so
-  const idleSessions = () => (voiceStart?.candidates ?? []).filter((one) => one.idle);
-  const pickItems = () =>
-    idleSessions().map((one) => ({
-      value: one.id,
-      label: one.name,
-      checked: one.id === voiceStart?.last?.id,
-    }));
-  const pickOpen = () => {
-    if (idleSessions().length === 0) {
-      alert("Couldn't start voice: no Claude Code session is waiting at its prompt");
-      return false;
-    }
-  };
-  const last = voiceStart?.last
-    ? voiceStart.candidates.find((one) => one.id === voiceStart.last?.id)
-    : undefined;
-  const starting = busy === 'start';
+  const voiceOn = isVoiceOn(voice);
+  const { pause, start, stop } = voiceCalls(api, run);
   // a pause left by a session that died shows with voice off, and Resume is the way out (Start clears it too)
   const paused = voiceOn ? voice?.status === 'paused' : voicePaused;
-  const lastTitle = last?.idle
-    ? 'Type /larmor into that session, as the menu bar does'
-    : `${voiceStart?.last?.name} is busy: pick another session`;
-  const pauseTitle = paused
-    ? 'Resume voice (removes ~/.larmor/paused, as the menu bar does)'
-    : 'Pause voice: the mic is released and replies come as text';
   const buttons = [
-    !voiceOn &&
-      voiceStart &&
-      (last && voiceStart.last
-        ? html`<button type="button" data-voice-start="last" disabled=${waiting || !last.idle} onClick=${() => start(voiceStart.last?.id)} title=${lastTitle}>${starting ? 'Starting…' : `Start voice in ${voiceStart.last.name}`}</button>`
-        : html`<${MenuButton} key="start-pick" data-voice-start="pick" disabled=${waiting} items=${pickItems} onOpen=${pickOpen} onPick=${(id: string) => void start(id)} label="Start voice in" title="Choose a session to start voice in">${starting ? 'Starting…' : 'Start voice'} ▾</${MenuButton}>`),
-    !voiceOn &&
-      voiceStart &&
-      last &&
-      html`<${MenuButton} key="start-menu" data-voice-start-menu disabled=${waiting} items=${pickItems} onOpen=${pickOpen} onPick=${(id: string) => void start(id)} label="Start voice in" aria-label="Start voice in another session">▾</${MenuButton}>`,
-    (voiceOn || voicePaused) &&
-      html`<button type="button" data-voice-pause=${paused ? 'resume' : 'pause'} disabled=${waiting} onClick=${() => pause(!paused)} title=${pauseTitle}>${paused ? 'Resume' : 'Pause'}</button>`,
-    voiceOn &&
-      voiceStart &&
-      html`<button type="button" data-voice-stop disabled=${waiting} onClick=${stop} title="Stop voice, as the menu bar's Stop voice does">${busy === 'stop' ? 'Stopping…' : 'Stop voice'}</button>`,
+    ...(!voiceOn && voiceStart ? startButtons(voiceStart, busy, start) : []),
+    (voiceOn || voicePaused) && pauseButton(paused, waiting, pause),
+    voiceOn && voiceStart && stopButton(busy, stop),
   ].filter(Boolean);
   return buttons.length > 0
     ? html`<div class="ou-local-top-voice ou-board-voice-controls" role="group" aria-label="Voice controls">${buttons}</div>`

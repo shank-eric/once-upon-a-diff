@@ -7,8 +7,19 @@ import type { BoardData } from '/assets/types.ts';
 import { sizeText } from '/assets/board/worktree-text.ts';
 import { Worktree, type Api } from '/assets/board/shared.ts';
 
+type Trees = NonNullable<BoardData['worktrees']>;
+
+function summaryOf(trees: Trees): string {
+  return [
+    ...(trees.removable ? [`${trees.removable} can be cleaned up`] : []),
+    ...(trees.on_cards ? [`${trees.on_cards} more on cards`] : []),
+    ...(trees.size_kb ? [sizeText(trees.size_kb)] : []),
+    ...(trees.scanning ? ['scanning…'] : []),
+  ].join(' · ');
+}
+
 export function Worktrees(props: {
-  trees: NonNullable<BoardData['worktrees']>;
+  trees: Trees;
   now: number;
   open: boolean;
   onToggle: () => void;
@@ -20,12 +31,7 @@ export function Worktrees(props: {
       ? html`<section class="ou-board-idle ou-board-trees-lane" aria-label="Worktrees"><h2 class="ou-board-head">Worktrees <span class="ou-local-muted">scanning…</span></h2></section>`
       : null;
   }
-  const summary = [
-    ...(trees.removable ? [`${trees.removable} can be cleaned up`] : []),
-    ...(trees.on_cards ? [`${trees.on_cards} more on cards`] : []),
-    ...(trees.size_kb ? [sizeText(trees.size_kb)] : []),
-    ...(trees.scanning ? ['scanning…'] : []),
-  ].join(' · ');
+  const summary = summaryOf(trees);
   const gone = trees.prunable.length;
   return html`<section class="ou-board-idle ou-board-trees-lane" aria-label="Worktrees">
     <h2 class="ou-board-head">Worktrees <span class="ou-local-muted">${trees.items.length}</span> <span class="ou-local-muted ou-board-head-note">${summary}</span> <button type="button" data-trees-toggle aria-expanded=${String(open)} onClick=${onToggle}>${open ? 'Hide' : 'Show'}</button></h2>

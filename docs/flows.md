@@ -179,7 +179,7 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 1 | `app` | the page's root component polls the board route | `packages/client/web/public/board.ts` (`usePoll`) |
+| 1 | `app` | the page's root component polls the board route | `packages/client/web/public/board/use-board-poll.ts` (`usePoll`) |
 | 2 | `library` | `usePoll`, the Preact hook | `packages/client-libs/bridge-client/src/use-poll.ts` (`usePoll`) |
 | 3 | `library` | over `createPoll`: a timer while visible, and the window's focus | `packages/client-libs/bridge-client/src/poll.ts` (`schedule`) |
 | 4 | `contracts` | the route: `GET /api/board`, the token or the board's key | `packages/domain/contracts/src/board/routes.ts` (`board`) |

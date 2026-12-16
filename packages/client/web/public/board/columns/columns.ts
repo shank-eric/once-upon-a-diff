@@ -147,15 +147,57 @@ function IdleRow(props: { items: { lane: string; card: BoardCard }[]; view: Colu
   return html`<ul class="ou-board-idle-row">${props.items.map((item) => html`<li class="ou-board-idle-cell" key=${item.card.id}><h3 class="ou-board-lane-label">${item.lane}</h3><ul class="ou-board-cards">${props.view.renderCard(item.card)}</ul></li>`)}</ul>`;
 }
 
+type GroupId = (typeof GROUPS)[number]['id'];
+
+function switchTabOnKey(event: KeyboardEvent, chosen: GroupId, choose: (id: GroupId) => void) {
+  const index = GROUPS.findIndex((group) => group.id === chosen);
+  const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: GROUPS.length - 1 }[
+    event.key
+  ];
+  if (target === undefined) {
+    return;
+  }
+  event.preventDefault();
+  const next = GROUPS[(target + GROUPS.length) % GROUPS.length];
+  choose(next.id);
+  (document.getElementById(`ou-board-tab-${next.id}`) as HTMLElement | null)?.focus();
+}
+
+function tabStrip(chosen: GroupId, choose: (id: GroupId) => void, api: Api) {
+  return html`<div class="ou-board-tabs" role="tablist" aria-label="Board" onKeyDown=${(event: KeyboardEvent) => switchTabOnKey(event, chosen, choose)}>${GROUPS.map(
+    (group) =>
+      html`<button type="button" role="tab" key=${group.id} id=${`ou-board-tab-${group.id}`} aria-selected=${String(group.id === chosen)} aria-controls=${`ou-board-panel-${group.id}`} tabindex=${group.id === chosen ? 0 : -1} onClick=${() => {
+        api.count('board.tab.switch');
+        choose(group.id);
+      }}>${group.label}</button>`,
+  )}</div>`;
+}
+
+function doneLane(done: { lane: string; card: BoardCard }[], view: ColumnsView) {
+  return html`<section class="ou-board-idle ou-board-c-done-idle" aria-label="Done">
+      <h2 class="ou-board-head">Done <span class="ou-local-muted">${done.length}</span> <span class="ou-local-muted ou-board-head-note">context still cached</span></h2>
+      <${IdleRow} items=${done} view=${view} />
+    </section>`;
+}
+
+function idleLane(view: ColumnsView) {
+  const { cold, blankCount } = view.layout;
+  const toggle =
+    cold.length > 0
+      ? html`<button type="button" data-idle-toggle aria-expanded=${String(view.idleOpen)} onClick=${view.onToggleIdle}>${view.idleOpen ? 'Hide' : 'Show'}</button>`
+      : null;
+  return html`<section class="ou-board-idle ou-board-c-idle" aria-label="Idle">
+      <h2 class="ou-board-head">Idle <span class="ou-local-muted">${cold.length + blankCount}</span> ${toggle}</h2>
+      ${view.idleOpen && cold.length > 0 && html`<${IdleRow} items=${cold} view=${view} />`}
+      ${blankCount > 0 && html`<${Blank} blank=${view.blank} count=${blankCount} api=${view.api} />`}
+    </section>`;
+}
+
 /** The columns in their two groups, then the Done and Idle lanes (with the Blank strip). */
 export function Columns(props: { view: ColumnsView }) {
   const { view } = props;
-  const { layout, api, idleOpen } = view;
+  const { layout, api } = view;
   const { cards, done, cold, blankCount } = layout;
-  const toggle =
-    cold.length > 0
-      ? html`<button type="button" data-idle-toggle aria-expanded=${String(idleOpen)} onClick=${view.onToggleIdle}>${idleOpen ? 'Hide' : 'Show'}</button>`
-      : null;
   // too narrow for the groups side by side: a tab for each, the chosen one remembered, and the other group hidden (still drawn, so a half-typed Add stays)
   const [tabbed, area] = useTabs(layout.columns.length, view.tabs);
   const [chosen, choose] = useSetting(
@@ -164,45 +206,10 @@ export function Columns(props: { view: ColumnsView }) {
     (text) => (text === 'github' ? 'github' : 'local'),
     String,
   );
-  const onKey = (event: KeyboardEvent) => {
-    const index = GROUPS.findIndex((group) => group.id === chosen);
-    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: GROUPS.length - 1 }[
-      event.key
-    ];
-    if (target === undefined) {
-      return;
-    }
-    event.preventDefault();
-    const next = GROUPS[(target + GROUPS.length) % GROUPS.length];
-    choose(next.id);
-    (document.getElementById(`ou-board-tab-${next.id}`) as HTMLElement | null)?.focus();
-  };
-  return html`<div ref=${area}>${
-    tabbed &&
-    html`<div class="ou-board-tabs" role="tablist" aria-label="Board" onKeyDown=${onKey}>${GROUPS.map(
-      (group) =>
-        html`<button type="button" role="tab" key=${group.id} id=${`ou-board-tab-${group.id}`} aria-selected=${String(group.id === chosen)} aria-controls=${`ou-board-panel-${group.id}`} tabindex=${group.id === chosen ? 0 : -1} onClick=${() => {
-          api.count('board.tab.switch');
-          choose(group.id);
-        }}>${group.label}</button>`,
-    )}</div>`
-  }
+  return html`<div ref=${area}>${tabbed && tabStrip(chosen, choose, api)}
     <${Editors} editors=${view.editors} now=${view.now} api=${api} />
     <div class=${tabbed ? 'ou-board-groups ou-board-groups-tabbed' : 'ou-board-groups'}>${GROUPS.map((group) => html`<${Group} key=${group.id} group=${group} view=${view} panel=${tabbed} hidden=${tabbed && group.id !== chosen} />`)}</div>
     ${!cards.length && blankCount === 0 && html`<p class="ou-local-muted">No Claude Code sessions are running, and no PRs are waiting.</p>`}
-    ${
-      done.length > 0 &&
-      html`<section class="ou-board-idle ou-board-c-done-idle" aria-label="Done">
-      <h2 class="ou-board-head">Done <span class="ou-local-muted">${done.length}</span> <span class="ou-local-muted ou-board-head-note">context still cached</span></h2>
-      <${IdleRow} items=${done} view=${view} />
-    </section>`
-    }
-    ${
-      (cold.length > 0 || blankCount > 0) &&
-      html`<section class="ou-board-idle ou-board-c-idle" aria-label="Idle">
-      <h2 class="ou-board-head">Idle <span class="ou-local-muted">${cold.length + blankCount}</span> ${toggle}</h2>
-      ${idleOpen && cold.length > 0 && html`<${IdleRow} items=${cold} view=${view} />`}
-      ${blankCount > 0 && html`<${Blank} blank=${view.blank} count=${blankCount} api=${api} />`}
-    </section>`
-    }</div>`;
+    ${done.length > 0 && doneLane(done, view)}
+    ${(cold.length > 0 || blankCount > 0) && idleLane(view)}</div>`;
 }

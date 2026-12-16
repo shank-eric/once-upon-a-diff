@@ -9,24 +9,29 @@
  * peeks it open without remembering. The panel's width is dragged (or arrowed) and remembered. The board's own element
  * (`root`) carries the classes and the width variable the stylesheet makes room with.
  */
-import { html, useEffect, useLayoutEffect, useRef, useState } from '/assets/preact.mjs';
-import { remember, stored } from '/assets/local/stored.ts';
+import { html } from '/assets/preact.mjs';
+import { remember } from '/assets/local/stored.ts';
 import { ActionButton } from '/assets/ui-kit/components/action-button.ts';
 import { ResizeGrip } from '/assets/ui-kit/components/resize-grip.ts';
 import { ContextMeter } from '/assets/ui-kit/components/meter.ts';
 import { SubagentList } from '/assets/ui-kit/components/subagents.ts';
-import { createDrag } from '/assets/ui-kit/drag.ts';
 import type { BoardVoice, BoardVoiceLine } from '/assets/types.ts';
 import { statusLabel, useLiveLines } from '/assets/board/voice/live-lines.ts';
+import {
+  MIN_WIDTH,
+  OPEN_KEY,
+  clampWidth,
+  gripKeysOf,
+  nearBottom,
+  usePanelDrag,
+  usePanelEffects,
+  usePanelState,
+  useStickToBottom,
+  widthSetters,
+} from '/assets/board/voice/voice-hooks.ts';
 import { repoName } from '/assets/terms/text.ts';
 
-const OPEN_KEY = 'ou-board-voice-open';
-const WIDTH_KEY = 'ou-board-voice-width';
-export const MIN_WIDTH = 260;
-const MAX_SHARE = 0.6;
-const KEY_STEP = 16;
-/** How near the bottom still counts as at the bottom, in px. */
-const BOTTOM_SLACK = 8;
+export { MIN_WIDTH, clampWidth, nearBottom };
 
 const STATUS: Record<BoardVoice['status'], string> = {
   listening: 'Listening',
@@ -35,14 +40,6 @@ const STATUS: Record<BoardVoice['status'], string> = {
   paused: 'Paused',
   ended: 'Ended',
 };
-
-/** A width kept between the least the panel is usable at and the share of the window it may take. */
-export const clampWidth = (width: number, viewport: number) =>
-  Math.round(Math.min(Math.max(width, MIN_WIDTH), Math.max(viewport * MAX_SHARE, MIN_WIDTH)));
-
-/** Whether a scroller is at its bottom (so a new line should scroll into view). */
-export const nearBottom = (scrollHeight: number, scrollTop: number, clientHeight: number) =>
-  scrollHeight - scrollTop - clientHeight < BOTTOM_SLACK;
 
 /** While voice is paused or ended the panel is collapsed to its tab. */
 const isCollapsed = (voice: BoardVoice) => voice.status === 'paused' || voice.status === 'ended';
@@ -92,93 +89,112 @@ function LineRow({ line }: { line: BoardVoiceLine }) {
   return html`<li class=${`ou-board-voice-${line.who}`}><span class="ou-local-muted">${line.who === 'you' ? 'You' : 'Voice'}</span> ${line.text}${label ? html` <span class="ou-local-muted ou-board-voice-status-note">${label}</span>` : null}</li>`;
 }
 
+const agentsText = (voice: BoardVoice) =>
+  [
+    voice.agents.running && `${voice.agents.running} running`,
+    voice.agents.waiting && `${voice.agents.waiting} waiting`,
+    voice.agents.review && `${voice.agents.review} ready for review`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+const resumeTitle = 'Resume voice (removes ~/.larmor/paused, as the menu bar does)';
+const pauseTitle = 'Pause voice (the mic is released until you resume)';
+
+/** Pause, or Resume while paused; none once voice has ended. The button is busy until the call is done, so a second click does not start another. */
+function pauseButtonOf(voice: BoardVoice, pause: (paused: boolean) => Promise<void>) {
+  if (voice.status === 'ended') {
+    return null;
+  }
+  const paused = voice.status === 'paused';
+  return html`<${ActionButton} class="ou-board-voice-pause" onClick=${() => pause(!paused)} title=${paused ? resumeTitle : pauseTitle}>${paused ? 'Resume' : 'Pause'}</${ActionButton}>`;
+}
+
+function conversation(parts: {
+  voice: BoardVoice;
+  keys: string[];
+  linesRef: { current: HTMLElement | null };
+  stick: { current: boolean };
+}) {
+  const { voice, keys, linesRef, stick } = parts;
+  return voice.lines.length > 0
+    ? html`<ol class="ou-board-voice-lines" aria-label="Conversation, newest last" ref=${linesRef} onScroll=${(
+        event: Event,
+      ) => {
+        const list = event.currentTarget as HTMLElement;
+        stick.current = nearBottom(list.scrollHeight, list.scrollTop, list.clientHeight);
+      }}>${voice.lines.map((line, index) => html`<${LineRow} key=${keys[index]} line=${line} />`)}</ol>`
+    : html`<p class="ou-local-muted ou-board-voice-none">Nothing said yet.</p>`;
+}
+
+function panelMode(voice: BoardVoice | null, peek: boolean, open: boolean) {
+  const collapsed = !!voice && isCollapsed(voice);
+  return { collapsed, shown: !!voice && (collapsed ? peek : open) };
+}
+
+const liveSession = (voice: BoardVoice | null, shown: boolean) =>
+  shown && voice && voice.status !== 'ended' ? voice.session : null;
+
+const whereText = (voice: BoardVoice) =>
+  voice.repo ? `${repoName(voice.repo)}${voice.branch ? ` · ${voice.branch}` : ''}` : '';
+
+const tabVerbOf = (shown: boolean, collapsed: boolean) => {
+  if (shown) {
+    return 'Close';
+  }
+  return collapsed ? 'Peek at' : 'Open';
+};
+
+function openPanel(parts: {
+  voice: BoardVoice;
+  keys: string[];
+  state: ReturnType<typeof usePanelState>;
+  drag: ReturnType<typeof usePanelDrag>;
+  gripKeys: (event: KeyboardEvent) => void;
+  toggle: () => void;
+  pause: (paused: boolean) => Promise<void>;
+  onFocus: (session: string) => Promise<void>;
+}) {
+  const { voice, keys, state, drag, gripKeys, toggle, pause, onFocus } = parts;
+  const where = whereText(voice);
+  const status = STATUS[voice.status];
+  const agents = agentsText(voice);
+  const focusTitle = voice.can_focus
+    ? "Bring the voice session's iTerm tab to the front"
+    : 'No iTerm tab is known for this session';
+  return html`<div class="ou-board-voice-panel" id="ou-board-voice-panel" role="region" aria-label="Voice session panel" ref=${state.panel}>
+      <${ResizeGrip} class="ou-board-voice-grip" gripRef=${state.grip} orientation="vertical" label="Resize the voice panel" min=${MIN_WIDTH}
+        title="Drag to resize (or use the arrow keys)" drag=${drag.current} onKeyDown=${gripKeys} />
+      <div class="ou-board-voice-head">
+        <strong class="ou-board-voice-name" title=${voice.title}>${voice.name}</strong>
+        <button type="button" class="ou-board-voice-close" onClick=${toggle} aria-label="Close the voice panel" title="Close">✕</button>
+      </div>
+      ${where ? html`<div class="ou-local-muted">${where}</div>` : null}
+      <div class="ou-board-voice-facts">
+        <span class="ou-board-voice-status"><span class="ou-board-voice-dot" aria-hidden="true"></span>${status}</span><${ContextMeter} context=${voice.context} />${pauseButtonOf(voice, pause)}
+      </div>
+      <div class="ou-local-muted">${agents ? `agents: ${agents}` : 'no agents running'}</div>
+      ${voice.subagents && html`<${SubagentList} subagents=${voice.subagents} now=${Date.now()} />`}
+      ${conversation({ voice, keys, linesRef: state.lines, stick: state.stick })}
+      <${ActionButton} class="ou-board-focus" disabled=${!voice.can_focus} busyLabel="Switching…" onClick=${() => onFocus(voice.session)} title=${focusTitle}>Open in iTerm</${ActionButton}>
+    </div>`;
+}
+
 export function VoicePanel(props: VoicePanelProps) {
   const { voice: polled, root, pause: askPause, onChanged, onFocus, count, fetchLines } = props;
-  const [open, setOpen] = useState(() => stored(OPEN_KEY, false, (text) => text === 'true'));
-  const [peek, setPeek] = useState(false);
-  const [width, setWidth] = useState<number | null>(() =>
-    stored<number | null>(WIDTH_KEY, null, (text) => {
-      const saved = Number.parseInt(text);
-      return Number.isFinite(saved) ? saved : null;
-    }),
-  );
-  const panel = useRef<HTMLElement | null>(null);
-  const grip = useRef<HTMLElement | null>(null);
-  const lines = useRef<HTMLElement | null>(null);
-  /** The conversation was at its bottom when last looked at, so a new line scrolls into view. */
-  const stick = useRef(true);
-  const widthNow = useRef(width);
+  const state = usePanelState();
+  const { open, setOpen, peek, setPeek } = state;
 
-  const collapsed = !!polled && isCollapsed(polled);
-  const shown = !!polled && (collapsed ? peek : open);
+  const { collapsed, shown } = panelMode(polled, peek, open);
   // while shown and not over, the 1 s poll's lines replace the board's, so a queued line shows at once
-  const live = useLiveLines(
-    shown && polled && polled.status !== 'ended' ? polled.session : null,
-    fetchLines,
-  );
+  const live = useLiveLines(liveSession(polled, shown), fetchLines);
   const voice = polled && live ? { ...polled, lines: live } : polled;
 
-  // a peek only lasts while the panel is collapsed
-  useEffect(() => {
-    if (!collapsed) {
-      setPeek(false);
-    }
-  }, [collapsed]);
-
-  // the stylesheet makes room beside the board, and sizes the panel, from the board's own element
-  useLayoutEffect(() => {
-    root.classList.toggle('ou-board-has-voice', !!voice);
-    root.classList.toggle('ou-board-pushed', shown);
-    if (width === null) {
-      root.style.removeProperty('--ou-voice-width');
-    } else {
-      root.style.setProperty('--ou-voice-width', `${width}px`);
-    }
-  }, [root, !!voice, shown, width]);
-
-  // the grip reports the width it is at
-  useLayoutEffect(() => {
-    if (grip.current && panel.current) {
-      grip.current.setAttribute(
-        'aria-valuenow',
-        String(Math.round(panel.current.getBoundingClientRect().width)),
-      );
-    }
-  }, [shown, width]);
-
-  // a new line (a new last key) scrolls the conversation to the bottom if it was there; otherwise it stays where it is
+  usePanelEffects({ root, hasVoice: !!voice, collapsed, shown, state });
   const keys = voice ? lineKeys(voice.lines) : [];
-  const lastKey = keys.at(-1);
-  useLayoutEffect(() => {
-    if (!shown) {
-      stick.current = true;
-    } else if (lines.current && stick.current) {
-      lines.current.scrollTop = lines.current.scrollHeight;
-    }
-  }, [shown, keys.length, lastKey]);
-
-  const resize = (next: number) => {
-    widthNow.current = next;
-    setWidth(next);
-  };
-  const saveWidth = () => {
-    if (widthNow.current !== null) {
-      remember(WIDTH_KEY, String(widthNow.current));
-    }
-  };
-  // one drag for the life of the panel; its end saves the width (what it calls is a setter and a ref, so the first render's closures stay right)
-  const drag = useRef<ReturnType<typeof createDrag> | null>(null);
-  drag.current ??= createDrag({
-    primary: true,
-    onMove: (event) => resize(clampWidth(window.innerWidth - event.clientX, window.innerWidth)),
-    onEnd: () => saveWidth(),
-  });
-  // the grip is gone (voice paused, ended or off) mid-drag, so no pointerup will come: end the drag here
-  useLayoutEffect(() => {
-    if (!shown) {
-      drag.current?.end();
-    }
-  }, [shown]);
+  useStickToBottom(shown, state, keys);
+  const { resize, saveWidth } = widthSetters(state);
+  const drag = usePanelDrag(shown, resize, saveWidth);
 
   if (!voice) {
     return null;
@@ -192,7 +208,6 @@ export function VoicePanel(props: VoicePanelProps) {
       remember(OPEN_KEY, String(!open));
     }
   };
-  // the Pause button is busy until this is done, so a second click does not start another
   const pause = async (paused: boolean) => {
     try {
       await askPause(paused);
@@ -201,79 +216,12 @@ export function VoicePanel(props: VoicePanelProps) {
     }
     await onChanged();
   };
-
-  const status = STATUS[voice.status];
-  const agents = [
-    voice.agents.running && `${voice.agents.running} running`,
-    voice.agents.waiting && `${voice.agents.waiting} waiting`,
-    voice.agents.review && `${voice.agents.review} ready for review`,
-  ]
-    .filter(Boolean)
-    .join(', ');
-  const where = voice.repo
-    ? `${repoName(voice.repo)}${voice.branch ? ` · ${voice.branch}` : ''}`
-    : '';
-  const openVerb = collapsed ? 'Peek at' : 'Open';
-  const tabVerb = shown ? 'Close' : openVerb;
-  const focusTitle = voice.can_focus
-    ? "Bring the voice session's iTerm tab to the front"
-    : 'No iTerm tab is known for this session';
-
-  const resumeTitle = 'Resume voice (removes ~/.larmor/paused, as the menu bar does)';
-  const pauseTitle = 'Pause voice (the mic is released until you resume)';
-  const pauseButton = (() => {
-    if (voice.status === 'ended') {
-      return null;
-    }
-    const paused = voice.status === 'paused';
-    return html`<${ActionButton} class="ou-board-voice-pause" onClick=${() => pause(!paused)} title=${paused ? resumeTitle : pauseTitle}>${paused ? 'Resume' : 'Pause'}</${ActionButton}>`;
-  })();
-
-  const gripKeys = (event: KeyboardEvent) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
-      return;
-    }
-    event.preventDefault();
-    // ArrowLeft widens the panel (its edge moves left), ArrowRight narrows it, KEY_STEP at a time
-    const current = panel.current ? panel.current.getBoundingClientRect().width : MIN_WIDTH;
-    const base = widthNow.current === null ? current : Math.min(widthNow.current, current);
-    resize(
-      clampWidth(base + (event.key === 'ArrowLeft' ? KEY_STEP : -KEY_STEP), window.innerWidth),
-    );
-    saveWidth();
-  };
-  return html`<aside class=${`ou-board-voice ou-board-voice-${voice.status}${shown ? ' ou-board-voice-open' : ''}${collapsed ? ' ou-board-voice-collapsed' : ''}`} aria-label="Voice session">
-    <button type="button" class="ou-board-voice-tab" onClick=${toggle} aria-expanded=${String(shown)} aria-controls="ou-board-voice-panel" title=${`${tabVerb} the voice session: ${voice.name}`}>
-      <${MicIcon} /><span class="ou-board-voice-dot" aria-hidden="true"></span><span class="ou-board-voice-word">${status}</span>
+  const gripKeys = gripKeysOf(state, resize, saveWidth);
+  const classes = `ou-board-voice ou-board-voice-${voice.status}${shown ? ' ou-board-voice-open' : ''}${collapsed ? ' ou-board-voice-collapsed' : ''}`;
+  return html`<aside class=${classes} aria-label="Voice session">
+    <button type="button" class="ou-board-voice-tab" onClick=${toggle} aria-expanded=${String(shown)} aria-controls="ou-board-voice-panel" title=${`${tabVerbOf(shown, collapsed)} the voice session: ${voice.name}`}>
+      <${MicIcon} /><span class="ou-board-voice-dot" aria-hidden="true"></span><span class="ou-board-voice-word">${STATUS[voice.status]}</span>
     </button>
-    ${
-      shown
-        ? html`<div class="ou-board-voice-panel" id="ou-board-voice-panel" role="region" aria-label="Voice session panel" ref=${panel}>
-      <${ResizeGrip} class="ou-board-voice-grip" gripRef=${grip} orientation="vertical" label="Resize the voice panel" min=${MIN_WIDTH}
-        title="Drag to resize (or use the arrow keys)" drag=${drag.current} onKeyDown=${gripKeys} />
-      <div class="ou-board-voice-head">
-        <strong class="ou-board-voice-name" title=${voice.title}>${voice.name}</strong>
-        <button type="button" class="ou-board-voice-close" onClick=${toggle} aria-label="Close the voice panel" title="Close">✕</button>
-      </div>
-      ${where ? html`<div class="ou-local-muted">${where}</div>` : null}
-      <div class="ou-board-voice-facts">
-        <span class="ou-board-voice-status"><span class="ou-board-voice-dot" aria-hidden="true"></span>${status}</span><${ContextMeter} context=${voice.context} />${pauseButton}
-      </div>
-      <div class="ou-local-muted">${agents ? `agents: ${agents}` : 'no agents running'}</div>
-      ${voice.subagents && html`<${SubagentList} subagents=${voice.subagents} now=${Date.now()} />`}
-      ${
-        voice.lines.length > 0
-          ? html`<ol class="ou-board-voice-lines" aria-label="Conversation, newest last" ref=${lines} onScroll=${(
-              event: Event,
-            ) => {
-              const list = event.currentTarget as HTMLElement;
-              stick.current = nearBottom(list.scrollHeight, list.scrollTop, list.clientHeight);
-            }}>${voice.lines.map((line, index) => html`<${LineRow} key=${keys[index]} line=${line} />`)}</ol>`
-          : html`<p class="ou-local-muted ou-board-voice-none">Nothing said yet.</p>`
-      }
-      <${ActionButton} class="ou-board-focus" disabled=${!voice.can_focus} busyLabel="Switching…" onClick=${() => onFocus(voice.session)} title=${focusTitle}>Open in iTerm</${ActionButton}>
-    </div>`
-        : null
-    }
+    ${shown ? openPanel({ voice, keys, state, drag, gripKeys, toggle, pause, onFocus }) : null}
   </aside>`;
 }

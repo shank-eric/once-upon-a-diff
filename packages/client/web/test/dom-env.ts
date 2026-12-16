@@ -13,57 +13,43 @@ const PUBLIC = fileURLToPath(new URL('../public/', import.meta.url));
 const inPackage = (name: string, file: string) =>
   import.meta.resolve(`@once-upon-a-diff/${name}/${file.replace(/\.ts$/, '')}`);
 
+const PACKAGE_ASSETS: [string, RegExp][] = [
+  ['panel', /^\/assets\/panel\/([a-z0-9/-]+\.ts)$/],
+  ['ui-kit', /^\/assets\/ui-kit\/([a-z0-9/-]+\.ts)$/],
+  ['github-page', /^\/assets\/github-page\/([a-z0-9-]+\.ts)$/],
+  ['bridge-client', /^\/assets\/bridge-client\/([a-z0-9-]+\.ts)$/],
+  ['contracts', /^\/assets\/contracts\/([a-z0-9/-]+\.ts)$/],
+  ['terms', /^\/assets\/terms\/([a-z0-9-]+\.ts)$/],
+];
+const PAGE_ASSETS: [string, RegExp][] = [
+  ['board', /^\/assets\/board\/([a-z0-9/-]+\.ts)$/],
+  ['local', /^\/assets\/local\/([a-z0-9/-]+\.ts)$/],
+];
+
+function assetUrl(specifier: string): string | undefined {
+  if (specifier === '/assets/preact.mjs') {
+    return import.meta.resolve('@once-upon-a-diff/ui-kit/vendor/preact.mjs');
+  }
+  for (const [name, pattern] of PACKAGE_ASSETS) {
+    const match = pattern.exec(specifier);
+    if (match) {
+      return inPackage(name, match[1]);
+    }
+  }
+  for (const [folder, pattern] of PAGE_ASSETS) {
+    const match = pattern.exec(specifier);
+    if (match) {
+      return pathToFileURL(path.join(PUBLIC, folder, match[1])).href;
+    }
+  }
+  const asset = /^\/assets\/([a-z0-9-]+\.ts)$/.exec(specifier);
+  return asset ? pathToFileURL(path.join(PUBLIC, asset[1])).href : undefined;
+}
+
 registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier === '/assets/preact.mjs') {
-      return {
-        url: import.meta.resolve('@once-upon-a-diff/ui-kit/vendor/preact.mjs'),
-        shortCircuit: true,
-      };
-    }
-    const panel = /^\/assets\/panel\/([a-z0-9/-]+\.ts)$/.exec(specifier);
-    if (panel) {
-      return { url: inPackage('panel', panel[1]), shortCircuit: true };
-    }
-    const shared = /^\/assets\/ui-kit\/([a-z0-9/-]+\.ts)$/.exec(specifier);
-    if (shared) {
-      return { url: inPackage('ui-kit', shared[1]), shortCircuit: true };
-    }
-    const host = /^\/assets\/github-page\/([a-z0-9-]+\.ts)$/.exec(specifier);
-    if (host) {
-      return { url: inPackage('github-page', host[1]), shortCircuit: true };
-    }
-    const bridgeClient = /^\/assets\/bridge-client\/([a-z0-9-]+\.ts)$/.exec(specifier);
-    if (bridgeClient) {
-      return {
-        url: inPackage('bridge-client', bridgeClient[1]),
-        shortCircuit: true,
-      };
-    }
-    const contractsFile = /^\/assets\/contracts\/([a-z0-9/-]+\.ts)$/.exec(specifier);
-    if (contractsFile) {
-      return {
-        url: inPackage('contracts', contractsFile[1]),
-        shortCircuit: true,
-      };
-    }
-    const terms = /^\/assets\/terms\/([a-z0-9-]+\.ts)$/.exec(specifier);
-    if (terms) {
-      return { url: inPackage('terms', terms[1]), shortCircuit: true };
-    }
-    const board = /^\/assets\/board\/([a-z0-9/-]+\.ts)$/.exec(specifier);
-    if (board) {
-      return { url: pathToFileURL(path.join(PUBLIC, 'board', board[1])).href, shortCircuit: true };
-    }
-    const local = /^\/assets\/local\/([a-z0-9/-]+\.ts)$/.exec(specifier);
-    if (local) {
-      return { url: pathToFileURL(path.join(PUBLIC, 'local', local[1])).href, shortCircuit: true };
-    }
-    const asset = /^\/assets\/([a-z0-9-]+\.ts)$/.exec(specifier);
-    if (asset) {
-      return { url: pathToFileURL(path.join(PUBLIC, asset[1])).href, shortCircuit: true };
-    }
-    return nextResolve(specifier, context);
+    const url = assetUrl(specifier);
+    return url ? { url, shortCircuit: true } : nextResolve(specifier, context);
   },
 });
 
