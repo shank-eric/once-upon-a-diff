@@ -73,6 +73,12 @@ export const seen = (href: string): Seen => {
   return page ? { ...page, w: wOf(href) } : { key: null };
 };
 
+const turnedOffHere = (prev: Seen | null, page: { key: string; view: string }) =>
+  !!prev && prev.key === page.key && prev.view === page.view && prev.w === true;
+
+const isRedirectLoop = (redirect: Redirect | null, href: string, now: number) =>
+  !!redirect && redirect.from === href && now - redirect.at < REDIRECT_GUARD_MS;
+
 /**
  * What to do on a page. prev is `seen()` of the page before this one in the same tab; redirect is our last ?w=1
  * reload.
@@ -99,15 +105,14 @@ export function decide({
     return hidden === pref ? { action: 'none' } : { action: 'save', value: hidden };
   }
   // the URL doesn't say. On the same page that just had w=1, GitHub's toggle was turned off.
-  const samePage = !!prev && prev.key === page.key && prev.view === page.view;
-  if (samePage && prev.w === true) {
+  if (turnedOffHere(prev, page)) {
     return pref ? { action: 'save', value: false } : { action: 'none' };
   }
   if (!pref) {
     return { action: 'none' };
   }
   // we already reloaded this URL with w=1 and came back without it: GitHub dropped it, so don't loop
-  if (redirect && redirect.from === href && now - redirect.at < REDIRECT_GUARD_MS) {
+  if (isRedirectLoop(redirect, href, now)) {
     return { action: 'none' };
   }
   return { action: 'redirect', url: withW(href, true) };

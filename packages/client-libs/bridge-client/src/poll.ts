@@ -49,6 +49,50 @@ export interface Poll {
 /** How long a load may take before the poll gives up on it: the slowest poll's interval (the 60 s keepalives), so no load is cut short that its own poll would still be waiting out. */
 export const LOAD_TIMEOUT_MS = 60000;
 
+async function loadView<T>(
+  load: (signal: AbortSignal) => Promise<T>,
+  seen: () => PollView<T>,
+  out: Set<AbortController>,
+): Promise<PollView<T>> {
+  let giveUp: ReturnType<typeof setTimeout> | undefined;
+  const controller = new AbortController();
+  out.add(controller);
+  try {
+    // the race settles once: a load that answers after the timeout lost it, and nothing reads its answer
+    const data = await Promise.race([
+      load(controller.signal),
+      new Promise<never>((_resolve, reject) => {
+        giveUp = setTimeout(() => {
+          // the failure is the timeout's (rejected first); the abort only closes the request, and the load's own rejection is ignored
+          reject(new Error(`load timed out after ${LOAD_TIMEOUT_MS / 1000} s`));
+          controller.abort();
+        }, LOAD_TIMEOUT_MS);
+      }),
+    ]);
+    return { data, error: null, failed: 0 };
+  } catch (err) {
+    const view = seen();
+    return {
+      data: view.data,
+      error: err instanceof Error ? err : new Error(String(err)),
+      failed: view.failed + 1,
+    };
+  } finally {
+    clearTimeout(giveUp);
+    out.delete(controller);
+  }
+}
+
+function setLoadOnReturn(change: 'add' | 'remove', onFocus: () => void, onVisible: () => void) {
+  const [onWindow, onDocument] =
+    change === 'add'
+      ? [window.addEventListener, document.addEventListener]
+      : [window.removeEventListener, document.removeEventListener];
+  onWindow.call(window, 'focus', onFocus);
+  onWindow.call(window, 'pageshow', onFocus);
+  onDocument.call(document, 'visibilitychange', onVisible);
+}
+
 export function createPoll<T>({
   load,
   everyMs,
@@ -68,33 +112,7 @@ export function createPoll<T>({
     if (!mine) {
       return;
     }
-    let next: PollView<T>;
-    let giveUp: ReturnType<typeof setTimeout> | undefined;
-    const controller = new AbortController();
-    out.add(controller);
-    try {
-      // the race settles once: a load that answers after the timeout lost it, and nothing reads its answer
-      const data = await Promise.race([
-        load(controller.signal),
-        new Promise<never>((_resolve, reject) => {
-          giveUp = setTimeout(() => {
-            // the failure is the timeout's (rejected first); the abort only closes the request, and the load's own rejection is ignored
-            reject(new Error(`load timed out after ${LOAD_TIMEOUT_MS / 1000} s`));
-            controller.abort();
-          }, LOAD_TIMEOUT_MS);
-        }),
-      ]);
-      next = { data, error: null, failed: 0 };
-    } catch (err) {
-      next = {
-        data: view.data,
-        error: err instanceof Error ? err : new Error(String(err)),
-        failed: view.failed + 1,
-      };
-    } finally {
-      clearTimeout(giveUp);
-      out.delete(controller);
-    }
+    const next = await loadView(load, () => view, out);
     if (mine === current) {
       view = next;
       try {
@@ -143,9 +161,7 @@ export function createPoll<T>({
         return;
       }
       void refresh();
-      window.addEventListener('focus', onFocus);
-      window.addEventListener('pageshow', onFocus);
-      document.addEventListener('visibilitychange', onVisible);
+      setLoadOnReturn('add', onFocus, onVisible);
     },
     stop() {
       current = 0;
@@ -155,9 +171,7 @@ export function createPoll<T>({
       out.clear();
       clearTimeout(timer);
       timer = undefined;
-      window.removeEventListener('focus', onFocus);
-      window.removeEventListener('pageshow', onFocus);
-      document.removeEventListener('visibilitychange', onVisible);
+      setLoadOnReturn('remove', onFocus, onVisible);
     },
     refresh,
     reschedule: schedule,

@@ -62,6 +62,15 @@ export function createFilesChangedPage() {
     }
   };
 
+  const isAwaitingStory = () =>
+    !!page.current && !page.current.id && page.current.status !== 'loading';
+  const isPanelDue = () =>
+    !!page.current && !!page.current.data && !page.current.ui.hidden && !panelOnPage();
+  const isTagMissing = () =>
+    !!page.current &&
+    !!page.tags.resultOf(page.current.pr) &&
+    !document.querySelector(`[${TAG_ATTR}]`);
+
   /** Every URL change, tick, navigation event and coming back to the tab, from the router. */
   function route({ navigated, reason }: PageRoute) {
     if (navigated) {
@@ -71,17 +80,13 @@ export function createFilesChangedPage() {
       sync(page);
     } else if (reason === 'back') {
       // with a story, the panel's tick looks on focus, and Story or the toolbar button looks before showing it
-      if (page.current && !page.current.id && page.current.status !== 'loading') {
+      if (isAwaitingStory()) {
         page.current = null; // no story yet: look again (another tab may have asked for one, or it may be done)
         sync(page);
       }
-    } else if (page.current && page.current.data && !page.current.ui.hidden && !panelOnPage()) {
+    } else if (isPanelDue()) {
       sync(page);
-    } else if (
-      page.current &&
-      page.tags.resultOf(page.current.pr) &&
-      !document.querySelector(`[${TAG_ATTR}]`)
-    ) {
+    } else if (isTagMissing()) {
       refreshTag(page); // GitHub swapped out <body> or redrew the header
     }
   }

@@ -14,6 +14,17 @@ const EVERY_MS = 60_000;
 /** Names kept while the bridge is down, so a long outage cannot grow the batch without bound. */
 const MAX_PENDING = 200;
 
+async function sendOrNull(
+  send: SendCounts,
+  batch: Record<string, number>,
+): Promise<UsageAnswer | null> {
+  try {
+    return await send(batch);
+  } catch {
+    return null;
+  }
+}
+
 export function createUsage(send: SendCounts, everyMs = EVERY_MS) {
   let pending: Record<string, number> = {};
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -31,26 +42,25 @@ export function createUsage(send: SendCounts, everyMs = EVERY_MS) {
     const batch = pending;
     pending = {};
     sending = true;
-    let answer: UsageAnswer | null = null;
-    try {
-      answer = await send(batch);
-    } catch {
-      answer = null;
-    }
+    const answer = await sendOrNull(send, batch);
     sending = false;
-    if (answer && answer.on === false) {
+    if (answer?.on === false) {
       off = true;
       pending = {};
       return;
     }
     if (!answer) {
       // not delivered: put it back for the next try
-      for (const [name, total] of Object.entries(batch)) {
-        if (name in pending || Object.keys(pending).length < MAX_PENDING) {
-          pending[name] = (pending[name] ?? 0) + total;
-        }
-      }
+      putBack(batch);
       schedule();
+    }
+  }
+
+  function putBack(batch: Record<string, number>): void {
+    for (const [name, total] of Object.entries(batch)) {
+      if (name in pending || Object.keys(pending).length < MAX_PENDING) {
+        pending[name] = (pending[name] ?? 0) + total;
+      }
     }
   }
 

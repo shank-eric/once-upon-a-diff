@@ -15,6 +15,24 @@ export interface BridgeCallDeps extends ProofDeps {
   getSettings: () => Promise<BridgeSettings>;
 }
 
+const isExtensionCall = (method: string, path: unknown) =>
+  METHODS.has(method) && typeof path === 'string' && !!matchRoute(method, path, EXTENSION_ROUTES);
+
+const parseJson = (text: string): { error?: string } | null => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
+
+const replyOf = (res: Response, json: { error?: string } | null): BridgeReply => ({
+  ok: res.ok,
+  status: res.status,
+  body: json,
+  error: res.ok ? null : (json && json.error) || `HTTP ${res.status}`,
+});
+
 /**
  * `callBridge` bound to its deps. Every call that carries the token is preceded by its own proof, never a remembered one:
  * the bridge may have restarted since the last call, and something else may hold the port now.
@@ -26,11 +44,7 @@ export function createBridgeCaller({ fetch, getSettings, crypto }: BridgeCallDep
     signal?: AbortSignal,
   ): Promise<BridgeReply> {
     // only a call to one of the routes the extension makes (bridge-routes.ts), with its method: the token goes with nothing else
-    if (
-      !METHODS.has(method) ||
-      typeof path !== 'string' ||
-      !matchRoute(method, path, EXTENSION_ROUTES)
-    ) {
+    if (!isExtensionCall(method, path)) {
       return { ok: false, status: 0, error: 'bad request' };
     }
     // the options page can test the values in its form before they're saved
@@ -55,19 +69,7 @@ export function createBridgeCaller({ fetch, getSettings, crypto }: BridgeCallDep
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
-      const text = await res.text();
-      let json: { error?: string } | null = null;
-      try {
-        json = JSON.parse(text);
-      } catch {
-        json = null;
-      }
-      return {
-        ok: res.ok,
-        status: res.status,
-        body: json,
-        error: res.ok ? null : (json && json.error) || `HTTP ${res.status}`,
-      };
+      return replyOf(res, parseJson(await res.text()));
     } catch {
       return { ok: false, status: 0, error: 'unreachable' };
     }

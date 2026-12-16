@@ -9,6 +9,8 @@ import { html } from '/assets/preact.mjs';
 import type { StoryParts } from '@once-upon-a-diff/terms/parts';
 import { plural } from '@once-upon-a-diff/terms/text';
 
+const fileCount = (count: number | undefined) => (count === undefined ? '' : plural(count, 'file'));
+
 /** The strip for the parts `touched` (ids). With `counts` (part id: files) it is the whole story's, and every group shows. Nothing touched: nothing drawn. */
 export function PartsStrip(props: {
   parts: StoryParts;
@@ -31,13 +33,11 @@ export function PartsStrip(props: {
   const cell = (part: StoryParts['parts'][number]) => {
     const active = lit.has(part.id);
     const count = counts && active ? counts[part.id] : undefined;
-    const title = [part.note, count === undefined ? '' : plural(count, 'file')]
-      .filter(Boolean)
-      .join(' · ');
+    const title = [part.note, fileCount(count)].filter(Boolean).join(' · ');
     return html`<li class=${active ? 'ou-ui-part ou-ui-part-on' : 'ou-ui-part'} title=${title || undefined}>
       <span aria-hidden="true">${active ? '●' : '○'} </span>${part.name}${
         active
-          ? html`<span class="ou-ui-parts-sr"> touched${count === undefined ? '' : `, ${count} ${count === 1 ? 'file' : 'files'}`}</span>`
+          ? html`<span class="ou-ui-parts-sr"> touched${fileCount(count) && `, ${fileCount(count)}`}</span>`
           : null
       }${count === undefined ? null : html`<span class="ou-ui-part-count" aria-hidden="true"> ${count}</span>`}
     </li>`;

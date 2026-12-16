@@ -27,6 +27,22 @@ function count(name: 'ext.options.save' | 'ext.options.test' | 'ext.options.open
   void bridgeWith(formSettings()).call(ROUTES.usageCount, { body: { counts: { [name]: 1 } } });
 }
 
+function unreachableWhy(health: { status: number; body?: unknown; error?: string | null }) {
+  if (bridgeProblem(health) === 'token') {
+    return 'the bridge rejected the token. Copy it again from once-upon setup.';
+  }
+  return (
+    (
+      {
+        unreachable: 'nothing is listening on that port. Is once-upon serve running?',
+        'not-configured': 'paste the token first.',
+        'not-the-bridge': `${NOT_THE_BRIDGE}.`,
+        'bridge-too-old': `${BRIDGE_TOO_OLD}.`,
+      } as Record<string, string>
+    )[health.error as string] || health.error
+  );
+}
+
 async function test(prefix = '') {
   $('stories').textContent = '';
   const settings = formSettings();
@@ -36,17 +52,7 @@ async function test(prefix = '') {
   const bridge = bridgeWith(settings);
   const health = await bridge.call(ROUTES.health);
   if (!health.ok) {
-    const why =
-      bridgeProblem(health) === 'token'
-        ? 'the bridge rejected the token. Copy it again from once-upon setup.'
-        : (
-            {
-              unreachable: 'nothing is listening on that port. Is once-upon serve running?',
-              'not-configured': 'paste the token first.',
-              'not-the-bridge': `${NOT_THE_BRIDGE}.`,
-              'bridge-too-old': `${BRIDGE_TOO_OLD}.`,
-            } as Record<string, string>
-          )[health.error as string] || health.error;
+    const why = unreachableWhy(health);
     return status(`${prefix}Couldn't reach the bridge: ${why}`, false);
   }
   const list = await bridge.call(ROUTES.stories);

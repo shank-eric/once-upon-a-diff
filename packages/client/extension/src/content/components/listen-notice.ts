@@ -43,19 +43,19 @@ function NoticeRow(props: {
   const started = useRef(props.onStarted);
   started.current = props.onStarted;
   useLayoutEffect(() => {
-    wireStartListening(
-      button.current as HTMLButtonElement,
-      note.current as HTMLDivElement,
-      { scope: 'repo', repo: row.repo },
-      {
+    wireStartListening({
+      button: button.current as HTMLButtonElement,
+      note: note.current as HTMLDivElement,
+      target: { scope: 'repo', repo: row.repo },
+      listen: {
         ...listen,
         start: async (id, target) => {
           await listen.start(id, target);
           started.current?.();
         },
       },
-      where.current,
-    );
+      where: where.current,
+    });
   }, []);
   const checkout = row.checkout && html` <span class="muted">· ${row.checkout}</span>`;
   const line = html`<div class="row"><span>No session listening for <b>${row.repo}</b>${checkout}</span><button data-i=${index} ref=${button} title=${noticeRowTitle(row)}>Start listening</button></div>`;

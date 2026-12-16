@@ -5,21 +5,22 @@ import { extensionAlive } from '../../bridge.ts';
 import { titleElement } from '../../pr-tags.ts';
 import { panelOnPage, prOfLocation, TAG_ATTR, type FilesChangedPage } from './page.ts';
 
+const isTagShown = (page: FilesChangedPage) =>
+  extensionAlive() &&
+  !!page.current &&
+  !!prOfLocation() &&
+  !!page.tags.resultOf(page.current.pr) &&
+  !(page.current.overlay && panelOnPage());
+
 /** The tag by the title whenever the panel isn't showing, and the notice when no session is listening. */
 export function refreshTag(page: FilesChangedPage) {
   const host = document.querySelector(`[${TAG_ATTR}]`);
-  const show =
-    extensionAlive() &&
-    page.current &&
-    prOfLocation() &&
-    page.tags.resultOf(page.current.pr) &&
-    !(page.current.overlay && panelOnPage());
-  if (!show) {
+  if (!isTagShown(page)) {
     host?.remove();
     page.tags.hideNotice();
     return;
   }
-  // show is false without a current page
+  // the tag is not shown without a current page
   let tag = host;
   if (tag && tag.getAttribute(TAG_ATTR) !== page.current!.key) {
     tag.remove();

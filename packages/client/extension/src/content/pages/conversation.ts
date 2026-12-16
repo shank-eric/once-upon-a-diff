@@ -70,19 +70,26 @@ export function createConversationPage() {
     }
   }
 
+  function forgetPr() {
+    if (pr) {
+      pr = null;
+      tags.clear();
+      document.querySelector(`[${ATTR}]`)?.remove();
+    }
+  }
+
+  const isOtherPr = (shown: string, key: string | null, reason: PageRoute['reason'] | undefined) =>
+    shown !== key || reason === 'back';
+
   /** Every tick and navigation, from the router: follow the PR on screen. */
   function route({ kind, reason }: Pick<PageRoute, 'kind'> & Partial<PageRoute>) {
     const now = kind === 'conversation' ? conversationPr(location.pathname) : null;
     const key = now ? prKey(now.repo, now.number) : null;
     if (!now) {
-      if (pr) {
-        pr = null;
-        tags.clear();
-        document.querySelector(`[${ATTR}]`)?.remove();
-      }
+      forgetPr();
       return;
     }
-    if (!pr || pr.key !== key || reason === 'back') {
+    if (!pr || isOtherPr(pr.key, key, reason)) {
       pr = { ...now, key: key as string }; // there's a key with a PR
       look();
       return;

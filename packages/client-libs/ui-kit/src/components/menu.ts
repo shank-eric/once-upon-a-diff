@@ -24,6 +24,16 @@ export interface MenuItem {
 /** The one open menu's way of closing, so a menu that opens closes it. */
 let closeOpen: (() => void) | null = null;
 
+function placeUnder(anchor: HTMLElement, element: HTMLElement): void {
+  const box = anchor.getBoundingClientRect();
+  const width = element.offsetWidth;
+  const height = element.offsetHeight;
+  const below = box.bottom + 4;
+  const above = box.top - height - 4;
+  element.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - width - 8))}px`;
+  element.style.top = `${below + height > window.innerHeight - 8 && above > 8 ? above : below}px`;
+}
+
 /** The open menu: placed under its button, its first (or ticked) item focused, and the keys and the clicks elsewhere that close it. */
 function MenuList(props: {
   anchor: HTMLElement;
@@ -36,14 +46,7 @@ function MenuList(props: {
   const menu = useRef<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
     const element = menu.current as HTMLDivElement;
-    // under the button, kept inside the window: flipped above when there is no room below
-    const box = anchor.getBoundingClientRect();
-    const width = element.offsetWidth;
-    const height = element.offsetHeight;
-    const below = box.bottom + 4;
-    const above = box.top - height - 4;
-    element.style.left = `${Math.max(8, Math.min(box.left, window.innerWidth - width - 8))}px`;
-    element.style.top = `${below + height > window.innerHeight - 8 && above > 8 ? above : below}px`;
+    placeUnder(anchor, element);
 
     const buttons = [...element.querySelectorAll<HTMLButtonElement>('.ou-menu-item')];
     const focusAt = (index: number) => buttons[(index + buttons.length) % buttons.length]?.focus();

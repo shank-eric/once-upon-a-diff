@@ -90,7 +90,7 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 26 | `app` | the PR tags poll the status of every PR on the page | `packages/client/extension/src/content/pr-tags.ts` (`ROUTES.statusMany`) |
+| 26 | `app` | the PR tags poll the status of every PR on the page | `packages/client/extension/src/content/status-book.ts` (`ROUTES.statusMany`) |
 | 27 | `app` | the route finds each story, and settles a request its head matches | `packages/server/server/src/routes/catalog.ts` (`statusMany`) |
 | 28 | `app` | it asks the service's `storyFinishes`, the same rule `publish` used, then settles under the lock | `packages/server/server/src/routes/catalog.ts` (`storyFinishes`) |
 

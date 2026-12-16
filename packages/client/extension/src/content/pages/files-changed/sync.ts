@@ -11,13 +11,18 @@ import { bridge, extensionAlive } from '../../bridge.ts';
 import { loadPanelUi, savePanelUi } from '../../storage.ts';
 import { stepOfHash, withAskDock } from '../../tag-model.ts';
 import { panelHost, panelOptions } from './panel.ts';
-import { panelOnPage, prOfLocation, type FilesChangedPage } from './page.ts';
+import { panelOnPage, prOfLocation, type CurrentPage, type FilesChangedPage } from './page.ts';
 import type { Layout, StoryData } from '@once-upon-a-diff/contracts/types';
 
 /** The panel's size across stories from the bridge's prefs.json, or null when the bridge doesn't answer (the PR's own saved size stands). */
 async function bridgeLayout(): Promise<Layout | null> {
   const answer = await bridge.call(ROUTES.prefsRead);
   return answer.ok ? answer.body.layout || null : null;
+}
+
+async function latestVersion(id: string): Promise<string | null> {
+  const answer = await bridge.call(ROUTES.storyVersion, { params: { id } });
+  return answer.ok ? answer.body.version : null;
 }
 
 async function fetchStory(id: string): Promise<StoryData | null> {
@@ -83,6 +88,80 @@ export function mount(page: FilesChangedPage) {
   );
 }
 
+const isPanelLost = (current: CurrentPage) =>
+  !!current.data && !current.ui.hidden && (!current.overlay || !panelOnPage());
+
+function failedLook(
+  current: CurrentPage,
+  answer: { error?: string | null; status?: number; body?: unknown },
+) {
+  current.status = answer.error || `HTTP ${answer.status}`;
+  current.problem = bridgeProblem({ status: answer.status ?? 0, body: answer.body });
+}
+
+async function findStory(page: FilesChangedPage, mine: CurrentPage): Promise<string | null> {
+  const answer = await page.tags.look([mine.pr], { force: true });
+  if (page.current !== mine) {
+    return null;
+  }
+  if (!answer.ok) {
+    failedLook(mine, answer);
+    return null;
+  }
+  const result = page.tags.resultOf(mine.pr);
+  if (!result || result.state !== 'ready' || !result.story) {
+    mine.status = (result && result.state) || 'none'; // none, queued or building
+    return null;
+  }
+  return result.story;
+}
+
+async function loadStory(page: FilesChangedPage, mine: CurrentPage, prKey: string) {
+  const storyId = await findStory(page, mine);
+  if (!storyId) {
+    return;
+  }
+  const data = await fetchStory(storyId);
+  if (page.current !== mine || !data) {
+    return;
+  }
+  mine.id = storyId;
+  mine.version = data.version;
+  mine.data = data;
+  const [saved, layout] = await Promise.all([loadPanelUi(prKey), bridgeLayout()]);
+  mine.ui = withLayout(saved, layout);
+  mine.status = 'ready';
+  mount(page);
+}
+
+async function syncPage(page: FilesChangedPage) {
+  const pr = prOfLocation();
+  if (!pr) {
+    unmount(page);
+    page.current = null;
+    return;
+  }
+  if (page.current && page.current.key === pr.key) {
+    if (isPanelLost(page.current)) {
+      mount(page);
+    }
+    return;
+  }
+  unmount(page);
+  const mine: CurrentPage = {
+    ...pr,
+    pr: { repo: `${pr.owner}/${pr.repo}`, number: pr.number },
+    id: null,
+    version: null,
+    data: null,
+    ui: {},
+    overlay: null,
+    status: 'loading',
+  };
+  page.current = mine;
+  await loadStory(page, mine, pr.key);
+}
+
 /** Bring the page in line with the URL: mount, keep, or remove the panel. */
 export async function sync(page: FilesChangedPage) {
   if (page.syncing || !extensionAlive()) {
@@ -90,60 +169,7 @@ export async function sync(page: FilesChangedPage) {
   }
   page.syncing = true;
   try {
-    const pr = prOfLocation();
-    if (!pr) {
-      unmount(page);
-      page.current = null;
-      return;
-    }
-    if (page.current && page.current.key === pr.key) {
-      // GitHub can swap out <body> on in-page navigation, which takes the panel with it
-      if (
-        page.current.data &&
-        !page.current.ui.hidden &&
-        (!page.current.overlay || !panelOnPage())
-      ) {
-        mount(page);
-      }
-      return;
-    }
-    unmount(page);
-    page.current = {
-      ...pr,
-      pr: { repo: `${pr.owner}/${pr.repo}`, number: pr.number },
-      id: null,
-      version: null,
-      data: null,
-      ui: {},
-      overlay: null,
-      status: 'loading',
-    };
-    const mine = page.current;
-    const answer = await page.tags.look([page.current.pr], { force: true });
-    if (page.current !== mine) {
-      return;
-    }
-    if (!answer.ok) {
-      page.current.status = answer.error || `HTTP ${answer.status}`;
-      page.current.problem = bridgeProblem({ status: answer.status ?? 0, body: answer.body });
-      return;
-    }
-    const result = page.tags.resultOf(page.current.pr);
-    if (!result || result.state !== 'ready' || !result.story) {
-      page.current.status = (result && result.state) || 'none'; // none, queued or building
-      return;
-    }
-    const data = await fetchStory(result.story);
-    if (page.current !== mine || !data) {
-      return;
-    }
-    page.current.id = result.story;
-    page.current.version = data.version;
-    page.current.data = data;
-    const [saved, layout] = await Promise.all([loadPanelUi(pr.key), bridgeLayout()]);
-    page.current.ui = withLayout(saved, layout);
-    page.current.status = 'ready';
-    mount(page);
+    await syncPage(page);
   } finally {
     page.syncing = false;
     page.refreshTag();
@@ -155,11 +181,7 @@ export async function checkForUpdates(page: FilesChangedPage, version?: string |
   if (!page.current || !page.current.id) {
     return;
   }
-  let now = version;
-  if (now === undefined) {
-    const answer = await bridge.call(ROUTES.storyVersion, { params: { id: page.current.id } });
-    now = answer.ok ? answer.body.version : null;
-  }
+  const now = version === undefined ? await latestVersion(page.current.id) : version;
   if (!page.current || now == null || now === page.current.version) {
     return;
   }

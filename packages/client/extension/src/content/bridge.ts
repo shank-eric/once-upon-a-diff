@@ -56,6 +56,30 @@ const limitFor = (method: BridgeMethod, path: string, body: unknown) =>
     ? REVIEW_LIMIT_MS
     : CALL_LIMIT_MS;
 
+const abortedAnswer = <T>(timedOut: boolean): BridgeAnswer<T> => ({
+  ok: false,
+  status: 0,
+  error: timedOut ? 'timed out' : 'aborted',
+});
+
+function whenAborted<T>(signal: AbortSignal, aborted: BridgeAnswer<T>, id: string) {
+  let onAbort: () => void = () => {};
+  const answer = new Promise<BridgeAnswer<T>>((resolve) => {
+    onAbort = () => {
+      resolve(aborted);
+      try {
+        chrome.runtime
+          .sendMessage({ type: 'bridge-abort', id } satisfies BridgeAbort)
+          .catch(() => {});
+      } catch {
+        /* the extension was reloaded: its worker's fetch went with it */
+      }
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  return { answer, stop: () => signal.removeEventListener('abort', onAbort) };
+}
+
 /**
  * Calls the bridge through the service worker.
  * Resolves to {ok, status, body, error}; it never rejects, and status is 0 when the call didn't get there.
@@ -74,17 +98,13 @@ export async function callBridge<T = unknown>(
   }
   const limit = signal ? null : new AbortController();
   const watched = signal ?? limit!.signal;
-  const aborted: BridgeAnswer<T> = {
-    ok: false,
-    status: 0,
-    error: limit ? 'timed out' : 'aborted',
-  };
+  const aborted = abortedAnswer<T>(!!limit);
   if (signal?.aborted) {
     return aborted;
   }
   const id = crypto.randomUUID();
   const timer = limit ? setTimeout(() => limit.abort(), limitFor(method, path, body)) : undefined;
-  let onAbort: (() => void) | undefined;
+  let stopWatching: (() => void) | undefined;
   try {
     const sent: Promise<BridgeAnswer<T> | undefined> = chrome.runtime.sendMessage({
       type: 'bridge',
@@ -93,31 +113,15 @@ export async function callBridge<T = unknown>(
       body,
       id,
     } satisfies BridgeRequest);
-    const raced = Promise.race([
-      sent,
-      new Promise<BridgeAnswer<T>>((resolve) => {
-        onAbort = () => {
-          resolve(aborted);
-          try {
-            chrome.runtime
-              .sendMessage({ type: 'bridge-abort', id } satisfies BridgeAbort)
-              .catch(() => {});
-          } catch {
-            /* the extension was reloaded: its worker's fetch went with it */
-          }
-        };
-        watched.addEventListener('abort', onAbort, { once: true });
-      }),
-    ]);
-    const answer = await raced;
+    const abort = whenAborted(watched, aborted, id);
+    stopWatching = abort.stop;
+    const answer = await Promise.race([sent, abort.answer]);
     return answer || { ok: false, status: 0, error: 'no answer' };
   } catch {
     return { ok: false, status: 0, error: 'extension reloaded' };
   } finally {
     clearTimeout(timer);
-    if (onAbort) {
-      watched.removeEventListener('abort', onAbort);
-    }
+    stopWatching?.();
   }
 }
 

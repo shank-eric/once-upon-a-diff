@@ -102,11 +102,11 @@ function wired(
   note.hidden = true;
   const calls: string[] = [];
   const asked: ListenTarget[] = [];
-  wireStartListening(
+  wireStartListening({
     button,
     note,
-    { scope: 'repo', repo: 'acme/widgets' },
-    {
+    target: { scope: 'repo', repo: 'acme/widgets' },
+    listen: {
       sessions: async (target) => {
         asked.push(target);
         if (sessions instanceof Error) {
@@ -120,8 +120,8 @@ function wired(
       },
       ...(options.queue ? { queue: options.queue } : {}),
     },
-    { repo: 'acme/widgets', checkout: '~/Development/widgets' },
-  );
+    where: { repo: 'acme/widgets', checkout: '~/Development/widgets' },
+  });
   return {
     button,
     note,

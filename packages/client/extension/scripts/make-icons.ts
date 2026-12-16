@@ -76,33 +76,41 @@ const inside = (x: number, y: number, [x0, y0, x1, y1, r]: Shape): boolean => {
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
 };
 
+const topColour = (x: number, y: number): number[] | null => {
+  let col: number[] | null = null;
+  for (const shape of SHAPES) {
+    if (inside(x, y, shape)) {
+      col = shape[5];
+    }
+  }
+  return col;
+};
+
+const pixelAt = (px: number, py: number, size: number, samples: number) => {
+  let r = 0,
+    g = 0,
+    b = 0,
+    a = 0;
+  for (let sy = 0; sy < samples; sy++) {
+    for (let sx = 0; sx < samples; sx++) {
+      const col = topColour((px + (sx + 0.5) / samples) / size, (py + (sy + 0.5) / samples) / size);
+      if (col) {
+        r += col[0];
+        g += col[1];
+        b += col[2];
+        a++;
+      }
+    }
+  }
+  return { r, g, b, a };
+};
+
 for (const size of [16, 48, 128]) {
   const buf = Buffer.alloc(size * size * 4);
   const samples = 4;
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
-      let r = 0,
-        g = 0,
-        b = 0,
-        a = 0;
-      for (let sy = 0; sy < samples; sy++) {
-        for (let sx = 0; sx < samples; sx++) {
-          const x = (px + (sx + 0.5) / samples) / size,
-            y = (py + (sy + 0.5) / samples) / size;
-          let col: number[] | null = null;
-          for (const shape of SHAPES) {
-            if (inside(x, y, shape)) {
-              col = shape[5];
-            }
-          }
-          if (col) {
-            r += col[0];
-            g += col[1];
-            b += col[2];
-            a++;
-          }
-        }
-      }
+      const { r, g, b, a } = pixelAt(px, py, size, samples);
       const i = (py * size + px) * 4;
       if (a) {
         buf[i] = r / a;

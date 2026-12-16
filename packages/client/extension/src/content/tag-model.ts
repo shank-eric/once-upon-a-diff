@@ -17,10 +17,18 @@
  */
 import { plural, shortSha } from '@once-upon-a-diff/terms/text';
 import { clockTime } from '@once-upon-a-diff/terms/time';
-import type { Listening, PrRef, StoryStatus } from '@once-upon-a-diff/contracts/types';
+import type { PrRef, StoryStatus } from '@once-upon-a-diff/contracts/types';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 
 export type { PrRef, StoryStatus };
+export {
+  answersBadge,
+  stepOfHash,
+  wantsAskDock,
+  withAskDock,
+  type AnswersBadge,
+} from './tag-asks.ts';
+export { missingListeners, noticeRowTitle, type MissingListener } from './tag-notice.ts';
 
 /** What a tag shows and does. */
 export interface Tag {
@@ -33,14 +41,6 @@ export interface Tag {
   spin?: boolean;
   base?: string | null;
   alt?: { act: 'retell'; label: string; title: string };
-}
-
-/** A "no session listening" line for a repo. */
-export interface MissingListener {
-  repo: string;
-  prompt: string;
-  details: string;
-  checkout: string | null;
 }
 
 /** A tag with no story to show: "Build story", asking for one (the last build's failure goes in its hover). */
@@ -198,55 +198,6 @@ export function tagFor(result: StoryStatus | null | undefined, { repo, number }:
   );
 }
 
-/** Does a Files changed URL's #ou-ask hash ask for the panel's Ask dock to open? */
-export const wantsAskDock = (hash: string | null | undefined): boolean => hash === '#ou-ask';
-
-/** The badge beside a PR's tag: what it says and where it links. */
-export interface AnswersBadge {
-  href: string;
-  label: string;
-  title: string;
-}
-
-/**
- * The badge beside a PR's tag when answers to its questions wait unread: "1 new answer", linking Files changed with the
- * Ask dock open. null when there are none. It is not a tag of its own: tagFor's one tag stays one.
- */
-export function answersBadge(
-  result: StoryStatus | null | undefined,
-  { repo, number }: PrRef,
-): AnswersBadge | null {
-  const count = result && result.state === 'ready' ? result.unread_answers || 0 : 0;
-  if (count < 1) {
-    return null;
-  }
-  return {
-    href: `${prUrl(repo, number, 'changes')}#ou-ask`,
-    label: plural(count, 'new answer'),
-    title: `${count === 1 ? 'An answer' : 'Answers'} to your question${count === 1 ? '' : 's'} in the story ${count === 1 ? 'is' : 'are'} unread. Opens the story with the Ask box open.`,
-  };
-}
-
-/**
- * The panel state to open with: the Ask dock open when the URL asks for it (#ou-ask) and hasn't been honoured for this
- * URL yet, so closing the dock stays closed. `opened` is the URL it last opened the dock for.
- */
-export function withAskDock<Ui extends object>(
-  panel: Ui,
-  { hash, href, opened }: { hash: string | null | undefined; href: string; opened?: string },
-): { panel: Ui | (Ui & { chatOpen: true }); opened: string | undefined } {
-  if (!wantsAskDock(hash) || opened === href) {
-    return { panel, opened };
-  }
-  return { panel: { ...panel, chatOpen: true }, opened: href };
-}
-
-/** The step a Files changed URL's #ou-step-N hash asks the panel to open on, or null. */
-export function stepOfHash(hash: string | null | undefined): number | null {
-  const match = /^#ou-step-(\d{1,3})$/.exec(String(hash || ''));
-  return match ? Number(match[1]) : null;
-}
-
 /** What POST /api/builds takes: a PR, and for an update the commit the story was told from. */
 export interface BuildRequestBody {
   repo: string;
@@ -273,32 +224,4 @@ export function requestFor(
   return tag.act === 'update' && tag.base
     ? { ...body, mode: 'update' as const, base_sha: tag.base, ...(retell ? { retell: true } : {}) }
     : body;
-}
-
-/**
- * The page's "no session listening" lines: one per repo on the page whose listener is missing. listening is by repo.
- */
-export function missingListeners(
-  listening: Record<string, Partial<Listening> | null> | null | undefined,
-): MissingListener[] {
-  return Object.entries(listening || {})
-    .filter(([, listener]) => listener && !listener.ok && listener.prompt)
-    .map(([repo, listener]) => ({
-      repo,
-      prompt: listener!.prompt as string, // the filter keeps only listeners with a prompt
-      details: listener!.details || '',
-      checkout: listener!.checkout || null,
-    }));
-}
-
-/**
- * The hover of one line of the notice: no session listening for this repo, and what Start listening does (the bridge types the
- * listen line into an idle Claude Code session in the repo). It gives the long form for a session without the skill, to type
- * by hand when no session can be typed into.
- */
-export function noticeRowTitle(row: MissingListener): string {
-  const how = row.checkout
-    ? `Types ${row.prompt} into an idle Claude Code session in ${row.checkout}. With none, start Claude Code there and run it.`
-    : `Types ${row.prompt} into an idle Claude Code session in your ${row.repo} checkout. With none, start Claude Code there and run it.`;
-  return `${how}${row.details ? `\n\nWithout the once-upon-listen skill: ${row.details}` : ''}`;
 }

@@ -96,18 +96,41 @@ export interface ListenWhere {
   checkout?: string | null;
 }
 
+function startPick(
+  doc: Document,
+  sessions: ListenSession[],
+  start: (session: ListenSession) => void,
+): HTMLElement {
+  const list = doc.createElement('span');
+  list.className = 'ou-startpick';
+  list.append('Type into which session? ');
+  for (const session of sessions) {
+    const pick = doc.createElement('button');
+    pick.type = 'button';
+    const idle = idleFor(session.since);
+    pick.textContent = idle ? `${session.title} · ${idle}` : session.title;
+    pick.title = `Types the listen line into “${session.title}” and presses Enter`;
+    pick.onclick = () => {
+      start(session);
+    };
+    list.append(pick, ' ');
+  }
+  return list;
+}
+
 /**
  * Wires `button` (Start listening) to ask for sessions and type into one, showing every outcome in `note`. Clicking while
  * the chooser is open closes it. Returns nothing: the button and note are the whole interface, and are drawn again by
  * the status light when the listener shows up.
  */
-export function wireStartListening(
-  button: HTMLButtonElement,
-  note: HTMLElement,
-  target: ListenTarget,
-  listen: ListenPort,
-  where: ListenWhere,
-): void {
+export function wireStartListening(options: {
+  button: HTMLButtonElement;
+  note: HTMLElement;
+  target: ListenTarget;
+  listen: ListenPort;
+  where: ListenWhere;
+}): void {
+  const { button, note, target, listen, where } = options;
   const label = button.textContent;
   /** Shows `parts` in the note (nothing hides it). */
   const show = (...parts: (string | Node)[]) => {
@@ -175,21 +198,7 @@ export function wireStartListening(
     } else if (plan.kind === 'one') {
       await start(plan.session);
     } else {
-      const doc = note.ownerDocument;
-      const list = doc.createElement('span');
-      list.className = 'ou-startpick';
-      list.append('Type into which session? ');
-      for (const session of plan.sessions) {
-        const pick = doc.createElement('button');
-        pick.type = 'button';
-        const idle = idleFor(session.since);
-        pick.textContent = idle ? `${session.title} · ${idle}` : session.title;
-        pick.title = `Types the listen line into “${session.title}” and presses Enter`;
-        pick.onclick = () => {
-          start(session);
-        };
-        list.append(pick, ' ');
-      }
+      const list = startPick(note.ownerDocument, plan.sessions, start);
       show(list);
     }
   };

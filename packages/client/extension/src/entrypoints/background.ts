@@ -48,6 +48,62 @@ function toggle(tab: chrome.tabs.Tab | undefined) {
   }
 }
 
+/** Only the extension's own pages (the options page) may pass unsaved settings; content scripts run on github.com. */
+function unsavedSettings(msg: BridgeRequest, sender: chrome.runtime.MessageSender) {
+  const ownPage =
+    typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
+  return ownPage && msg.settings && typeof msg.settings === 'object'
+    ? { port: Number(msg.settings.port), token: String(msg.settings.token || '') }
+    : null;
+}
+
+function forwardToBridge(
+  msg: BridgeRequest,
+  sender: chrome.runtime.MessageSender,
+  sendResponse: (response?: unknown) => void,
+) {
+  const unsaved = unsavedSettings(msg, sender);
+  const id = typeof msg.id === 'string' ? msg.id : null;
+  const controller = id ? new AbortController() : null;
+  if (id && controller) {
+    cancellable.set(id, controller);
+  }
+  callBridge(msg, unsaved, controller?.signal)
+    .then(sendResponse)
+    .finally(() => {
+      if (id) {
+        cancellable.delete(id);
+      }
+    });
+}
+
+function onMessage(
+  msg: BridgeRequest | BridgeAbort | StoreRequest | null,
+  sender: chrome.runtime.MessageSender,
+  sendResponse: (response?: unknown) => void,
+) {
+  if (sender.id !== chrome.runtime.id || !msg) {
+    return false;
+  }
+  if (msg.type === 'store') {
+    storeCall(msg, chrome.storage.local)
+      .then(sendResponse)
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (msg.type === 'bridge-abort') {
+    if (typeof msg.id === 'string') {
+      cancellable.get(msg.id)?.abort();
+    }
+    return false;
+  }
+  if (msg.type !== 'bridge') {
+    return false;
+  }
+  forwardToBridge(msg, sender, sendResponse);
+  return true;
+}
+
 export default defineBackground(() => {
   void lockStorage();
   // a tab opened before the port and token were saved looks again as soon as they are
@@ -60,48 +116,7 @@ export default defineBackground(() => {
       }
     }
   });
-  chrome.runtime.onMessage.addListener(
-    (msg: BridgeRequest | BridgeAbort | StoreRequest | null, sender, sendResponse) => {
-      if (sender.id !== chrome.runtime.id || !msg) {
-        return false;
-      }
-      if (msg.type === 'store') {
-        storeCall(msg, chrome.storage.local)
-          .then(sendResponse)
-          .catch(() => sendResponse({ ok: false }));
-        return true;
-      }
-      if (msg.type === 'bridge-abort') {
-        if (typeof msg.id === 'string') {
-          cancellable.get(msg.id)?.abort();
-        }
-        return false;
-      }
-      if (msg.type !== 'bridge') {
-        return false;
-      }
-      // only the extension's own pages (the options page) may pass unsaved settings; content scripts run on github.com
-      const ownPage =
-        typeof sender.url === 'string' && sender.url.startsWith(chrome.runtime.getURL(''));
-      const unsaved =
-        ownPage && msg.settings && typeof msg.settings === 'object'
-          ? { port: Number(msg.settings.port), token: String(msg.settings.token || '') }
-          : null;
-      const id = typeof msg.id === 'string' ? msg.id : null;
-      const controller = id ? new AbortController() : null;
-      if (id && controller) {
-        cancellable.set(id, controller);
-      }
-      callBridge(msg, unsaved, controller?.signal)
-        .then(sendResponse)
-        .finally(() => {
-          if (id) {
-            cancellable.delete(id);
-          }
-        });
-      return true;
-    },
-  );
+  chrome.runtime.onMessage.addListener(onMessage);
 
   chrome.action.onClicked.addListener((tab) => {
     countNow('ext.toolbar.toggle');

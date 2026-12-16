@@ -26,25 +26,30 @@ const DEBOUNCE_MS = 300;
 const TITLE_LINK =
   '[data-hovercard-type="pull_request"], .js-navigation-open, [data-testid*="title" i], h3 a, [id^="issue_"] a.Link--primary';
 
+function titledPr(link: HTMLAnchorElement) {
+  if (link.closest(`[${ATTR}]`)) {
+    return null;
+  }
+  const url = new URL(link.href, location.origin);
+  const pr = conversationPr(url.pathname);
+  if (!pr || url.origin !== location.origin) {
+    return null;
+  }
+  const text = (link.textContent || '').trim();
+  if (!text || /^#\d+$/.test(text)) {
+    return null; // "#123" references, not titles
+  }
+  const isTitle = link.matches(TITLE_LINK) || !!link.closest('[data-testid*="title" i], h3, h4');
+  return isTitle ? pr : null;
+}
+
 /** Title links to PRs on the page, one per row: [{link, row, repo, number}] */
 function prLinks(): PrLink[] {
   const out: PrLink[] = [];
   const rows = new Set<Element>();
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href*="/pull/"]')) {
-    if (link.closest(`[${ATTR}]`)) {
-      continue;
-    }
-    const url = new URL(link.href, location.origin);
-    const pr = conversationPr(url.pathname);
-    if (!pr || url.origin !== location.origin) {
-      continue;
-    }
-    const text = (link.textContent || '').trim();
-    if (!text || /^#\d+$/.test(text)) {
-      continue; // "#123" references, not titles
-    }
-    const isTitle = link.matches(TITLE_LINK) || !!link.closest('[data-testid*="title" i], h3, h4');
-    if (!isTitle) {
+    const pr = titledPr(link);
+    if (!pr) {
       continue;
     }
     const row =
@@ -77,6 +82,8 @@ export function createPullListPage() {
   let scanning = false;
   let pending: ReturnType<typeof setTimeout> | 0 = 0;
 
+  const canScan = () => !scanning && extensionAlive() && isPullListPage(location);
+
   function render(item: PrLink) {
     let host = item.row.querySelector(`[${ATTR}="${prKey(item.repo, item.number)}"]`);
     if (!host) {
@@ -92,7 +99,7 @@ export function createPullListPage() {
     only = null as PrRef[] | null,
     signal = undefined as AbortSignal | undefined,
   } = {}) {
-    if (scanning || !extensionAlive() || !isPullListPage(location)) {
+    if (!canScan()) {
       return;
     }
     scanning = true;
