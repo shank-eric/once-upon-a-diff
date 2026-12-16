@@ -240,17 +240,20 @@ test('a forgotten build that fails late is ignored: no refresh error, no log lin
   clock.at += 10_000;
   gate.open = false;
   await board.poll(); // starts a build that hangs
+  await waitFor(() => gate.reads === 2, { label: 'the hung build reaching the source' });
   const rejectHung = gate.rejectHeld;
   clock.at += BUILD_LIMIT_MS;
   await board.poll(); // forgets it, starts a new one
+  await waitFor(() => gate.reads === 3, { label: 'the new build reaching the source' });
   gate.open = true;
   gate.release(); // the new build lands
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.ok(await board.idle());
   clock.at += 10_000;
   const ok = await board.poll();
   assert.equal(ok.refreshError, null);
   rejectHung(new Error('late boom'));
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(resolve));
   assert.equal(lines.filter((line) => line.includes('late boom')).length, 0);
   assert.equal((await board.poll()).refreshError, null);
 });
