@@ -4,7 +4,7 @@
  * way to an in-progress line, and the agent board puts the PR's card in Working.
  */
 import { storyBuildKey } from '@once-upon-a-diff/terms/ids';
-import { isFixClaimed, readFixes } from './fixes.ts';
+import { isFixClaimed, readFixes, type FixRequest } from './fixes.ts';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { type Build, type Builds } from './builds.ts';
 import { isRebuild } from '@once-upon-a-diff/stories/rebuild';
@@ -38,17 +38,14 @@ function ofBuild(builds: Builds, build: Build | null, now: number): StoryRequest
   };
 }
 
-/**
- * The unfinished request for a PR (by repo and number) and/or a story (by id), building ones first. A build request is
- * one per PR; a fix request belongs to a story.
- */
-export function requestFor(
-  home: string,
-  builds: Builds,
-  { repo, number, story }: { repo?: string | null; number?: number | null; story?: string | null },
-  now = Date.now(),
-): StoryRequest | null {
-  const found: StoryRequest[] = [];
+interface Ask {
+  repo?: string | null;
+  number?: number | null;
+  story?: string | null;
+}
+
+/** The build request a PR (by repo and number) or a story is waiting on, or null. */
+function buildFor(builds: Builds, { repo, number, story }: Ask): Build | null {
   let build: Build | null = null;
   if (repo && number) {
     build = builds.get(repo, number);
@@ -56,31 +53,46 @@ export function requestFor(
     build = builds.all()[storyBuildKey(story)] || null;
   }
   // a rebuild belongs to the story it was asked for (a PR can have more than one story); builds and updates are the PR's
-  if (story && isRebuild(build) && build?.story !== story) {
-    build = null;
-  }
-  const own = ofBuild(builds, build, now);
-  if (own) {
-    found.push(own);
-  }
-  for (const fix of Object.values(readFixes(home))) {
-    const forStory = story && fix.story === story;
-    const forPr =
-      repo &&
-      number &&
-      fix.repo &&
-      sameRepo(fix.repo, repo) &&
-      pullNumberOf(fix.url) === Number(number);
-    if (fix.status === 'pending' && (forStory || forPr)) {
-      found.push({
-        kind: 'fix',
-        state: isFixClaimed(fix, now) ? 'building' : 'queued',
-        requested_at: fix.requested_at,
-        claimed_by: isFixClaimed(fix, now) ? fix.claimed_by || null : null,
-        claimed_at: isFixClaimed(fix, now) ? fix.claimed_at || null : null,
-      });
-    }
-  }
+  return story && isRebuild(build) && build?.story !== story ? null : build;
+}
+
+const isPullOf = (fix: FixRequest, repo: string, number: number) =>
+  !!fix.repo && sameRepo(fix.repo, repo) && pullNumberOf(fix.url) === Number(number);
+
+/** Is this fix request for the story, or for the PR? */
+function isFixFor(fix: FixRequest, { repo, number, story }: Ask): boolean {
+  const forStory = !!story && fix.story === story;
+  const forPr = !!repo && !!number && isPullOf(fix, repo, number);
+  return fix.status === 'pending' && (forStory || forPr);
+}
+
+/** A pending fix request as a StoryRequest. */
+function ofFix(fix: FixRequest, now: number): StoryRequest {
+  const claimed = isFixClaimed(fix, now);
+  return {
+    kind: 'fix',
+    state: claimed ? 'building' : 'queued',
+    requested_at: fix.requested_at,
+    claimed_by: claimed ? fix.claimed_by || null : null,
+    claimed_at: claimed ? fix.claimed_at || null : null,
+  };
+}
+
+/**
+ * The unfinished request for a PR (by repo and number) and/or a story (by id), building ones first. A build request is
+ * one per PR; a fix request belongs to a story.
+ */
+export function requestFor(
+  home: string,
+  builds: Builds,
+  ask: Ask,
+  now = Date.now(),
+): StoryRequest | null {
+  const own = ofBuild(builds, buildFor(builds, ask), now);
+  const fixes = Object.values(readFixes(home))
+    .filter((fix) => isFixFor(fix, ask))
+    .map((fix) => ofFix(fix, now));
+  const found = own ? [own, ...fixes] : fixes;
   return (
     found.sort(
       (first, second) => Number(second.state === 'building') - Number(first.state === 'building'),

@@ -69,7 +69,7 @@ flowchart LR
 | 12 | `app` | `once-upon wait --repo` (started by the once-upon-listen skill) enters the CLI | `packages/server/bridge/bin/once-upon.ts` (`main`) |
 | 13 | `app` | the command table runs `wait` | `packages/server/cli/src/index.ts` (`entry.run(`) |
 | 14 | `service` | each loop asks for build requests to hand over | `packages/server-libs/core/src/features/listeners/wait.ts` (`builds.toHand(`) |
-| 15 | `service` | `Builds.toHand` picks this wait's requests | `packages/server-libs/state/src/queues/requests/builds.ts` (`toHand`) |
+| 15 | `service` | `Builds.toHand` picks this wait's requests | `packages/server-libs/state/src/queues/requests/build-store.ts` (`toHand`) |
 | 16 | `service` | and claims them in the same locked write, so no other wait gets them | `packages/server-libs/state/src/queues/requests/queue.ts` (`take`) |
 | 17 | `app` | the wait returns the request, the CLI prints it and exits, which wakes the session | `packages/server/cli/src/commands/inbox.ts` (`outcome`) |
 | 18 | `service` | with nothing to hand, it sleeps until the inbox file changes or 2 s pass | `packages/server-libs/core/src/features/listeners/wait.ts` (`watch`) |

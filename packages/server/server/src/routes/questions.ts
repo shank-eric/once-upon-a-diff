@@ -6,7 +6,7 @@
  */
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { newId } from '@once-upon-a-diff/foundation/new-ids';
-import { markQuestions, withMarks } from '@once-upon-a-diff/state/queues/requests/conversation';
+import { applyMarks, withMarks } from '@once-upon-a-diff/state/queues/requests/conversation';
 import { HttpError } from '../request.ts';
 import { parseBody } from '../validate.ts';
 import type { ServedStory } from '@once-upon-a-diff/stories/types';
@@ -43,7 +43,7 @@ function mark({ app, body: raw, send }: Call, story: ServedStory) {
     ids = asked.filter((id) => known.has(id));
   }
   const applied = ({ clear: 'dismiss', read_all: 'read' } as Record<string, string>)[action];
-  markQuestions(app.home, story.id, applied || action, ids, { seen, auto });
+  applyMarks(app.home, story.id, { action: applied || action, ids, seen, auto });
   return send(200, { questions: questionsOf(app, story), ...(cleared ? { cleared } : {}) });
 }
 

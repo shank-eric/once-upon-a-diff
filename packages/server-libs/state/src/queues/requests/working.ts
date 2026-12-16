@@ -88,6 +88,24 @@ function markLive(
   return !gone;
 }
 
+type MarkSaid = { files?: StoredMark['files'] | null; request?: string | null };
+
+/** The mark `consumer` says it holds now: what it said, else what it said before. */
+function markOf(
+  consumer: string,
+  before: StoredMark | undefined,
+  { files = null, request = null }: MarkSaid,
+  now: string,
+): StoredMark {
+  return {
+    consumer,
+    files: files || (before as StoredMark).files, // there's one or the other (setMark checks it)
+    request: request || before?.request || null,
+    started_at: before?.started_at || now,
+    at: now,
+  };
+}
+
 /**
  * Says `consumer` is changing these files of the story (replacing what it said before), or, with no files, that
  * it's still at it (a heartbeat). Returns the mark.
@@ -96,26 +114,16 @@ export function setMark(
   home: string,
   story: string,
   consumer: string,
-  {
-    files = null,
-    request = null,
-  }: { files?: StoredMark['files'] | null; request?: string | null } = {},
+  said: MarkSaid = {},
 ): StoredMark {
   const working = readWorking(home, story);
-  const now = new Date().toISOString();
   const before = working.marks[consumer];
-  if (!files && !before) {
+  if (!said.files && !before) {
     throw new Error(
       `${consumer} has no "being changed" mark on ${story}; say which files with --files`,
     );
   }
-  working.marks[consumer] = {
-    consumer,
-    files: files || before.files, // there's one or the other (checked above)
-    request: request || (before && before.request) || null,
-    started_at: (before && before.started_at) || now,
-    at: now,
-  };
+  working.marks[consumer] = markOf(consumer, before, said, new Date().toISOString());
   saveWorking(home, story, working);
   return working.marks[consumer];
 }

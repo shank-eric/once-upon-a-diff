@@ -7,9 +7,9 @@ import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import {
   markQuestions,
   noteHanded,
+  questionStatus,
   readAsking,
   readHanded,
-  statusOf,
   unreadAnswers,
   withMarks,
 } from '@once-upon-a-diff/state/queues/requests/conversation';
@@ -21,6 +21,14 @@ import {
 import { storyIdOf } from '@once-upon-a-diff/cli/commands/inbox';
 import type { StatusMany } from './helpers.ts';
 import type { Pulse, Question, QuestionMarksAnswer } from '@once-upon-a-diff/contracts/types';
+
+type Taken = Parameters<typeof questionStatus>[0];
+const statusOf = (
+  handed: Taken['handed'],
+  asking: Taken['asking'],
+  handling: boolean,
+  now: number,
+) => questionStatus({ handed, asking, handling }, now);
 
 const STORY = 'acme-widgets-7';
 const PATH = `/api/stories/${STORY}/questions`;
@@ -369,13 +377,10 @@ describe('unread answers', () => {
         );
         assert.equal(statusOf(undefined, undefined, true, later).state, 'queued');
         const asked = new Date(Date.now() - 25 * 60 * 60_000).toISOString();
-        assert.equal(statusOf(undefined, undefined, false, Date.now(), asked).state, 'expired');
+        assert.equal(questionStatus({ handling: false }, Date.now(), asked).state, 'expired');
+        assert.equal(questionStatus({ handling: false }, Date.now(), 'not a date').state, 'queued');
         assert.equal(
-          statusOf(undefined, undefined, false, Date.now(), 'not a date').state,
-          'queued',
-        );
-        assert.equal(
-          statusOf(undefined, undefined, false, Date.now(), new Date().toISOString()).state,
+          questionStatus({ handling: false }, Date.now(), new Date().toISOString()).state,
           'queued',
         );
 

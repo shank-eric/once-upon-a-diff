@@ -53,18 +53,13 @@ export function noteFromDraft(
   if (readNotes(app.stories, story.id).some((note) => note.draft === key)) {
     throw new HttpError(409, "it's already in fix before push");
   }
-  return addNote(
-    app.home,
-    app.stories,
-    story,
-    {
-      path: rel,
-      side: comment.side,
-      line: Math.trunc(Number(comment.line)),
-      body: String(comment.body ?? '').slice(0, MAX_NOTE_BODY),
-      draft: key,
-      chapter: where.chapter,
-    },
-    { inbox: app.inbox },
-  );
+  return addNote(app.home, app.stories, story, {
+    path: rel,
+    side: comment.side,
+    line: Math.trunc(Number(comment.line)),
+    body: String(comment.body ?? '').slice(0, MAX_NOTE_BODY),
+    draft: key,
+    chapter: where.chapter,
+    inbox: app.inbox,
+  });
 }

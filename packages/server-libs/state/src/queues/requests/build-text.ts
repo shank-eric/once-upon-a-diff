@@ -20,6 +20,21 @@ function rebuildText(build: Build): string {
   return `${what}${where}${why}`;
 }
 
+const readingStopped = (build: Partial<Build>, reader: string) =>
+  build.since_source === 'read' ? `, where ${reader} reading stopped` : '';
+
+const sinceOf = (build: Partial<Build>) => build.since_sha || build.base_sha;
+
+/** A local story's update request in a line. */
+function localUpdateText(build: Build, pr: string, reader: string): string {
+  const base = shortSha(build.base_sha);
+  const since = shortSha(sinceOf(build));
+  const kept = build.story_dir ? ` (${build.story_dir}/chapters.json)` : '';
+  const chapter = `put a "Since you read it" chapter first for what changed since ${since}${readingStopped(build, reader)}`;
+  const lists = `(\`once-upon since --story ${build.story}\` lists it)`;
+  return `Update the story for ${pr} (told over ${base}): ${chapter} ${lists}, keep the other chapters${kept}, then \`once-upon local --chapters\``;
+}
+
 /**
  * What a request asks for, in a line for the inbox and `wait`. An update is an addendum by default: one new
  * "Since you read it" chapter for since_sha..the PR's head, first, with the other chapters kept. retell asks for a
@@ -31,8 +46,7 @@ export function buildText(build: Build, reader = "the reviewer's"): string {
     return rebuildText(build);
   }
   if (build.kind === 'local' && build.mode === 'update') {
-    const why = build.since_source === 'read' ? `, where ${reader} reading stopped` : '';
-    return `Update the story for ${pr} (told over ${shortSha(build.base_sha)}): put a "Since you read it" chapter first for what changed since ${shortSha(build.since_sha || build.base_sha)}${why} (\`once-upon since --story ${build.story}\` lists it), keep the other chapters${build.story_dir ? ` (${build.story_dir}/chapters.json)` : ''}, then \`once-upon local --chapters\``;
+    return localUpdateText(build, pr, reader);
   }
   if (build.mode !== 'update') {
     return `Build a story for ${pr}: ${build.url}`;
@@ -40,18 +54,21 @@ export function buildText(build: Build, reader = "the reviewer's"): string {
   if (build.retell) {
     return `Re-tell the story for ${pr} from scratch at the PR's latest commit (it was told from ${shortSha(build.base_sha)}): ${build.url}`;
   }
-  const since = build.since_sha || build.base_sha;
-  const why = build.since_source === 'read' ? `, where ${reader} reading stopped` : '';
-  return `Update the story for ${pr} (told from ${shortSha(build.base_sha)}): put a "Since you read it" chapter first for ${shortSha(since)}..the PR's head${why}, and keep the other chapters: ${build.url}`;
+  return `Update the story for ${pr} (told from ${shortSha(build.base_sha)}): put a "Since you read it" chapter first for ${shortSha(sinceOf(build))}..the PR's head${readingStopped(build, reader)}, and keep the other chapters: ${build.url}`;
 }
+
+/** One line on a rebuild: from which chapter, and the reviewer's note. */
+function rebuildLine(build: Partial<Build>): string {
+  const from = Number(build.from_step) || 1;
+  const kept =
+    from > 1 ? `rebuild from chapter ${from} (1-${from - 1} kept)` : 'rebuild from scratch';
+  return kept + (build.guidance ? `: "${build.guidance}"` : '');
+}
+
 /** One line on an update: an addendum from where, or a re-tell. */
 export function updateOf(build: Partial<Build>, reader = "the reviewer's"): string {
   if (isRebuild(build)) {
-    const from = Number(build.from_step) || 1;
-    return (
-      (from > 1 ? `rebuild from chapter ${from} (1-${from - 1} kept)` : 'rebuild from scratch') +
-      (build.guidance ? `: "${build.guidance}"` : '')
-    );
+    return rebuildLine(build);
   }
   if (build.mode !== 'update') {
     return '';
@@ -60,11 +77,9 @@ export function updateOf(build: Partial<Build>, reader = "the reviewer's"): stri
     return `re-tell from scratch (the story was told from ${shortSha(build.base_sha)})`;
   }
   const reads = build.reads || [];
-  const since = build.since_sha || build.base_sha;
-  return (
-    `update: "Since you read it" from ${shortSha(since)}` +
-    (build.since_source === 'read'
-      ? ` (where ${reader} reading stopped; ${plural(reads.length, 'chapter')} read)`
-      : " (the story's old head; no chapters read)")
-  );
+  const sinceRead = build.since_source === 'read';
+  const where = sinceRead
+    ? ` (where ${reader} reading stopped; ${plural(reads.length, 'chapter')} read)`
+    : " (the story's old head; no chapters read)";
+  return `update: "Since you read it" from ${shortSha(sinceOf(build))}${where}`;
 }

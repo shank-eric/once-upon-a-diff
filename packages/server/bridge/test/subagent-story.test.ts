@@ -25,7 +25,7 @@ import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/i
 import {
   markQuestions,
   readHanded,
-  statusOf,
+  questionStatus,
   withMarks,
 } from '@once-upon-a-diff/state/queues/requests/conversation';
 import {
@@ -44,6 +44,14 @@ import {
   QUESTION_STALL_MS,
 } from '@once-upon-a-diff/terms/liveness';
 import type { Pulse, Question } from '@once-upon-a-diff/contracts/types';
+
+type Taken = Parameters<typeof questionStatus>[0];
+const statusOf = (
+  handed: Taken['handed'],
+  asking: Taken['asking'],
+  handling: boolean,
+  now: number,
+) => questionStatus({ handed, asking, handling }, now);
 
 const STORY = 'acme-widgets-7';
 const OWNER = 'session-owner-1111';

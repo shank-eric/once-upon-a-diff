@@ -208,7 +208,7 @@ test('race 3: two waits on one repo never take the same question', async () => {
   const outs = await race(
     `const ids = [];
 for (let n = 1; n <= 40; n++) {
-  const { take } = routeQuestions(args[0], args[1], { repo: 'acme/widgets' }, [{ id: 'q_' + n, story: '${STORY}' }], { live: [] });
+  const { take } = routeQuestions(args[0], args[1], { repo: 'acme/widgets', live: [] }, [{ id: 'q_' + n, story: '${STORY}' }]);
   noteHanded(args[0], take.map((question) => question.id), args[1]);
   ids.push(...take.map((question) => question.id));
 }

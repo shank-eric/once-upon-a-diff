@@ -50,7 +50,10 @@ function notesRoute({ app, body: raw, send }: Call, story: ServedStory) {
   if (story.sub) {
     return send(
       200,
-      updateNote(app.stories, story, story.sub, parseBody('noteUpdate', raw), { inbox: app.inbox }),
+      updateNote(app.stories, story, story.sub, {
+        ...parseBody('noteUpdate', raw),
+        inbox: app.inbox,
+      }),
     );
   }
   const body = parseBody('noteAdd', raw);
@@ -61,13 +64,13 @@ function notesRoute({ app, body: raw, send }: Call, story: ServedStory) {
   if (!text.trim()) {
     throw new HttpError(400, 'body is required');
   }
-  const { note } = addNote(
-    app.home,
-    app.stories,
-    story,
-    { path: body.path, side: body.side, line: body.line, body: text },
-    { inbox: app.inbox },
-  );
+  const { note } = addNote(app.home, app.stories, story, {
+    path: body.path,
+    side: body.side,
+    line: body.line,
+    body: text,
+    inbox: app.inbox,
+  });
   return send(200, note);
 }
 
