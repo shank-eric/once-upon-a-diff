@@ -76,46 +76,6 @@
           },
           {
             "agents": [],
-            "branch": "feat/self-ready",
-            "build": null,
-            "building": null,
-            "can_focus": false,
-            "column": "thinking",
-            "detail": null,
-            "focus_session": "<PID:22>-aaaa-bbbb-cccc-dddddddddddd",
-            "id": "<PID:22>-aaaa-bbbb-cccc-dddddddddddd",
-            "kind": "session",
-            "lane": "acme/widgets",
-            "listening": null,
-            "parent": null,
-            "pr": null,
-            "repo": "acme/widgets",
-            "review": {
-              "branch": "feat/self-ready",
-              "path": "<WORK>/checkout-43"
-            },
-            "sessions": [
-              {
-                "branch": "feat/self-ready",
-                "context": null,
-                "cwd": "<WORK>/checkout-43",
-                "detail": null,
-                "focus": false,
-                "id": "<PID:22>-aaaa-bbbb-cccc-dddddddddddd",
-                "rested_at": null,
-                "since": "2026-10-26T18:50:00.000Z",
-                "source": "registry",
-                "status": "working",
-                "thinking": true,
-                "title": "thinker"
-              }
-            ],
-            "since": "2026-10-26T18:50:00.000Z",
-            "story": null,
-            "title": "thinker"
-          },
-          {
-            "agents": [],
             "branch": "main",
             "build": null,
             "building": null,
@@ -253,7 +213,7 @@
             "can_focus": false,
             "column": "ready",
             "detail": null,
-            "focus_session": null,
+            "focus_session": "<PID:22>-aaaa-bbbb-cccc-dddddddddddd",
             "from_backlog": [
               {
                 "hold": "off",
@@ -268,7 +228,22 @@
             "parent": null,
             "pr": null,
             "repo": "acme/widgets",
-            "sessions": [],
+            "sessions": [
+              {
+                "branch": "feat/self-ready",
+                "context": null,
+                "cwd": "<WORK>/checkout-43",
+                "detail": null,
+                "focus": false,
+                "id": "<PID:22>-aaaa-bbbb-cccc-dddddddddddd",
+                "listed": true,
+                "rested_at": null,
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "working",
+                "title": "thinker"
+              }
+            ],
             "since": "2026-10-26T13:07:00.000Z",
             "story": {
               "approved_at": null,

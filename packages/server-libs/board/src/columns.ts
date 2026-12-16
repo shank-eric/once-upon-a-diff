@@ -36,6 +36,7 @@
  * rules fire.
  */
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
+import { decidesColumn } from '@once-upon-a-diff/terms/listed-sessions';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { holdsWaiting, isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -51,7 +52,9 @@ import type {
 } from '@once-upon-a-diff/contracts/types';
 
 export interface ColumnInput {
-  sessions: (Pick<BoardSession, 'status' | 'thinking' | 'researched'> & { id?: string })[];
+  sessions: (Pick<BoardSession, 'status' | 'thinking' | 'researched' | 'listed'> & {
+    id?: string;
+  })[];
   agents: (Pick<BoardAgent, 'status' | 'state'> & {
     sid?: string;
     kind?: BoardAgent['kind'];
@@ -327,7 +330,8 @@ function holdsError(agents: ColumnInput['agents'], agent: ColumnInput['agents'][
   return latest === agent;
 }
 
-export function columnOf(input: ColumnInput): BoardColumn {
+export function columnOf(whole: ColumnInput): BoardColumn {
+  const input = { ...whole, sessions: whole.sessions.filter(decidesColumn) };
   const { sessions, agents, pr } = input;
   // a merged PR is Done whatever still runs on it: the running agent shows on the card
   if (isShipped({ pr })) {

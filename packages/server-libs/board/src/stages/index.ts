@@ -49,6 +49,7 @@ import {
   readBacklogLinks,
 } from './backlog.ts';
 import { buildCards, linkMergedStories, placeCards } from './cards.ts';
+import { listClaimedSessions } from './claimed.ts';
 import type { CardFacts } from './cards.ts';
 import { isStandingHelper, standingHelpers } from './helpers.ts';
 import { groupLanes } from './lanes.ts';
@@ -217,6 +218,8 @@ export async function buildBoard(ctx: BuildContext, state: BoardState): Promise<
     doneHours: ctx.settings.doneHours,
   });
   ignoreStoriesBeforeResetAt(backlogItems, cards, byStory, homes);
+  // after the last stage that can drop or empty a card
+  listClaimedSessions({ ctx, homes, works }, placed.claimed, cards);
 
   // the columns, now that every card has its sessions and agents; a Ready card whose branch moved past its story is Working
   placeCards(

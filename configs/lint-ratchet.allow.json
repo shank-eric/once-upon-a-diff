@@ -247,7 +247,7 @@
       "max-params": 1
     },
     "packages/server-libs/board/src/stages/self-runs.ts": {
-      "complexity": 2
+      "complexity": 1
     },
     "packages/server-libs/board/src/stages/sessions.ts": {
       "complexity": 5,

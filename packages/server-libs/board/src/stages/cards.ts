@@ -2,6 +2,7 @@
 import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { branchKey, canonicalRepo } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
+import { decidesColumn, speakingSessions } from '@once-upon-a-diff/terms/listed-sessions';
 import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import { handMarkedAt, isAutoDone, isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import { requestFor } from '@once-upon-a-diff/state/queues/requests/progress';
@@ -377,7 +378,8 @@ const BUILDING_TEXT = {
 } as const;
 
 /** The session a click on a card brings to the front: one waiting on you, else a busy one, else the first. */
-function focusOf(sessions: BoardSession[]): { focus_session: string | null; can_focus: boolean } {
+export function focusOf(all: BoardSession[]): { focus_session: string | null; can_focus: boolean } {
+  const sessions = speakingSessions(all);
   const pick =
     sessions.find((session) => session.status === 'waiting') ||
     sessions.find((session) => session.status === 'working') ||
@@ -417,13 +419,18 @@ function columnInputOf(
   };
 }
 
+/** The sessions that have a say in a card's column and so in its line and since: a listed one has none. */
+const deciding = (card: BoardCard): BoardSession[] => card.sessions.filter(decidesColumn);
+
 /** What a card in Waiting says: the session's question, from when it started waiting. */
 function placeWaiting(card: BoardCard): void {
-  const asking = card.sessions.find((session) => session.status === 'waiting');
+  const asking = deciding(card).find((session) => session.status === 'waiting');
   const waitingAgent = card.agents.find(holdsWaiting);
   card.detail = asking?.detail || null;
   card.since = earliest([
-    ...card.sessions.filter((one) => one.status === 'waiting').map((one) => one.since),
+    ...deciding(card)
+      .filter((one) => one.status === 'waiting')
+      .map((one) => one.since),
     waitingAgent?.ended_at,
   ]);
 }
@@ -431,8 +438,9 @@ function placeWaiting(card: BoardCard): void {
 /** A failed agent on the card says which one and since when; a session-only error keeps the session's own line. */
 function placeError(card: BoardCard): void {
   const failedAgent = card.agents.find((agent) => agent.state === 'failed');
-  card.detail = failedAgent ? `${failedAgent.name} failed` : card.sessions[0]?.detail || null;
-  card.since = failedAgent ? failedAgent.ended_at : (card.sessions[0]?.since ?? null);
+  const first = deciding(card)[0];
+  card.detail = failedAgent ? `${failedAgent.name} failed` : first?.detail || null;
+  card.since = failedAgent ? failedAgent.ended_at : (first?.since ?? null);
 }
 
 /** A card in Checks names its gates. */
@@ -457,14 +465,16 @@ function placeWorking(
   moved: Moved | undefined,
   launched: Launched | undefined,
 ): void {
-  const busy = card.sessions.find((session) => session.status === 'working');
+  const busy = deciding(card).find((session) => session.status === 'working');
   card.detail = card.building
     ? BUILDING_TEXT[card.building.kind]
     : busy?.detail || (moved ? movedText(moved) : null) || launchedText(launched);
   card.since = earliest([
     card.building?.since,
     ...(launched?.running ?? []).map((one) => one.started?.toISOString()),
-    ...card.sessions.filter((one) => one.status === 'working').map((one) => one.since),
+    ...deciding(card)
+      .filter((one) => one.status === 'working')
+      .map((one) => one.since),
     ...card.agents.filter((one) => one.state === 'running').map((one) => one.started_at),
   ]);
 }
@@ -510,9 +520,11 @@ function placeCard(
     case 'ready':
       placeReady(card, built);
       break;
-    default:
-      card.detail = card.sessions[0]?.detail || null;
-      card.since = card.sessions[0]?.since ?? null;
+    default: {
+      const first = deciding(card)[0];
+      card.detail = first?.detail || null;
+      card.since = first?.since ?? null;
+    }
   }
 }
 

@@ -83,6 +83,8 @@ export interface BoardSession {
   thinking?: true;
   /** it was Thinking, went idle within the finished-agent timer (`finishedWaitMinutes`), and is a card of its own: it is in Research until the timer runs out */
   researched?: true;
+  /** a run that is no longer open placed it on this card (its latest started run names it): it is listed here and does not decide the card's column */
+  listed?: true;
 }
 
 /**

@@ -247,3 +247,11 @@ test('a leftover storyless mark counts only while the story is pinned to the sha
   reviewBranch({ home, path: dir, branch: 'feat/z' });
   assert.equal(isStoryless(made.dir), true);
 });
+
+test('Build story goes to the branch’s own session before a listed one, and to a listed one when the others are busy', () => {
+  const listed = session({ id: 'listed', listed: true });
+  const own = session({ id: 'own' });
+  const card = workCard({ sessions: [listed, own] });
+  assert.equal(buildFor(card, new Set(['listed', 'own']))?.session, 'own');
+  assert.equal(buildFor(card, new Set(['listed']))?.session, 'listed');
+});

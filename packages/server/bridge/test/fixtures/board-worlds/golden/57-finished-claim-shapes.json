@@ -1,0 +1,1004 @@
+{
+  "board": {
+    "at": "2026-10-26T19:00:00.000Z",
+    "blank": [],
+    "editors": [],
+    "helpers": [],
+    "lanes": [
+      {
+        "cards": [
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "thinking",
+            "detail": "its own line",
+            "focus_session": "<PID:35>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:35>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:35>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "working",
+                "thinking": true,
+                "title": "s57-reuseout-busy"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-reuseout-busy"
+          },
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "idle",
+            "detail": "its own line",
+            "focus_session": "<PID:36>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:36>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:36>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "done",
+                "title": "s57-reuseout-idle"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-reuseout-idle"
+          },
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "thinking",
+            "detail": "its own line",
+            "focus_session": "<PID:37>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:37>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:37>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "working",
+                "thinking": true,
+                "title": "s57-someday-busy"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-someday-busy"
+          },
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "idle",
+            "detail": "its own line",
+            "focus_session": "<PID:38>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:38>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:38>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "done",
+                "title": "s57-someday-idle"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-someday-idle"
+          },
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "thinking",
+            "detail": "its own line",
+            "focus_session": "<PID:39>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:39>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:39>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "working",
+                "thinking": true,
+                "title": "s57-reopen-busy"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-reopen-busy"
+          },
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "idle",
+            "detail": "its own line",
+            "focus_session": "<PID:40>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:40>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:40>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "done",
+                "title": "s57-reopen-idle"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-reopen-idle"
+          },
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "thinking",
+            "detail": "its own line",
+            "focus_session": "<PID:41>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:41>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:41>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "working",
+                "thinking": true,
+                "title": "s57-foreign-busy"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-foreign-busy"
+          },
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "idle",
+            "detail": "its own line",
+            "focus_session": "<PID:42>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:42>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:42>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "done",
+                "title": "s57-foreign-idle"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-foreign-idle"
+          },
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "thinking",
+            "detail": "its own line",
+            "focus_session": "<PID:43>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:43>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:43>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "working",
+                "thinking": true,
+                "title": "s57-markdone-busy"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-markdone-busy"
+          },
+          {
+            "agents": [],
+            "branch": "develop",
+            "build": null,
+            "building": null,
+            "can_focus": true,
+            "column": "idle",
+            "detail": "its own line",
+            "focus_session": "<PID:44>-aaaa-bbbb-cccc-dddddddddddd",
+            "id": "<PID:44>-aaaa-bbbb-cccc-dddddddddddd",
+            "kind": "session",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [
+              {
+                "branch": "develop",
+                "context": null,
+                "cwd": "<WORK>/checkout-175",
+                "detail": "its own line",
+                "focus": true,
+                "id": "<PID:44>-aaaa-bbbb-cccc-dddddddddddd",
+                "rested_at": "2026-10-26T18:50:00.000Z",
+                "since": "2026-10-26T18:50:00.000Z",
+                "source": "registry",
+                "status": "done",
+                "title": "s57-markdone-idle"
+              }
+            ],
+            "since": "2026-10-26T18:50:00.000Z",
+            "story": null,
+            "title": "s57-markdone-idle"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:50:00.000Z",
+                "gate": null,
+                "key": "<PID:35>:ou-s57-reuseout-busy",
+                "kind": "author",
+                "model": null,
+                "name": "ou-s57-reuseout-busy",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "<PID:35>",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_s57reuseoutbusy",
+              "start_line": "once-upon backlog start bl_s57reuseoutbusy --branch feat/s57-reuseout-busy",
+              "started": {
+                "at": "2026-10-26T16:31:00.000Z",
+                "branch": "feat/s57-reuseout-busy",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:50:00.000Z",
+                    "name": "ou-s57-reuseout-busy",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": [
+                    {
+                      "name": "checkout-178",
+                      "path": "<WORK>/checkout-178"
+                    }
+                  ]
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/s57-reuseout-busy",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57reuseoutbusy",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:50:00.000Z",
+            "story": null,
+            "title": "S57 reuseout"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:50:00.000Z",
+                "gate": null,
+                "key": "<PID:36>:ou-s57-reuseout-idle",
+                "kind": "author",
+                "model": null,
+                "name": "ou-s57-reuseout-idle",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "<PID:36>",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_s57reuseoutidle",
+              "start_line": "once-upon backlog start bl_s57reuseoutidle --branch feat/s57-reuseout-idle",
+              "started": {
+                "at": "2026-10-26T16:31:00.000Z",
+                "branch": "feat/s57-reuseout-idle",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:50:00.000Z",
+                    "name": "ou-s57-reuseout-idle",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": [
+                    {
+                      "name": "checkout-179",
+                      "path": "<WORK>/checkout-179"
+                    }
+                  ]
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/s57-reuseout-idle",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57reuseoutidle",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:50:00.000Z",
+            "story": null,
+            "title": "S57 reuseout"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": {
+                "links": {
+                  "active": false,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T09:40:00.000Z",
+                    "name": "ou-s57-someday-busy",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "tried": false
+              },
+              "hold": "off",
+              "id": "bl_s57somedaybusy",
+              "someday": true,
+              "start_line": "once-upon backlog start bl_s57somedaybusy --branch feat/s57-someday-busy",
+              "started": null
+            },
+            "branch": "feat/s57-someday-busy",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57somedaybusy",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T09:00:00.000Z",
+            "story": null,
+            "title": "S57 someday"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": {
+                "links": {
+                  "active": false,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T09:40:00.000Z",
+                    "name": "ou-s57-someday-idle",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "tried": false
+              },
+              "hold": "off",
+              "id": "bl_s57somedayidle",
+              "someday": true,
+              "start_line": "once-upon backlog start bl_s57somedayidle --branch feat/s57-someday-idle",
+              "started": null
+            },
+            "branch": "feat/s57-someday-idle",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57somedayidle",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T09:00:00.000Z",
+            "story": null,
+            "title": "S57 someday"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": {
+                "links": {
+                  "active": false,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T09:40:00.000Z",
+                    "name": "ou-s57-reopen-busy",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "tried": false
+              },
+              "hold": "off",
+              "id": "bl_s57reopenbusy",
+              "start_line": "once-upon backlog start bl_s57reopenbusy --branch feat/s57-reopen-busy",
+              "started": null
+            },
+            "branch": "feat/s57-reopen-busy",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57reopenbusy",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T09:00:00.000Z",
+            "story": null,
+            "title": "S57 reopen"
+          },
+          {
+            "agents": [],
+            "backlog": {
+              "added_by": "cli",
+              "agent": {
+                "links": {
+                  "active": false,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T09:40:00.000Z",
+                    "name": "ou-s57-reopen-idle",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "tried": false
+              },
+              "hold": "off",
+              "id": "bl_s57reopenidle",
+              "start_line": "once-upon backlog start bl_s57reopenidle --branch feat/s57-reopen-idle",
+              "started": null
+            },
+            "branch": "feat/s57-reopen-idle",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "backlog",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57reopenidle",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T09:00:00.000Z",
+            "story": null,
+            "title": "S57 reopen"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:50:00.000Z",
+                "gate": null,
+                "key": "<PID:41>:ou-s57-foreign-busy",
+                "kind": "author",
+                "model": null,
+                "name": "ou-s57-foreign-busy",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "<PID:41>",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_s57foreignbusy",
+              "start_line": "once-upon backlog start bl_s57foreignbusy --branch feat/s57-foreign-busy",
+              "started": {
+                "at": "2026-10-26T09:01:00.000Z",
+                "branch": "feat/s57-foreign-busy",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:50:00.000Z",
+                    "name": "ou-s57-foreign-busy",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/s57-foreign-busy",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57foreignbusy",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:50:00.000Z",
+            "story": null,
+            "title": "S57 foreign"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:50:00.000Z",
+                "gate": null,
+                "key": "<PID:42>:ou-s57-foreign-idle",
+                "kind": "author",
+                "model": null,
+                "name": "ou-s57-foreign-idle",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "<PID:42>",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_s57foreignidle",
+              "start_line": "once-upon backlog start bl_s57foreignidle --branch feat/s57-foreign-idle",
+              "started": {
+                "at": "2026-10-26T09:01:00.000Z",
+                "branch": "feat/s57-foreign-idle",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:50:00.000Z",
+                    "name": "ou-s57-foreign-idle",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": []
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/s57-foreign-idle",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57foreignidle",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:50:00.000Z",
+            "story": null,
+            "title": "S57 foreign"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:50:00.000Z",
+                "gate": null,
+                "key": "<PID:43>:ou-s57-markdone-busy",
+                "kind": "author",
+                "model": null,
+                "name": "ou-s57-markdone-busy",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "<PID:43>",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_s57markdonebusy",
+              "start_line": "once-upon backlog start bl_s57markdonebusy --branch feat/s57-markdone-busy",
+              "started": {
+                "at": "2026-10-26T09:01:00.000Z",
+                "branch": "feat/s57-markdone-busy",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:50:00.000Z",
+                    "name": "ou-s57-markdone-busy",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": [
+                    {
+                      "name": "checkout-184",
+                      "path": "<WORK>/checkout-184"
+                    }
+                  ]
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/s57-markdone-busy",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57markdonebusy",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:50:00.000Z",
+            "story": null,
+            "title": "S57 markdone"
+          },
+          {
+            "agents": [
+              {
+                "beat": null,
+                "clears_at": null,
+                "editor": null,
+                "ended_at": "2026-10-26T17:50:00.000Z",
+                "gate": null,
+                "key": "<PID:44>:ou-s57-markdone-idle",
+                "kind": "author",
+                "model": null,
+                "name": "ou-s57-markdone-idle",
+                "notes": null,
+                "outcome": null,
+                "review": false,
+                "sid": "<PID:44>",
+                "stale": false,
+                "started_at": "2026-10-26T17:00:00.000Z",
+                "state": "done",
+                "status": "done",
+                "summary": null,
+                "task": "build"
+              }
+            ],
+            "backlog": {
+              "added_by": "cli",
+              "agent": null,
+              "hold": "off",
+              "id": "bl_s57markdoneidle",
+              "start_line": "once-upon backlog start bl_s57markdoneidle --branch feat/s57-markdone-idle",
+              "started": {
+                "at": "2026-10-26T09:01:00.000Z",
+                "branch": "feat/s57-markdone-idle",
+                "links": {
+                  "active": true,
+                  "agent": {
+                    "beat": null,
+                    "ended_at": "2026-10-26T17:50:00.000Z",
+                    "name": "ou-s57-markdone-idle",
+                    "outcome": null,
+                    "state": "done"
+                  },
+                  "merged": false,
+                  "merged_at": null,
+                  "sessions": [],
+                  "worktrees": [
+                    {
+                      "name": "checkout-185",
+                      "path": "<WORK>/checkout-185"
+                    }
+                  ]
+                },
+                "on": null
+              }
+            },
+            "branch": "feat/s57-markdone-idle",
+            "build": null,
+            "building": null,
+            "can_focus": false,
+            "column": "checks",
+            "detail": null,
+            "focus_session": null,
+            "id": "backlog:bl_s57markdoneidle",
+            "kind": "backlog",
+            "lane": "acme/widgets",
+            "listening": null,
+            "parent": null,
+            "pr": null,
+            "repo": "acme/widgets",
+            "sessions": [],
+            "since": "2026-10-26T17:50:00.000Z",
+            "story": null,
+            "title": "S57 markdone"
+          }
+        ],
+        "key": "acme/widgets",
+        "name": "widgets"
+      }
+    ],
+    "listeners": [],
+    "status_source": "registry",
+    "usage": null,
+    "voice": null,
+    "voice_paused": false,
+    "voice_start": null,
+    "warning": null,
+    "worktrees": {
+      "at": "2026-10-26T19:00:00.000Z",
+      "items": [],
+      "on_cards": 0,
+      "prunable": [],
+      "removable": 0,
+      "scanning": false,
+      "size_kb": "<kb>",
+      "total": 0
+    }
+  }
+}

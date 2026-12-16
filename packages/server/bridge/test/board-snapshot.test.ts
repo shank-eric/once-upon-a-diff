@@ -21,6 +21,7 @@ const {
   compactionChangesNothing,
   storedCardColumns,
   boardInvariantProblems,
+  finishedClaimReads,
 } = await import('./fixtures/board-worlds/worlds.ts');
 // the query makes a second copy of the module, built with the worker
 const workerUrl = './fixtures/board-worlds/worlds.ts?worker';
@@ -70,6 +71,23 @@ for (const [label, set] of [
   test(`the board invariants hold in every world${label}`, async () => {
     // each card once, a held card On hold, the board's column the record's (or a row of ALLOWED_COLUMN_DISAGREEMENTS), every open run shown
     assert.deepEqual(await (label ? worker.boardInvariantProblems : boardInvariantProblems)(), []);
+  });
+}
+
+// A session a finished run's claim names a card for is listed on that card at the end of the build, so the board with it differs from the
+// board without it only in its own row or card, in every world that has one (worlds 11 and 56 do).
+const CLAIMING_SESSIONS_FLOOR = 10;
+for (const [label, read] of [
+  ['', finishedClaimReads],
+  [' in the worker', worker.finishedClaimReads],
+] as const) {
+  test(`a session a finished run claims changes no card but its own row in every world${label}`, async () => {
+    const { compared, problems } = await read();
+    assert.ok(
+      compared >= CLAIMING_SESSIONS_FLOOR,
+      `only ${compared} claiming sessions were compared`,
+    );
+    assert.deepEqual(problems, []);
   });
 }
 

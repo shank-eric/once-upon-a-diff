@@ -4122,6 +4122,206 @@ export function scrubPids(text: string, all: number[]): string {
     }
     await record('55-held-attached-story', boardFor(home));
   }
+
+  // 56. F3 (card bl_mxi22b69a8e4a4): a session a finished run placed on a card is listed on it and does not decide its column, unless
+  // it waits on you. Two built cards (critic passed, local story to review) whose self run finished 3 h ago, each with a live
+  // session on develop: one waiting (a card of its own in Waiting, the card Ready for your review), one busy (listed on its
+  // Ready card). A third card has an open self run: its busy session still decides, Working. A fourth is built and checked with
+  // no story and no PR, its busy session on develop: no work to join, so the card stays in Ready for your review and the
+  // session keeps its own card (Thinking)
+  {
+    const develop = checkoutOf('widgets', 'develop');
+    const [idle, busy, open, bare] = [liveChild(), liveChild(), liveChild(), liveChild()];
+    const cards = [
+      ['bl_claimidle01', 'feat/claim-idle', idle, 'idle'],
+      ['bl_claimbusy01', 'feat/claim-busy', busy, 'busy'],
+      ['bl_claimopen01', 'feat/claim-open', open, 'open'],
+      ['bl_claimnone01', 'feat/claim-none', bare, 'none'],
+    ] as const;
+    const { home, sessions } = world(
+      cards.flatMap(([id, branch]) => rowsFor(id, branch, `A card claimed by ${branch}`)),
+    );
+    const runs = new AgentRegistry(home);
+    for (const [id, branch, child, kind] of cards) {
+      registry(sessions, child, { cwd: develop, name: `claim-${kind}` });
+      if (kind !== 'none') {
+        localStory(home, `story-claim-${kind}`, checkoutOf('widgets', branch), branch);
+      }
+      runs.start({
+        sid: sid(child),
+        name: `self-cl${kind.slice(0, 4)}`,
+        kind: 'author',
+        task: 'build',
+        card: id,
+        at: et(11, 0),
+      });
+      if (kind === 'open') {
+        continue;
+      }
+      runs.finish(`self-cl${kind.slice(0, 4)}`, {
+        sid: sid(child),
+        result: { branch, commit: 'abc1234' },
+        at: et(11, 40),
+      });
+      runs.start({
+        sid: sid(child),
+        name: `review-${kind}`,
+        kind: 'critic',
+        task: 'review',
+        card: id,
+        at: et(11, 45),
+      });
+      runs.finish(`review-${kind}`, { sid: sid(child), findings: 0, at: et(12, 0) });
+    }
+    const board = new Board(
+      home,
+      new StoryStore({ home }),
+      fakeWatcher().watcher as never,
+      new Builds(home),
+      {
+        source: sourceSaying({
+          [sid(idle)]: { status: 'waiting', detail: null },
+          [sid(busy)]: { status: 'working', detail: null },
+          [sid(open)]: { status: 'working', detail: null },
+          [sid(bare)]: { status: 'working', detail: null },
+        }),
+        now: () => NOW,
+        repoOf,
+      },
+    );
+    await record('56-finished-run-claim', board);
+  }
+
+  // 57. F3 (card bl_mxi22b69a8e4a4), the shapes a finished claim must not change a card by: for each, a busy and an idle session on develop
+  // whose author finished on a card (the claim); the later stages (a landed card's story, a mark on a someday or reopened card, a PR that is
+  // not yours, a story a check marked done) decide what the card is, and the session is on it only if it is still there. The gate
+  // `finishedClaimReads` removes each session in turn: the board never differs but in its own card or row. (A card whose branch was reused inside the
+  // Done hour, and a merged PR not yet landed, are shapes of the unit tests: the card's runs and the board disagree on their column.)
+  {
+    const develop = checkoutOf('widgets', 'develop');
+    const at = (hour: number, minute: number) => et(hour, minute).toISOString();
+    const shapes = [
+      'reuseout', // the branch was reused 3 h after the old card landed with its story unreviewed
+      'someday',
+      'reopen',
+      'foreign', // someone else's open PR
+      'markdone', // a local story a check marked done
+    ] as const;
+    const pairs = shapes.flatMap((shape) =>
+      (['busy', 'idle'] as const).map((who) => ({
+        shape,
+        who,
+        id: `bl_s57${shape}${who}`,
+        old: `bl_s57old${shape}${who}`,
+        branch: `feat/s57-${shape}-${who}`,
+        child: liveChild(),
+      })),
+    );
+    const rows = pairs.flatMap(({ shape, who, id, old, branch }): Record<string, unknown>[] => {
+      const base = { repo: 'acme/widgets', branch };
+      const added = { op: 'add', id, title: `S57 ${shape}`, ...base, at: at(5, 0) };
+      const started = { op: 'start', id, ...base, at: at(5, 1) };
+      const attached = { op: 'attach', id, ...base, at: at(5, 2) };
+      switch (shape) {
+        case 'reuseout':
+          return [
+            { op: 'add', id: old, title: `S57 old ${shape}`, ...base, at: at(5, 0) },
+            { op: 'start', id: old, ...base, at: at(5, 1) },
+            {
+              op: 'done',
+              id: old,
+              sha: 'd'.repeat(40),
+              at: shape === 'reuseout' ? at(12, 0) : at(14, 30),
+            },
+            { ...added, at: at(12, 30) },
+            { ...started, at: at(12, 31) },
+            { ...attached, at: at(12, 32) },
+          ];
+        case 'someday':
+          return [added, attached, { op: 'someday', id, on: true, at: at(11, 0) }];
+        case 'reopen':
+          return [
+            added,
+            started,
+            attached,
+            { op: 'link', id, story: `story-s57-${shape}-${who}`, at: at(5, 3) },
+            { op: 'drop', id, at: at(10, 0) },
+            { op: 'reopen', id, at: at(10, 30) },
+          ];
+        default:
+          return [added, started, attached];
+      }
+    });
+    const { home, sessions } = world(rows);
+    const runs = new AgentRegistry(home);
+    const infos: ReturnType<typeof prInfo>[] = [];
+    pairs.forEach(({ shape, who, id, branch, child }, index) => {
+      registry(sessions, child, { cwd: develop, name: `s57-${shape}-${who}` });
+      const number = 570 + index;
+      const story = `story-s57-${shape}-${who}`;
+      const built = (hour: number, minute: number) => ({ built_at: at(hour, minute) });
+      if (shape === 'reuseout') {
+        localStory(home, story, checkoutOf('widgets', branch), branch, built(9, 0));
+      } else if (shape === 'someday' || shape === 'reopen') {
+        localStory(home, story, checkoutOf('widgets', branch), branch, built(8, 0));
+      } else if (shape === 'markdone') {
+        localStory(
+          home,
+          story,
+          checkoutOf('widgets', branch),
+          branch,
+          {},
+          {
+            'review.json': { mark: { at: at(10, 0), by: 'delivered' } },
+            'position.json': { at: '2099-01-01T00:00:00Z' },
+          },
+        );
+      } else {
+        infos.push(prInfo(number, { branch, mine: false, author: 'someone' }));
+      }
+      const early = shape === 'someday' || shape === 'reopen';
+      runs.start({
+        sid: sid(child),
+        name: `ou-s57-${shape}-${who}`,
+        kind: 'author',
+        task: 'build',
+        card: id,
+        at: early ? et(5, 10) : et(13, 0),
+      });
+      runs.finish(`ou-s57-${shape}-${who}`, {
+        sid: sid(child),
+        result: { branch, commit: 'abc1234' },
+        at: early ? et(5, 40) : et(13, 50),
+      });
+    });
+    const board = new Board(
+      home,
+      new StoryStore({ home }),
+      fakeWatcher(
+        infos,
+        Object.fromEntries(
+          infos.map((info) => [
+            `acme/widgets@${info.branch}`,
+            { number: info.number, state: 'open', merged_at: null },
+          ]),
+        ),
+      ).watcher as never,
+      new Builds(home),
+      {
+        source: sourceSaying(
+          Object.fromEntries(
+            pairs.map(({ who, child }) => [
+              sid(child),
+              { status: who === 'busy' ? 'working' : 'done', detail: 'its own line' },
+            ]),
+          ),
+        ),
+        now: () => NOW,
+        repoOf,
+      },
+    );
+    await record('57-finished-claim-shapes', board);
+  }
 }
 
 // ---- normalize paths and pids
@@ -4324,6 +4524,57 @@ export async function boardInvariantProblems(): Promise<string[]> {
   return (await storedCardReads()).problems;
 }
 
+/**
+ * The gate for a session a finished run's claim names a card for: in every world, each live session with such a claim (no run of its
+ * own open, and not checked out on the claimed card's branch) changes no card but its own row or card. The world's board is built, the session's registry file moved away, the board built
+ * again, the file put back, and the two compared (`sessionChangesNothingProblems`). Returns how many sessions were compared and the problems.
+ */
+export async function finishedClaimReads(): Promise<{ compared: number; problems: string[] }> {
+  const saved = process.env.PATH;
+  process.env.PATH = `${STUBS}${path.delimiter}${saved}`;
+  try {
+    return await readFinishedClaims();
+  } finally {
+    process.env.PATH = saved;
+  }
+}
+
+async function readFinishedClaims(): Promise<{ compared: number; problems: string[] }> {
+  const { sessionHomes } = await src('board', 'stages/self-runs.ts');
+  const { sessionChangesNothingProblems } = await src('state', 'queues/backlog/session-changes.ts');
+  const cardsOf = (data: any) => data.lanes.flatMap((lane: any) => lane.cards);
+  const problems: string[] = [];
+  let compared = 0;
+  for (const { name, board, home } of worldBoards) {
+    const { deps, settings, live } = await readWorldLive(board, home);
+    const homes: Map<string, { open: boolean; branch: string }> = sessionHomes(
+      live.agents,
+      deps.backlog.items(),
+    );
+    for (const [index, session] of live.live.entries()) {
+      const claim = homes.get(session.session.slice(0, 8));
+      // one checked out on the claimed card's own branch is on that work by its checkout, whatever the claim says
+      if (claim?.open !== false || live.branches[index] === claim.branch) {
+        continue;
+      }
+      const file = path.join(settings.board.sessionsDir, `${session.pid}.json`);
+      const text = readFileSync(file, 'utf8');
+      const withSession = cardsOf(await board.rebuild());
+      rmSync(file);
+      const without = cardsOf(await board.rebuild());
+      writeFileSync(file, text);
+      await board.rebuild();
+      compared++;
+      problems.push(
+        ...sessionChangesNothingProblems({ withSession, without, session: session.session }).map(
+          (line: string) => `${name}: ${line}`,
+        ),
+      );
+    }
+  }
+  return { compared, problems };
+}
+
 let storedCardRead: Promise<StoredCardReads> | undefined;
 function storedCardReads(): Promise<StoredCardReads> {
   // the module and its `?worker` copy each put their own `ps` stub first on the PATH when imported, and the last import wins: the
@@ -4355,20 +4606,55 @@ interface StoredCardColumn {
   row: string;
 }
 
-async function readStoredCardColumns(): Promise<StoredCardReads> {
-  const { cardPhasesReleased } = await src('board', 'stages/backlog.ts');
-  const { readLive } = await src('board', 'stages/sessions.ts');
+/** The reads a build makes before its stages (board/build.ts) over a world, so the agents and sessions are the ones the board shows. */
+async function readWorldLive(board: any, home: string) {
   const { loadInputs } = await src('board', 'stages/inputs.ts');
-  const { isStandingHelper } = await src('board', 'stages/helpers.ts');
+  const { readLive } = await src('board', 'stages/sessions.ts');
   const { loadSessionSources } = await src('board', 'sessions/session-sources.ts');
   const { loadFacts } = await src('board', 'facts.ts');
   const { BlankSessions } = await src('adapters', 'claude-sessions/blank-sessions.ts');
   const { SessionTitles } = await src('adapters', 'claude-sessions/titles.ts');
+  const { readSettings } = await src('foundation', 'settings.ts');
+  // the reads a build makes before its stages (board/build.ts), so the agents are the ones the board shows
+  const { deps, liveness } = board.builder;
+  const settings = readSettings(home);
+  const sessions = await loadSessionSources({
+    home,
+    nowMs: NOW.getTime(),
+    settings: settings.board,
+    git: deps.looks.lookups,
+    blank: new BlankSessions(),
+    titles: new SessionTitles(),
+    sourceOverride: deps.options.source,
+  });
+  const facts = loadFacts({
+    stories: deps.stories,
+    review: deps.review,
+    looks: deps.looks,
+    scanner: settings.board.worktrees ? deps.scanner : null,
+    sessions,
+  });
+  const ctx = {
+    home,
+    now: NOW,
+    nowMs: NOW.getTime(),
+    settings: settings.board,
+    repos: settings.repos,
+    facts,
+    builds: deps.builds,
+  };
+  const inputs = loadInputs(home, ctx.nowMs, facts.scan.read().items);
+  const live = await readLive(ctx, liveness, inputs.registered);
+  return { deps, settings, ctx, inputs, live };
+}
+
+async function readStoredCardColumns(): Promise<StoredCardReads> {
+  const { cardPhasesReleased } = await src('board', 'stages/backlog.ts');
+  const { isStandingHelper } = await src('board', 'stages/helpers.ts');
   const { isListed, isOnHold } = await src('state', 'queues/backlog/card-state.ts');
   const { placedColumn, keepsColumn } = await src('state', 'queues/backlog/cards.ts');
   const { runsOf } = await src('state', 'queues/backlog/phase.ts');
   const { cardRiddenOn } = await src('state', 'queues/backlog/index.ts');
-  const { readSettings } = await src('foundation', 'settings.ts');
   const { isAllowedColumnDisagreement } = await src('board', 'columns.ts');
   const invariants = await src('state', 'queues/backlog/board-invariants.ts');
   const out: StoredCardColumn[] = [];
@@ -4376,36 +4662,7 @@ async function readStoredCardColumns(): Promise<StoredCardReads> {
   for (const { name, board, home } of worldBoards) {
     const built = await board.rebuild();
     const cards = built.lanes.flatMap((lane: any) => lane.cards);
-    // the reads a build makes before its stages (board/build.ts), so the agents are the ones the board shows
-    const { deps, liveness } = board.builder;
-    const settings = readSettings(home);
-    const sessions = await loadSessionSources({
-      home,
-      nowMs: NOW.getTime(),
-      settings: settings.board,
-      git: deps.looks.lookups,
-      blank: new BlankSessions(),
-      titles: new SessionTitles(),
-      sourceOverride: deps.options.source,
-    });
-    const facts = loadFacts({
-      stories: deps.stories,
-      review: deps.review,
-      looks: deps.looks,
-      scanner: settings.board.worktrees ? deps.scanner : null,
-      sessions,
-    });
-    const ctx = {
-      home,
-      now: NOW,
-      nowMs: NOW.getTime(),
-      settings: settings.board,
-      repos: settings.repos,
-      facts,
-      builds: deps.builds,
-    };
-    const inputs = loadInputs(home, ctx.nowMs, facts.scan.read().items);
-    const live = await readLive(ctx, liveness, inputs.registered);
+    const { deps, ctx, inputs, live } = await readWorldLive(board, home);
     const backlogItems = deps.backlog.items().filter(isListed);
     const { phases, waits } = cardPhasesReleased({
       ctx,
@@ -4458,6 +4715,21 @@ async function readStoredCardColumns(): Promise<StoredCardReads> {
           allowed: isAllowedColumnDisagreement,
         }),
         ...invariants.runsShowProblems({ cards, items: allItems, runs }),
+        ...invariants.sessionsOnceProblems({
+          cards,
+          live: live.live.map((one: any) => one.session),
+          setAside: new Set<string>([
+            ...built.editors.map((one: any) => one.session),
+            ...built.listeners.flatMap((one: any) =>
+              one.active?.session ? [one.active.session] : [],
+            ),
+            ...cards.flatMap((card: any) =>
+              card.listening?.session ? [card.listening.session] : [],
+            ),
+            ...(built.voice ? [built.voice.session] : []),
+            ...built.blank.flatMap((lane: any) => lane.sessions.map((one: any) => one.id)),
+          ]),
+        }),
       ].map((line) => `${name}: ${line}`),
     );
   }

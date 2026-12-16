@@ -22,6 +22,7 @@ export interface InvariantCard {
   backlog?: { id: string } | null;
   from_backlog?: { id: string }[] | null;
   agents?: { key: string; state: string; review?: boolean }[] | null;
+  sessions?: { id: string }[] | null;
 }
 
 type Item = Pick<BacklogItem, 'id' | 'source' | 'state' | 'landed_at' | 'hold' | 'attached'> & {
@@ -183,6 +184,30 @@ export function runsShowProblems(input: {
       return carriers.length > 0 && !carriers.some(shows);
     })
     .map((run) => `run ${run.key} names ${run.card}, and no card carrying it shows the run`);
+}
+
+/**
+ * (e) Every live session that is not set aside (an editor's, a listener, the voice session or a blank one: `setAside`) is on exactly
+ * one board card, whichever claim, branch or card placed it. A session on no card is gone from the board.
+ */
+export function sessionsOnceProblems(input: {
+  cards: InvariantCard[];
+  live: string[];
+  setAside: ReadonlySet<string>;
+}): string[] {
+  const { cards, live, setAside } = input;
+  return live
+    .filter((session) => !setAside.has(session))
+    .flatMap((session) => {
+      const carriers = cards.filter((card) =>
+        (card.sessions ?? []).some((one) => one.id === session),
+      );
+      return carriers.length === 1
+        ? []
+        : [
+            `session ${session.slice(0, 8)} is on ${carriers.length} cards: ${carriers.map((card) => card.id).join(', ')}`,
+          ];
+    });
 }
 
 /**

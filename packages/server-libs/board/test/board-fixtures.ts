@@ -10,7 +10,7 @@ import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
 
 /** A source that says what it's told, keyed by session id prefix. */
 export const sourceSaying = (
-  says: Record<string, { status: 'waiting' | 'working' | 'done'; detail: string | null }>,
+  says: Record<string, { status: 'waiting' | 'working' | 'done' | 'idle'; detail: string | null }>,
 ): StatusSource => ({
   name: 'registry',
   statuses: async (sessions) =>

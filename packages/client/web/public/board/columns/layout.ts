@@ -1,5 +1,6 @@
 /** The board's columns and groups, and the pure sort of the board's data into what the page shows. */
 import type { BoardCard, BoardColumn, BoardData } from '/assets/types.ts';
+import { decidesColumn } from '/assets/terms/listed-sessions.ts';
 
 /**
  * The columns in the order the work moves through them, from Backlog (kept for later) to Done, in two groups: what is still on this Mac and what is on GitHub.
@@ -50,7 +51,7 @@ const isSomeday = (card: BoardCard) => card.column === 'backlog' && !!card.backl
 
 /** Someone else's PR with nothing on you and no session of yours on it: the ball is in its author's court. */
 const isOnAuthor = (card: BoardCard) =>
-  card.column === 'pr_open' && !!card.pr && !card.pr.mine && !card.sessions.length;
+  card.column === 'pr_open' && !!card.pr && !card.pr.mine && !card.sessions.some(decidesColumn);
 
 /**
  * Sorts the board's data into what the page shows: the cards that are not hidden, the columns that have a reason to appear

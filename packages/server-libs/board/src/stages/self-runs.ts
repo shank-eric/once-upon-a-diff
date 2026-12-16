@@ -6,7 +6,7 @@
  */
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
-import { lastActivity, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
+import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
@@ -67,74 +67,86 @@ export function endGoneSelfRuns(agents: LedgerAgent[], liveSids: string[]): Ledg
   );
 }
 
-/** Where a session's work is: the card its runs name, and that card's repo and branch. */
+/** Where a session's work is: the card its runs name, and that card's repo and branch. `open`: a run still open placed it. */
 export interface SessionHome {
   card: string;
   repo: string | null;
   branch: string;
+  open: boolean;
 }
 
-/** The cards each session's runs name: the ones its open runs name, and every carded run with when it last showed life. */
+/** The cards each session's runs name: the ones its open runs name, and every carded run in start order (a tie keeps ledger order). */
 function cardsBySession(agents: LedgerAgent[]): {
   open: Map<string, Set<string>>;
-  latest: Map<string, { card: string; time: number }[]>;
+  started: Map<string, { card: string; time: number }[]>;
 } {
   const open = new Map<string, Set<string>>();
-  const latest = new Map<string, { card: string; time: number }[]>();
+  const started = new Map<string, { card: string; time: number }[]>();
   for (const agent of agents) {
     if (agent.card && runIsOpen(agent)) {
       open.set(agent.sid, (open.get(agent.sid) ?? new Set()).add(agent.card));
     }
     for (const run of [...(agent.earlier ?? []), agent]) {
       if (run.card) {
-        const time = lastActivity(run)?.getTime() ?? 0;
-        latest.set(run.sid, [...(latest.get(run.sid) ?? []), { card: run.card, time }]);
+        const time = run.started?.getTime() ?? 0;
+        started.set(run.sid, [...(started.get(run.sid) ?? []), { card: run.card, time }]);
       }
     }
   }
-  return { open, latest };
+  return { open, started };
 }
 
 /**
  * Where each session (first 8 of the id) does its work, by the cards its runs name, so a session in a checkout on the default
- * branch (or on a branch with no work) is placed with its card's branch instead of its own. The card is the one the session's
- * open runs name (any kind, a parked one too: every carded run counts, and an uncarded one is ignored); with none open, the one
- * its most recent carded run named, while that run's last sign of life is within `cutoffMs` (runs are seconds long, so a session
- * between them has none open). Open runs on two cards that give a place give no entry, and the session keeps its own branch; a card that is
- * dropped, landed, or has no branch gives no place and is not counted. A card no stored item names gives no place (`card backfill` stores the ones older runs made). Pure.
+ * branch (or on a branch with no work) is placed with its card's branch instead of its own. A session with a run open now is
+ * placed by the card its open runs name (any kind, a parked one too; an uncarded run is ignored), and never by a finished run: with
+ * two such cards that give a place, or none, it has no entry and keeps its own branch. With none open, by the card its latest
+ * STARTED carded run named, however long ago (a run names its card for good: finishing it does not end the claim, a newer run on
+ * another card does, and so does that card landing or being dropped, which no older card takes over). A card no stored item names
+ * (`card backfill` stores the ones older runs made) or with no branch (a helper's implicit card) is skipped as no card. `open` says
+ * which placed it: a home a finished run gave is only a claim the board may list (`decidesColumn`). Pure.
  */
 export function sessionHomes(
   agents: LedgerAgent[],
   items: BacklogItem[],
-  nowMs: number,
-  cutoffMs: number,
 ): Map<string, SessionHome> {
-  const { open, latest } = cardsBySession(agents);
+  const { open, started } = cardsBySession(agents);
   const stored = new Map(items.map((item) => [item.id, item]));
-  const placeOf = (card: string): SessionHome | null => {
+  type Placeable = BacklogItem & { branch: string };
+  const homeOf = (item: Placeable, isOpen: boolean): SessionHome => ({
+    card: item.id,
+    repo: item.repo,
+    branch: item.branch,
+    open: isOpen,
+  });
+  const withBranch = (card: string): Placeable | undefined => {
     const item = stored.get(card);
-    return !item || isClosed(item) || !item.branch
-      ? null
-      : { card, repo: item.repo, branch: item.branch };
+    return item?.branch ? { ...item, branch: item.branch } : undefined;
   };
-  const homeOf = (sid: string): SessionHome | null => {
-    // only a card that gives a place counts: a branchless helper's implicit card, or a dropped one, is no second card
-    const placed = [...(open.get(sid) ?? [])].map(placeOf).filter((home) => home !== null);
-    if (placed.length > 0) {
-      return placed.length === 1 ? placed[0] : null;
-    }
-    let newest: { home: SessionHome; time: number } | undefined;
-    for (const { card, time } of latest.get(sid) ?? []) {
-      const home = placeOf(card);
-      if (home && time > (newest?.time ?? -1)) {
-        newest = { home, time };
+  const openHome = (cards: Set<string>): SessionHome | null => {
+    const placed: SessionHome[] = [];
+    for (const card of cards) {
+      const item = withBranch(card);
+      if (item && !isClosed(item)) {
+        placed.push(homeOf(item, true));
       }
     }
-    return newest && newest.time + cutoffMs > nowMs ? newest.home : null;
+    return placed.length === 1 ? placed[0] : null;
+  };
+  const claimOf = (sid: string): SessionHome | null => {
+    const runs = [...(started.get(sid) ?? [])].sort((first, second) => first.time - second.time);
+    for (const { card } of runs.reverse()) {
+      const item = withBranch(card);
+      if (item) {
+        return isClosed(item) ? null : homeOf(item, false);
+      }
+    }
+    return null;
   };
   const homes = new Map<string, SessionHome>();
-  for (const sid of new Set([...open.keys(), ...latest.keys()])) {
-    const home = homeOf(sid);
+  for (const sid of new Set([...open.keys(), ...started.keys()])) {
+    const cards = open.get(sid);
+    const home = cards?.size ? openHome(cards) : claimOf(sid);
     if (home) {
       homes.set(sid, home);
     }

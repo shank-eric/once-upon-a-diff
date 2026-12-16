@@ -210,8 +210,18 @@ export interface PlacedSessions {
   launched: Map<string, Launched>;
   /** the session cards put on a stored card's branch by the card its session's runs name, by the card's id */
   joinedCards: Map<string, BoardCard>;
+  claimed: ClaimedSession[];
   /** the sessions that ended as a card or on a work (not an editor, a listener, the voice session or a blank one) */
   learned: SessionLearned[];
+}
+
+/** A session on a card of its own that a finished run's claim names another card for (claimed.ts lists it there). */
+export interface ClaimedSession {
+  card: BoardCard;
+  view: BoardSession;
+  claim: SessionHome;
+  repo: string | null;
+  learned: SessionLearned;
 }
 
 /** What one build's sorting of the live sessions shares: its facts, what it remembers and where each session went. */
@@ -234,6 +244,7 @@ interface Sorting {
   sessionCards: BoardCard[];
   // the session cards that sit on a stored card's branch because the session's runs name that card, by the card's id
   joinedCards: Map<BoardCard, string>;
+  claimed: ClaimedSession[];
   repoBySession: Map<string, string | null>;
   next: Map<string, SeenSession>;
   learned: SessionLearned[];
@@ -249,6 +260,7 @@ interface One {
   status: BoardStatus;
   repo: string | null;
   branch: string | null;
+  claim?: SessionHome;
 }
 
 /** A session's status and since when, against what the last build knew of it, and when it went to rest. */
@@ -413,10 +425,14 @@ function placeAlone(
     }
   }
   learn(sort, one, placeRepo, placeBranch, null);
+  if (one.claim) {
+    const learned = sort.learned[sort.learned.length - 1];
+    sort.claimed.push({ card: same ?? made, view: view.card, claim: one.claim, repo, learned });
+  }
 }
 
 /** Whether a work is still open: not merged, and (when GitHub has said) its PR open. */
-function isOpenWork(ctx: BuildContext, candidate: Work): boolean {
+export function isOpenWork(ctx: BuildContext, candidate: Work): boolean {
   return (
     !candidate.mergedAt &&
     (!candidate.number ||
@@ -512,12 +528,16 @@ function placeOne(sort: Sorting, session: LiveSession, index: number): void {
   if (setAside(sort, one)) {
     return;
   }
-  // the card its runs name puts it on that card's branch, not its checkout's
-  const joined: SessionHome | undefined = sort.homes.get(session.session.slice(0, 8));
+  // only an open run's card puts it on that card's branch; a finished run's claim is listed later (claimed.ts), never for a waiting session
+  const home = sort.homes.get(session.session.slice(0, 8));
+  const joined = home?.open ? home : undefined;
+  if (home && !joined && status !== 'waiting') {
+    one.claim = home;
+  }
   const placeRepo = joined ? (joined.repo ?? repo) : repo;
   const placeBranch = joined ? joined.branch : branch;
   const placed = joined && { repo: placeRepo, branch: joined.branch, card: joined.card };
-  // a registered session with no run open sits on no work's card: its runs say where its work is (unless a recent run names one)
+  // a registered session with no run open sits on no work's card: its runs say where its work is
   const stray = !joined && isStray(sort, session);
   if (!placeRepo || !isFeatureBranch(placeBranch) || stray) {
     placeAlone(sort, one, placed, placeRepo, placeBranch);
@@ -553,8 +573,9 @@ export interface PlaceSessionsOptions {
 
 /**
  * Sorts the live sessions: one on a branch of its own joins that branch's work, the rest are cards of their own. A session
- * whose runs name a card (open ones, else the latest within the finished-run wait) goes where that card's branch is instead
- * of where its own checkout is (`sessionHomes`), which is how a session in a main checkout joins the work it launched agents on.
+ * whose open runs name a card goes where that card's branch is instead of where its own checkout is (`sessionHomes`), which
+ * is how a session in a main checkout joins the work it launched agents on. A session only a finished run's claim names a card for
+ * is placed as if it had no claim, and `claimed` lists it for `listClaimedSessions` (claimed.ts) to list on that card at the end.
  * `works` is changed: a session on a branch GitHub has an open PR for starts that work when none has it, a work with a
  * local story takes the PR number (or merge) GitHub reports for its branch, and the session is added to its work's
  * `sessions`. `seen` is what the last build knew of each session's status, and the answer carries what the next needs.
@@ -585,7 +606,7 @@ export function placeSessions({
     // a session that launched agents is never in Research: its agents are its work, and its card is Working while one runs
     launched: launchedBy(agents, nowMs),
     // where each session's runs say its work is, computed once; an unsound scan changes nothing
-    homes: trusted ? sessionHomes(agents, items, nowMs, researchMs) : new Map(),
+    homes: trusted ? sessionHomes(agents, items) : new Map(),
     // an editor's own session is in the editors strip, busy or not: never a card or a listener
     editorSessions: new Set(liveEditors(live.editors, live.live).map((editor) => editor.session)),
     quietViews: [],
@@ -594,6 +615,7 @@ export function placeSessions({
     editorViews: [],
     sessionCards: [],
     joinedCards: new Map(),
+    claimed: [],
     repoBySession: new Map(),
     next: new Map(),
     learned: [],
@@ -609,6 +631,7 @@ export function placeSessions({
     seen: sort.next,
     launched: sort.launched,
     joinedCards: new Map([...sort.joinedCards].map(([card, id]) => [id, card])),
+    claimed: sort.claimed,
     learned: sort.learned,
   };
 }

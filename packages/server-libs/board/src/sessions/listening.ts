@@ -14,6 +14,7 @@ import type {
 } from '@once-upon-a-diff/contracts/types';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
+import { decidingFirst } from '@once-upon-a-diff/terms/listed-sessions';
 
 export interface ListeningInput {
   home: string;
@@ -138,7 +139,7 @@ export function buildFor(card: BoardCard, idle: Set<string>): BoardBuild | null 
   if (!prompt) {
     return null;
   }
-  const mapped = card.sessions.filter((session) => session.focus);
+  const mapped = decidingFirst(card.sessions.filter((session) => session.focus));
   const free = mapped.find((session) => idle.has(session.id));
   if (free) {
     return { session: free.id, prompt, blocked: null };
