@@ -2,60 +2,38 @@
  * The Backlog column: open items, and started ones marked onto the work cards they became. A started item is linked to
  * what is working it: worktrees on its branch, sessions, its registered agent, and whether it merged (backlog-links.ts).
  */
-import { branchKey, repoKey } from '@once-upon-a-diff/terms/ids';
-import { typedPrOf } from '@once-upon-a-diff/core/features/cards/ready-facts';
-import { releasedForReview } from '@once-upon-a-diff/core/features/cards/released';
-import { checkoutFor, sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { repoSettings } from '@once-upon-a-diff/foundation/settings';
-import { backlogCards, type CardWait } from '@once-upon-a-diff/state/queues/backlog/index';
+import { backlogCards } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { agentKey, sameAgentView } from '@once-upon-a-diff/state/queues/backlog/claims';
-import {
-  cardPhase,
-  isWorkRun,
-  hasResearchRun,
-  namedByRuns,
-  runsOf,
-  type CardPhase,
-} from '@once-upon-a-diff/state/queues/backlog/phase';
-import { agentLinks, startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
 import type { WorktreeFacts } from '../worktrees/worktrees.ts';
-import { checkoutsOf } from '../worktrees/checkouts.ts';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
-import type { LiveSession } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
-import type {
-  BoardAgent,
-  BoardCard,
-  BoardSession,
-  BoardStartedLinks,
-} from '@once-upon-a-diff/contracts/types';
+import type { BoardAgent, BoardCard, BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
 import { isLocalStoryCard } from '../columns.ts';
 import { homeOf, NO_HOMES, ridingHomeOf, type Homes } from './homes.ts';
 import { forgotten } from './agents.ts';
-import type { BuildContext, Work } from './types.ts';
-import { readyFactsFor } from './ready-facts.ts';
-import type { ReadyFacts } from '@once-upon-a-diff/state/queues/backlog/ready';
-import { dirOf } from './worktrees.ts';
-import { branchOfWork } from './works.ts';
-import { isShipped, shippedAtMs } from '@once-upon-a-diff/terms/shipped';
+import type { BuildContext } from './types.ts';
+import { cardPhasesReleased } from './card-phases.ts';
 import {
   isDropped,
   isLanded,
   isShippedWithin,
-  isStarted,
   isAttached,
   joinsWork,
   shippedAt,
   shippedHours,
-  waitsOn,
 } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
-/** A time as the links carry it: ms, or null when it is not known. */
-const atOrNull = (when: number): { at: number | null } => ({
-  at: Number.isNaN(when) ? null : when,
-});
+export { readBacklogLinks, type BoardLinkFacts } from './started-links.ts';
+export {
+  cardPhases,
+  cardPhasesReleased,
+  isPhased,
+  latestWorkOf,
+  readyOfCard,
+  releasedIds,
+  type CardPhasesOptions,
+} from './card-phases.ts';
 
 /**
  * Puts each agent whose run names a card on the work or session card of its started item's branch, before the columns are decided
@@ -119,6 +97,37 @@ export interface MarkLandedOptions {
   doneHours?: number;
 }
 
+const landedMsOf = (item: BacklogItem): number => shippedAt(item, undefined, NaN) ?? NaN;
+
+interface LandedWindow {
+  landedMs: number;
+  nowMs: number;
+  doneHours: number;
+  silent: Set<string>;
+}
+
+function landedWorkOf(item: BacklogItem, cards: BoardCard[], homes: Homes): BoardCard | undefined {
+  if (isDropped(item) || !item.branch || !isLanded(item)) {
+    return undefined;
+  }
+  const found = ridingHomeOf(item, cards, homes);
+  if (!found || !cards.includes(found) || found.kind !== 'work' || !isLocalStoryCard(found)) {
+    return undefined;
+  }
+  return found.story.id === item.story ? found : undefined;
+}
+
+function holdsLandedCard(
+  agent: BoardAgent,
+  { landedMs, nowMs, doneHours, silent }: LandedWindow,
+): boolean {
+  const endedMs = Date.parse(agent.ended_at ?? '');
+  // a run parked in review on a landed card is over (landing finishes it now; older cards still carry theirs): it keeps nothing on the board
+  return runIsOpen(agent)
+    ? !silent.has(agent.key) && !agent.review
+    : endedMs > landedMs && isShippedWithin(endedMs, nowMs, doneHours);
+}
+
 /**
  * A card that landed (`backlog done`, with or without a sha; its state may still be `open` if no `start` was written) has
  * finished the local story on its branch's work card, whether or not git can see it (a cherry-pick leaves the story's
@@ -138,181 +147,23 @@ export function markLandedWorks({
 }: MarkLandedOptions): void {
   const silent = new Set(agents.filter((agent) => forgotten(agent, nowMs)).map(agentKey));
   for (const item of items) {
-    if (isDropped(item) || !item.branch || !isLanded(item)) {
-      continue;
-    }
-    const found = ridingHomeOf(item, cards, homes);
-    if (!found || !cards.includes(found) || found.kind !== 'work' || !isLocalStoryCard(found)) {
-      continue;
-    }
     // the card as it is, not as narrowed: a long-landed one loses its story below
-    const card: BoardCard = found;
-    if (found.story.id !== item.story) {
+    const card = landedWorkOf(item, cards, homes);
+    if (!card) {
       continue;
     }
-    const landedMs = shippedAt(item, undefined, NaN) ?? NaN;
+    const landedMs = landedMsOf(item);
     if (isShippedWithin(landedMs, nowMs, doneHours)) {
       card.landed = { card: item.id, at: item.landed_at ?? '' };
     } else if (
       card.sessions.length ||
-      card.agents.some((agent) => {
-        const endedMs = Date.parse(agent.ended_at ?? '');
-        // a run parked in review on a landed card is over (landing finishes it now; older cards still carry theirs): it keeps nothing on the board
-        return runIsOpen(agent)
-          ? !silent.has(agent.key) && !agent.review
-          : endedMs > landedMs && isShippedWithin(endedMs, nowMs, doneHours);
-      })
+      card.agents.some((agent) => holdsLandedCard(agent, { landedMs, nowMs, doneHours, silent }))
     ) {
       card.story = null;
     } else {
       cards.splice(cards.indexOf(card), 1);
     }
   }
-}
-
-/** What a started item is linked against. */
-export interface BoardLinkFacts {
-  items: BacklogItem[];
-  live: LiveSession[];
-  agents: LedgerAgent[];
-  works: Map<string, Work>;
-  /** the newest local story's checkout for each repo and branch */
-  localCheckouts: Map<string, { story: string; checkout: string }>;
-  repoBySession: Map<string, string | null>;
-  sessionViews: Map<string, BoardSession>;
-  /** the checkouts the board has seen (`BuildInputs.seenCheckouts`) */
-  seenCheckouts: string[];
-}
-
-/**
- * What is working each started item, and each open item a run names: its worktrees (looked up per repo, every checkout the board can learn of), the
- * sessions in them, its agent, and whether its branch merged. Keyed by item id; an item nothing is found for has none.
- */
-export async function readBacklogLinks(
-  ctx: BuildContext,
-  {
-    items: backlogItems,
-    live,
-    agents,
-    works,
-    localCheckouts,
-    repoBySession,
-    sessionViews,
-    seenCheckouts,
-  }: BoardLinkFacts,
-): Promise<Map<string, BoardStartedLinks>> {
-  const { nowMs } = ctx;
-  const startedItems = backlogItems.filter((item) => item.state === 'started' && item.branch);
-  const wanted = startedItems;
-  const treesByRepo = new Map<string, Worktree[]>();
-  await Promise.all(
-    [...new Set(wanted.flatMap((item) => (item.repo ? [repoKey(item.repo)] : [])))].map(
-      async (key) => {
-        const repo = wanted.find((item) => item.repo && repoKey(item.repo) === key)?.repo as string;
-        // every checkout of the repo the board can learn of (checkouts.ts); checkout_dirs only when none turns up
-        const dirs = new Set<string>(
-          await checkoutsOf(repo, {
-            sessionDirs: live
-              .filter((session) => sameRepo(repoBySession.get(session.session), repo))
-              .map((session) => session.cwd),
-            agentTasks: agents
-              .filter(
-                (agent) =>
-                  runIsOpen(agent) ||
-                  (agent.ended?.getTime() ?? 0) >= nowMs - ctx.settings.doneHours * 3600 * 1000,
-              )
-              .map((agent) => agent.task),
-            seenDirs: [
-              ...seenCheckouts,
-              ...[...localCheckouts.values()].map((found) => found.checkout),
-            ],
-            dirOf,
-            repoOf: (dir) => ctx.facts.git.repoOf(dir),
-            fallback: () => checkoutFor(ctx.home, repo),
-          }),
-        );
-        const seenPaths = new Set<string>();
-        const list: Worktree[] = [];
-        for (const dir of await Promise.all(
-          [...dirs].map((one) => ctx.facts.git.worktreesOf(one, nowMs)),
-        )) {
-          for (const tree of dir) {
-            if (!seenPaths.has(tree.path)) {
-              seenPaths.add(tree.path);
-              list.push(tree);
-            }
-          }
-        }
-        treesByRepo.set(key, list);
-      },
-    ),
-  );
-  const worked: BacklogItem[] = [...startedItems];
-  const landedBranches = new Map<string, { at: number | null }>();
-  await Promise.all(
-    worked.map(async (item) => {
-      const landed = await ctx.facts.git.mergedLocally(
-        treesByRepo.get(repoKey(item.repo)) ?? [],
-        item.branch as string,
-        nowMs,
-      );
-      if (landed) {
-        landedBranches.set(branchKey(item.repo, item.branch as string), landed);
-      }
-    }),
-  );
-  const mergedWorks = [...works.values()].filter((work) => work.mergedAt);
-  const linkFacts = {
-    worktrees: treesByRepo,
-    sessions: [...sessionViews.values()].map((view) => ({
-      id: view.id,
-      title: view.title,
-      cwd: view.cwd,
-      repo: repoBySession.get(view.id) ?? null,
-      branch: view.branch,
-    })),
-    agents,
-    merged: (repo: string | null, branch: string) => {
-      const landed = landedBranches.get(branchKey(repo, branch));
-      if (landed) {
-        return landed;
-      }
-      const mergedWork = mergedWorks.find(
-        (work) =>
-          work.repo &&
-          repo &&
-          sameRepo(work.repo, repo) &&
-          branchOfWork(ctx.facts.review, work) === branch,
-      );
-      if (mergedWork) {
-        return atOrNull(shippedAtMs(mergedWork.mergedAt));
-      }
-      const tree = treesByRepo.get(repoKey(repo))?.find((one) => one.branch === branch);
-      if (repo && tree) {
-        ctx.facts.review.kickBranch(repo, branch, tree.path, nowMs);
-      }
-      const found = repo ? ctx.facts.review.branchPr(repo, branch) : null;
-      if (!found || !isShipped({ pr: found })) {
-        return null;
-      }
-      return atOrNull(shippedAtMs(found.merged_at));
-    },
-  };
-  const links = new Map<string, BoardStartedLinks>();
-  for (const item of worked) {
-    const found = startedLinks(item, linkFacts);
-    if (found) {
-      links.set(item.id, found);
-    }
-  }
-  // an open item a run names is linked by the agent alone (a branch comes with a `start`)
-  for (const item of backlogItems) {
-    const found = item.state === 'open' ? agentLinks(item, linkFacts) : null;
-    if (found) {
-      links.set(item.id, found);
-    }
-  }
-  return links;
 }
 
 /** What the Backlog's cards read besides the items. */
@@ -331,132 +182,6 @@ export interface AddBacklogCardsOptions {
   views?: Map<string, BoardAgent[]>;
   agents?: LedgerAgent[];
   homes?: Homes;
-}
-
-/** What `cardPhases` reads: the build, the listed cards, the agents as the board shows them and the worktrees. */
-export interface CardPhasesOptions {
-  ctx: Pick<BuildContext, 'nowMs' | 'settings' | 'repos' | 'facts'>;
-  /** the listed cards (`isListed`): the ones a person added */
-  backlogItems: BacklogItem[];
-  /** the registered runs after the build's own ending of gone and dead ones (`readLive`), standing helpers left out */
-  agents: LedgerAgent[];
-  trees: WorktreeFacts[];
-  /** the open cards released for review (`releasedBases`): their children are not held, and cannot ship until they land */
-  released?: ReadonlySet<string>;
-}
-
-/**
- * The ids of the open backlog cards released for review (`releasedForReview`, core: the reading `card status` shares): the card each
- * rides on says so (its local story approved at its head, Ready to ship, or an approving PR review), or its own phase is Ready to
- * ship (`phases`: a backlog-only base has no card to ask before `backlogCards`).
- */
-export function releasedIds(
-  items: BacklogItem[],
-  homeOf: (item: BacklogItem) => BoardCard | undefined,
-  phases: ReadonlyMap<string, CardPhase | null> = new Map(),
-): Set<string> {
-  return releasedForReview(items, {
-    approvedStory: (item) => !!homeOf(item)?.story?.approved_at,
-    readyToShip: (item) =>
-      homeOf(item)?.column === 'ship' || phases.get(item.id)?.column === 'ship',
-    prApproved: (item) => homeOf(item)?.pr?.review === 'approved',
-  });
-}
-
-/** A card that a work run names is read by its runs, as is a started one that waits; one no run names is a started or pending card, which has no phase. */
-export function isPhased(item: BacklogItem, agents: LedgerAgent[], waits: boolean): boolean {
-  return (
-    !isDropped(item) &&
-    (namedByRuns(item, agents) || hasResearchRun(item, agents) || (waits && isStarted(item)))
-  );
-}
-
-/** The card's latest work run: the PR number it typed counts once GitHub answered for it, and its commit is the one the story was told over. */
-export const latestWorkOf = (runs: LedgerAgent[]): LedgerAgent | undefined =>
-  [...runs].reverse().find((run) => isWorkRun(run));
-
-/** A built card's PR and push facts (row 6) as the board reads them: GitHub's answers, the checkout's pushes and the moved-past fact. */
-export function readyOfCard(
-  ctx: Pick<BuildContext, 'facts' | 'nowMs'>,
-  trees: WorktreeFacts[],
-  item: BacklogItem,
-  runs: LedgerAgent[],
-): ReadyFacts | undefined {
-  if (!item.branch) {
-    return undefined;
-  }
-  const latestWork = latestWorkOf(runs);
-  return readyFactsFor(
-    ctx.facts.review,
-    { repo: item.repo ?? null, branch: item.branch, typedPr: typedPrOf(item, runs) },
-    trees,
-    ctx.nowMs,
-    { commit: latestWork?.result?.commit, movedPast: ctx.facts.looks.movedPast },
-  );
-}
-
-/**
- * Each card's phase from its runs (`cardPhase`), with the facts the board gives it: the PR and push facts of a built card (row 6), the
- * repo's `skips_review`, whether the card waits on another, the Done hour. Only a card a work run names, or a started one with a wait
- * mark (planner or helper runs only: the row `card status` reads), has an entry (null: the card is off the board); a dropped card has
- * none. Also returns the wait marks, the second thing `backlogCards` reads. The one place that gathers these facts: the board's
- * Backlog stage and the agreement test over the board worlds (bridge/test/board-snapshot.test.ts) both call it.
- */
-export function cardPhases({
-  ctx,
-  backlogItems,
-  agents,
-  trees,
-  released = new Set(),
-}: CardPhasesOptions): {
-  phases: Map<string, CardPhase | null>;
-  waits: Map<string, CardWait>;
-} {
-  const { nowMs } = ctx;
-  const phases = new Map<string, CardPhase | null>();
-  const waits = new Map<string, CardWait>();
-  for (const item of backlogItems) {
-    const other = waitsOn(item, backlogItems);
-    if (other && !isDropped(item)) {
-      waits.set(item.id, {
-        id: other.id,
-        title: other.title,
-        ...(released.has(other.id) ? { released: true as const } : {}),
-      });
-    }
-  }
-  for (const item of backlogItems) {
-    if (isPhased(item, agents, waits.has(item.id))) {
-      const runs = runsOf(item, agents);
-      const ready = readyOfCard(ctx, trees, item, runs);
-      const phase = cardPhase(item, runs, nowMs, {
-        ready,
-        skipsReview: !!repoSettings(ctx, item.repo).skips_review,
-        waits: !!waits.get(item.id) && !waits.get(item.id)?.released,
-        doneHours: ctx.settings.doneHours,
-      });
-      if (phase !== undefined) {
-        phases.set(item.id, phase);
-      }
-    }
-  }
-  return { phases, waits };
-}
-
-/**
- * `cardPhases` with the releases read (`releasedIds`): the phases once with the cards released by their home card, then again with
- * the children freed by a base whose own phase is Ready to ship. The board's Backlog stage and the agreement test both call it.
- */
-export function cardPhasesReleased({
-  homeCard,
-  ...options
-}: Omit<CardPhasesOptions, 'released'> & {
-  homeCard: (item: BacklogItem) => BoardCard | undefined;
-}): ReturnType<typeof cardPhases> {
-  const byCards = releasedIds(options.backlogItems, homeCard);
-  const first = cardPhases({ ...options, released: byCards });
-  const released = releasedIds(options.backlogItems, homeCard, first.phases);
-  return released.size === byCards.size ? first : cardPhases({ ...options, released });
 }
 
 /**

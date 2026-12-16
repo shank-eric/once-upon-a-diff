@@ -196,7 +196,7 @@ flowchart LR
 | 15 | `service` | the works: PR and local stories, pending builds, and a stored card that has a PR (asked of GitHub by its number) | `packages/server-libs/board/src/stages/index.ts` (`collectWorks`) |
 | 16 | `service` | what else is known of each session: listeners, voice, blank sessions, titles, status lines | `packages/server-libs/board/src/stages/index.ts` (`readSessionFacts`) |
 | 17 | `service` | cards for the works, with PR details from what the GitHub watcher last heard | `packages/server-libs/board/src/stages/index.ts` (`buildCards`) |
-| 18 | `service` | each card's column | `packages/server-libs/board/src/stages/cards.ts` (`columnOf`) |
+| 18 | `service` | each card's column | `packages/server-libs/board/src/stages/card-columns.ts` (`columnOf`) |
 | 19 | `service` | the column rules | `packages/server-libs/board/src/columns.ts` (`columnOf`) |
 | 20 | `service` | every stored card, folded from **`backlog.jsonl`** (old claim rows included); the listed ones (`source: backlog`) are the Backlog's items, and the rest are joined to runs, sessions and works by id (ADR-29) | `packages/server-libs/board/src/stages/index.ts` (`state.backlog.items(`) |
 | 21 | `service` | which agents' runs name which Backlog card | `packages/server-libs/board/src/stages/index.ts` (`runViews`) |
@@ -286,7 +286,7 @@ flowchart LR
 | 10 | `app` | `beat`, which also writes the progress line for an agent that has no open run (`agent beat` is the same without that) | `packages/server/cli/src/commands/beat.ts` (`registry.beatOrLog(`) |
 | 11 | `service` | **appends a `beat` event** | `packages/server-libs/state/src/records/agents/registry/index.ts` (`beat`) |
 | 12 | `service` | the board reads both files on each build (flow 3, hops 13–14 and 20): the card its runs name sits in the column its runs say, with its agents on it (`runViews`) | `packages/server-libs/board/src/stages/agents.ts` (`runViews`) |
-| 13 | `service` | once the author finishes, the card waits for its critic before Ready to ship, and an open fix round keeps it Working (the table: `packages/server-libs/state/src/queues/backlog/phase.ts` (`cardPhase`)) | `packages/server-libs/board/src/stages/backlog.ts` (`cardPhase`) |
+| 13 | `service` | once the author finishes, the card waits for its critic before Ready to ship, and an open fix round keeps it Working (the table: `packages/server-libs/state/src/queues/backlog/phase.ts` (`cardPhase`)) | `packages/server-libs/board/src/stages/card-phases.ts` (`cardPhase`) |
 
 **Finish and land**
 

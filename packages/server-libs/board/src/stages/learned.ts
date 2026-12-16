@@ -10,18 +10,15 @@
  * GitHub's lookup answered for (a session on main, or whose lookup timed out, is not), and not when a run of its own is open (its
  * agent card is the card). An editor, a listener, the voice session and a blank session are never learned.
  */
-import { isShipped } from '@once-upon-a-diff/terms/shipped';
-import { sameRepo } from '@once-upon-a-diff/foundation/repos';
+import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
-import type { LearnedCard, LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
+import type { LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
-import { findCard, recordedCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import type { SessionLearned } from './sessions.ts';
 import type { BuildContext, Work } from './types.ts';
-import { recordedOf } from './works.ts';
+import { hasRepo, learnWork, worktreeOn, type Learning } from './learned-work.ts';
 import { NEW_PR_MS } from '@once-upon-a-diff/terms/run-windows';
 
 /** A PR of yours opened this recently is a card of its own, with no story or session (the window is terms/run-windows). */
@@ -46,28 +43,31 @@ export function mergeNoticedOf(
     .map((item) => item.id);
 }
 
-/** Whether a PR may be written onto this card: one with no PR yet, for an open PR, or for a merged one only when the card holds this work's own story. */
-const mayLinkPr = (
-  card: BacklogItem,
-  pr: { ended: boolean; merged: boolean },
-  story: string | null,
-): boolean => !card.pr && (!pr.ended || (pr.merged && !!story && card.story === story));
+const buildingNow = (ctx: BuildContext): Learning['building'] =>
+  ctx.builds
+    .pending()
+    .filter(
+      (build) => ctx.builds.stateOf(build, ctx.nowMs) === 'building' && build.repo && build.number,
+    );
 
-/** The checkout of `branch` among a session's repo's worktrees, or null. */
-async function worktreeOn(
-  ctx: BuildContext,
-  cwds: string[],
-  branch: string,
-): Promise<string | null> {
-  for (const cwd of cwds) {
-    const trees: Worktree[] = await ctx.facts.git.worktreesOf(cwd, ctx.nowMs);
-    const found = trees.find((tree) => tree.branch === branch);
-    if (found) {
-      return found.path;
+function cwdsByWork(sessions: SessionLearned[]): Map<string, string[]> {
+  const cwdsOf = new Map<string, string[]>();
+  for (const one of sessions) {
+    if (one.workKey) {
+      cwdsOf.set(one.workKey, [...(cwdsOf.get(one.workKey) ?? []), one.cwd]);
     }
   }
-  return null;
+  return cwdsOf;
 }
+
+const isLearnedSession = (
+  one: SessionLearned,
+): one is SessionLearned & { repo: string; branch: string } =>
+  !one.workKey &&
+  !one.hasRun &&
+  one.repoAnswered &&
+  hasRepoAndBranch(one) &&
+  !NON_WORK_BRANCHES.has(one.branch);
 
 export async function learnCards(
   ctx: BuildContext,
@@ -75,108 +75,32 @@ export async function learnCards(
   sessions: SessionLearned[],
   stored: BacklogItem[] = [],
 ): Promise<LearnedCards> {
-  const { nowMs } = ctx;
-  const review = ctx.facts.review;
-  const cards: LearnedCard[] = [];
-  const ended: LearnedCards['ended'] = [];
-  const open: LearnedCards['open'] = [];
-  const building = ctx.builds
-    .pending()
-    .filter(
-      (build) => ctx.builds.stateOf(build, nowMs) === 'building' && build.repo && build.number,
-    );
-  const cwdsOf = new Map<string, string[]>();
-  for (const one of sessions) {
-    if (one.workKey) {
-      cwdsOf.set(one.workKey, [...(cwdsOf.get(one.workKey) ?? []), one.cwd]);
-    }
-  }
-  const requested = review.requested();
+  const out: LearnedCards = { cards: [], ended: [], open: [] };
+  const learning: Learning = {
+    building: buildingNow(ctx),
+    cwdsOf: cwdsByWork(sessions),
+    requested: ctx.facts.review.requested(),
+    stored,
+  };
   for (const work of works.values()) {
-    if (!work.repo) {
-      continue;
+    if (hasRepo(work)) {
+      await learnWork(ctx, work, learning, out);
     }
-    const info = work.number ? review.info(work.repo, work.number) : null;
-    const branch = work.branch ?? info?.branch ?? null;
-    const merged = !!work.mergedAt || isShipped({ pr: info });
-    const ends = merged || info?.state === 'closed';
-    const story = work.story?.id ?? work.local?.id ?? null;
-    // the card the keeper would write this PR to, when the PR may be linked onto it (a PR that ended links only the card of its own story)
-    const recorded = recordedOf(work) ?? null;
-    const target =
-      info && work.number
-        ? (recordedCard(stored, { repo: work.repo, number: work.number, recorded }) ??
-          findCard(
-            stored.filter((card) => !card.pr || card.pr === work.number),
-            { source: 'pr', repo: work.repo, pr: work.number, branch },
-          ))
-        : undefined;
-    const unlinked = !!target && mayLinkPr(target, { ended: !!ends, merged }, story);
-    if (ends && work.number) {
-      ended.push({ repo: work.repo, number: work.number });
-    }
-    if (ends && !unlinked) {
-      continue;
-    }
-    if (work.number && info?.state === 'open') {
-      open.push({ repo: work.repo, number: work.number });
-    }
-    if (!branch || NON_WORK_BRANCHES.has(branch)) {
-      continue;
-    }
-    const asked = building.some(
-      (build) => sameRepo(build.repo, work.repo) && build.number === work.number,
-    );
-    const created = requested.find(
-      (one) => sameRepo(one.repo, work.repo) && one.number === work.number,
-    )?.created_at;
-    const fresh =
-      !!info?.mine &&
-      !!created &&
-      nowMs - Date.parse(created) <= NEW_PR_MS &&
-      nowMs >= Date.parse(created);
-    const named = !!story || asked || work.sessions.length > 0;
-    if (!named && !fresh && !unlinked) {
-      continue;
-    }
-    const pr = info ? work.number : null;
-    const source = pr ? 'pr' : 'story';
-    cards.push({
-      kind: 'work',
-      source: pr || story ? source : 'session',
-      title: info?.title ?? work.story?.title ?? work.local?.title ?? work.title ?? branch,
-      repo: work.repo,
-      branch,
-      worktree: await worktreeOn(ctx, cwdsOf.get(work.key) ?? [], branch),
-      pr,
-      asked: pr ? null : (work.number ?? null),
-      story,
-      recorded,
-      session: work.sessions[0]?.card.id ?? null,
-    });
   }
   for (const one of sessions) {
-    if (
-      one.workKey ||
-      one.hasRun ||
-      !one.repoAnswered ||
-      !one.repo ||
-      !one.branch ||
-      NON_WORK_BRANCHES.has(one.branch)
-    ) {
-      continue;
+    if (isLearnedSession(one)) {
+      out.cards.push({
+        kind: 'session',
+        source: 'session',
+        title: one.title,
+        repo: one.repo,
+        branch: one.branch,
+        worktree: await worktreeOn(ctx, [one.cwd], one.branch),
+        pr: null,
+        story: null,
+        session: one.session,
+      });
     }
-    cards.push({
-      kind: 'session',
-      source: 'session',
-      title: one.title,
-      repo: one.repo,
-      branch: one.branch,
-      worktree: await worktreeOn(ctx, [one.cwd], one.branch),
-      pr: null,
-      story: null,
-      session: one.session,
-    });
   }
-  return { cards, ended, open };
+  return out;
 }

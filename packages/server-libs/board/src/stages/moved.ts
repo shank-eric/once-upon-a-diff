@@ -54,6 +54,20 @@ function runsOfCard(
   return id ? runsOf({ id }, agents) : [];
 }
 
+function movedTipOf(
+  { story, repo, branch }: { story: { id: string }; repo: string; branch: string },
+  toldHeads: Map<string, string>,
+  { trees, movedPast }: Pick<MovedCardsOptions, 'trees' | 'movedPast'>,
+): { tip: string; path: string } | null {
+  const told = toldHeads.get(story.id)?.toLowerCase();
+  const tree = findTree(trees, repo, branch);
+  const tip = tree?.head?.toLowerCase();
+  if (!tree || !told || !tip || told === tip) {
+    return null;
+  }
+  return movedPast(tree.path, told, tip, tree.defaultBranch) ? { tip, path: tree.path } : null;
+}
+
 export function movedCards({
   cards,
   toldHeads,
@@ -70,22 +84,14 @@ export function movedCards({
     if (!couldBeReady(card)) {
       continue;
     }
-    const { story, repo, branch } = card;
-    const told = toldHeads.get(story.id)?.toLowerCase();
-    const tree = findTree(trees, repo, branch);
-    const tip = tree?.head?.toLowerCase();
-    if (
-      tree &&
-      told &&
-      tip &&
-      told !== tip &&
-      movedPast(tree.path, told, tip, tree.defaultBranch)
-    ) {
-      moved.set(card, {
-        tip,
-        path: tree.path,
-        covering: coveringRun(runsOfCard(homes, card, agents, { items, cards }), tip, nowMs),
-      });
+    const found = movedTipOf(card, toldHeads, { trees, movedPast });
+    if (found) {
+      const covering = coveringRun(
+        runsOfCard(homes, card, agents, { items, cards }),
+        found.tip,
+        nowMs,
+      );
+      moved.set(card, { ...found, covering });
     }
   }
   return moved;

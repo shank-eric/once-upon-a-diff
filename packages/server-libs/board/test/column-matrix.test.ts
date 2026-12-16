@@ -51,7 +51,7 @@ const STORIES: Record<string, Story | null> = {
 const PRS = ['none', 'mine', 'theirs', 'merged'];
 
 const IMPOSSIBLE = new Set<string>([
-  // ahead is kept only for your own open PR (stages/cards.ts columnInputOf)
+  // ahead is kept only for your own open PR (stages/card-columns.ts columnInputOf)
   ...Object.keys(STORIES).flatMap((tale) => [
     `none|${tale}|ahead`,
     `theirs|${tale}|ahead`,

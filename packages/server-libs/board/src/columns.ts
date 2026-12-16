@@ -22,7 +22,7 @@
  *             ("done" is not done until you've seen it), or a finished author's commit on an unpushed branch with no PR. A
  *             card with a PR is on GitHub's side (back or pr_open) unless it is your own PR with commits not pushed yet, or
  *             the open PR is someone else's (`isForeignOpenPr`) and the card's local story is not approved: that PR is not
- *             where you review your story, so the story waits in Ready (stages/cards.ts keeps it unreviewed)
+ *             where you review your story, so the story waits in Ready (stages/story-card.ts keeps it unreviewed)
  *   pr_open   pushed with a PR, and nothing waits on you
  *   research  a finished research agent with no card and no result, or a session that was Thinking and went idle within the
  *             finished-agent timer (its `researched` flag; never one that launched agents)
