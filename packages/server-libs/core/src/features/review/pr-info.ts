@@ -85,35 +85,52 @@ function threadAskedAt(
   return deciding && deciding.author?.login.toLowerCase() !== viewer ? deciding.at : undefined;
 }
 
-/** What the board shows about a PR, from the query's first page. `required` is the strictest of protection and the rulesets, which GitHub enforces together. */
-export function infoOf(
-  pr: PullSnapshot,
-  viewer: string,
-  repo: string,
-  number: number,
-  rulesetRequired: number | null,
-): PrInfo {
+const isViewer = (author: Person | null, viewer: string) => author?.login.toLowerCase() === viewer;
+
+function viewerAt(pr: PullSnapshot, viewer: string): string | null {
   const stamped = [
     ...pr.reviews,
     ...pr.threads.flatMap((thread) => thread.comments),
     ...pr.comments,
   ];
-  const mine = (author: Person | null) => author?.login.toLowerCase() === viewer;
   const commit = pr.lastCommit;
-  const checks = commit?.checks ?? null;
-  const approvals = pr.standingReviews.filter((review) => review.verdict === 'approved').length;
-  let review: PrInfo['review'] = null;
+  return latest([
+    ...stamped.filter((item) => isViewer(item.author, viewer)).map((item) => item.at),
+    commit?.authorLogin?.toLowerCase() === viewer ? commit.at : undefined,
+  ]);
+}
+
+function reviewOf(pr: PullSnapshot, approvals: number): PrInfo['review'] {
   if (pr.standingReviews.some((opinion) => opinion.verdict === 'changes_requested')) {
-    review = 'changes_requested';
-  } else if (pr.decision) {
-    review = pr.decision;
-  } else if (approvals > 0) {
-    review = 'approved';
+    return 'changes_requested';
   }
+  if (pr.decision) {
+    return pr.decision;
+  }
+  return approvals > 0 ? 'approved' : null;
+}
+
+function requiredOf(pr: PullSnapshot, rulesetRequired: number | null): number | null {
   const counts = [pr.requiredByProtection, rulesetRequired].filter(
     (count): count is number => typeof count === 'number',
   );
-  const required = counts.length ? Math.max(...counts) : null;
+  return counts.length ? Math.max(...counts) : null;
+}
+
+/** What the board shows about a PR, from the query's first page. `required` is the strictest of protection and the rulesets, which GitHub enforces together. */
+export function infoOf(
+  pr: PullSnapshot,
+  viewer: string,
+  {
+    repo,
+    number,
+    rulesetRequired,
+  }: { repo: string; number: number; rulesetRequired: number | null },
+): PrInfo {
+  const checks = pr.lastCommit?.checks ?? null;
+  const approvals = pr.standingReviews.filter((review) => review.verdict === 'approved').length;
+  const review = reviewOf(pr, approvals);
+  const required = requiredOf(pr, rulesetRequired);
   const unresolved = pr.threads.filter((thread) => !thread.resolved).length;
   const { state } = pr;
   return {
@@ -124,7 +141,7 @@ export function infoOf(
     draft: pr.draft,
     branch: pr.headBranch,
     author: pr.author?.login ?? null,
-    mine: !!pr.author && mine(pr.author),
+    mine: !!pr.author && isViewer(pr.author, viewer),
     review_requested: pr.requestedReviewers.some((login) => login.toLowerCase() === viewer),
     approvals,
     required,
@@ -143,10 +160,7 @@ export function infoOf(
         : null,
     merged_at: pr.mergedAt,
     unresolved,
-    viewer_at: latest([
-      ...stamped.filter((item) => mine(item.author)).map((item) => item.at),
-      commit?.authorLogin?.toLowerCase() === viewer ? commit.at : undefined,
-    ]),
+    viewer_at: viewerAt(pr, viewer),
     others_at: actionAt(pr, viewer),
   };
 }

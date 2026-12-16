@@ -352,44 +352,11 @@
       "max-lines": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/server-libs/core/src/features/review/default-branch.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/review/drafts.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/core/src/features/review/freshness.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/core/src/features/review/github-checks.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/review/github-watcher.ts": {
-      "complexity": 1
-    },
     "packages/server-libs/core/src/features/review/github-watcher/branch-prs.ts": {
-      "complexity": 1,
       "max-params": 1
     },
     "packages/server-libs/core/src/features/review/github-watcher/local-stories.ts": {
       "max-lines": 1
-    },
-    "packages/server-libs/core/src/features/review/github-watcher/pr-checks.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/review/lapse-changes.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1,
-      "max-params": 1
-    },
-    "packages/server-libs/core/src/features/review/merge-rules.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/review/pr-info.ts": {
-      "complexity": 1,
-      "max-params": 1
     },
     "packages/server-libs/core/src/features/review/story-lists.ts": {
       "complexity": 3,

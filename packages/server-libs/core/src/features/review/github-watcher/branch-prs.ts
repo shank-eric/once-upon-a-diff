@@ -24,16 +24,7 @@ export class BranchPrs extends PrChecks {
   ): void {
     const key = branchKey(repo, branch);
     const last = this.branches.get(key);
-    if (this.failures.has(key) && last && now - last.at < this.waitFor(key)) {
-      return;
-    }
-    // An answer is shared by every caller in its window, but a merged PR is only found for the heads the asker gave (or a
-    // branch that has its commits), so a "none" asked without a story's head is not the answer for a caller that has one.
-    if (
-      last &&
-      now - last.at < this.cacheMs &&
-      (last.pr?.state === 'open' || heads.every((head) => last.heads.includes(head)))
-    ) {
+    if (this.branchAskIsCovered(key, { now, heads })) {
       return;
     }
     // the old answer stays until the new one arrives, and a failed ask keeps it
@@ -54,35 +45,61 @@ export class BranchPrs extends PrChecks {
     const seq = (this.branchSeq.get(key) ?? 0) + 1;
     this.branchSeq.set(key, seq);
     const job = this.checkBranch(repo, branch, checkout, asked)
-      .then((pr) => {
-        if (seq < (this.branchAnswered.get(key) ?? 0)) {
-          return;
-        }
-        if (seq === this.branchSeq.get(key)) {
-          this.branches.set(key, { at: now, answeredAt: now, pr, heads: asked });
-        } else if (pr) {
-          const current = this.branches.get(key);
-          this.branches.set(key, {
-            at: now,
-            answeredAt: now,
-            heads: asked,
-            ...current,
-            pr,
-            prHeads: asked,
-            ...(current?.newestFailed ? { heads: asked, newestFailed: undefined } : {}),
-          });
-        } else {
-          return;
-        }
-        this.branchAnswered.set(key, seq);
-        this.failures.delete(key);
-        this.loadedBranches.delete(key);
-        this.kept.branches[key] = { at: now, pr };
-        this.save(now);
-      })
+      .then((pr) => this.landBranchAnswer({ key, seq, now, asked, pr }))
       .catch((error) => this.newestAskFailed(key, seq, error))
       .finally(() => this.running.delete(job));
     this.running.add(job);
+  }
+
+  private branchAskIsCovered(
+    key: string,
+    { now, heads }: { now: number; heads: string[] },
+  ): boolean {
+    const last = this.branches.get(key);
+    if (this.failures.has(key) && last && now - last.at < this.waitFor(key)) {
+      return true;
+    }
+    // An answer is shared by every caller in its window, but a merged PR is only found for the heads the asker gave (or a
+    // branch that has its commits), so a "none" asked without a story's head is not the answer for a caller that has one.
+    return (
+      !!last &&
+      now - last.at < this.cacheMs &&
+      (last.pr?.state === 'open' || heads.every((head) => last.heads.includes(head)))
+    );
+  }
+
+  private landBranchAnswer(answer: {
+    key: string;
+    seq: number;
+    now: number;
+    asked: string[];
+    pr: BranchPr | null;
+  }): void {
+    const { key, seq, now, asked, pr } = answer;
+    if (seq < (this.branchAnswered.get(key) ?? 0)) {
+      return;
+    }
+    if (seq === this.branchSeq.get(key)) {
+      this.branches.set(key, { at: now, answeredAt: now, pr, heads: asked });
+    } else if (pr) {
+      const current = this.branches.get(key);
+      this.branches.set(key, {
+        at: now,
+        answeredAt: now,
+        heads: asked,
+        ...current,
+        pr,
+        prHeads: asked,
+        ...(current?.newestFailed ? { heads: asked, newestFailed: undefined } : {}),
+      });
+    } else {
+      return;
+    }
+    this.branchAnswered.set(key, seq);
+    this.failures.delete(key);
+    this.loadedBranches.delete(key);
+    this.kept.branches[key] = { at: now, pr };
+    this.save(now);
   }
 
   /** An ask failed: the newest one counts against the branch, and an older ask's answer then only speaks for the heads that ask had. */

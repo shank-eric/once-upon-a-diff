@@ -30,21 +30,25 @@ export async function inDefaultBranch(
   if (!rewrittenFrom) {
     return false;
   }
-  if (await isAncestorAsync(checkout, rewrittenFrom, ref, 10000)) {
-    const held = await runGitAsync(
-      checkout,
-      ['for-each-ref', '--count=1', '--format=%(refname)', '--contains', oid],
-      { timeout: 10000 },
-    );
-    const unpushed = await runGitAsync(checkout, ['rev-list', '--count', `${ref}..HEAD`], {
-      timeout: 10000,
-    });
-    return (
-      held.code === 0 &&
-      !held.stdout.trim() &&
-      unpushed.code === 0 &&
-      unpushed.stdout.trim() === '0'
-    );
+  return isRewrittenWorkShipped(checkout, { oid, rewrittenFrom, ref });
+}
+
+async function isRewrittenWorkShipped(
+  checkout: string,
+  { oid, rewrittenFrom, ref }: { oid: string; rewrittenFrom: string; ref: string },
+): Promise<boolean> {
+  if (!(await isAncestorAsync(checkout, rewrittenFrom, ref, 10000))) {
+    return false;
   }
-  return false;
+  const held = await runGitAsync(
+    checkout,
+    ['for-each-ref', '--count=1', '--format=%(refname)', '--contains', oid],
+    { timeout: 10000 },
+  );
+  const unpushed = await runGitAsync(checkout, ['rev-list', '--count', `${ref}..HEAD`], {
+    timeout: 10000,
+  });
+  return (
+    held.code === 0 && !held.stdout.trim() && unpushed.code === 0 && unpushed.stdout.trim() === '0'
+  );
 }

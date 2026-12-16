@@ -1,7 +1,7 @@
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
-import { whyReviewed } from '../github-checks.ts';
+import { whyReviewed, type PrFacts } from '../github-checks.ts';
 import { markStoryDone, markStoryReviewed, storyHasState } from '../story-lists.ts';
 import type { InboxStory } from '@once-upon-a-diff/contracts/types';
 import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
@@ -104,33 +104,40 @@ export class PrChecks extends RequestedPrs {
       entry.applied.add(story.id);
       this.track(
         entry.facts.then((facts) => {
-          if (!facts) {
-            return;
-          }
-          if (facts.merged || facts.abandoned) {
-            this.settleStoredCard(
-              story,
-              facts.merged
-                ? { mergedAt: facts.info?.merged_at ?? null }
-                : { closedAt: facts.closed_at ?? null },
-            );
-            markStoryDone(
-              this.stories,
-              story.id,
-              facts.merged ? 'merged' : 'closed, branch deleted',
-              facts.info?.merged_at ?? null,
-            );
-            this.onWrite?.();
-            return;
-          }
-          const why = whyReviewed(facts, story.built_at);
-          if (why && !storyHasState(this.stories, story.id)) {
-            // a story marked or unmarked by hand, even while GitHub was answering, is left as it is
-            markStoryReviewed(this.stories, story.id, true, why);
-            this.onWrite?.();
+          if (facts) {
+            this.applyFacts(story, facts);
           }
         }),
       );
     }
+  }
+
+  private applyFacts(story: InboxStory, facts: PrFacts): void {
+    if (facts.merged || facts.abandoned) {
+      this.dropEnded(story, facts);
+      return;
+    }
+    const why = whyReviewed(facts, story.built_at);
+    if (why && !storyHasState(this.stories, story.id)) {
+      // a story marked or unmarked by hand, even while GitHub was answering, is left as it is
+      markStoryReviewed(this.stories, story.id, true, why);
+      this.onWrite?.();
+    }
+  }
+
+  private dropEnded(story: InboxStory, facts: PrFacts): void {
+    this.settleStoredCard(
+      story,
+      facts.merged
+        ? { mergedAt: facts.info?.merged_at ?? null }
+        : { closedAt: facts.closed_at ?? null },
+    );
+    markStoryDone(
+      this.stories,
+      story.id,
+      facts.merged ? 'merged' : 'closed, branch deleted',
+      facts.info?.merged_at ?? null,
+    );
+    this.onWrite?.();
   }
 }

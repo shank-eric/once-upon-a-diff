@@ -21,127 +21,23 @@
  * page itself confirms it. A confirmed mark is dropped ("settle").
  */
 import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
-import { createHash } from 'node:crypto';
 import { github as host } from '@once-upon-a-diff/foundation/gh';
 import { prKey } from '@once-upon-a-diff/terms/ids';
-import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { stateKeyOf } from '@once-upon-a-diff/stories/meta';
-import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
 import type { GithubComment } from '@once-upon-a-diff/adapters/host-types';
 import type { Chapter, DraftRow, LocalNote, StoryData } from '@once-upon-a-diff/contracts/types';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';
-import { toSide } from '@once-upon-a-diff/terms/line-refs';
 import { fixState } from '@once-upon-a-diff/terms/fix-notes';
+import { bestMatch, draftKey, isGeneral } from './draft-match.ts';
+import { readMarks, type DraftMarks, type MarkEntry } from './draft-marks.ts';
 
-/** A drafted comment, or a comment on GitHub, as the matching reads it. */
-export interface CommentLike {
-  path?: string | null;
-  line?: number | string | null;
-  original_line?: number | null;
-  body?: string | null;
-}
-
+export { draftKey, similarity, bestMatch, type CommentLike } from './draft-match.ts';
+export { addedMark, mark, noteAdded, readMarks } from './draft-marks.ts';
+export type { DraftMarks, MarkEntry } from './draft-marks.ts';
 export type { GithubComment };
 
-/** A dismissal (or an Add to my review) the bridge keeps for a draft. */
-export interface MarkEntry {
-  path: string;
-  line: number;
-  body: string;
-  at: string;
-  side?: 'L' | 'R';
-  url?: string | null;
-  started?: boolean;
-}
-
-/** drafts.json: the reviewer's own calls on the story's drafts. */
-export interface DraftMarks {
-  dismissed: MarkEntry[];
-  added: MarkEntry[];
-}
-
 const TTL_MS = GITHUB_WINDOWS.draftComments;
-const LINE_SLACK = 3;
-const SIMILAR = 0.75; // drafts get edited before posting: a lightly reworded real one scored 0.80 against its draft
-
-export const draftKey = (comment: CommentLike): string =>
-  createHash('sha1')
-    .update(`${comment.path || ''}\n${Number(comment.line) || 0}\n${normalize(comment.body)}`)
-    .digest('hex')
-    .slice(0, 12);
-
-function normalize(text: unknown): string {
-  return String(text || '')
-    .toLowerCase()
-    .replace(/```[a-z]*\n?/g, ' ')
-    .replace(/[`*_>#~[\]()]/g, ' ')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-/** 0..1: Dice similarity of character trigrams, or 1 when one text contains the other. */
-export function similarity(first: unknown, second: unknown): number {
-  const left = normalize(first);
-  const right = normalize(second);
-  if (!left || !right) {
-    return 0;
-  }
-  const oneHoldsOther =
-    (left.length > 20 && right.includes(left)) || (right.length > 20 && left.includes(right));
-  if (left === right || oneHoldsOther) {
-    return 1;
-  }
-  const grams = (text: string) => {
-    const counts = new Map<string, number>();
-    for (let i = 0; i < text.length - 2; i++) {
-      const gram = text.slice(i, i + 3);
-      counts.set(gram, (counts.get(gram) || 0) + 1);
-    }
-    return counts;
-  };
-  const leftGrams = grams(left);
-  const rightGrams = grams(right);
-  let both = 0;
-  for (const [gram, count] of leftGrams) {
-    both += Math.min(count, rightGrams.get(gram) || 0);
-  }
-  const total =
-    [...leftGrams.values()].reduce((sum, count) => sum + count, 0) +
-    [...rightGrams.values()].reduce((sum, count) => sum + count, 0);
-  return total ? (2 * both) / total : 0;
-}
-
-const isGeneral = (comment: CommentLike) =>
-  !Number(comment.line) || /^\(/.test(comment.path || '') || !comment.path;
-const samePath = (draft: string, posted: string) =>
-  draft === posted || posted.endsWith('/' + draft) || draft.endsWith('/' + posted);
-/** The best match for a draft among comments [{path, line, body, ...}], or null. */
-export function bestMatch<C extends CommentLike>(
-  draft: CommentLike,
-  comments: C[],
-): (C & { score: number }) | null {
-  let best: (C & { score: number }) | null = null;
-  for (const posted of comments) {
-    if (isGeneral(draft) !== !posted.path) {
-      continue;
-    }
-    if (posted.path) {
-      if (!samePath(draft.path as string, posted.path)) {
-        continue;
-      }
-      const line = Number(posted.line || posted.original_line || 0);
-      if (line && Math.abs(line - Number(draft.line)) > LINE_SLACK) {
-        continue;
-      }
-    }
-    const score = similarity(draft.body, posted.body);
-    if (score >= SIMILAR && (!best || score > best.score)) {
-      best = { ...posted, score };
-    }
-  }
-  return best;
-}
 
 let login: string | null = null;
 let loginFailedAt = 0;
@@ -198,69 +94,26 @@ export const forgetComments = (repo: string, number: number | string): void => {
   cache.delete(prKey(repo, number));
 };
 
-// ---------- the reviewer's own calls, kept by the bridge
-const DRAFTS = 'drafts.json';
-const file = (home: string, key: string) => stateFile(home, key, DRAFTS);
-const EMPTY = (): DraftMarks => ({ dismissed: [], added: [] });
-export function readMarks(home: string, key: string): DraftMarks {
-  return { ...EMPTY(), ...readJson<Partial<DraftMarks>>(file(home, key), {}) };
-}
-function writeMarks(home: string, key: string, marks: DraftMarks): void {
-  writeJsonAtomic(stateFileToWrite(home, key, DRAFTS), marks);
-}
+const asPosted = (list: MarkEntry[]) =>
+  list.map((e) => ({ ...e, path: isGeneral(e) ? null : e.path }));
 
-const entryOf = (draft: CommentLike): MarkEntry => ({
-  path: draft.path || '',
-  line: Number(draft.line) || 0,
-  body: String(draft.body || ''),
-  at: new Date().toISOString(),
-});
-const sameAs = (entry: CommentLike) => (e: CommentLike) =>
-  bestMatch(entry, [{ ...e, path: isGeneral(e) ? null : e.path }]) !== null;
+const addedRow = (add: Pick<MarkEntry, 'at' | 'url' | 'started'> | null): DraftRow['added'] =>
+  add ? { at: add.at, url: add.url || null, started: !!add.started } : null;
 
-/** action: dismiss | restore | settle (drop an `added` mark once it's confirmed), for one draft {path, line, body}. */
-export function mark(home: string, key: string, action: string, draft: CommentLike): DraftMarks {
-  const marks = readMarks(home, key);
-  const entry = entryOf(draft);
-  const same = sameAs(entry);
-  const drop = (list: MarkEntry[]) => list.filter((e) => !same(e));
-  if (action === 'dismiss') {
-    marks.dismissed = [...drop(marks.dismissed), entry];
-  } else if (action === 'restore') {
-    marks.dismissed = drop(marks.dismissed);
-  } else if (action === 'settle') {
-    marks.added = drop(marks.added);
-  } else {
-    throw Object.assign(new Error('action must be dismiss, restore or settle'), {
-      status: 400,
-    });
-  }
-  writeMarks(home, key, marks);
-  return marks;
-}
-
-/** The `added` mark for a draft, if Add to my review already put it in their pending review. */
-export const addedMark = (marks: DraftMarks, draft: CommentLike): MarkEntry | null =>
-  (marks.added || []).find(sameAs(entryOf(draft))) || null;
-
-/** Add to my review worked: remember it until the page, or gh after a reload, shows it. */
-export function noteAdded(
-  home: string,
-  key: string,
-  draft: CommentLike & { side?: string },
-  added: { url?: string | null; started?: boolean } = {},
-): MarkEntry {
-  const marks = readMarks(home, key);
-  const entry: MarkEntry = {
-    ...entryOf(draft),
-    side: toSide(draft.side),
-    url: added.url || null,
-    started: !!added.started,
-  };
-  marks.added = [...marks.added.filter((e) => !sameAs(entry)(e)), entry];
-  writeMarks(home, key, marks);
-  return entry;
-}
+/** A draft that Add to fix before push made into a note, and how far that note has got (../inbox/fixes.ts). */
+const fixRow = (note: LocalNote | null | undefined): DraftRow['fix'] =>
+  note
+    ? {
+        id: note.id,
+        done: !!note.done,
+        path: note.path,
+        side: note.side,
+        line: note.line,
+        state: fixState(note),
+        sent_to: note.sent ? note.sent.to : null,
+        sha: note.fixed ? note.fixed.sha : null,
+      }
+    : null;
 
 /**
  * Status of every draft in the story's chapters:
@@ -274,8 +127,6 @@ function draftStatus(
   github: { comments: GithubComment[] } | null = null,
   notes: LocalNote[] | null = null,
 ): DraftRow[] {
-  const asPosted = (list: MarkEntry[]) =>
-    list.map((e) => ({ ...e, path: isGeneral(e) ? null : e.path }));
   const out: DraftRow[] = [];
   chapters.forEach((chapter, chapterIndex) =>
     (chapter.comments || []).forEach((comment, i) => {
@@ -284,7 +135,6 @@ function draftStatus(
         line: Number(comment.line) || 0,
         body: comment.body || '',
       };
-      const add = bestMatch(draft, asPosted(marks.added || []));
       const row: DraftRow = {
         chapter: chapterIndex + 1,
         index: i,
@@ -295,21 +145,8 @@ function draftStatus(
         url: null,
         score: null,
       };
-      row.added = add ? { at: add.at, url: add.url || null, started: !!add.started } : null;
-      // a draft that Add to fix before push made into a note, and how far that note has got (../inbox/fixes.ts)
-      const note = notes ? notes.find((note) => note.draft === row.key) : null;
-      row.fix = note
-        ? {
-            id: note.id,
-            done: !!note.done,
-            path: note.path,
-            side: note.side,
-            line: note.line,
-            state: fixState(note),
-            sent_to: note.sent ? note.sent.to : null,
-            sha: note.fixed ? note.fixed.sha : null,
-          }
-        : null;
+      row.added = addedRow(bestMatch(draft, asPosted(marks.added || [])));
+      row.fix = fixRow(notes ? notes.find((note) => note.draft === row.key) : null);
       const auto = github ? bestMatch(draft, github.comments) : null;
       if (auto) {
         Object.assign(row, {

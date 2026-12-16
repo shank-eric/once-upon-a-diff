@@ -54,6 +54,16 @@ function whyDone(reviewedAt: string | null, allViewed: boolean): PrFacts['why'] 
   return allViewed ? 'all viewed' : null;
 }
 
+function endedFacts(pr: PullSnapshot, info: PrInfo): PrFacts | null {
+  if (isShipped({ pr })) {
+    return { merged: true, why: null, info };
+  }
+  if (pr.state === 'closed' && !pr.headBranchExists) {
+    return { merged: false, abandoned: true, closed_at: pr.closedAt ?? null, why: null, info };
+  }
+  return null;
+}
+
 /** The real check, as the signed-in gh user. */
 export const ghPrCheck: PrCheck = async (repo, number) => {
   let after: string | null = null;
@@ -67,13 +77,11 @@ export const ghPrCheck: PrCheck = async (repo, number) => {
     const login = page.viewer.toLowerCase();
     if (!info) {
       const fromRulesets = await rulesetsFor(pr, repo);
-      info = infoOf(pr, login, repo, number, fromRulesets);
+      info = infoOf(pr, login, { repo, number, rulesetRequired: fromRulesets });
     }
-    if (isShipped({ pr })) {
-      return { merged: true, why: null, info };
-    }
-    if (pr.state === 'closed' && !pr.headBranchExists) {
-      return { merged: false, abandoned: true, closed_at: pr.closedAt ?? null, why: null, info };
+    const ended = endedFacts(pr, info);
+    if (ended) {
+      return ended;
     }
     reviewedAt = reviewedAt ?? latestReviewBy(pr, login);
     total = page.files.total;

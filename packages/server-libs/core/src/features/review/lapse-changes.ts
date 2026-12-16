@@ -26,18 +26,49 @@ export function commitChanges(
   now: LocalCommit[],
   idOf: (sha: string) => string | null,
 ): { changes: LocalLapseChange[]; more: number } {
+  const pairing = pairBySha(approved, now);
+  const unpaired = pairByPatch(approved, now, idOf, pairing);
+  const edited = pairBySubject(approved, now, unpaired, pairing.used);
+  const kept = keptInOrder(pairing.same);
+  const all = [
+    ...changesNow(approved, now, { same: pairing.same, edited, kept }),
+    ...approved
+      .filter((_, index) => !pairing.used.has(index))
+      .map((commit): LocalLapseChange => ({
+        kind: 'dropped',
+        sha: commit.sha,
+        subject: commit.subject,
+      })),
+  ];
+  return { changes: all.slice(0, MAX_COMMITS), more: Math.max(0, all.length - MAX_COMMITS) };
+}
+
+interface Pairing {
+  /** current index -> approved index, for the commits that are the same patch */
+  same: Map<number, number>;
+  used: Set<number>;
+}
+
+function pairBySha(approved: LocalCommit[], now: LocalCommit[]): Pairing {
   const approvedAt = new Map(approved.map((commit, index) => [commit.sha, index]));
-  const used = new Set<number>();
-  // current index -> approved index, for the commits that are the same patch
-  const same = new Map<number, number>();
+  const pairing: Pairing = { same: new Map(), used: new Set() };
   now.forEach((commit, index) => {
     const found = approvedAt.get(commit.sha);
     if (found !== undefined) {
-      same.set(index, found);
-      used.add(found);
+      pairing.same.set(index, found);
+      pairing.used.add(found);
     }
   });
-  // the rest pair by patch id, one for one (an empty commit pairs with an empty one of the same subject)
+  return pairing;
+}
+
+/** The rest pair by patch id, one for one (an empty commit pairs with an empty one of the same subject). Returns the current indexes left unpaired. */
+function pairByPatch(
+  approved: LocalCommit[],
+  now: LocalCommit[],
+  idOf: (sha: string) => string | null,
+  { same, used }: Pairing,
+): number[] {
   const keyOf = (commit: LocalCommit): string => {
     const id = idOf(commit.sha);
     return id ? `id:${id}` : `empty:${commit.subject}`;
@@ -62,7 +93,16 @@ export function commitChanges(
       used.add(match);
     }
   });
-  // then by subject: the patch changed under the same message
+  return unpaired;
+}
+
+/** Then by subject: the patch changed under the same message. */
+function pairBySubject(
+  approved: LocalCommit[],
+  now: LocalCommit[],
+  unpaired: number[],
+  used: Set<number>,
+): Map<number, number> {
   const edited = new Map<number, number>();
   for (const index of unpaired) {
     const match = approved.findIndex(
@@ -73,7 +113,11 @@ export function commitChanges(
       used.add(match);
     }
   }
-  // of the unchanged ones, those outside the longest run that keeps the approved order were moved
+  return edited;
+}
+
+/** Of the unchanged ones, those inside the longest run that keeps the approved order (the rest were moved). */
+function keptInOrder(same: Map<number, number>): Set<number> {
   const order = [...same.entries()].sort((left, right) => left[0] - right[0]);
   const best: number[] = order.map(() => 1);
   const prev: number[] = order.map(() => -1);
@@ -93,10 +137,18 @@ export function commitChanges(
   for (let i = top; i >= 0; i = prev[i]!) {
     kept.add(order[i]![0]);
   }
+  return kept;
+}
+
+function changesNow(
+  approved: LocalCommit[],
+  now: LocalCommit[],
+  paired: { same: Map<number, number>; edited: Map<number, number>; kept: Set<number> },
+): LocalLapseChange[] {
   const all: LocalLapseChange[] = [];
   now.forEach((commit, index) => {
-    const editedFrom = edited.get(index);
-    const sameAs = same.get(index);
+    const editedFrom = paired.edited.get(index);
+    const sameAs = paired.same.get(index);
     if (editedFrom !== undefined) {
       all.push({
         kind: 'edited',
@@ -106,7 +158,7 @@ export function commitChanges(
       });
     } else if (sameAs === undefined) {
       all.push({ kind: 'added', sha: commit.sha, subject: commit.subject });
-    } else if (!kept.has(index)) {
+    } else if (!paired.kept.has(index)) {
       all.push({
         kind: 'reordered',
         sha: commit.sha,
@@ -115,12 +167,7 @@ export function commitChanges(
       });
     }
   });
-  approved.forEach((commit, index) => {
-    if (!used.has(index)) {
-      all.push({ kind: 'dropped', sha: commit.sha, subject: commit.subject });
-    }
-  });
-  return { changes: all.slice(0, MAX_COMMITS), more: Math.max(0, all.length - MAX_COMMITS) };
+  return all;
 }
 
 /**
@@ -134,36 +181,14 @@ export function lapseChangesOf(
   stories: StoryStore,
   entry: LocalEntry,
   approval: Approval,
-  tip: string,
-  now = Date.now(),
+  { tip, now = Date.now() }: { tip: string; now?: number },
 ): LocalLapse | null {
   try {
-    const repo = entry.repo_path;
-    if (!repo || !approval.base_oid) {
+    const compared = commitsToCompare(stories, entry, approval, tip);
+    if (!compared) {
       return null;
     }
-    const approved = commitLog(repo, [`${approval.base_oid}..${approval.head_oid}`]);
-    if (!approved.length || approved.length > MAX_COMMITS) {
-      return null;
-    }
-    const dir = stories.dirOf(entry.story.id);
-    const told = dir ? (readMeta(dir) as LocalMeta | null)?.base : undefined;
-    // every base ref carry's rebasedOnto tries; the nearest merge-base (the shortest range) is where the branch's own
-    // commits start, so a branch rebased onto origin's main is not compared from a stale local main
-    let current: LocalCommit[] | null = null;
-    for (const ref of new Set(baseRefs(repo, told))) {
-      try {
-        const range = commitLog(repo, [`${mergeBase(repo, ref, tip)}..${tip}`]);
-        if (!current || range.length < current.length) {
-          current = range;
-        }
-      } catch {
-        // the ref is not here
-      }
-    }
-    if (!current || current.length > MAX_COMMITS) {
-      return null;
-    }
+    const { repo, approved, current } = compared;
     const idOf = (sha: string): string | null => patchIdOr(repo, sha);
     const { changes, more } = commitChanges(approved, current, idOf);
     return changes.length
@@ -172,4 +197,46 @@ export function lapseChangesOf(
   } catch {
     return null;
   }
+}
+
+function commitsToCompare(
+  stories: StoryStore,
+  entry: LocalEntry,
+  approval: Approval,
+  tip: string,
+): { repo: string; approved: LocalCommit[]; current: LocalCommit[] } | null {
+  const repo = entry.repo_path;
+  if (!repo || !approval.base_oid) {
+    return null;
+  }
+  const approved = commitLog(repo, [`${approval.base_oid}..${approval.head_oid}`]);
+  if (!approved.length || approved.length > MAX_COMMITS) {
+    return null;
+  }
+  const dir = stories.dirOf(entry.story.id);
+  const told = dir ? (readMeta(dir) as LocalMeta | null)?.base : undefined;
+  const current = nearestRange(repo, told, tip);
+  if (!current || current.length > MAX_COMMITS) {
+    return null;
+  }
+  return { repo, approved, current };
+}
+
+/**
+ * The commits from the nearest merge-base with any base ref carry's rebasedOnto tries (the shortest range) to `tip`: that is
+ * where the branch's own commits start, so a branch rebased onto origin's main is not compared from a stale local main.
+ */
+function nearestRange(repo: string, told: string | undefined, tip: string): LocalCommit[] | null {
+  let current: LocalCommit[] | null = null;
+  for (const ref of new Set(baseRefs(repo, told))) {
+    try {
+      const range = commitLog(repo, [`${mergeBase(repo, ref, tip)}..${tip}`]);
+      if (!current || range.length < current.length) {
+        current = range;
+      }
+    } catch {
+      // the ref is not here
+    }
+  }
+  return current;
 }

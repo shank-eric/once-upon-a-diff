@@ -100,16 +100,33 @@ export class AutoReview extends LocalStories {
     if (!this.followsRepo(repo)) {
       return false;
     }
-    for (const [key, when] of this.refreshedAt) {
-      if (now - when >= REFRESH_GAP_MS) {
-        this.refreshedAt.delete(key);
-      }
-    }
+    this.dropElapsedGaps(now);
     const gapKey = `${repoKey(repo)}@${branch ?? ''}#${number ?? ''}`;
     if (this.refreshedAt.has(gapKey)) {
       return false;
     }
     this.refreshedAt.set(gapKey, now);
+    for (const one of this.markStaleFor(repo, branch, number)) {
+      this.checked.delete(prKey(repo, one));
+      this.failures.delete(prKey(repo, one));
+    }
+    this.markListsStale(now);
+    return true;
+  }
+
+  private dropElapsedGaps(now: number): void {
+    for (const [key, when] of this.refreshedAt) {
+      if (now - when >= REFRESH_GAP_MS) {
+        this.refreshedAt.delete(key);
+      }
+    }
+  }
+
+  private markStaleFor(
+    repo: string,
+    branch: string | null,
+    number: number | null | undefined,
+  ): Set<number> {
     const named = branch ?? (number ? this.branchOfKnownPr(repo, number) : null);
     const numbers = new Set<number>([
       ...(number ? [number] : []),
@@ -118,17 +135,16 @@ export class AutoReview extends LocalStories {
     if (number) {
       this.markBranchesOfPrStale(repo, number);
     }
-    for (const one of numbers) {
-      this.checked.delete(prKey(repo, one));
-      this.failures.delete(prKey(repo, one));
-    }
+    return numbers;
+  }
+
+  private markListsStale(now: number): void {
     if (this.asked && now - this.listRefreshedAt >= LIST_GAP_MS) {
       this.listRefreshedAt = now;
       this.asked = { ...this.asked, at: 0 };
       // an ask already out started before what you did: its answer must not replace the stale mark
       this.askedSeq++;
     }
-    return true;
   }
 
   /** Resolves when every check started so far has finished (for tests). */

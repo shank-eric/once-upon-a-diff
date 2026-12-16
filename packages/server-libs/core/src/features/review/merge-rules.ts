@@ -6,6 +6,37 @@ import type { MergeState } from '@once-upon-a-diff/adapters/host-types';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { plural } from '@once-upon-a-diff/terms/text';
 
+type Merge = NonNullable<PrInfo['merge']>;
+
+function blockedSummary(input: {
+  approvals: number;
+  required: number | null;
+  review: PrInfo['review'];
+  checks: PrInfo['checks'];
+  unresolved: number;
+}): Merge {
+  const { approvals, required, review, checks, unresolved } = input;
+  const short = required === null ? 0 : required - approvals;
+  let text = 'blocked';
+  let tone: 'warn' | 'bad' = 'warn';
+  if (short > 0) {
+    text = `needs ${plural(short, 'more approval')}`;
+  } else if (review === 'changes_requested') {
+    text = 'changes requested';
+    tone = 'bad';
+  } else if (checks === 'failure') {
+    text = 'checks failing';
+    tone = 'bad';
+  } else if (checks === 'pending') {
+    text = 'checks running';
+  } else if (unresolved > 0) {
+    text = 'open threads to resolve';
+  } else if (review === 'review_required' || approvals === 0) {
+    text = 'needs approval';
+  }
+  return { ready: false, text, tone };
+}
+
 /**
  * What stands between a PR and its merge button, in one plain line. Whether a PR merges cleanly only says there are no
  * conflicts, so this reads the merge state (clean: the button works; blocked: required reviews or checks are
@@ -33,27 +64,8 @@ export function mergeSummary(input: {
       return { ready: false, text: 'conflicts', tone: 'bad' };
     case 'behind':
       return { ready: false, text: 'behind base', tone: 'warn' };
-    case 'blocked': {
-      const short = required === null ? 0 : required - approvals;
-      let text = 'blocked';
-      let tone: 'warn' | 'bad' = 'warn';
-      if (short > 0) {
-        text = `needs ${plural(short, 'more approval')}`;
-      } else if (review === 'changes_requested') {
-        text = 'changes requested';
-        tone = 'bad';
-      } else if (checks === 'failure') {
-        text = 'checks failing';
-        tone = 'bad';
-      } else if (checks === 'pending') {
-        text = 'checks running';
-      } else if (unresolved > 0) {
-        text = 'open threads to resolve';
-      } else if (review === 'review_required' || approvals === 0) {
-        text = 'needs approval';
-      }
-      return { ready: false, text, tone };
-    }
+    case 'blocked':
+      return blockedSummary({ approvals, required, review, checks, unresolved });
     default:
       return null;
   }
