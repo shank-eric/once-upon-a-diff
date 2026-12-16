@@ -10,9 +10,6 @@
     "sonarjs/cognitive-complexity"
   ],
   "files": {
-    "configs/.dependency-cruiser.mjs": {
-      "max-lines": 1
-    },
     "packages/client-libs/bridge-client/src/poll.ts": {
       "max-lines-per-function": 1
     },
@@ -222,25 +219,6 @@
     },
     "packages/domain/contracts/src/story/types.ts": {
       "max-lines": 1
-    },
-    "packages/domain/terms/src/error-code.ts": {
-      "complexity": 1
-    },
-    "packages/domain/terms/src/html.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-lines-per-function": 2,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/domain/terms/src/shipped.ts": {
-      "complexity": 1
-    },
-    "packages/domain/test-kit/src/dom.ts": {
-      "max-lines": 1,
-      "max-lines-per-function": 1
-    },
-    "packages/domain/test-kit/src/fake-larmor.ts": {
-      "max-lines-per-function": 1
     },
     "packages/server-libs/adapters/src/git.ts": {
       "complexity": 1,
@@ -545,14 +523,6 @@
     "packages/server-libs/core/src/orchestration/bridge/doctor.ts": {
       "complexity": 1
     },
-    "packages/server-libs/foundation/src/repos.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server-libs/foundation/src/settings.ts": {
-      "complexity": 1,
-      "max-lines": 1
-    },
     "packages/server-libs/state/src/queues/backlog/backlog-compact.ts": {
       "complexity": 1,
       "guards/long-guard": 1,
@@ -729,21 +699,6 @@
     },
     "packages/server-libs/stories/src/validate.ts": {
       "max-lines": 1,
-      "max-params": 1
-    },
-    "packages/server-libs/usage/src/capture.ts": {
-      "max-lines-per-function": 1
-    },
-    "packages/server-libs/usage/src/counters.ts": {
-      "complexity": 2,
-      "max-params": 1
-    },
-    "packages/server-libs/usage/src/report/counts.ts": {
-      "complexity": 2,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/usage/src/report/index.ts": {
-      "complexity": 2,
       "max-params": 1
     },
     "packages/server/bridge/scripts/lib/diff.ts": {

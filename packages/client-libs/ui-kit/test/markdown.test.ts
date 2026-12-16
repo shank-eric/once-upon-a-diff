@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarkdown, type MarkdownLink } from '../src/html.ts';
+import { createMarkdown, type MarkdownLink } from '../src/markdown/render.ts';
 
 const render = (source: string, link?: MarkdownLink) =>
   String(createMarkdown({ link }).markdown(source));

@@ -21,19 +21,7 @@
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-/** Makes the checkout's `.venv-app/bin/python` and `app/voice_ctl.py` in `larmor`, reading voice state from `voiceDir`. */
-export function fakeLarmorIn(larmor: string, voiceDir: string): string {
-  mkdirSync(path.join(larmor, '.venv-app', 'bin'), { recursive: true });
-  mkdirSync(path.join(larmor, 'app'), { recursive: true });
-  writeFileSync(path.join(larmor, 'app', 'voice_ctl.py'), '');
-  const python = path.join(larmor, '.venv-app', 'bin', 'python');
-  writeFileSync(
-    python,
-    `#!${process.execPath}
-const fs = require('fs');
-const path = require('path');
-const VOICE_DIR = ${JSON.stringify(voiceDir)};
-const args = process.argv.slice(2);
+const SCRIPT_HELPERS = `const args = process.argv.slice(2);
 const cmd = args[1];
 const has = (name) => fs.existsSync(name);
 const read = (name) => fs.readFileSync(path.join(VOICE_DIR, name), 'utf8');
@@ -116,7 +104,9 @@ function log(flags) {
 }
 const state = (why) => ({ ok: !why, why: why || '', voice: voice() });
 const print = (value) => console.log(JSON.stringify(value));
+`;
 
+const SCRIPT_COMMANDS = `
 if (cmd === 'log') {
   fs.appendFileSync('log.log', args.slice(2).join(' ') + '\\n');
   // the marker is claimed atomically, so only one of several overlapping calls sleeps
@@ -154,8 +144,24 @@ if (has('refuse') && cmd === 'start') {
 } else {
   print({ ok: true, why: '' });
 }
-`,
-  );
+`;
+
+const fakeScript = (voiceDir: string): string =>
+  `#!${process.execPath}
+const fs = require('fs');
+const path = require('path');
+const VOICE_DIR = ${JSON.stringify(voiceDir)};
+` +
+  SCRIPT_HELPERS +
+  SCRIPT_COMMANDS;
+
+/** Makes the checkout's `.venv-app/bin/python` and `app/voice_ctl.py` in `larmor`, reading voice state from `voiceDir`. */
+export function fakeLarmorIn(larmor: string, voiceDir: string): string {
+  mkdirSync(path.join(larmor, '.venv-app', 'bin'), { recursive: true });
+  mkdirSync(path.join(larmor, 'app'), { recursive: true });
+  writeFileSync(path.join(larmor, 'app', 'voice_ctl.py'), '');
+  const python = path.join(larmor, '.venv-app', 'bin', 'python');
+  writeFileSync(python, fakeScript(voiceDir));
   chmodSync(python, 0o755);
   return larmor;
 }

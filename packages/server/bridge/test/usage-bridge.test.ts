@@ -162,7 +162,7 @@ test('off in the settings file: the batch is answered {on: false} and nothing is
 
 test('counts are written a few seconds after they arrive, not only on a flush', async () => {
   const home = tmp('home');
-  const counters = new UsageCounters(home, new Set(['health']), () => true, undefined, 30);
+  const counters = new UsageCounters(home, new Set(['health']), () => true, { debounceMs: 30 });
   counters.route('health', 'token');
   assert.ok(!existsSync(path.join(home, 'usage', 'actions.json')), 'not yet');
   await new Promise((resolve) => setTimeout(resolve, 120));
@@ -191,7 +191,10 @@ test('fix 2: after `usage clear` a running bridge does not write the cleared day
   const home = tmp('home');
   let clock = Date.parse('2026-11-05T14:00:00.000Z');
   const now = () => new Date(clock);
-  const counters = new UsageCounters(home, new Set(['health']), () => true, now, 30);
+  const counters = new UsageCounters(home, new Set(['health']), () => true, {
+    now,
+    debounceMs: 30,
+  });
   counters.route('health', 'token');
   counters.actions({ 'board.tab.switch': 3 }, 'board');
   counters.flush();

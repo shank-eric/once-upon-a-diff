@@ -6,7 +6,7 @@
 import {
   createMarkdown as createDomainMarkdown,
   type MarkdownLink,
-} from '@once-upon-a-diff/terms/html';
+} from '@once-upon-a-diff/ui-kit/markdown/render';
 import { parseDiffLink, refLinkId } from '@once-upon-a-diff/terms/line-refs';
 import { refAttrs } from './ref-attrs.ts';
 import type { PanelContext } from '../host/context.ts';

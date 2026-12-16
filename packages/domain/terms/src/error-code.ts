@@ -20,32 +20,22 @@ export const ERROR_CODES = [
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
+const CODE_OF_STATUS: Record<number, ErrorCode> = {
+  400: 'bad_request',
+  413: 'bad_request',
+  415: 'bad_request',
+  401: 'unauthorized',
+  403: 'forbidden',
+  421: 'forbidden',
+  404: 'not_found',
+  405: 'method_not_allowed',
+  409: 'conflict',
+  429: 'rate_limited',
+  502: 'bad_gateway',
+};
+
 /** The code for an HTTP status, when the bridge names none. */
-export function codeOfStatus(status: number): ErrorCode {
-  switch (status) {
-    case 400:
-    case 413:
-    case 415:
-      return 'bad_request';
-    case 401:
-      return 'unauthorized';
-    case 403:
-    case 421:
-      return 'forbidden';
-    case 404:
-      return 'not_found';
-    case 405:
-      return 'method_not_allowed';
-    case 409:
-      return 'conflict';
-    case 429:
-      return 'rate_limited';
-    case 502:
-      return 'bad_gateway';
-    default:
-      return 'internal';
-  }
-}
+export const codeOfStatus = (status: number): ErrorCode => CODE_OF_STATUS[status] ?? 'internal';
 
 const isCode = (value: unknown): value is ErrorCode =>
   typeof value === 'string' && (ERROR_CODES as readonly string[]).includes(value);

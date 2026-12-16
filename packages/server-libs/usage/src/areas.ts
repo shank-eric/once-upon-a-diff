@@ -1,8 +1,5 @@
-/*
- * Which feature area (the tool map's, terms/usage-actions.ts AREAS) a file, a route, a CLI command or a UI action belongs
- * to, so the report can add the four kinds of evidence up per area. A route is typed by RouteName and a command is
- * checked against the CLI's table in a test, so adding one without an area fails.
- */
+/* Which feature area (terms/usage-actions.ts AREAS) a file, route, CLI command or UI action belongs to, for the report's per-area totals.
+ * A route is typed by RouteName and a command is checked against the CLI's table in a test, so adding one without an area fails. */
 import type { Area } from '@once-upon-a-diff/terms/usage-actions';
 import type { RouteName } from '@once-upon-a-diff/contracts/routes';
 
@@ -73,6 +70,13 @@ const PATHS: [string, Area][] = [
   ['packages/server-libs/foundation/src/new-ids.ts', 'Settings, config and doctor'],
   ['packages/server-libs/foundation/src/repos.ts', 'Settings, config and doctor'],
   ['packages/server-libs/foundation/src/settings.ts', 'Settings, config and doctor'],
+  ['packages/server-libs/foundation/src/config.ts', 'Settings, config and doctor'],
+  ['packages/server-libs/foundation/src/prefs.ts', 'Settings, config and doctor'],
+  ['packages/server-libs/foundation/src/read-settings.ts', 'Settings, config and doctor'],
+  ['packages/server-libs/foundation/src/repo-settings.ts', 'Settings, config and doctor'],
+  ['packages/server-libs/foundation/src/setting-uses.ts', 'Settings, config and doctor'],
+  ['packages/server-libs/foundation/src/checkouts.ts', 'Settings, config and doctor'],
+  ['packages/server-libs/foundation/src/remote.ts', 'Settings, config and doctor'],
   ['packages/server-libs/foundation/src/node-version.mjs', 'Settings, config and doctor'],
   ['packages/server-libs/core/src/orchestration/bridge/doctor.ts', 'Settings, config and doctor'],
   ['packages/server/cli/src/commands/bridge.ts', 'Settings, config and doctor'],

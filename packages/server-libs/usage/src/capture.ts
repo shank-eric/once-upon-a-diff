@@ -83,6 +83,64 @@ function measuredPath(url: string): string | null {
   return relative;
 }
 
+const runHooks = (stamp: boolean) => {
+  for (const hook of flushHooks) {
+    try {
+      hook(stamp);
+    } catch {
+      /* one hook failing does not stop the rest */
+    }
+  }
+};
+
+function seenOf(scripts: ScriptCoverage[], snapshots: ReturnType<typeof createSnapshots>): Seen[] {
+  const mode = isDetailed() ? 'lines' : 'function';
+  const out: Seen[] = [];
+  for (const script of scripts) {
+    const relative = measuredPath(script.url);
+    const snap = relative ? snapshots.of(relative) : null;
+    if (relative && snap) {
+      out.push({
+        path: relative,
+        sha: snap.sha,
+        mode,
+        lines: snap.lines,
+        uncovered: uncoveredLines(snap.text, script.functions),
+      });
+    }
+  }
+  return out;
+}
+
+function startFlushTimers(flush: () => void): void {
+  const timer = setInterval(() => {
+    flush();
+    runHooks(false);
+  }, FLUSH_MS);
+  timer.unref();
+  setTimeout(() => flush(), FIRST_FLUSH_MS).unref();
+}
+
+function endOnSignals(finish: () => void): void {
+  // Listening for these takes Node's default (end the process) away, so each ends the process itself, whatever happens.
+  let signalled = false;
+  const end = () => {
+    if (signalled) {
+      process.exit(143);
+    }
+    signalled = true;
+    setTimeout(() => process.exit(143), EXIT_CAP_MS).unref();
+    try {
+      finish();
+    } finally {
+      // the cap above ends the process if a drain hangs
+      void drainForExit().then(() => process.exit(143));
+    }
+  };
+  onSignal('SIGTERM', end);
+  onSignal('SIGINT', end);
+}
+
 /**
  * Installs the flush timers and handlers for this process, after bin/ started counting. Returns null when counting is
  * not on in this process (off, `usage ...`, a linked worktree).
@@ -101,25 +159,6 @@ export function installUsage(argv: string[]): Capture | null {
   let listening = false;
   let finished = false;
 
-  function seenOf(scripts: ScriptCoverage[]): Seen[] {
-    const mode = isDetailed() ? 'lines' : 'function';
-    const out: Seen[] = [];
-    for (const script of scripts) {
-      const relative = measuredPath(script.url);
-      const snap = relative ? snapshots.of(relative) : null;
-      if (relative && snap) {
-        out.push({
-          path: relative,
-          sha: snap.sha,
-          mode,
-          lines: snap.lines,
-          uncovered: uncoveredLines(snap.text, script.functions),
-        });
-      }
-    }
-    return out;
-  }
-
   function flush(stamp = false): void {
     // a bridge that has not bound its port takes nothing yet: what ran stays in V8's counters until the first flush after
     // it listens, so its startup code is not discarded
@@ -134,7 +173,7 @@ export function installUsage(argv: string[]): Capture | null {
       }
       if (isRunning() && (mode === 'lines') !== isDetailed()) {
         // the mode changed: what ran under the old one is taken first, then counting restarts in the new one
-        mergeInto(seenOf(take()), stamp);
+        mergeInto(seenOf(take(), snapshots), stamp);
         restart(mode === 'lines');
         return;
       }
@@ -142,7 +181,7 @@ export function installUsage(argv: string[]): Capture | null {
         restart(mode === 'lines'); // was off, now on
         return;
       }
-      mergeInto(seenOf(take()), stamp);
+      mergeInto(seenOf(take(), snapshots), stamp);
     } catch {
       /* the capture never breaks the tool */
     }
@@ -170,16 +209,6 @@ export function installUsage(argv: string[]): Capture | null {
     });
   }
 
-  const runHooks = (stamp: boolean) => {
-    for (const hook of flushHooks) {
-      try {
-        hook(stamp);
-      } catch {
-        /* one hook failing does not stop the rest */
-      }
-    }
-  };
-
   const finish = () => {
     if (finished) {
       return;
@@ -191,29 +220,8 @@ export function installUsage(argv: string[]): Capture | null {
 
   process.on('exit', finish);
   if (source === 'bridge') {
-    const timer = setInterval(() => {
-      flush();
-      runHooks(false);
-    }, FLUSH_MS);
-    timer.unref();
-    setTimeout(() => flush(), FIRST_FLUSH_MS).unref();
-    // Listening for these takes Node's default (end the process) away, so each ends the process itself, whatever happens.
-    let signalled = false;
-    const end = () => {
-      if (signalled) {
-        process.exit(143);
-      }
-      signalled = true;
-      setTimeout(() => process.exit(143), EXIT_CAP_MS).unref();
-      try {
-        finish();
-      } finally {
-        // the cap above ends the process if a drain hangs
-        void drainForExit().then(() => process.exit(143));
-      }
-    };
-    onSignal('SIGTERM', end);
-    onSignal('SIGINT', end);
+    startFlushTimers(flush);
+    endOnSignals(finish);
   }
   installed = {
     flush,

@@ -50,6 +50,24 @@ export type ShipSources = {
   noticedMs?: number;
 };
 
+function shipAtMs(sources: ShipSources): number {
+  const { pr, landedAt, story } = sources;
+  const times = [
+    landedAt,
+    pr?.state === 'merged' ? pr.merged_at : null,
+    story?.why === 'merged' ? shippedAtMs(story.merged_at, story.at) : null,
+  ]
+    .map((time) => shippedAtMs(time))
+    .filter((time) => !Number.isNaN(time));
+  return times.length > 0 ? Math.min(...times) : shippedAtMs(sources.noticedMs);
+}
+
+const saysShipped = (sources: ShipSources, treeState: string): boolean =>
+  !Number.isNaN(shippedAtMs(sources.landedAt)) ||
+  sources.pr?.state === 'merged' ||
+  sources.story?.why === 'merged' ||
+  treeState === 'shipped';
+
 /**
  * The one join: shipped when a card landed, a PR merged, a worktree's tree shipped or a story's merged.json says merged; open when
  * the tree says open or a PR is open and nothing says shipped; else unknown. A PR closed without a merge is not shipped.
@@ -59,25 +77,13 @@ export function shipOf(sources: ShipSources): {
   state: 'shipped' | 'open' | 'unknown';
   atMs: number;
 } {
-  const { pr, tree, landedAt, story } = sources;
-  const times = [
-    landedAt,
-    pr?.state === 'merged' ? pr.merged_at : null,
-    story?.why === 'merged' ? shippedAtMs(story.merged_at, story.at) : null,
-  ]
-    .map((time) => shippedAtMs(time))
-    .filter((time) => !Number.isNaN(time));
-  const atMs = times.length > 0 ? Math.min(...times) : shippedAtMs(sources.noticedMs);
+  const { pr, tree } = sources;
+  const atMs = shipAtMs(sources);
   const treeState = tree ? treeShipState(tree) : 'unknown';
-  const shipped =
-    !Number.isNaN(shippedAtMs(landedAt)) ||
-    pr?.state === 'merged' ||
-    story?.why === 'merged' ||
-    treeState === 'shipped';
-  const isOpen = treeState === 'open' || pr?.state === 'open';
-  if (shipped) {
+  if (saysShipped(sources, treeState)) {
     return { state: 'shipped', atMs };
   }
+  const isOpen = treeState === 'open' || pr?.state === 'open';
   return { state: isOpen ? 'open' : 'unknown', atMs };
 }
 

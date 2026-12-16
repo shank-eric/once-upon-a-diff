@@ -3,8 +3,32 @@ import path from 'node:path';
 import { POLLED_ROUTES, UNCOUNTED_ROUTES, areaOfPath } from '../areas.ts';
 import type { ActionsFile } from '../counters.ts';
 import { andBits, countBits, fromBase64, nonBlankLines, shaOf } from '../lines.ts';
-import { type CoverageFile } from '../merge.ts';
+import { type CoverageEntry, type CoverageFile } from '../merge.ts';
 import { type Counts, type FileUse } from './types.ts';
+
+type SurfaceTables = Record<string, Record<string, number>> | undefined;
+
+function addRouteTables(tables: SurfaceTables, into: Counts): number {
+  let unmatched = 0;
+  for (const table of Object.values(tables ?? {})) {
+    for (const [key, total] of Object.entries(table)) {
+      if (key === 'unmatched') {
+        unmatched += total;
+      } else {
+        into[key] = (into[key] ?? 0) + total;
+      }
+    }
+  }
+  return unmatched;
+}
+
+function addActionTables(tables: SurfaceTables, into: Counts): void {
+  for (const table of Object.values(tables ?? {})) {
+    for (const [key, total] of Object.entries(table)) {
+      into[key] = (into[key] ?? 0) + total;
+    }
+  }
+}
 
 /** The route, UI action and unmatched counts of the days in the window. */
 export function windowCounts(
@@ -19,20 +43,8 @@ export function windowCounts(
     if (!inWindow(day)) {
       continue;
     }
-    for (const table of Object.values(counts.routes ?? {})) {
-      for (const [key, total] of Object.entries(table)) {
-        if (key === 'unmatched') {
-          unmatched += total;
-        } else {
-          routes[key] = (routes[key] ?? 0) + total;
-        }
-      }
-    }
-    for (const table of Object.values(counts.ui ?? {})) {
-      for (const [key, total] of Object.entries(table)) {
-        uiCounts[key] = (uiCounts[key] ?? 0) + total;
-      }
-    }
+    unmatched += addRouteTables(counts.routes, routes);
+    addActionTables(counts.ui, uiCounts);
     unknownDropped += counts.unknownDropped ?? 0;
   }
   return { routes, uiCounts, unmatched, unknownDropped };
@@ -63,6 +75,16 @@ export const isCommandLabel = (label: string, name: string) =>
 export const isRouteZero = (key: string, routes: Counts) =>
   !routes[key] && !POLLED_ROUTES.has(key) && !UNCOUNTED_ROUTES.has(key);
 
+function mergedCoverage(pool: CoverageEntry[]): { bits: Uint8Array | null; mode: FileUse['mode'] } {
+  let bits: Uint8Array | null = null;
+  let mode: FileUse['mode'] = null;
+  for (const entry of pool) {
+    bits = bits ? andBits(bits, fromBase64(entry.uncovered)) : fromBase64(entry.uncovered);
+    mode = mode === 'function' || entry.mode === 'function' ? 'function' : 'lines';
+  }
+  return { bits, mode };
+}
+
 /** One source file joined with the stored coverage of its versions, or null when it cannot be read. */
 export function fileUse(
   root: string,
@@ -80,12 +102,7 @@ export function fileUse(
   const versions = [...(bridge.files[rel] ?? []), ...(cli.files[rel] ?? [])];
   const exact = versions.filter((entry) => entry.sha === sha);
   const pool = exact.length ? exact : versions.slice(0, 1);
-  let bits: Uint8Array | null = null;
-  let mode: FileUse['mode'] = null;
-  for (const entry of pool) {
-    bits = bits ? andBits(bits, fromBase64(entry.uncovered)) : fromBase64(entry.uncovered);
-    mode = mode === 'function' || entry.mode === 'function' ? 'function' : 'lines';
-  }
+  const { bits, mode } = mergedCoverage(pool);
   return {
     path: rel,
     area: areaOfPath(rel),

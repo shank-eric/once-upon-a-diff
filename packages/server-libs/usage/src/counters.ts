@@ -37,6 +37,23 @@ const bump = (
   row[key] = (row[key] ?? 0) + amount;
 };
 
+function loadActionsFile(home: string, stamp: string): ActionsFile {
+  const stored = readUsageJson<Partial<ActionsFile>>(home, 'actions.json');
+  const stampOr = (value: unknown): string => (typeof value === 'string' ? value : stamp);
+  return {
+    since: stampOr(stored?.since),
+    updated: stampOr(stored?.updated),
+    lastFlush: stampOr(stored?.lastFlush),
+    days:
+      stored?.days && typeof stored.days === 'object'
+        ? (stored.days as Record<string, DayCounts>)
+        : {},
+  };
+}
+
+const isCountedAction = (name: string, count: number): boolean =>
+  isActionName(name) && Number.isInteger(count) && count >= 1 && count <= MAX_ACTION_COUNT;
+
 export class UsageCounters {
   private file: ActionsFile;
   private dirty = false;
@@ -54,8 +71,7 @@ export class UsageCounters {
     home: string,
     routeKeys: ReadonlySet<string>,
     enabled: () => boolean,
-    now: () => Date = () => new Date(),
-    debounceMs = 5000,
+    { now = () => new Date(), debounceMs = 5000 }: { now?: () => Date; debounceMs?: number } = {},
   ) {
     this.home = home;
     this.routeKeys = routeKeys;
@@ -63,17 +79,7 @@ export class UsageCounters {
     this.now = now;
     this.debounceMs = debounceMs;
     this.epoch = clearEpoch(home);
-    const stored = readUsageJson<Partial<ActionsFile>>(home, 'actions.json');
-    const stamp = now().toISOString();
-    this.file = {
-      since: typeof stored?.since === 'string' ? stored.since : stamp,
-      updated: typeof stored?.updated === 'string' ? stored.updated : stamp,
-      lastFlush: typeof stored?.lastFlush === 'string' ? stored.lastFlush : stamp,
-      days:
-        stored?.days && typeof stored.days === 'object'
-          ? (stored.days as Record<string, DayCounts>)
-          : {},
-    };
+    this.file = loadActionsFile(home, now().toISOString());
   }
 
   /** Whether counting is on now (the capture's mode, read from its settings). */
@@ -137,12 +143,7 @@ export class UsageCounters {
     }
     const today = this.today();
     for (const [name, count] of Object.entries(counts)) {
-      if (
-        isActionName(name) &&
-        Number.isInteger(count) &&
-        count >= 1 &&
-        count <= MAX_ACTION_COUNT
-      ) {
+      if (isCountedAction(name, count)) {
         bump(today.ui, surface, name, count);
         kept++;
       } else {
