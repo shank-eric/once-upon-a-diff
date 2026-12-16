@@ -7,38 +7,17 @@
  * chapter doesn't tell (narrow.ts). A hunk row says how many unseen lines lie above it (`above`, for its Expand buttons), and a
  * last "gap" row carries the Expand control for the lines after the last hunk (expand.ts). No DOM here, so node can test it.
  */
-import { splitRows, type SplitRow } from './split.ts';
 import { gapsOf } from './expand.ts';
-import { claimsOf, narrowRows, type Claims, type NarrowRow } from './narrow.ts';
+import { baseRows, type BaseRow } from './base-rows.ts';
+import { claimsOf, narrowRows, type Claims, type NarrowRow, type NarrowRun } from './narrow.ts';
 import { plural } from '/assets/terms/text.ts';
-import type { DiffHunk, LocalFile, LocalNote } from '/assets/types.ts';
-import type { Side } from '/assets/terms/line-refs.ts';
+import type { LocalFile, LocalNote } from '/assets/types.ts';
 import type { EditorState } from '/assets/local/store.ts';
 
-type Sign = ' ' | '-' | '+';
-
-/** A row of the diff, before notes and folds. */
-type BaseRow =
-  /** `above` is how many lines of the file lie unseen between this hunk and the one before it (or the top of the file) */
-  | { kind: 'hunk'; key: string; hunk: DiffHunk; index: number; above: number }
-  /** a unified line: its numbers are null on the side it isn't on. `hunkIndex` and `i` say where its highlighted HTML is. */
-  | {
-      kind: 'line';
-      key: string;
-      hunkIndex: number;
-      i: number;
-      sign: Sign;
-      oldNum: number | null;
-      newNum: number | null;
-      text: string;
-    }
-  | { kind: 'pair'; key: string; hunkIndex: number; row: SplitRow }
-  | { kind: 'info'; key: string; text: string; hunkIndex?: number }
-  | { kind: 'message'; key: string; text: string }
-  /** the end of the file's lines, after the last hunk: where Expand down goes on */
-  | { kind: 'gap'; key: string; index: number };
+export { baseRows, rowKeyFor } from './base-rows.ts';
 
 type Row = BaseRow | NoteRow | EditorRow | FoldRow;
+type RowOf<K extends Row['kind']> = Extract<Row, { kind: K }>;
 export interface NoteRow {
   kind: 'note';
   key: string;
@@ -66,134 +45,24 @@ export type Shown = Row & { hidden: boolean; run?: string };
 /** How many columns a row spans. */
 export const columnCount = (split: boolean) => (split ? 4 : 3);
 
-/** A file's rows before notes and folds, and where its line numbers are: `L12` and `R14` to the row that draws that number. */
-export interface Base {
-  rows: BaseRow[];
-  anchors: Map<string, number>;
-}
+const lineModel = (row: RowOf<'line'>, free: ReadonlySet<number> | undefined): NarrowRow => ({
+  type: 'line',
+  L: row.oldNum,
+  R: row.newNum,
+  add: row.sign === '+',
+  free: row.newNum !== null && !!free?.has(row.newNum),
+});
 
-/** Kept for a file's hunks, which are the same array while only its Viewed marks change (a mark makes a new file). */
-const bases = new WeakMap<object, { split: boolean; shape: string; base: Base }>();
-
-/** The rows of a file's diff, and where its line numbers are. Kept for the hunks and split flag it was made for. */
-export function baseRows(file: LocalFile, split: boolean): Base {
-  const known = bases.get(file.hunks);
-  const shape = `${file.binary}|${file.whitespace_only}|${file.kind}`;
-  if (known && known.split === split && known.shape === shape) {
-    return known.base;
-  }
-  const rows: BaseRow[] = [];
-  const anchors = new Map<string, number>();
-  const anchor = (side: Side, num: number | null | undefined) => {
-    if (num != null && !anchors.has(`${side}${num}`)) {
-      anchors.set(`${side}${num}`, rows.length);
-    }
+const pairModel = (row: RowOf<'pair'>, free: ReadonlySet<number> | undefined): NarrowRow => {
+  const right = row.row.right;
+  return {
+    type: 'line',
+    L: row.row.left ? row.row.left.num : null,
+    R: right ? right.num : null,
+    add: right?.kind === 'add',
+    free: !!right && !!free?.has(right.num),
   };
-  if (file.binary) {
-    rows.push({ kind: 'message', key: 'm', text: 'Binary file' });
-  } else if (file.whitespace_only) {
-    rows.push({
-      kind: 'message',
-      key: 'm',
-      text: 'Only whitespace changes, hidden. Turn off Hide whitespace to see them.',
-    });
-  } else if (file.hunks.length) {
-    const above = new Map(gapsOf(file.hunks).map((gap) => [gap.index, gap.hidden ?? 0]));
-    file.hunks.forEach((hunk, hunkIndex) => {
-      rows.push({
-        kind: 'hunk',
-        key: `h${hunkIndex}`,
-        hunk,
-        index: hunkIndex,
-        above: above.get(hunkIndex) ?? 0,
-      });
-      if (split) {
-        splitRows(hunk).forEach((row, pairIndex) => {
-          if (row.info) {
-            rows.push({
-              kind: 'info',
-              key: `p${hunkIndex}:${pairIndex}`,
-              text: row.info,
-              hunkIndex,
-            });
-            return;
-          }
-          anchor('L', row.left?.num);
-          anchor('R', row.right?.num);
-          rows.push({ kind: 'pair', key: `p${hunkIndex}:${pairIndex}`, hunkIndex, row });
-        });
-        return;
-      }
-      let oldLine = hunk.oldStart;
-      let newLine = hunk.newStart;
-      hunk.lines.forEach((line, i) => {
-        const sign = line[0];
-        const key = `l${hunkIndex}:${i}`;
-        if (sign === ' ') {
-          anchor('L', oldLine);
-          anchor('R', newLine);
-          rows.push({
-            kind: 'line',
-            key,
-            hunkIndex,
-            i,
-            sign,
-            oldNum: oldLine++,
-            newNum: newLine++,
-            text: line.slice(1),
-          });
-        } else if (sign === '-') {
-          anchor('L', oldLine);
-          rows.push({
-            kind: 'line',
-            key,
-            hunkIndex,
-            i,
-            sign,
-            oldNum: oldLine++,
-            newNum: null,
-            text: line.slice(1),
-          });
-        } else if (sign === '+') {
-          anchor('R', newLine);
-          rows.push({
-            kind: 'line',
-            key,
-            hunkIndex,
-            i,
-            sign,
-            oldNum: null,
-            newNum: newLine++,
-            text: line.slice(1),
-          });
-        } else {
-          rows.push({ kind: 'info', key, text: line.slice(1), hunkIndex });
-        }
-      });
-    });
-  } else {
-    rows.push({
-      kind: 'message',
-      key: 'm',
-      text: file.kind === 'renamed' ? 'Renamed without changes' : 'No changed lines',
-    });
-  }
-  const base = { rows, anchors };
-  bases.set(file.hunks, { split, shape, base });
-  return base;
-}
-
-/** The key of the row that draws a line number (an editor opens on it), or null when this diff doesn't draw it. */
-export function rowKeyFor(
-  file: LocalFile,
-  split: boolean,
-  side: Side,
-  line: number,
-): string | null {
-  const { rows, anchors } = baseRows(file, split);
-  const pos = anchors.get(`${side}${line}`);
-  return pos === undefined ? null : rows[pos].key;
-}
+};
 
 /** One row as narrowRows reads it. */
 function modelOf(row: Row, free: ReadonlySet<number> | undefined): NarrowRow {
@@ -206,23 +75,9 @@ function modelOf(row: Row, free: ReadonlySet<number> | undefined): NarrowRow {
     case 'editor':
       return { type: 'note' };
     case 'line':
-      return {
-        type: 'line',
-        L: row.oldNum,
-        R: row.newNum,
-        add: row.sign === '+',
-        free: row.newNum !== null && !!free?.has(row.newNum),
-      };
-    case 'pair': {
-      const right = row.row.right;
-      return {
-        type: 'line',
-        L: row.row.left ? row.row.left.num : null,
-        R: right ? right.num : null,
-        add: right?.kind === 'add',
-        free: !!right && !!free?.has(right.num),
-      };
-    }
+      return lineModel(row, free);
+    case 'pair':
+      return pairModel(row, free);
     default:
       return { type: 'info' };
   }
@@ -265,11 +120,13 @@ export function claimsFor(chapters: Parameters<typeof claimsOf>[0]): Claims {
 export const hiddenKeysOfRun = (shown: Shown[], run: string): string[] =>
   shown.filter((row) => row.run === run && row.hidden).map((row) => row.key);
 
-/** Every row of a file's table, in order, each with whether the step's narrowing hides it. */
-export function rowsFor(input: RowsInput): Shown[] {
-  const { file, split, notes, editors, claims, step, opened, free, ended } = input;
-  const { rows: base, anchors } = baseRows(file, split);
-  // what goes under each base row: its open form first, then its notes, last first
+/** What goes under each base row (by its position): its open note forms first, then its notes, last first. */
+function rowsUnder(
+  base: readonly BaseRow[],
+  anchors: ReadonlyMap<string, number>,
+  editors: readonly EditorState[],
+  notes: readonly LocalNote[],
+): Map<number, Row[]> {
   const under = new Map<number, Row[]>();
   const put = (pos: number, row: Row) => {
     const list = under.get(pos);
@@ -297,26 +154,20 @@ export function rowsFor(input: RowsInput): Shown[] {
   for (const [pos, row] of noteRows.reverse()) {
     put(pos, row);
   }
-  const rows: Row[] = [];
-  base.forEach((row, pos) => {
-    rows.push(row, ...(under.get(pos) ?? []));
-  });
-  if (!ended && gapsOf(file.hunks).some((gap) => gap.index === file.hunks.length)) {
-    rows.push({ kind: 'gap', key: 'g', index: file.hunks.length });
-  }
-  const shown: Shown[] = rows.map((row) => ({ ...row, hidden: false }));
-  if (!step || step.all || !step.n) {
-    return shown;
-  }
-  const { hidden, runs } = narrowRows(
-    rows.map((row) => modelOf(row, free)),
-    claims,
-    file.rel,
-    step.n,
-  );
-  hidden.forEach((out, i) => {
-    shown[i].hidden = out;
-  });
+  return under;
+}
+
+/**
+ * The shown rows with each narrowing run folded: a run's rows are marked hidden, and an unopened run is replaced by its fold row.
+ * An opened fold holds each of its rows' keys, so a note or form that splits it leaves both halves open, and a fold that has
+ * any of them open is open (taking a note away can join an opened fold to a closed one).
+ */
+function foldRuns(
+  rows: readonly Row[],
+  shown: Shown[],
+  runs: readonly NarrowRun[],
+  opened: RowsInput['opened'],
+): Shown[] {
   const result: Shown[] = [];
   let pos = 0;
   for (const run of runs) {
@@ -324,8 +175,6 @@ export function rowsFor(input: RowsInput): Shown[] {
       result.push(shown[pos]);
     }
     const runKey = rows[run.from].key;
-    // an opened fold holds each of its rows' keys, so a note or form that splits it leaves both halves open, and a fold
-    // that has any of them open is open (taking a note away can join an opened fold to a closed one)
     const keys = rows.slice(run.from, run.to + 1).map((row) => row.key);
     const open = !!opened && keys.some((key) => opened[key]);
     let lines = 0;
@@ -352,6 +201,34 @@ export function rowsFor(input: RowsInput): Shown[] {
     result.push(shown[pos]);
   }
   return result;
+}
+
+/** Every row of a file's table, in order, each with whether the step's narrowing hides it. */
+export function rowsFor(input: RowsInput): Shown[] {
+  const { file, split, notes, editors, claims, step, opened, free, ended } = input;
+  const { rows: base, anchors } = baseRows(file, split);
+  const under = rowsUnder(base, anchors, editors, notes);
+  const rows: Row[] = [];
+  base.forEach((row, pos) => {
+    rows.push(row, ...(under.get(pos) ?? []));
+  });
+  if (!ended && gapsOf(file.hunks).some((gap) => gap.index === file.hunks.length)) {
+    rows.push({ kind: 'gap', key: 'g', index: file.hunks.length });
+  }
+  const shown: Shown[] = rows.map((row) => ({ ...row, hidden: false }));
+  if (!step || step.all || !step.n) {
+    return shown;
+  }
+  const { hidden, runs } = narrowRows(
+    rows.map((row) => modelOf(row, free)),
+    claims,
+    file.rel,
+    step.n,
+  );
+  hidden.forEach((out, i) => {
+    shown[i].hidden = out;
+  });
+  return foldRuns(rows, shown, runs, opened);
 }
 
 /** What a fold row says: "⋯ 3 lines told in chapter 2". */

@@ -107,26 +107,11 @@ function stepsAt(
 }
 const union = (...sets: Set<number>[]) => new Set(sets.flatMap((set) => [...set]));
 
-/**
- * rows: [{type: 'hunk'} | {type: 'line', L, R, add} | {type: 'note'} | {type: 'info'}] in table order,
- * L and R being the row's old and new line numbers (null when it has none) and add whether its new side is an added line.
- * Returns {hidden: [bool per row], runs: [{from, to, steps: [step]}]}: the runs of hidden rows, each to fold behind one row,
- * with the steps that tell them. Nothing is hidden when step n lists rel without ranges, or doesn't list it.
- */
-export function narrowRows(
-  rows: NarrowRow[],
-  claims: Claims,
-  rel: string,
-  step: number,
-): { hidden: boolean[]; runs: NarrowRun[] } {
-  const hidden = rows.map(() => false);
-  const own = claims.steps[step - 1] && claims.steps[step - 1][rel];
-  if (!own) {
-    return { hidden, runs: [] };
-  }
-  // each line row's claiming steps: by its new line, and by its old line
-  // a set for each line row, null for the rest
-  const claimedBy: (Set<number> | null)[] = rows.map((row) => {
+type ClaimedBy = (Set<number> | null)[];
+
+/** Each line row's claiming steps, by its new line and by its old line: a set for each line row, null for the rest. */
+const claimedByRows = (rows: NarrowRow[], claims: Claims, rel: string): ClaimedBy =>
+  rows.map((row) => {
     if (row.type !== 'line') {
       return null;
     }
@@ -135,7 +120,9 @@ export function narrowRows(
       ? new Set<number>()
       : union(stepsAt(claims, rel, 'R', row.R), stepsAt(claims, rel, 'L', row.L));
   });
-  // a removed line with no new number goes with what replaced it, or, for a pure removal, with the lines on both sides
+
+/** A removed line with no new number goes with what replaced it, or, for a pure removal, with the lines on both sides. */
+function claimRemoved(rows: NarrowRow[], claimedBy: ClaimedBy): void {
   const isNew = (row: NarrowRow | undefined) => row && row.type === 'line' && row.R != null;
   // the first row after, and the last row before, a run of removed lines: found once for the run, so a long run is linear
   const removed = (row: NarrowRow | undefined) => !!row && row.type === 'line' && row.R == null;
@@ -160,18 +147,10 @@ export function narrowRows(
       isNew(rows[next]) && rows[next].add ? after : union(before, after),
     );
   });
-  const home = claims.home[rel];
-  rows.forEach((row, i) => {
-    if (row.type === 'line' && !row.free && !claimedBy[i]!.size && home) {
-      claimedBy[i]!.add(home);
-    }
-  });
-  rows.forEach((row, i) => {
-    if (row.type === 'line') {
-      hidden[i] = claimedBy[i]!.size > 0 && !claimedBy[i]!.has(step);
-    }
-  });
-  // a note stays, and so does the line it's on
+}
+
+/** A note stays, and so does the line it's on. */
+function keepNoted(rows: NarrowRow[], hidden: boolean[]): void {
   rows.forEach((row, i) => {
     if (row.type !== 'note') {
       return;
@@ -184,7 +163,10 @@ export function narrowRows(
       hidden[j] = false;
     }
   });
-  // an info row (no newline at end of file) goes with the line before it, a hunk header with its lines when they all go
+}
+
+/** An info row (no newline at end of file) goes with the line before it, a hunk header with its lines when they all go. */
+function hideWithLines(rows: NarrowRow[], hidden: boolean[]): void {
   rows.forEach((row, i) => {
     if (row.type === 'info' && i > 0 && rows[i - 1].type === 'line') {
       hidden[i] = hidden[i - 1];
@@ -205,10 +187,14 @@ export function narrowRows(
     }
     hidden[i] = any && all;
   });
+}
+
+/** The runs of hidden rows, with the steps that tell each. */
+function runsOf(hidden: boolean[], claimedBy: ClaimedBy): NarrowRun[] {
   const runs: { from: number; to: number; steps: Set<number> }[] = [];
   let cur: { from: number; to: number; steps: Set<number> } | null = null;
-  rows.forEach((row, i) => {
-    if (!hidden[i]) {
+  hidden.forEach((isHidden, i) => {
+    if (!isHidden) {
       cur = null;
       return;
     }
@@ -223,11 +209,42 @@ export function narrowRows(
       }
     }
   });
-  return {
-    hidden,
-    runs: runs.map((run) => ({
-      ...run,
-      steps: [...run.steps].sort((first, second) => first - second),
-    })),
-  };
+  return runs.map((run) => ({
+    ...run,
+    steps: [...run.steps].sort((first, second) => first - second),
+  }));
+}
+
+/**
+ * rows: [{type: 'hunk'} | {type: 'line', L, R, add} | {type: 'note'} | {type: 'info'}] in table order,
+ * L and R being the row's old and new line numbers (null when it has none) and add whether its new side is an added line.
+ * Returns {hidden: [bool per row], runs: [{from, to, steps: [step]}]}: the runs of hidden rows, each to fold behind one row,
+ * with the steps that tell them. Nothing is hidden when step n lists rel without ranges, or doesn't list it.
+ */
+export function narrowRows(
+  rows: NarrowRow[],
+  claims: Claims,
+  rel: string,
+  step: number,
+): { hidden: boolean[]; runs: NarrowRun[] } {
+  const hidden = rows.map(() => false);
+  const own = claims.steps[step - 1] && claims.steps[step - 1][rel];
+  if (!own) {
+    return { hidden, runs: [] };
+  }
+  const claimedBy = claimedByRows(rows, claims, rel);
+  claimRemoved(rows, claimedBy);
+  const home = claims.home[rel];
+  rows.forEach((row, i) => {
+    if (row.type !== 'line') {
+      return;
+    }
+    if (!row.free && !claimedBy[i]!.size && home) {
+      claimedBy[i]!.add(home);
+    }
+    hidden[i] = claimedBy[i]!.size > 0 && !claimedBy[i]!.has(step);
+  });
+  keepNoted(rows, hidden);
+  hideWithLines(rows, hidden);
+  return { hidden, runs: runsOf(hidden, claimedBy) };
 }

@@ -152,5 +152,5 @@ test('a hunk with no old lines (an added block) keeps its numbers true when join
 test('a hunk ending in the "no newline" marker is the end of the file: nothing opens after it', () => {
   const marked = [hunk(98, 3, 98, 3, [' a', '-b', '+B', '\\ No newline at end of file'])];
   assert.deepEqual(gapsOf(marked), [{ index: 0, hidden: 97 }]);
-  assert.equal(expandHunks(marked, text, 1, 'down', 20).hunks, marked);
+  assert.equal(expandHunks(marked, text, 1, 'down').hunks, marked);
 });

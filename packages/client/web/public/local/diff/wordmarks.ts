@@ -19,20 +19,7 @@ const fits = (tokens: string[]) => tokens.length > 0 && tokens.length <= MAX_TOK
 const tooLong = (old: string, now: string) => Math.max(old.length, now.length) > MAX_CHARS;
 const tokensOf = (text: string): string[] => text.match(TOKEN) || [];
 
-/** The ranges of `a` and of `b` that the other doesn't have (longest common subsequence of their tokens), or null for a pair to skip. */
-export function wordDiff(
-  oldText: string,
-  newText: string,
-  hideWhitespace = false,
-): { del: Range[]; add: Range[] } | null {
-  if (tooLong(oldText, newText)) {
-    return null;
-  }
-  const left = tokensOf(oldText);
-  const right = tokensOf(newText);
-  if (!fits(left) || !fits(right)) {
-    return null;
-  }
+function lcsTable(left: string[], right: string[]): number[][] {
   const lcs: number[][] = Array.from({ length: left.length + 1 }, () =>
     new Array(right.length + 1).fill(0),
   );
@@ -42,6 +29,11 @@ export function wordDiff(
         left[i] === right[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
     }
   }
+  return lcs;
+}
+
+function commonTokens(left: string[], right: string[]) {
+  const lcs = lcsTable(left, right);
   const keepLeft = new Array(left.length).fill(false);
   const keepRight = new Array(right.length).fill(false);
   let common = 0;
@@ -57,6 +49,24 @@ export function wordDiff(
       j++;
     }
   }
+  return { keepLeft, keepRight, common };
+}
+
+/** The ranges of `a` and of `b` that the other doesn't have (longest common subsequence of their tokens), or null for a pair to skip. */
+export function wordDiff(
+  oldText: string,
+  newText: string,
+  hideWhitespace = false,
+): { del: Range[]; add: Range[] } | null {
+  if (tooLong(oldText, newText)) {
+    return null;
+  }
+  const left = tokensOf(oldText);
+  const right = tokensOf(newText);
+  if (!fits(left) || !fits(right)) {
+    return null;
+  }
+  const { keepLeft, keepRight, common } = commonTokens(left, right);
   if (common < MIN_COMMON * Math.max(oldText.length, newText.length)) {
     return null;
   }

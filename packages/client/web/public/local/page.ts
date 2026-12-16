@@ -62,6 +62,31 @@ export const page: LocalPage = {
   onVersion: null,
 };
 
+type Reply = Awaited<ReturnType<Transport>>;
+
+function refusal(status: number, json: unknown): Reply {
+  const message = (json as { error?: string }).error;
+  if (status === 401 && FROM_STORAGE) {
+    forgetKey(BOOT.story); // saved before the token changed: say how to get a new one
+    return {
+      ok: false,
+      status,
+      body: json,
+      error: `the key this browser saved is not accepted any more: run \`once-upon page --story ${BOOT.story}\` in a terminal to open it again`,
+    };
+  }
+  return { ok: false, status, body: json, error: message || `HTTP ${status}` };
+}
+
+function saveFragmentKey() {
+  if (FRAGMENT_KEY && !fragmentKeySaved) {
+    fragmentKeySaved = true;
+    if (saveKey(BOOT.story, FRAGMENT_KEY)) {
+      dropKeyFromAddress();
+    }
+  }
+}
+
 /**
  * The page's way to the bridge for the contracts package's client: a fetch with the page's key. It never rejects: a call that
  * didn't get there says so in its reply, and `bridge.ask` turns that into an Error with the bridge's message.
@@ -87,29 +112,9 @@ const transport: Transport = async ({ method, path, body, signal }) => {
     });
     const json: unknown = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const message = (json as { error?: string }).error;
-      if (response.status === 401 && FROM_STORAGE) {
-        forgetKey(BOOT.story); // saved before the token changed: say how to get a new one
-        return {
-          ok: false,
-          status: response.status,
-          body: json,
-          error: `the key this browser saved is not accepted any more: run \`once-upon page --story ${BOOT.story}\` in a terminal to open it again`,
-        };
-      }
-      return {
-        ok: false,
-        status: response.status,
-        body: json,
-        error: message || `HTTP ${response.status}`,
-      };
+      return refusal(response.status, json);
     }
-    if (FRAGMENT_KEY && !fragmentKeySaved) {
-      fragmentKeySaved = true;
-      if (saveKey(BOOT.story, FRAGMENT_KEY)) {
-        dropKeyFromAddress();
-      }
-    }
+    saveFragmentKey();
     return { ok: true, status: response.status, body: json };
   } catch (err) {
     return { ok: false, status: 0, error: (err as Error).message };

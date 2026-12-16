@@ -14,17 +14,7 @@ import { CommitList, type ActionSpec } from './action-dialog.ts';
 import type { LocalStoryData } from '/assets/local/page.ts';
 import type { PrView } from '/assets/types.ts';
 
-/** Why the box's Push can't go, or null when it can. */
-function blockerOf(view: PrView): string | null {
-  if (!view.repo) {
-    return "This checkout's origin isn't a GitHub repo.";
-  }
-  if (!view.pull) {
-    return `${view.branch || 'This branch'} has no open PR here: use Create pull request.`;
-  }
-  if (!view.branch || !view.head_sha) {
-    return view.remote.error || 'No branch to push.';
-  }
+function remoteBlocker(view: PrView): string | null {
   switch (view.remote.state) {
     case 'behind':
       return "GitHub's copy is ahead of this checkout: pull first. There is nothing here to push.";
@@ -39,6 +29,20 @@ function blockerOf(view: PrView): string | null {
     default:
       return null;
   }
+}
+
+/** Why the box's Push can't go, or null when it can. */
+function blockerOf(view: PrView): string | null {
+  if (!view.repo) {
+    return "This checkout's origin isn't a GitHub repo.";
+  }
+  if (!view.pull) {
+    return `${view.branch || 'This branch'} has no open PR here: use Create pull request.`;
+  }
+  if (!view.branch || !view.head_sha) {
+    return view.remote.error || 'No branch to push.';
+  }
+  return remoteBlocker(view);
 }
 
 function lead(view: PrView) {

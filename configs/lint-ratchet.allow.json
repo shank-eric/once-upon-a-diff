@@ -201,47 +201,9 @@
     "packages/client/web/public/board/worktrees/worktrees.ts": {
       "complexity": 1
     },
-    "packages/client/web/public/local/actions.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-params": 1
-    },
-    "packages/client/web/public/local/auth.ts": {
-      "complexity": 1
-    },
-    "packages/client/web/public/local/diff/expand.ts": {
-      "complexity": 1,
-      "max-params": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/client/web/public/local/diff/narrow.ts": {
-      "max-lines-per-function": 1
-    },
-    "packages/client/web/public/local/diff/rows.ts": {
-      "complexity": 2,
-      "max-lines": 1,
-      "max-lines-per-function": 2,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/client/web/public/local/diff/syntax.ts": {
-      "max-lines": 1
-    },
-    "packages/client/web/public/local/diff/table.ts": {
-      "complexity": 1,
-      "max-params": 2
-    },
-    "packages/client/web/public/local/diff/wordmarks.ts": {
-      "complexity": 1
-    },
-    "packages/client/web/public/local/page.ts": {
-      "complexity": 1
-    },
     "packages/client/web/public/local/ship/pull-request.ts": {
       "max-lines": 1,
       "max-params": 1
-    },
-    "packages/client/web/public/local/ship/push-ahead.ts": {
-      "complexity": 1
     },
     "packages/client/web/test/board-page.test.ts": {
       "complexity": 2

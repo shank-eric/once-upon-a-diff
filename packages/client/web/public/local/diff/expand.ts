@@ -75,45 +75,35 @@ export function gapsOf(hunks: readonly DiffHunk[]): Gap[] {
   return gaps;
 }
 
-/**
- * The hunks with a gap opened: `down` adds `step` unchanged lines to the hunk above it, `up` to the hunk below, and `all`
- * (or a gap no bigger than `step`) fills it, joining the two hunks into one that keeps the first one's header. `text` is
- * the file's lines at the head, the new side that the page draws; an unchanged line has the same text on both sides, and
- * its old number is its new number less what the hunks above added. `added` is the new-side numbers of the lines put in.
- * The hunks come back as the same array when there was nothing to open (a gap that isn't there, or the end of the file).
- */
-export function expandHunks(
-  hunks: readonly DiffHunk[],
-  text: readonly string[],
-  index: number,
+const nothingToShow = (
+  hidden: number,
   direction: Direction,
-  step = EXPAND_STEP,
-): { hunks: DiffHunk[]; added: number[] } {
-  const above = index > 0 ? hunks[index - 1] : undefined;
-  const below = index < hunks.length ? hunks[index] : undefined;
-  if (!above && !below) {
-    return { hunks: hunks as DiffHunk[], added: [] };
-  }
-  const from = above ? lastNew(above) + 1 : 1;
-  const stop = below ? firstNew(below) - 1 : text.length;
-  const hidden = stop - from + 1;
-  // nothing hidden, or no hunk on the side the direction grows from
-  const nothingToShow =
-    hidden <= 0 || (direction === 'down' && !above) || (direction === 'up' && !below);
-  if (nothingToShow) {
-    return { hunks: hunks as DiffHunk[], added: [] };
-  }
-  // the lines above the gap added or removed move the old numbers off the new ones by `delta`
-  const delta = above ? lastNew(above) - lastOld(above) : 0;
-  const fill = direction === 'all' || hidden <= step;
-  const first = fill || direction === 'down' ? from : stop - step + 1;
-  const last = fill || direction === 'up' ? stop : from + step - 1;
-  const added: number[] = [];
-  const lines: string[] = [];
-  for (let num = first; num <= last; num++) {
-    added.push(num);
-    lines.push(` ${text[num - 1]}`);
-  }
+  above: DiffHunk | undefined,
+  below: DiffHunk | undefined,
+) => hidden <= 0 || (direction === 'down' && !above) || (direction === 'up' && !below);
+
+function linesToOpen(from: number, stop: number, direction: Direction) {
+  const fill = direction === 'all' || stop - from + 1 <= EXPAND_STEP;
+  return {
+    fill,
+    first: fill || direction === 'down' ? from : stop - EXPAND_STEP + 1,
+    last: fill || direction === 'up' ? stop : from + EXPAND_STEP - 1,
+  };
+}
+
+interface Opening {
+  index: number;
+  above: DiffHunk | undefined;
+  below: DiffHunk | undefined;
+  direction: Direction;
+  fill: boolean;
+  first: number;
+  delta: number;
+  lines: string[];
+}
+
+function joinHunks(hunks: readonly DiffHunk[], open: Opening): DiffHunk[] {
+  const { index, above, below, direction, fill, first, delta, lines } = open;
   const out = hunks.slice();
   if (above && below && fill) {
     out.splice(
@@ -133,5 +123,45 @@ export function expandHunks(
   } else if (below) {
     out[index] = hunkOf(below.header, first - delta, first, [...lines, ...below.lines]);
   }
-  return { hunks: out, added };
+  return out;
+}
+
+/**
+ * The hunks with a gap opened: `down` adds `EXPAND_STEP` unchanged lines to the hunk above it, `up` to the hunk below, and `all`
+ * (or a gap no bigger than the step) fills it, joining the two hunks into one that keeps the first one's header. `text` is
+ * the file's lines at the head, the new side that the page draws; an unchanged line has the same text on both sides, and
+ * its old number is its new number less what the hunks above added. `added` is the new-side numbers of the lines put in.
+ * The hunks come back as the same array when there was nothing to open (a gap that isn't there, or the end of the file).
+ */
+export function expandHunks(
+  hunks: readonly DiffHunk[],
+  text: readonly string[],
+  index: number,
+  direction: Direction,
+): { hunks: DiffHunk[]; added: number[] } {
+  const above = index > 0 ? hunks[index - 1] : undefined;
+  const below = index < hunks.length ? hunks[index] : undefined;
+  const unchanged = { hunks: hunks as DiffHunk[], added: [] };
+  if (!above && !below) {
+    return unchanged;
+  }
+  const from = above ? lastNew(above) + 1 : 1;
+  const stop = below ? firstNew(below) - 1 : text.length;
+  const hidden = stop - from + 1;
+  if (nothingToShow(hidden, direction, above, below)) {
+    return unchanged;
+  }
+  const { fill, first, last } = linesToOpen(from, stop, direction);
+  const added: number[] = [];
+  const lines: string[] = [];
+  for (let num = first; num <= last; num++) {
+    added.push(num);
+    lines.push(` ${text[num - 1]}`);
+  }
+  // the lines above the gap added or removed move the old numbers off the new ones by `delta`
+  const delta = above ? lastNew(above) - lastOld(above) : 0;
+  return {
+    hunks: joinHunks(hunks, { index, above, below, direction, fill, first, delta, lines }),
+    added,
+  };
 }

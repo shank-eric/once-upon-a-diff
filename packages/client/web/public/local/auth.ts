@@ -16,6 +16,46 @@ let fromStorage = false;
 /** Closes an answer's body that is not read: left open, the request stays pending and the page never goes network-idle. */
 const closeBody = (response: Response): Promise<void> | undefined => response.body?.cancel();
 
+async function takeCookie(probe: string): Promise<boolean> {
+  try {
+    const response = await fetch('/auth/session', {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key }),
+    });
+    const answer: { cookie?: boolean } = await response.json().catch(() => ({}));
+    if (response.ok && answer.cookie) {
+      const check = await fetch(probe, { cache: 'no-store' });
+      await closeBody(check);
+      if (check.ok) {
+        cookie = true;
+        dropKeyFromAddress();
+        return true;
+      }
+    }
+  } catch {
+    /* no cookie: the key still works as a header */
+  }
+  return false;
+}
+
+/** No cookie: the key goes as a header, and is saved only once the bridge takes it, so an old link cannot replace a good one. */
+async function saveHeaderKey(probe: string): Promise<void> {
+  try {
+    const check = await fetch(probe, {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    await closeBody(check);
+    if (check.ok && saveKey('board', key)) {
+      dropKeyFromAddress();
+    }
+  } catch {
+    /* the bridge did not answer: nothing is saved, and the key stays in the address */
+  }
+}
+
 /**
  * Call once at load with the key from the fragment ('' when there is none) and a cheap route the page's key may call
  * (`probe`). With a key, a host that takes cookies keeps it there: the server says it set the cookie, and the page drops the
@@ -34,39 +74,10 @@ export async function startAuth(fragmentKey: string, probe: string): Promise<voi
   if (fromStorage) {
     return;
   }
-  try {
-    const response = await fetch('/auth/session', {
-      method: 'POST',
-      cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key }),
-    });
-    const answer: { cookie?: boolean } = await response.json().catch(() => ({}));
-    if (response.ok && answer.cookie) {
-      const check = await fetch(probe, { cache: 'no-store' });
-      await closeBody(check);
-      if (check.ok) {
-        cookie = true;
-        dropKeyFromAddress();
-        return;
-      }
-    }
-  } catch {
-    /* no cookie: the key still works as a header */
+  if (await takeCookie(probe)) {
+    return;
   }
-  // no cookie: the key goes as a header, and is saved only once the bridge takes it, so an old link cannot replace a good one
-  try {
-    const check = await fetch(probe, {
-      cache: 'no-store',
-      headers: { Authorization: `Bearer ${key}` },
-    });
-    await closeBody(check);
-    if (check.ok && saveKey('board', key)) {
-      dropKeyFromAddress();
-    }
-  } catch {
-    /* the bridge did not answer: nothing is saved, and the key stays in the address */
-  }
+  await saveHeaderKey(probe);
 }
 
 /** The header for an API call: the key, unless the cookie carries it. */

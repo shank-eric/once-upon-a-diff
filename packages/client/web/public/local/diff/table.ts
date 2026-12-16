@@ -29,13 +29,14 @@ const numberCell = (file: LocalFile, side: Side, number: number, extra = '') =>
  * A line's code cell: the sign, then the code. `highlighted` is the line's HTML from highlight.js (highlights.ts), which escapes the
  * text, and it is the only HTML this component takes: a line with none is drawn from its own text, which Preact escapes.
  */
-function codeCell(
-  className: string,
-  sign: string,
-  text: string,
-  highlighted: string | null | undefined,
-  marks?: readonly Range[],
-) {
+function codeCell(cell: {
+  className: string;
+  sign: string;
+  text: string;
+  highlighted: string | null | undefined;
+  marks?: readonly Range[];
+}) {
+  const { className, sign, text, highlighted, marks } = cell;
   if (highlighted != null) {
     const shown = marks ? markHtml(highlighted, marks) : highlighted;
     const content = `<span class="ou-local-sign">${sign}</span>${shown}`;
@@ -99,68 +100,89 @@ function FoldRowView(props: {
   return html`<tr class="ou-local-narrow"><td colspan=${columnCount(props.split)}>${foldText(row, props.stepName)}<button type="button" data-narrow-open onClick=${() => openRun(rel, row.rows)}>Show</button></td></tr>`;
 }
 
-function rowView(
-  row: Shown,
-  file: LocalFile,
-  split: boolean,
-  highlights: Highlights,
-  stepName: (step: number) => string,
-  hideWhitespace: boolean,
-) {
-  const out = row.hidden ? ' ou-local-out' : '';
-  switch (row.kind) {
-    case 'hunk': {
-      const expand = row.above
-        ? html`<${ExpandButtons} rel=${file.rel} index=${row.index} hidden=${row.above} first=${row.index === 0} />`
-        : null;
-      return split
-        ? html`<tr key=${row.key} class="ou-local-hunk${out}"><td class="ou-local-num"></td><td class="ou-local-code" colspan="3">${hunkHeader(row.hunk)}${expand}</td></tr>`
-        : html`<tr key=${row.key} class="ou-local-hunk${out}"><td class="ou-local-num"></td><td class="ou-local-num"></td><td class="ou-local-code">${hunkHeader(row.hunk)}${expand}</td></tr>`;
+interface TableContext {
+  file: LocalFile;
+  split: boolean;
+  highlights: Highlights;
+  stepName: (step: number) => string;
+  hideWhitespace: boolean;
+}
+
+type RowOf<K extends Shown['kind']> = Extract<Shown, { kind: K }>;
+
+const outOf = (row: Shown) => (row.hidden ? ' ou-local-out' : '');
+
+function hunkRowView(row: RowOf<'hunk'>, { file, split }: TableContext) {
+  const out = outOf(row);
+  const expand = row.above
+    ? html`<${ExpandButtons} rel=${file.rel} index=${row.index} hidden=${row.above} first=${row.index === 0} />`
+    : null;
+  return split
+    ? html`<tr key=${row.key} class="ou-local-hunk${out}"><td class="ou-local-num"></td><td class="ou-local-code" colspan="3">${hunkHeader(row.hunk)}${expand}</td></tr>`
+    : html`<tr key=${row.key} class="ou-local-hunk${out}"><td class="ou-local-num"></td><td class="ou-local-num"></td><td class="ou-local-code">${hunkHeader(row.hunk)}${expand}</td></tr>`;
+}
+
+function infoRowView(row: RowOf<'info'>, { split }: TableContext) {
+  const out = outOf(row);
+  return split
+    ? html`<tr key=${row.key} class="ou-local-info${out}"><td class="ou-local-num"></td><td class="ou-local-code" colspan="3">${row.text}</td></tr>`
+    : html`<tr key=${row.key} class="ou-local-info${out}"><td class="ou-local-num"></td><td class="ou-local-num"></td><td class="ou-local-code">${row.text}</td></tr>`;
+}
+
+function lineRowView(row: RowOf<'line'>, { file, highlights, hideWhitespace }: TableContext) {
+  const out = outOf(row);
+  const code = (sign: string) =>
+    codeCell({
+      className: 'ou-local-code',
+      sign,
+      text: row.text,
+      highlighted: lineOf(highlights, row.hunkIndex, row.i),
+      marks: marksOf(file.hunks[row.hunkIndex], row.i, hideWhitespace),
+    });
+  if (row.sign === ' ') {
+    return html`<tr key=${row.key} class="ou-local-line ou-local-ctx${out}">${numberCell(file, 'L', row.oldNum as number)}${numberCell(file, 'R', row.newNum as number)}${code(' ')}</tr>`;
+  }
+  if (row.sign === '-') {
+    return html`<tr key=${row.key} class="ou-local-line ou-local-del${out}">${numberCell(file, 'L', row.oldNum as number)}<td class="ou-local-num"></td>${code('-')}</tr>`;
+  }
+  return html`<tr key=${row.key} class="ou-local-line ou-local-add${out}"><td class="ou-local-num"></td>${numberCell(file, 'R', row.newNum as number)}${code('+')}</tr>`;
+}
+
+function pairRowView(row: RowOf<'pair'>, { file, highlights, hideWhitespace }: TableContext) {
+  const half = (side: Side, cell: SplitHalf | null | undefined, right: boolean) => {
+    const rightNumber = right ? ' ou-local-rnum' : '';
+    if (!cell) {
+      return html`<td class="ou-local-num ou-local-n-empty${rightNumber}"></td><td class="ou-local-code ou-local-c-empty"></td>`;
     }
+    return [
+      numberCell(file, side, cell.num, ` ou-local-n-${cell.kind}${rightNumber}`),
+      codeCell({
+        className: `ou-local-code ou-local-c-${cell.kind}`,
+        sign: SIGN[cell.kind],
+        text: cell.text,
+        highlighted: lineOf(highlights, row.hunkIndex, cell.i),
+        marks: marksOf(file.hunks[row.hunkIndex], cell.i, hideWhitespace),
+      }),
+    ];
+  };
+  return html`<tr key=${row.key} class="ou-local-line ou-local-pair${outOf(row)}">${half('L', row.row.left, false)}${half('R', row.row.right, true)}</tr>`;
+}
+
+function rowView(row: Shown, context: TableContext) {
+  const { file, split, stepName, hideWhitespace } = context;
+  switch (row.kind) {
+    case 'hunk':
+      return hunkRowView(row, context);
     case 'gap':
       return html`<tr key=${row.key} class="ou-local-hunk ou-local-gap"><td colspan=${columnCount(split)}><${ExpandButtons} rel=${file.rel} index=${row.index} hidden=${null} /></td></tr>`;
     case 'message':
       return html`<tr key=${row.key} class="ou-local-info"><td colspan=${columnCount(split)}>${row.text}</td></tr>`;
     case 'info':
-      return split
-        ? html`<tr key=${row.key} class="ou-local-info${out}"><td class="ou-local-num"></td><td class="ou-local-code" colspan="3">${row.text}</td></tr>`
-        : html`<tr key=${row.key} class="ou-local-info${out}"><td class="ou-local-num"></td><td class="ou-local-num"></td><td class="ou-local-code">${row.text}</td></tr>`;
-    case 'line': {
-      const code = (sign: string) =>
-        codeCell(
-          'ou-local-code',
-          sign,
-          row.text,
-          lineOf(highlights, row.hunkIndex, row.i),
-          marksOf(file.hunks[row.hunkIndex], row.i, hideWhitespace),
-        );
-      if (row.sign === ' ') {
-        return html`<tr key=${row.key} class="ou-local-line ou-local-ctx${out}">${numberCell(file, 'L', row.oldNum as number)}${numberCell(file, 'R', row.newNum as number)}${code(' ')}</tr>`;
-      }
-      if (row.sign === '-') {
-        return html`<tr key=${row.key} class="ou-local-line ou-local-del${out}">${numberCell(file, 'L', row.oldNum as number)}<td class="ou-local-num"></td>${code('-')}</tr>`;
-      }
-      return html`<tr key=${row.key} class="ou-local-line ou-local-add${out}"><td class="ou-local-num"></td>${numberCell(file, 'R', row.newNum as number)}${code('+')}</tr>`;
-    }
-    case 'pair': {
-      const half = (side: Side, cell: SplitHalf | null | undefined, right: boolean) => {
-        const rightNumber = right ? ' ou-local-rnum' : '';
-        if (!cell) {
-          return html`<td class="ou-local-num ou-local-n-empty${rightNumber}"></td><td class="ou-local-code ou-local-c-empty"></td>`;
-        }
-        return [
-          numberCell(file, side, cell.num, ` ou-local-n-${cell.kind}${rightNumber}`),
-          codeCell(
-            `ou-local-code ou-local-c-${cell.kind}`,
-            SIGN[cell.kind],
-            cell.text,
-            lineOf(highlights, row.hunkIndex, cell.i),
-            marksOf(file.hunks[row.hunkIndex], cell.i, hideWhitespace),
-          ),
-        ];
-      };
-      return html`<tr key=${row.key} class="ou-local-line ou-local-pair${out}">${half('L', row.row.left, false)}${half('R', row.row.right, true)}</tr>`;
-    }
+      return infoRowView(row, context);
+    case 'line':
+      return lineRowView(row, context);
+    case 'pair':
+      return pairRowView(row, context);
     case 'note':
       return html`<${NoteRowView} key=${row.key} row=${row} split=${split} hideWhitespace=${hideWhitespace} />`;
     case 'editor':
@@ -170,15 +192,8 @@ function rowView(
   }
 }
 
-export function DiffTable(props: {
-  file: LocalFile;
-  split: boolean;
-  rows: Shown[];
-  highlights: Highlights;
-  stepName: (step: number) => string;
-  hideWhitespace: boolean;
-}) {
-  const { file, split, rows, highlights, stepName, hideWhitespace } = props;
+export function DiffTable(props: TableContext & { rows: Shown[] }) {
+  const { file, split, rows } = props;
   const click = (event: Event) => {
     const cell = (event.target as Element).closest?.('td.ou-local-num[data-line-anchor]');
     if (cell) {
@@ -193,5 +208,5 @@ export function DiffTable(props: {
   const columns = split
     ? html`<col class="ou-local-col-num" /><col /><col class="ou-local-col-num" /><col />`
     : html`<col class="ou-local-col-num" /><col class="ou-local-col-num" /><col />`;
-  return html`<table class=${split ? 'ou-local-diff ou-local-split' : 'ou-local-diff'} onClick=${click}><colgroup>${columns}</colgroup><tbody>${rows.map((row) => rowView(row, file, split, highlights, stepName, hideWhitespace))}</tbody></table>`;
+  return html`<table class=${split ? 'ou-local-diff ou-local-split' : 'ou-local-diff'} onClick=${click}><colgroup>${columns}</colgroup><tbody>${rows.map((row) => rowView(row, props))}</tbody></table>`;
 }

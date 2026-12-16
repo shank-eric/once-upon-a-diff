@@ -4,39 +4,17 @@
  * right after asking the page to unfold it) is drawn before the call returns.
  */
 import { ROUTES } from '/assets/contracts/routes.ts';
-import { bridge, PARAMS, page } from '/assets/local/page.ts';
-import {
-  store,
-  storyOf,
-  type DialogName,
-  type EditorState,
-  type LocalState,
-} from '/assets/local/store.ts';
-import {
-  baseRows,
-  claimsFor,
-  hiddenKeysOfRun,
-  rowKeyFor,
-  rowsFor,
-} from '/assets/local/diff/rows.ts';
-import { expandHunks, type Direction } from '/assets/local/diff/expand.ts';
-import { highlightFile } from '/assets/local/diff/syntax.ts';
+import { bridge, PARAMS } from '/assets/local/page.ts';
+import { store, storyOf, type DialogName, type LocalState } from '/assets/local/store.ts';
+import { fileByRel, isFolded, patchFile, patchLocal } from '/assets/local/file-state.ts';
+import { rowKeyFor } from '/assets/local/diff/rows.ts';
 import type { LocalStoryData } from '/assets/local/page.ts';
-import type { DiffView, LocalFile, LocalNote, LocalStory, PrView } from '/assets/types.ts';
+import type { DiffView, LocalNote, PrView } from '/assets/types.ts';
 import type { Side } from '/assets/terms/line-refs.ts';
 
-const patchLocal = (patch: Partial<LocalStory>) =>
-  store.set((state) => {
-    const story = storyOf(state);
-    return { story: { ...story, local: { ...story.local, ...patch } } };
-  });
-
-const patchFile = (rel: string, patch: Partial<LocalFile>) =>
-  patchLocal({
-    files: storyOf().local.files.map((file) => (file.rel === rel ? { ...file, ...patch } : file)),
-  });
-
-const fileByRel = (rel: string | null) => storyOf().local.files.find((file) => file.rel === rel);
+export { isFolded } from '/assets/local/file-state.ts';
+export { expandGap } from '/assets/local/expand-actions.ts';
+export { narrow, unnarrow, openRun, reveal } from '/assets/local/jump-actions.ts';
 
 /** The story was read again (a new version, a changed preference): drawn anew, and the panel mounted again on it. Folds, opened narrowing folds, expanded lines and note forms start over. */
 export function loadStory(story: LocalStoryData) {
@@ -90,9 +68,6 @@ export async function setPref(
 export const TOP_BAR = 58;
 
 // ---------- files: Viewed, folds, the tree
-export const isFolded = (state: LocalState, file: LocalFile) =>
-  state.folds[file.rel] ?? file.viewed;
-
 export async function toggleViewed(rel: string) {
   const file = fileByRel(rel);
   if (!file) {
@@ -116,100 +91,6 @@ export async function toggleViewed(rel: string) {
   if (nowViewed && section && section.getBoundingClientRect().top < TOP_BAR) {
     window.scrollTo({ top: section.getBoundingClientRect().top + window.scrollY - TOP_BAR });
   }
-}
-
-// ---------- Expand: the unchanged lines between hunks
-/** A file's lines at the head, asked once on the first Expand (the clicks that come while it loads wait for the same answer). */
-const texts = new Map<string, Promise<string[]>>();
-
-function linesOf(rel: string, head: string): Promise<string[]> {
-  const key = `${head}|${rel}`;
-  let pending = texts.get(key);
-  if (!pending) {
-    pending = bridge
-      .ask(ROUTES.fileLines, { params: PARAMS, body: { path: rel, head_oid: head } })
-      .then((answer) => answer.lines);
-    pending.catch(() => texts.delete(key)); // asked again on the next click
-    texts.set(key, pending);
-  }
-  return pending;
-}
-
-/**
- * Opens the gap above hunk `index` of a file (`index` = its hunk count for the lines after the last one): up or down by a step,
- * or all of it. The hunks are replaced by the longer ones (expand.ts), so every row, anchor and note works on them as on
- * any other line. The rows' keys shift, so an open note form of the file is put on its line's new row, and the file's
- * opened narrowing folds are closed. The lines are shown in every chapter's step, and the file is highlighted again.
- */
-export async function expandGap(rel: string, index: number, direction: Direction) {
-  const head = storyOf().local.head_oid;
-  const clicked = fileByRel(rel);
-  if (!head || !clicked) {
-    return;
-  }
-  // the gap is named by the hunk below it (its start), not by `index`: clicks that wait for the same lines open gaps
-  // one after the other, and the hunks have changed by the time a later one is applied
-  const below = index < clicked.hunks.length ? clicked.hunks[index] : null;
-  let text: string[];
-  try {
-    text = await linesOf(rel, head);
-  } catch (err) {
-    alert(`Couldn't load lines: ${(err as Error).message}`);
-    return;
-  }
-  const file = fileByRel(rel);
-  if (!file || storyOf().local.head_oid !== head) {
-    return; // the story was read again while the lines came
-  }
-  const gap = below
-    ? file.hunks.findIndex(
-        (hunk) => hunk.oldStart === below.oldStart && hunk.newStart === below.newStart,
-      )
-    : file.hunks.length;
-  if (gap < 0) {
-    return; // the hunk below it has changed since (this gap was opened by another click)
-  }
-  const { hunks, added } = expandHunks(file.hunks, text, gap, direction);
-  const ended =
-    hunks === file.hunks
-      ? gap === file.hunks.length
-      : gap === file.hunks.length &&
-        hunks[hunks.length - 1].newStart + hunks[hunks.length - 1].newLines > text.length;
-  if (hunks === file.hunks && !ended) {
-    return;
-  }
-  const next = { ...file, hunks };
-  const split = storyOf().local.diff_view === 'split';
-  patchFile(rel, { hunks });
-  store.set((state) => {
-    const before = state.expansion[rel];
-    const editors: EditorState[] = [];
-    for (const editor of state.editors) {
-      if (editor.rel !== rel) {
-        editors.push(editor);
-        continue;
-      }
-      const row = rowKeyFor(next, split, editor.side, editor.line);
-      if (row !== null) {
-        editors.push({ ...editor, row, key: `${rel}|${row}` });
-      }
-    }
-    const { [rel]: _closed, ...opened } = state.opened;
-    return {
-      editors,
-      opened,
-      expansion: {
-        ...state.expansion,
-        [rel]: {
-          free: new Set([...(before ? before.free : []), ...added]),
-          highlights:
-            hunks === file.hunks && before ? before.highlights : highlightFile(next, page.hljs),
-          ended: ended || !!before?.ended,
-        },
-      },
-    };
-  });
-  store.flush();
 }
 
 export function toggleFold(rel: string) {
@@ -299,104 +180,6 @@ export function openEditor(rel: string, side: Side, line: number) {
 
 export const closeEditor = (key: string) =>
   store.set((state) => ({ editors: state.editors.filter((editor) => editor.key !== key) }));
-
-// ---------- the panel's steps: lines other chapters tell fold away
-/** Called by the panel after each filter pass. Only a new step (or a redraw) changes the tables, so the folds the reviewer opens stay open. */
-export function narrow({ n, all }: { n: number; all: boolean }) {
-  const next = all || !n ? null : { n, all };
-  const now = store.get().step;
-  if (next === null ? now === null : now !== null && now.n === n && now.all === all) {
-    return;
-  }
-  store.set({ step: next, opened: {} });
-  store.flush();
-}
-
-/** The panel closed: the tables are whole again. */
-export function unnarrow() {
-  store.set({ step: null, opened: {} });
-  store.flush();
-}
-
-/** Show was clicked on a fold: its rows (their keys) are opened. */
-export function openRun(rel: string, keys: string[]) {
-  store.set((state) => ({
-    opened: {
-      ...state.opened,
-      [rel]: { ...state.opened[rel], ...Object.fromEntries(keys.map((key) => [key, true])) },
-    },
-  }));
-}
-
-/** Is `line` still within a jump to start..end? A jump looks at most 400 lines on from its start. */
-const withinJump = (line: number, start: number, end: number | undefined) =>
-  line <= Math.max(start, end || start) && line < start + 400;
-
-/** The keys of the rows in the folds that hide a jump's lines (start..end on `side`), which Show would open. */
-function foldsHiding(
-  state: LocalState,
-  file: LocalFile,
-  rel: string,
-  step: NonNullable<LocalState['step']>,
-  side: Side,
-  start: number,
-  end: number | undefined,
-): Record<string, true> {
-  const local = storyOf(state).local;
-  const split = local.diff_view === 'split';
-  const expanded = state.expansion[rel];
-  const shown = rowsFor({
-    file,
-    split,
-    notes: local.notes.filter((note) => note.path === rel),
-    editors: state.editors.filter((editor) => editor.rel === rel),
-    claims: claimsFor(storyOf(state).chapters),
-    step,
-    opened: state.opened[rel],
-    free: expanded?.free,
-    ended: !!expanded?.ended,
-  });
-  const { anchors, rows } = baseRows(file, split);
-  const byKey = new Map(shown.map((row) => [row.key, row]));
-  const open: Record<string, true> = {};
-  const seen = new Set<string>();
-  for (let line = start; withinJump(line, start, end); line++) {
-    const pos = anchors.get(`${side}${line}`);
-    const row = pos === undefined ? undefined : byKey.get(rows[pos].key);
-    if (row && row.hidden && row.run && !seen.has(row.run)) {
-      seen.add(row.run);
-      for (const key of hiddenKeysOfRun(shown, row.run)) {
-        open[key] = true;
-      }
-    }
-  }
-  return open;
-}
-
-/** A jump from the panel to a file or its lines: unfold the file (Viewed files fold) and open the folds that hold the lines. Viewed stays as it is. Nothing is changed (and nothing drawn again) when it is all open already. */
-export function reveal(rel: string, side?: Side, start?: number, end?: number) {
-  const file = fileByRel(rel);
-  if (!file) {
-    return;
-  }
-  const state = store.get();
-  const patch: Partial<LocalState> = {};
-  if (isFolded(state, file)) {
-    patch.folds = { ...state.folds, [rel]: false };
-  }
-  // only a step that hides some lines folds any of them away
-  const narrowed = state.step && !state.step.all ? state.step : null;
-  if (narrowed && side && Number.isFinite(start)) {
-    const open = foldsHiding(state, file, rel, narrowed, side, start as number, end);
-    if (Object.keys(open).length) {
-      patch.opened = { ...state.opened, [rel]: { ...state.opened[rel], ...open } };
-    }
-  }
-  if (Object.keys(patch).length) {
-    store.set(patch);
-    store.flush();
-  }
-}
 
 // ---------- ship
 export const openDialog = (dialog: DialogName) =>
