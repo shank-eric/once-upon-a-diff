@@ -366,10 +366,6 @@
     "packages/server/cli/src/args.ts": {
       "complexity": 1
     },
-    "packages/server/cli/src/commands/agent.ts": {
-      "complexity": 2,
-      "max-lines": 1
-    },
     "packages/server/cli/src/commands/approve.ts": {
       "complexity": 1
     },
@@ -377,26 +373,9 @@
       "complexity": 2,
       "max-lines": 1
     },
-    "packages/server/cli/src/commands/backup.ts": {
-      "complexity": 1
-    },
     "packages/server/cli/src/commands/card.ts": {
       "complexity": 4,
       "max-lines": 1
-    },
-    "packages/server/cli/src/commands/editor.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1
-    },
-    "packages/server/cli/src/commands/fixes.ts": {
-      "complexity": 3
-    },
-    "packages/server/cli/src/commands/inbox.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server/cli/src/commands/repo.ts": {
-      "complexity": 1
     },
     "packages/server/cli/src/commands/stories.ts": {
       "complexity": 2,
@@ -404,19 +383,8 @@
       "max-lines-per-function": 1,
       "sonarjs/cognitive-complexity": 1
     },
-    "packages/server/cli/src/options.ts": {
-      "complexity": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server/cli/test/card-runs.test.ts": {
       "complexity": 1
-    },
-    "packages/server/server/src/api-call.ts": {
-      "complexity": 2,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server/server/src/assets.ts": {
-      "max-params": 1
     },
     "packages/server/server/src/index.ts": {
       "complexity": 1,
@@ -426,21 +394,8 @@
     "packages/server/server/src/routes/board.ts": {
       "max-lines": 1
     },
-    "packages/server/server/src/routes/catalog.ts": {
-      "complexity": 1
-    },
-    "packages/server/server/src/routes/drafts.ts": {
-      "max-params": 1
-    },
     "packages/server/server/src/routes/local-story.ts": {
       "complexity": 1
-    },
-    "packages/server/server/src/routes/reads.ts": {
-      "complexity": 1,
-      "max-params": 1
-    },
-    "packages/server/server/src/routes/story.ts": {
-      "max-lines": 1
     }
   }
 }

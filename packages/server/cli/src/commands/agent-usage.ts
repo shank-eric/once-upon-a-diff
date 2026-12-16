@@ -1,0 +1,37 @@
+export const USAGE =
+  'usage: once-upon agent start NAME [--kind author|critic|helper|research|storyteller | --role author|fixer|critic|storyteller|helper|research] [--standing] [--deploy-fix|--rebase|--conflict-fix] --task TEXT|--task-file PATH [--sid SID8] [--model M] [--effort E]\n' +
+  '                             [--repo owner/name] [--branch NAME] [--pr N (its head branch, read through gh)] [--cwd DIR] [--card ID | --new-card] [--notes PATH]\n' +
+  '                             [--resume  another pass of this session’s finished run of NAME: same card, a new run, no --task; refused on a landed or dropped card and with --self]\n' +
+  '                             [--replaces NAME  the earlier run of this session this one retries: once this one finishes done, that one, if it failed, leaves the board]\n' +
+  '                             with --card the card gives the repo and branch and --role says the kind: --kind, --lane, a --repo or --branch the card has, and a --pr when it has a branch, are refused (a card with no branch takes --pr or --branch and is stamped with it); --lane is ignored without a card\n' +
+  '                             a start with no --card in a session whose earlier no-card run (on any repo, active in the last 4 hours) has its own card prints a hint on stderr: backlog drop NEW --into EARLIER makes it one card\n' +
+  '       once-upon agent state NAME --state running|waiting|review|plan|fixing [--outcome TEXT|--outcome-file PATH] [--findings N] [--notes PATH] [--sid SID8] [--run ID]\n' +
+  '       once-upon agent beat NAME N/M STEP [NOTE...] [--sid SID8] [--no-mirror]\n' +
+  '       once-upon agent finish NAME [--state done|failed|stopped] [--outcome TEXT|--outcome-file PATH] [--commit SHA] [--pr N] [--branch NAME] [--card ID] [--findings N] [--notes PATH] [--sid SID8] [--run ID]\n' +
+  '                              with none of --commit, --pr, --branch and --card, a registered branch that moved since the start is recorded as the result\n' +
+  "       once-upon agent left NAME [--sid SID8]  mark a done critic's findings as left for the reader ('Agent review:' comments): the card stops waiting in Agent checks for a fix\n" +
+  '       once-upon agent ack NAME [--sid SID8]   acknowledge a failed run: it stops holding its card in Error; a card built on a recorded commit stays built (rows 5/6), any other goes back to Backlog, tried (a failed run only)\n' +
+  "       once-upon agent auto-finish --transcript PATH [--session ID]   the SubagentStop hook's verb: ends the run of a subagent that stopped with it still running (always exits 0)\n" +
+  "       once-upon agent auto-beat --transcript PATH [--session ID] [--type T] [--tool NAME] [--detail TEXT] [--claude-pid PID]   the subagent hooks' verb: a progress line for the subagent, and a hook row when nobody registered it (always exits 0)\n" +
+  "       once-upon agent end-session --session ID   the SessionEnd hook's verb: ends the session's open runs but an editor's (always exits 0)\n" +
+  '       once-upon agent sweep [--dry-run]\n' +
+  '       once-upon agent list [--all] [--json]';
+
+export const AGENT_USAGE = [
+  '  once-upon agent start NAME --kind author|critic|helper|research|storyteller --task TEXT   register an agent the board shows (its sid comes from the session; prints its id and run)',
+  "                                                                                   --card ID: the card it works on, which gives it its repo and branch (a critic, fixer or storyteller needs one; --role says which, and --kind, --lane and a --repo, --branch or --pr the card already answers are refused); --pr or --branch on a card with no branch becomes the card's branch. --lane is ignored without a card",
+  '                                                                                   no --card: the run is its own card (a card is stored for it: its id is printed after the run id, for a critic of the work to pass as --card); a restart of the same name stays on it, --new-card starts another',
+  '                                                                                   --standing: a long-lived helper (the backlog clerk), in the Helpers row, never a card; put it before another flag. A restart of the same name may leave out --kind and --standing: they carry over (--standing false clears it)',
+  '                                                                                   --replaces NAME: the earlier run of this session this one retries (a deploy run after a failed one): once this one finishes done, the failed one leaves the board',
+  '  once-upon agent state NAME --state running|waiting|review|plan|fixing            move it: a plan to check, a question, parked on a story review, fixing findings',
+  '  once-upon agent beat NAME N/M STEP [NOTE...]                                     a progress beat, and a sign of life',
+  '  once-upon agent finish NAME [--state done|failed|stopped] [--outcome TEXT]       it is over: --commit, --pr, --branch and --card say what it made',
+  "  once-upon agent left NAME [--sid SID8]                                           mark a done critic's findings as left for the reader ('Agent review:' comments): the card stops waiting in Agent checks for a fix",
+  '  once-upon agent ack NAME [--sid SID8]                                            acknowledge a failed run: it stops holding its card in Error and no longer reads as failed; a card built on a recorded commit stays built, any other goes back to Backlog, tried (a failed run only)',
+  '  once-upon agent auto-finish --transcript PATH [--session ID]                     the SubagentStop hook (extras/hooks/auto-finish-run.sh) runs it: ends the run of a subagent that stopped with it still running or fixing, as failed for an author or critic (outcome "stopped without agent finish"), else done (outcome auto-finished). Its own finish later replaces that. Always exits 0',
+  "  once-upon agent auto-beat --transcript PATH [--session ID] [--type T] [--tool NAME] [--detail TEXT] [--claude-pid PID]   the subagent hooks (extras/hooks/auto-beat.sh) run it: a progress line only (the open run's N/M and step, else 1/1 working), no event, so a milestone beat is never overwritten; a subagent nobody registered gets a ledger row (kind helper, no card, not on the board as a run) that SubagentStop ends. Always exits 0",
+  '  once-upon agent end-session --session ID                                         the SessionEnd hook (extras/hooks/board-status.sh) runs it: ends every running or fixing run of that session (stopped, outcome "its session ended"), never one parked on a question, plan or review, never an editor\'s or a standing helper\'s. Always exits 0',
+  '  once-upon agent sweep [--dry-run]                                                stop runs whose Claude session is gone (any open run but a story review, an editor included; its session id and its Claude process must both be gone) and runs silent for 24 hours that owe beats (running or fixing); agent start does it as it writes',
+  '                                                                                   the quiet rule is for authors and critics only; never one parked on a question, plan or review while its session lives, nor a helper of any kind, a storyteller or an editor',
+  '  once-upon agent list [--all] [--json]                                            the registered agents (open ones, or all)',
+];

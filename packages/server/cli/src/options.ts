@@ -29,6 +29,40 @@ export function bodyText(
  */
 const LONG_TEXT_FLAGS = ['note', 'outcome', 'task', 'title', 'text', 'check', 'reason'] as const;
 
+function longTextSource(opts: CliOpts, flag: string): string | null {
+  const key = `${flag}-file`;
+  const file = opts[key];
+  const inline = opts[flag];
+  if (file === undefined && inline !== '-') {
+    return null;
+  }
+  if (file !== undefined && inline !== undefined) {
+    throw new Error(`give --${flag} or --${key}, not both`);
+  }
+  const from = file === undefined ? '-' : file;
+  if (typeof from !== 'string') {
+    throw new Error(`--${key} needs a path (- reads stdin)`);
+  }
+  return from;
+}
+
+function readLongText(from: string, flag: string, readFile: (file: string | 0) => string): string {
+  let text: string;
+  try {
+    text = readFile(from === '-' ? 0 : from);
+  } catch (err) {
+    throw new Error(
+      `cannot read ${from === '-' ? 'stdin' : from} for --${flag}: ${(err as Error).message}`,
+    );
+  }
+  // empty stdin is a pipe that was never fed (or closed), not a request to clear: an empty file still clears on purpose
+  if (from === '-' && !text.trim()) {
+    throw new Error(`stdin for --${flag} was empty: nothing was changed`);
+  }
+  // CRLF reads as LF (a lone \r would clean() to a space and store "x \ny"), then one trailing newline goes
+  return text.replace(/\r\n/g, '\n').replace(/\n$/, '');
+}
+
 /**
  * The opts with each long-text flag settled: `--note-file F` (or `--note -`, stdin) replaces `--note`'s value with the
  * file's text (CRLF read as LF), minus one trailing newline, and the `-file` key is gone. Both forms at once, a bare
@@ -41,18 +75,9 @@ export function resolveLongText(
   const resolved: CliOpts = { ...opts };
   let stdinFlag: string | null = null;
   for (const flag of LONG_TEXT_FLAGS) {
-    const key = `${flag}-file`;
-    const file = opts[key];
-    const inline = opts[flag];
-    if (file === undefined && inline !== '-') {
+    const from = longTextSource(opts, flag);
+    if (from === null) {
       continue;
-    }
-    if (file !== undefined && inline !== undefined) {
-      throw new Error(`give --${flag} or --${key}, not both`);
-    }
-    const from = file === undefined ? '-' : file;
-    if (typeof from !== 'string') {
-      throw new Error(`--${key} needs a path (- reads stdin)`);
     }
     if (from === '-') {
       if (stdinFlag) {
@@ -60,21 +85,9 @@ export function resolveLongText(
       }
       stdinFlag = flag;
     }
-    let text: string;
-    try {
-      text = readFile(from === '-' ? 0 : from);
-    } catch (err) {
-      throw new Error(
-        `cannot read ${from === '-' ? 'stdin' : from} for --${flag}: ${(err as Error).message}`,
-      );
-    }
-    // empty stdin is a pipe that was never fed (or closed), not a request to clear: an empty file still clears on purpose
-    if (from === '-' && !text.trim()) {
-      throw new Error(`stdin for --${flag} was empty: nothing was changed`);
-    }
-    delete resolved[key];
-    // CRLF reads as LF (a lone \r would clean() to a space and store "x \ny"), then one trailing newline goes
-    resolved[flag] = text.replace(/\r\n/g, '\n').replace(/\n$/, '');
+    const text = readLongText(from, flag, readFile);
+    delete resolved[`${flag}-file`];
+    resolved[flag] = text;
   }
   return resolved;
 }

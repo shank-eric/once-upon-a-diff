@@ -230,12 +230,12 @@ flowchart LR
 | 3 | `app` | on GitHub: `GET /api/board/listen-sessions`, with the token through the service worker | `packages/client/extension/src/content/listen.ts` (`ROUTES.boardListenSessions`) |
 | 3' | `app` | on the local page: the story's own route, with the story's key (the board's routes need the board's key) | `packages/client/web/public/local/mount.ts` (`ROUTES.storyListenSessions`) |
 | 4 | `app` | the board route | `packages/server/server/src/routes/board.ts` (`app.sessions.storyListenSessions(`) |
-| 4' | `app` | the story route, still through `Board`'s one-line delegate (ADR-16) | `packages/server/server/src/routes/story.ts` (`app.board.storyListenSessions(`) |
+| 4' | `app` | the story route, still through `Board`'s one-line delegate (ADR-16) | `packages/server/server/src/routes/story-listen.ts` (`app.board.storyListenSessions(`) |
 | 5 | `service` | the story's repo, then the idle sessions in its checkout | `packages/server-libs/board/src/sessions/sessions.ts` (`storyListenSessions`) |
 | 6 | `service` | candidates from the last board snapshot: never the voice session or one already listening | `packages/server-libs/board/src/sessions/listening.ts` (`listenCandidates`) |
 | 7 | `library` | the reviewer picks (or there's one): the host's `start` | `packages/client/panel/src/components/status-light/listen.ts` (`opts.listen!.start(`) |
 | 8 | `app` | on GitHub: `POST /api/board/type {kind: 'listen'}` | `packages/client/extension/src/content/listen.ts` (`ROUTES.boardType`) |
-| 8' | `app` | on the local page: `POST /api/stories/<id>/listen`, then the delegate | `packages/server/server/src/routes/story.ts` (`app.board.type('listen'`) |
+| 8' | `app` | on the local page: `POST /api/stories/<id>/listen`, then the delegate | `packages/server/server/src/routes/story-listen.ts` (`app.board.type('listen'`) |
 | 9 | `app` | the board route | `packages/server/server/src/routes/board.ts` (`app.sessions.type(`) |
 | 10 | `service` | `Sessions.type`: is the session at its prompt | `packages/server-libs/board/src/sessions/sessions.ts` (`typeable`) |
 | 11 | `service` | the same rule as the offer, against a fresh snapshot | `packages/server-libs/board/src/sessions/sessions.ts` (`this.feed.snapshot(`) |

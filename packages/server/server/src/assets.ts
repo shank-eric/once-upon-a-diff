@@ -93,15 +93,15 @@ export const PACKAGE_SCOPES = [
 ] as const;
 /** The specifiers a served module may name by package, and the /assets/ URL each is loaded from (the package's name is the folder). */
 const PACKAGE_SPECIFIER = new RegExp(
-  `(\\bfrom\\s*|\\bimport\\s*\\(?\\s*)(['"])@once-upon-a-diff\\/(${PACKAGE_SCOPES.join('|')})\\/([a-z0-9/-]+)\\2`,
+  `(\\bfrom\\s*|\\bimport\\s*\\(?\\s*)(['"])@once-upon-a-diff\\/((?:${PACKAGE_SCOPES.join('|')})\\/[a-z0-9/-]+)\\2`,
   'g',
 );
 /** A stripped module with its package specifiers (the panel, the contracts package, the terms package, the host adapter) spelled as the URLs the bridge serves them at. */
 export const forBrowser = (code: string): string =>
   code.replace(
     PACKAGE_SPECIFIER,
-    (_whole, lead: string, quote: string, scope: string, name: string) =>
-      `${lead}${quote}/assets/${scope}/${name}.ts${quote}`,
+    (_whole, lead: string, quote: string, module: string) =>
+      `${lead}${quote}/assets/${module}.ts${quote}`,
   );
 
 /**

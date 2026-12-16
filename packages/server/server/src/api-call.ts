@@ -25,6 +25,82 @@ export interface ApiDeps {
   seeExtension: (origin: string) => void;
 }
 
+interface KeyScope {
+  scope: string | null;
+  readOnly: boolean;
+  pageScope: 'board' | null;
+}
+
+function keyOf(deps: ApiDeps, req: IncomingMessage): { auth: string; viaCookie: boolean } {
+  const auth = String(
+    String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') ||
+      req.headers['x-once-upon-token'] ||
+      '',
+  );
+  if (auth || !deps.allowedHostOf(req)) {
+    return { auth, viaCookie: false };
+  }
+  const cookieKey = cookiesOf(req)[COOKIE_NAMES.board] || '';
+  return { auth: cookieKey, viaCookie: !!cookieKey };
+}
+
+function isAnyStoryKey(deps: ApiDeps, auth: string): boolean {
+  return deps.stories
+    .dirs()
+    .some(
+      (known) =>
+        sameToken(auth, pageKey(deps.token, known.id)) ||
+        sameToken(auth, viewKey(deps.token, known.id)),
+    );
+}
+
+function storyScopeOf(deps: ApiDeps, auth: string, pathname: string): KeyScope {
+  if (!auth.startsWith(PAGE_KEY_PREFIX)) {
+    throw new HttpError(401, 'missing or wrong token');
+  }
+  const storyMatch = STORY_PATH.exec(pathname);
+  const id = storyMatch ? decodeId(storyMatch[1]) : null;
+  if (!id) {
+    throw new HttpError(403, "this page's key works only for its own story");
+  }
+  if (sameToken(auth, pageKey(deps.token, id))) {
+    return { scope: id, readOnly: false, pageScope: null };
+  }
+  if (sameToken(auth, viewKey(deps.token, id))) {
+    return { scope: id, readOnly: true, pageScope: null };
+  }
+  if (isAnyStoryKey(deps, auth)) {
+    // a good key on another story stays a 403
+    throw new HttpError(403, "this page's key works only for its own story");
+  }
+  // on a story's route, a page key that is no story's key (a stale one, from before the token changed, or a typo) is a
+  // wrong key: 401 makes a page forget the key it saved
+  throw new HttpError(401, 'missing or wrong token');
+}
+
+function keyScopeOf(deps: ApiDeps, auth: string, pathname: string): KeyScope {
+  if (auth.startsWith(PAGE_KEY_PREFIX) && sameToken(auth, boardKey(deps.token))) {
+    return { scope: null, readOnly: false, pageScope: 'board' };
+  }
+  if (sameToken(auth, deps.token)) {
+    return { scope: null, readOnly: false, pageScope: null };
+  }
+  return storyScopeOf(deps, auth, pathname);
+}
+
+async function bodyOf(req: IncomingMessage): Promise<Body> {
+  if (req.method === 'POST') {
+    if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) {
+      throw new HttpError(415, 'send application/json');
+    }
+    return await readBody(req);
+  }
+  if (req.method !== 'GET') {
+    throw new HttpError(405, 'GET or POST only');
+  }
+  return {};
+}
+
 /**
  * The token, then the body: GET, or POST with JSON. Returns the body and the call's scope: null with the bridge's
  * token, or the one story a local page's key is for (`readOnly` when that is the story's read-only key). `pageScope` is the agent board's page
@@ -35,80 +111,17 @@ async function checkApiCall(
   req: IncomingMessage,
   pathname: string,
   origin: string | undefined,
-): Promise<{
-  body: Body;
-  scope: string | null;
-  pageScope: 'board' | null;
-  readOnly: boolean;
-}> {
-  const { token, stories, allowedHostOf, seeExtension } = deps;
-  let auth = String(
-    String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') ||
-      req.headers['x-once-upon-token'] ||
-      '',
-  );
-  // no key in a header: the page key in the cookie a page on an allowed host name set (session-cookie.ts)
-  let viaCookie = false;
-  if (!auth && allowedHostOf(req)) {
-    const jar = cookiesOf(req);
-    const cookieKey = jar[COOKIE_NAMES.board] || '';
-    if (cookieKey) {
-      auth = cookieKey;
-      viaCookie = true;
-    }
-  }
-  let scope: string | null = null;
-  let readOnly = false;
-  let pageScope: 'board' | null = null;
-  if (auth.startsWith(PAGE_KEY_PREFIX) && sameToken(auth, boardKey(token))) {
-    pageScope = 'board';
-  } else if (!sameToken(auth, token)) {
-    if (!auth.startsWith(PAGE_KEY_PREFIX)) {
-      throw new HttpError(401, 'missing or wrong token');
-    }
-    const storyMatch = STORY_PATH.exec(pathname);
-    const id = storyMatch ? decodeId(storyMatch[1]) : null;
-    if (!id) {
-      throw new HttpError(403, "this page's key works only for its own story");
-    }
-    if (sameToken(auth, pageKey(token, id))) {
-      scope = id;
-    } else if (sameToken(auth, viewKey(token, id))) {
-      scope = id;
-      readOnly = true;
-    } else if (
-      stories
-        .dirs()
-        .some(
-          (known) =>
-            sameToken(auth, pageKey(token, known.id)) || sameToken(auth, viewKey(token, known.id)),
-        )
-    ) {
-      // a good key on another story stays a 403
-      throw new HttpError(403, "this page's key works only for its own story");
-    } else {
-      // on a story's route, a page key that is no story's key (a stale one, from before the token changed, or a typo) is a
-      // wrong key: 401 makes a page forget the key it saved
-      throw new HttpError(401, 'missing or wrong token');
-    }
-  }
+): Promise<KeyScope & { body: Body }> {
+  const { auth, viaCookie } = keyOf(deps, req);
+  const keyScope = keyScopeOf(deps, auth, pathname);
   if (origin && origin.startsWith('chrome-extension://')) {
-    seeExtension(origin);
+    deps.seeExtension(origin);
   }
   // a cookie rides along on any request to the host, so a write it authenticates has to say where it came from
   if (viaCookie && req.method === 'POST' && !origin) {
     throw new HttpError(403, 'a write needs an Origin');
   }
-  if (req.method === 'POST') {
-    if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) {
-      throw new HttpError(415, 'send application/json');
-    }
-    return { body: await readBody(req), scope, pageScope, readOnly };
-  }
-  if (req.method !== 'GET') {
-    throw new HttpError(405, 'GET or POST only');
-  }
-  return { body: {}, scope, pageScope, readOnly };
+  return { body: await bodyOf(req), ...keyScope };
 }
 
 /** Who made a call that got past the key check, for the usage counts. */
@@ -135,18 +148,9 @@ function countCall(app: App, route: AnyRoute | null, surface: Surface) {
   app.usage.route(route ? (ROUTE_KEY.get(route) ?? UNMATCHED) : UNMATCHED, surface);
 }
 
-/** A /api/stories/<id>/... call: the story, then the route for its `what`. */
-function storyCall(deps: ApiDeps, call: Call, match: RegExpExecArray, scope: string | null) {
-  const { app, stories } = deps;
-  const id = decodeId(match[1]);
-  const dir = stories.dirOf(id);
-  if (!dir) {
-    throw new HttpError(404, 'no story with that id');
-  }
-  const meta = readMeta(dir);
-  const what = match[2] || '';
-  // a page key is only ever handed to a local story's page, and never reaches GitHub's API (Add to my review)
-  if (scope && (meta.kind !== 'local' || (what === 'drafts' && call.body.action === 'review'))) {
+function refuseOutsideKey(call: Call, kind: string, what: string, scope: string | null) {
+  // a page key never reaches GitHub's API (Add to my review)
+  if (scope && (kind !== 'local' || (what === 'drafts' && call.body.action === 'review'))) {
     throw new HttpError(403, "this page's key can't do that");
   }
   // the read-only key reaches only what page-key.ts lists (it reads, asks, marks viewed, takes and sends Fix before
@@ -157,6 +161,19 @@ function storyCall(deps: ApiDeps, call: Call, match: RegExpExecArray, scope: str
       'this link is read-only: open the story from the board or `once-upon page` to do that',
     );
   }
+}
+
+/** A /api/stories/<id>/... call: the story, then the route for its `what`. */
+function storyCall(deps: ApiDeps, call: Call, match: RegExpExecArray, scope: string | null) {
+  const { app, stories } = deps;
+  const id = decodeId(match[1]);
+  const dir = stories.dirOf(id);
+  if (!dir) {
+    throw new HttpError(404, 'no story with that id');
+  }
+  const meta = readMeta(dir);
+  const what = match[2] || '';
+  refuseOutsideKey(call, meta.kind, what, scope);
   // ref: what inbox entries say about the story, with the repo for `wait --repo`
   const ref = { story: id, kind: meta.kind, title: meta.title, repo: storyRepo(meta) };
   const story = { id, dir, meta, ref, sub: match[3] };

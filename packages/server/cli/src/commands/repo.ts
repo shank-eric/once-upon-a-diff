@@ -19,6 +19,30 @@ const yesNo = (value: boolean | undefined, unset: string): string => {
   return value ? 'yes' : 'no';
 };
 
+type Settings = ReturnType<typeof repoSettings>;
+
+function settingsJson(name: string, found: Settings): string {
+  return JSON.stringify({
+    repo: name,
+    skips_review: !!found.skips_review,
+    ships_by_pr: shipsByPr(found),
+    stories: found.stories ?? null,
+    deploy: found.deploy ?? null,
+    keep_branches: !!found.keep_branches,
+  });
+}
+
+function settingsText(name: string, found: Settings): string {
+  return [
+    `Repo: ${name}`,
+    `Skips review: ${yesNo(found.skips_review ?? false, 'no')} (finished work is ${found.skips_review ? 'Ready to ship' : 'Ready for your review'})`,
+    `Pull request text: ${yesNo(shipsByPr(found), 'no')} (a story carries a PR title and body)`,
+    `Stories: ${yesNo(found.stories, 'not set (the repo profile decides)')}`,
+    `Deploy: ${found.deploy ?? 'not set (the repo profile decides)'}${found.deploy === 'pr' ? ' (ship through a pull request, no deploy command)' : ''}`,
+    `Keeps branches: ${yesNo(found.keep_branches ?? false, 'no')}`,
+  ].join('\n');
+}
+
 function repo(home: string, _cfg: Config, opts: CliOpts) {
   const [verb, named] = opts._ || [];
   if (verb !== 'settings') {
@@ -29,28 +53,7 @@ function repo(home: string, _cfg: Config, opts: CliOpts) {
     throw new Error(`no repo given and this folder is not a GitHub checkout\n${USAGE}`);
   }
   const found = repoSettings(readSettings(home), name);
-  if (opts.json) {
-    return out(
-      JSON.stringify({
-        repo: name,
-        skips_review: !!found.skips_review,
-        ships_by_pr: shipsByPr(found),
-        stories: found.stories ?? null,
-        deploy: found.deploy ?? null,
-        keep_branches: !!found.keep_branches,
-      }),
-    );
-  }
-  return out(
-    [
-      `Repo: ${name}`,
-      `Skips review: ${yesNo(found.skips_review ?? false, 'no')} (finished work is ${found.skips_review ? 'Ready to ship' : 'Ready for your review'})`,
-      `Pull request text: ${yesNo(shipsByPr(found), 'no')} (a story carries a PR title and body)`,
-      `Stories: ${yesNo(found.stories, 'not set (the repo profile decides)')}`,
-      `Deploy: ${found.deploy ?? 'not set (the repo profile decides)'}${found.deploy === 'pr' ? ' (ship through a pull request, no deploy command)' : ''}`,
-      `Keeps branches: ${yesNo(found.keep_branches ?? false, 'no')}`,
-    ].join('\n'),
-  );
+  return out(opts.json ? settingsJson(name, found) : settingsText(name, found));
 }
 
 export const repoCommands: Command[] = [

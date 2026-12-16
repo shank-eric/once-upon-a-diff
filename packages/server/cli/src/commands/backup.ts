@@ -13,23 +13,34 @@ import type { CliOpts, Command } from '../types.ts';
 
 const megabytes = (bytes: number) => `${(bytes / 1048576).toFixed(1)} MB`;
 
-function runBackupVerb(home: string, _cfg: unknown, opts: CliOpts) {
+function backupTarget(home: string, opts: CliOpts): string | null {
+  const ifDue = opts['if-due'] === true;
   const dir = backupDirOf(home, typeof opts.to === 'string' ? opts.to : undefined);
+  if (!dir && ifDue) {
+    return null;
+  }
   if (!dir) {
-    if (opts['if-due'] === true) {
-      return;
-    }
     throw new Error(
       'no backup folder: edit config.json and set backup_dir to a folder outside the home, or pass --to DIR',
     );
   }
-  if (opts['if-due'] === true && !isDue(dir, new Date())) {
-    return;
-  }
+  return ifDue && !isDue(dir, new Date()) ? null : dir;
+}
+
+function keepOf(opts: CliOpts): number | undefined {
   const keep = typeof opts.keep === 'string' ? Number(opts.keep) : undefined;
   if (keep !== undefined && !(keep >= 1)) {
     throw new Error('--keep takes a number of copies, 1 or more');
   }
+  return keep;
+}
+
+function runBackupVerb(home: string, _cfg: unknown, opts: CliOpts) {
+  const dir = backupTarget(home, opts);
+  if (!dir) {
+    return;
+  }
+  const keep = keepOf(opts);
   const done = runBackup(home, dir, keep === undefined ? {} : { keep });
   out(`backed up ${done.files} files (${megabytes(done.bytes)}) to ${done.copy}`);
   if (done.pruned.length) {

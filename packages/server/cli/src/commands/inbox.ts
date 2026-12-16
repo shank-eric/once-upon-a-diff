@@ -6,29 +6,33 @@
  * `wait` itself is core's listening service (core/src/features/listeners/wait.ts): it returns what it took or why it stopped,
  * and this prints it, line for line what the once-upon-listen skill acts on.
  */
-import { newId } from '@once-upon-a-diff/foundation/new-ids';
-import { Inbox, filterEntries } from '@once-upon-a-diff/state/queues/requests/inbox';
+import {
+  Inbox,
+  filterEntries,
+  type QuestionWithAnswers as Question,
+} from '@once-upon-a-diff/state/queues/requests/inbox';
 import {
   clearAsking,
-  noteAsking,
   readHanded,
   readQaMarks,
 } from '@once-upon-a-diff/state/queues/requests/conversation';
 import {
   Listening,
-  repoAt,
   stoppedEvent,
   stoppedLines,
 } from '@once-upon-a-diff/core/features/listeners/service';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { chapterKeyAt, readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
 import { answerRefs } from '@once-upon-a-diff/stories/validate';
 
 import { out, describe } from '../output.ts';
 import { cwdOf, readText } from '../run-context.ts';
 import { given } from '../options.ts';
+import { ask, asking } from './inbox-ask.ts';
+import { ANSWER_USAGE, ASK_USAGE, ASKING_USAGE, INBOX_USAGE, WAIT_USAGE } from './inbox-usage.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
+
+export { storyIdOf } from './inbox-story-id.ts';
 
 function inbox(home: string, cfg: Config, opts: CliOpts) {
   const messages = new Inbox(home);
@@ -41,18 +45,6 @@ function inbox(home: string, cfg: Config, opts: CliOpts) {
   for (const entry of entries) {
     out(opts.json ? JSON.stringify(entry) : describe(entry) + '\n');
   }
-}
-
-/**
- * --story's story id. It takes the id itself, a PR (owner/name#N or its URL), or a bare PR number in the repo of
- * this checkout. A PR's story is the one the bridge has for it, else the id `once-upon publish` will give it.
- */
-export function storyIdOf(
-  home: string,
-  value: string,
-  repoHere: () => string | null = () => repoAt(cwdOf()),
-): string {
-  return new Listening(home).resolveStory(value, repoHere);
 }
 
 /** `once-upon wait`: prints the request it was handed (or why it stopped), and exits 2 when --timeout ran out. */
@@ -105,12 +97,35 @@ function storyFilesOf(home: string, id: string): string[] | undefined {
   return data ? data.files.map((file) => file.rel) : undefined;
 }
 
-function answer(home: string, cfg: Config, opts: CliOpts) {
-  const messages = new Inbox(home);
+function answerText(opts: CliOpts): string {
   const text = opts.file ? readText(opts.file as string) : opts.text;
   if (!opts.question || !text || text === true) {
     throw new Error('usage: once-upon answer --question ID (--text T | --file F) [--refs R]');
   }
+  return String(text);
+}
+
+/** A question relayed to its story's agent, which is asked again or answered by someone else meanwhile: the late relay doesn't add a second answer. */
+function refuseLateRelay(
+  home: string,
+  question: Question,
+  handed: ReturnType<typeof readHanded>[string] | undefined,
+  answeredBy: string | undefined,
+) {
+  if (!handed?.via || answeredBy !== handed.consumer) {
+    return;
+  }
+  if (question.answers.length) {
+    throw new Error(`${question.id} is already answered: not adding another`);
+  }
+  if (readQaMarks(home, question.story).dismissed[question.id]) {
+    throw new Error(`${question.id} was dismissed: not answering it`);
+  }
+}
+
+function answer(home: string, cfg: Config, opts: CliOpts) {
+  const messages = new Inbox(home);
+  const text = answerText(opts);
   const question = messages.questions().find((entry) => entry.id === opts.question);
   if (!question) {
     throw new Error(`no question ${opts.question}`);
@@ -120,28 +135,19 @@ function answer(home: string, cfg: Config, opts: CliOpts) {
     typeof opts.refs === 'string'
       ? answerRefs(
           JSON.parse(readText(opts.refs)) as unknown,
-          String(text),
+          text,
           storyFilesOf(home, question.story),
         )
       : [];
   // who answered, for the panel: --consumer, else the wait it was handed to
   const handed = readHanded(home)[question.id];
   const answeredBy = given(opts.consumer) ?? handed?.consumer;
-  // a question relayed to its story's agent, which is asked again or answered by someone else meanwhile: the late
-  // relay doesn't add a second answer
-  if (handed?.via && answeredBy === handed.consumer) {
-    if (question.answers.length) {
-      throw new Error(`${question.id} is already answered: not adding another`);
-    }
-    if (readQaMarks(home, question.story).dismissed[question.id]) {
-      throw new Error(`${question.id} was dismissed: not answering it`);
-    }
-  }
+  refuseLateRelay(home, question, handed, answeredBy);
   const added = messages.append({
     type: 'answer',
     question: question.id,
     story: question.story,
-    text: String(text).trim(),
+    text: text.trim(),
     ...(answeredBy ? { by: answeredBy } : {}),
     ...(refs.length ? { refs } : {}),
   });
@@ -149,119 +155,30 @@ function answer(home: string, cfg: Config, opts: CliOpts) {
   out(added.id);
 }
 
-/**
- * `once-upon ask --story ID --text T [--voice] [--step N]`: files a question on a story as the panel's Ask box does, so
- * it shows in the panel and routes like one (to the story's agent through its relay, else a listener). The voice session
- * runs it for a question the reviewer said aloud.
- */
-function ask(home: string, cfg: Config, opts: CliOpts) {
-  const text = typeof opts.text === 'string' ? opts.text.trim() : '';
-  if (!opts.story || opts.story === true || !text) {
-    throw new Error('usage: once-upon ask --story ID --text "<question>" [--voice] [--step N]');
-  }
-  const id = storyIdOf(home, String(opts.story));
-  const dir = new StoryStore({ home }).dirOf(id);
-  if (!dir) {
-    throw new Error(`no story ${id}: once-upon list shows them`);
-  }
-  const meta = readMeta(dir);
-  const step = typeof opts.step === 'string' ? Number(opts.step) : NaN;
-  const stepOk = Number.isInteger(step) && step >= 0;
-  // the chapter's key, so the question stays on it when an update puts a chapter first; none for the Overview or an unreadable story
-  const chapterKey = stepOk && step > 0 ? chapterKeyAt(dir, step) : null;
-  const added = new Inbox(home).append({
-    type: 'question',
-    id: newId('q'),
-    story: id,
-    kind: meta.kind,
-    title: meta.title,
-    repo: storyRepo(meta),
-    step: stepOk ? step : null,
-    chapter: null,
-    ...(chapterKey ? { chapter_key: chapterKey } : {}),
-    file: null,
-    text: text.slice(0, 8000),
-    ...(opts.voice ? { channel: 'voice' as const } : {}),
-  });
-  out(added.id);
-}
-
-/** A session working on a question says what it is up to, and the panel shows it under the question. */
-function asking(home: string, cfg: Config, opts: CliOpts) {
-  const note = opts.note;
-  if (!opts.question || opts.question === true || !note || note === true) {
-    throw new Error('usage: once-upon asking --question ID --note "<few words>" [--consumer NAME]');
-  }
-  const question = new Inbox(home).questions().find((entry) => entry.id === opts.question);
-  if (!question) {
-    throw new Error(`no question ${opts.question}`);
-  }
-  if (question.answers.length) {
-    return out(`${question.id} is already answered: stop, someone else has it`);
-  }
-  if (readQaMarks(home, question.story).dismissed[question.id]) {
-    return out(`${question.id} was dismissed: stop, the reviewer dropped it`);
-  }
-  const session = given(opts.consumer);
-  noteAsking(
-    home,
-    question.id,
-    String(note),
-    session || readHanded(home)[question.id]?.consumer || null,
-  );
-  return out(`${question.id}: ${String(note).trim()}`);
-}
-
 export const inboxCommands: Command[] = [
   {
     name: 'inbox',
-    usage: [
-      '  once-upon inbox   [--story ID] [--type question,note,...] [--unread] [--consumer NAME] [--json]',
-    ],
+    usage: INBOX_USAGE,
     run: inbox,
   },
   {
     name: 'wait',
-    usage: [
-      '  once-upon wait    [--repo OWNER/NAME | --story ID] [--type question,build_request,fix_request,approved] [--consumer NAME] [--timeout SECONDS] [--no-auto-stop] [--keep] [--json]',
-      '                                                                 block until a question, build request, fix request or approval arrives (the default --type), print it, exit (for a background task);',
-      "                                                                 --repo takes both for that repo's stories and PRs; --story (an id, owner/name#N, a PR URL",
-      "                                                                 or a PR number here) takes one story's questions, and with build_request its Rebuild",
-      "                                                                 requests, ahead of a --repo wait while it's live;",
-      "                                                                 a consumer's first wait starts from now, but queued build requests are handed over whenever",
-      '                                                                 they were asked; a --repo wait stops itself (printing "Stopped listening")',
-      '                                                                 once no page has shown one of its stories for listen_idle_minutes (10; a background tab still counts);',
-      '                                                                 a --story wait keeps waiting while the story is in review and stops once the story is approved or deleted;',
-      '                                                                 run from the session that owns the agent that built a story (once-upon bind), a question on that story',
-      '                                                                 is printed with the SendMessage to send the agent instead of to answer; --no-relay answers it here;',
-      "                                                                 --keep (a listener you started by hand) skips a --repo wait's idle stop; the board's Stop listening still ends a --repo wait",
-    ],
+    usage: WAIT_USAGE,
     run: wait,
   },
   {
     name: 'ask',
-    usage: [
-      '  once-upon ask     --story ID --text "<question>" [--voice] [--step N]',
-      "                                                                 file a question on a story, as the panel's Ask box does (--voice: it was asked aloud)",
-    ],
+    usage: ASK_USAGE,
     run: ask,
   },
   {
     name: 'asking',
-    usage: [
-      '  once-upon asking  --question ID --note "<few words>" [--consumer NAME]',
-      '                                                                 say what you are doing on a question (reading a file, writing the answer);',
-      '                                                                 the panel shows it live under the question until it is answered',
-    ],
+    usage: ASKING_USAGE,
     run: asking,
   },
   {
     name: 'answer',
-    usage: [
-      '  once-upon answer  --question ID (--text T | --file F) [--refs R] [--consumer NAME]',
-      '                                                                 answer a question; the panel shows it, and who answered',
-      '                                                                 --refs R: a JSON file of [{"id","path","side","start","end"}] the text links to as [text](ref:id)',
-    ],
+    usage: ANSWER_USAGE,
     run: answer,
   },
 ];

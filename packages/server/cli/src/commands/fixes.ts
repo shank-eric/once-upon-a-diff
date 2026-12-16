@@ -9,23 +9,14 @@ import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import {
   checkFixReport,
   readFixes,
+  refreshFixClaims,
   reportFix,
 } from '@once-upon-a-diff/state/queues/requests/fixes';
-import {
-  Listening,
-  answeringOf,
-  ownSession,
-} from '@once-upon-a-diff/core/features/listeners/service';
-import { recordFix, type RecordedFix } from '@once-upon-a-diff/core/features/runs/service';
-import {
-  carryReport,
-  clearForNewWork,
-} from '@once-upon-a-diff/core/features/review/carry-approval';
+import { Listening, answeringOf } from '@once-upon-a-diff/core/features/listeners/service';
 import { clearMark, parseFiles, setMark } from '@once-upon-a-diff/state/queues/requests/working';
-import { refreshFixClaims } from '@once-upon-a-diff/state/queues/requests/fixes';
 import { storyIdOf } from './inbox.ts';
-import { out, err } from '../output.ts';
-import { cwdOf } from '../run-context.ts';
+import { recordedRun } from './fixes-record.ts';
+import { out } from '../output.ts';
 import { given } from '../options.ts';
 import { plural } from '@once-upon-a-diff/terms/text';
 import type { FixRequest } from '@once-upon-a-diff/state/queues/requests/fixes';
@@ -68,7 +59,7 @@ function requestOf(home: string, id: string): FixRequest {
   return request;
 }
 
-function working(home: string, cfg: Config, opts: CliOpts) {
+function workingTarget(home: string, opts: CliOpts): { story: string; request: FixRequest | null } {
   const request = given(opts.request) ? requestOf(home, given(opts.request) as string) : null;
   const story = given(opts.story)
     ? storyIdOf(home, opts.story as string)
@@ -79,6 +70,11 @@ function working(home: string, cfg: Config, opts: CliOpts) {
   if (!new StoryStore({ home }).dirOf(story)) {
     throw new Error(`no story ${story} (see: once-upon list)`);
   }
+  return { story, request };
+}
+
+function working(home: string, cfg: Config, opts: CliOpts) {
+  const { story, request } = workingTarget(home, opts);
   const consumer = consumerFor(home, opts, story, request);
   if (opts.done) {
     const cleared = clearMark(home, story, consumer, { sha: given(opts.done) });
@@ -99,63 +95,29 @@ function working(home: string, cfg: Config, opts: CliOpts) {
   );
 }
 
-/**
- * Every fix request ends as a run on the branch's card: the fix `--sha` is recorded as a done fixer run, unless a run already
- * accounts for it (core/features/runs/record-fix.ts). Returns what to say about it, and the run's id for the request.
- */
-async function recordedRun({
-  home,
-  request,
-  sha,
-  noteCount,
-  consumer,
-  sid,
-}: {
-  home: string;
+function noteIdsOf(opts: CliOpts): string[] | null {
+  return given(opts.notes)
+    ? (given(opts.notes) as string)
+        .split(',')
+        .map((note) => note.trim())
+        .filter(Boolean)
+    : null;
+}
+
+function fixedLine(report: {
+  id: string;
+  said: string;
   request: FixRequest;
-  sha: string;
-  noteCount: number;
-  consumer: string;
-  sid: string | null;
-}): Promise<{ run: string | null; said: string }> {
-  const dir = new StoryStore({ home }).dirOf(request.story);
-  const repo = request.repo ?? (dir ? storyRepo(readMeta(dir)) : null);
-  if (!repo || !request.branch) {
-    return {
-      run: null,
-      said: ' No run recorded: the request names no repo or branch, so the board cannot tie the fix to a card.',
-    };
+  done: FixRequest;
+  failed: boolean;
+}): string {
+  const { id, said, request, done, failed } = report;
+  if (failed) {
+    return `${id}: not fixed. Its ${request.notes.length} note${request.notes.length === 1 ? ' is' : 's are'} back in the reviewer's drafts.`;
   }
-  const found: RecordedFix = await recordFix(
-    home,
-    {
-      repo,
-      branch: request.branch,
-      sha,
-      checkout: request.checkout,
-      since: request.claimed_at ?? request.requested_at,
-      task: `fix request ${request.id}: ${plural(noteCount, 'note')}`,
-      session: ownSession(),
-      sid,
-      by: consumer,
-    },
-    { warn: (line) => err(line + '\n'), cwd: cwdOf() },
-  );
-  if (found.covered) {
-    return { run: found.run, said: ` Covered by run ${found.run ?? 'already on the card'}.` };
-  }
-  const report = found.finished ? carryReport(home, found.finished) : null;
-  const cleared =
-    !report?.carried && found.card
-      ? clearForNewWork(home, { card: found.card, role: 'fixer', reported: sha })
-      : null;
-  const said = report?.said ?? cleared;
-  return {
-    run: found.run,
-    said:
-      ` Recorded as a fixer run on ${found.card}${found.madeCard ? ` (no open card on ${request.branch}: made it)` : ''}` +
-      (said ? `; ${said}.` : '.'),
-  };
+  const fixedIds = done.fixed as string[]; // a report sets it
+  const left = request.notes.length - fixedIds.length;
+  return `${id}: ${plural(fixedIds.length, 'note')} fixed in ${done.sha}${left ? `, ${left} back in the drafts` : ''}.${said} The panel shows it within a few seconds.`;
 }
 
 async function fixed(home: string, cfg: Config, opts: CliOpts) {
@@ -165,13 +127,7 @@ async function fixed(home: string, cfg: Config, opts: CliOpts) {
   }
   const request = requestOf(home, id);
   const consumer = consumerFor(home, opts, request.story, request);
-  const store = new StoryStore({ home });
-  const noteIds = given(opts.notes)
-    ? (given(opts.notes) as string)
-        .split(',')
-        .map((note) => note.trim())
-        .filter(Boolean)
-    : null;
+  const noteIds = noteIdsOf(opts);
   // the report is checked first (a request taken back, one already reported, a --notes id it lacks), so a refused report records no
   // run and carries no approval; then the run is recorded, and a refusal there (a sha that is not at or behind HEAD) leaves the
   // request pending, not reported with no run
@@ -183,12 +139,12 @@ async function fixed(home: string, cfg: Config, opts: CliOpts) {
           home,
           request,
           sha,
-          noteCount: noteIds?.length ?? request.notes.length,
+          noteIds,
           consumer,
           sid: given(opts.sid),
         })
       : null;
-  const done = reportFix(home, store, id, {
+  const done = reportFix(home, new StoryStore({ home }), id, {
     sha: given(opts.sha),
     run: recorded?.run,
     fixed: noteIds,
@@ -198,13 +154,7 @@ async function fixed(home: string, cfg: Config, opts: CliOpts) {
     inbox: new Inbox(home),
   });
   clearMark(home, request.story, consumer, { sha: given(opts.sha) });
-  const fixedIds = done.fixed as string[]; // a report sets it
-  const left = request.notes.length - fixedIds.length;
-  out(
-    opts.failed
-      ? `${id}: not fixed. Its ${request.notes.length} note${request.notes.length === 1 ? ' is' : 's are'} back in the reviewer's drafts.`
-      : `${id}: ${plural(fixedIds.length, 'note')} fixed in ${done.sha}${left ? `, ${left} back in the drafts` : ''}.${recorded?.said ?? ''} The panel shows it within a few seconds.`,
-  );
+  out(fixedLine({ id, said: recorded?.said ?? '', request, done, failed: !!opts.failed }));
 }
 
 export const fixCommands: Command[] = [

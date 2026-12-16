@@ -51,6 +51,30 @@ function readSummary(app: App, id: string) {
   };
 }
 
+type BuildView = ReturnType<App['builds']['view']>;
+
+const isPending = (build: BuildView) => !!(build && build.status === 'pending');
+
+function newestStoryOf(cache: StatusCache, repo: string, number: number): string | undefined {
+  const hits = cache.list.filter(
+    (story) =>
+      story.kind === 'github' &&
+      String(story.repo).toLowerCase() === repo.toLowerCase() &&
+      Number(story.number) === number,
+  );
+  return hits.sort((first, second) => Number(second.version) - Number(first.version))[0]?.id;
+}
+
+function updateOf(build: BuildView): Pick<PrStatus, 'updating' | 'update_state' | 'update_kind'> {
+  const updating = isPending(build) && (build!.mode === 'update' || isRebuild(build));
+  const kind = isRebuild(build) ? 'rebuild' : 'update';
+  return {
+    updating,
+    update_state: updating ? build!.state : null,
+    update_kind: updating ? kind : null,
+  };
+}
+
 /** One PR's line: its newest story when it has one, else its build request's state. */
 function prStatus(
   app: App,
@@ -58,18 +82,11 @@ function prStatus(
   { repo, number }: { repo: string; number: number },
   unread: Map<string, number>,
 ): PrStatus {
-  const hits = cache.list.filter(
-    (story) =>
-      story.kind === 'github' &&
-      String(story.repo).toLowerCase() === repo.toLowerCase() &&
-      Number(story.number) === number,
-  );
+  const id = newestStoryOf(cache, repo, number);
   let build = app.builds.view(cache.builds[prKey(repo, number)] || null);
-  if (!hits.length) {
-    const pending = !!(build && build.status === 'pending');
-    return { repo, number, state: pending ? build!.state : 'none', request: build };
+  if (!id) {
+    return { repo, number, state: isPending(build) ? build!.state : 'none', request: build };
   }
-  const id = hits.sort((first, second) => Number(second.version) - Number(first.version))[0].id;
   // a PR list or a tag polling status-many settles a build request too (storyFinishes, as publish does)
   const storyHead = readMeta(app.stories.dirOf(id) as string).head_oid || null;
   if (storyFinishes(build, storyHead)) {
@@ -77,19 +94,13 @@ function prStatus(
     build = app.builds.view(app.builds.settle(repo, number, { story: id, head: storyHead }));
     app.statusCache = null;
   }
-  const pending = !!(build && build.status === 'pending');
-  // an update or a rebuild of the story there is: the tag says Updating… or Rebuilding…
-  const updating = pending && (build!.mode === 'update' || isRebuild(build));
-  const kind = isRebuild(build) ? 'rebuild' : 'update';
   return {
     repo,
     number,
     state: 'ready',
     story: id,
     story_head: storyHead,
-    updating,
-    update_state: updating ? build!.state : null,
-    update_kind: updating ? kind : null,
+    ...updateOf(build),
     reads: readSummary(app, id),
     unread_answers: unread.get(id) || 0,
   };

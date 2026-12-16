@@ -29,9 +29,7 @@ import type { App, Call, StoryRoute } from '../types.ts';
 async function addToReview(
   app: App,
   story: ServedStory,
-  key: string,
-  comment: DraftComment,
-  chapter: number | null,
+  { key, comment, chapter }: { key: string; comment: DraftComment; chapter: number | null },
 ) {
   const { meta } = story;
   if (meta.kind !== 'github' || !meta.repo || !meta.number) {
@@ -75,7 +73,7 @@ async function drafts({ app, req, body: raw, send }: Call, story: ServedStory) {
     const body = parseBody('draftsAct', raw);
     const comment = draftOf((app.stories.load(story.id) as StoryData).chapters, body);
     if (body.action === 'review') {
-      added = await addToReview(app, story, key, comment, body.chapter);
+      added = await addToReview(app, story, { key, comment, chapter: body.chapter });
     } else if (body.action === 'fix') {
       noteFromDraft(app, story, body); // Add to fix before push
     } else {

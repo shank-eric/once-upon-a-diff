@@ -43,9 +43,7 @@ async function headOf(body: ReadBody, now: StoryMeta): Promise<string | null> {
 
 async function noteChapterRead(
   app: App,
-  key: string,
-  data: StoryData,
-  now: StoryMeta,
+  { key, data, now }: { key: string; data: StoryData; now: StoryMeta },
   body: ReadBody,
 ) {
   const chapterKey = body.chapter;
@@ -70,15 +68,8 @@ async function noteChapterRead(
 const liveHead = (now: StoryMeta) =>
   (now.kind === 'local' ? liveRange(now).head : now.head_oid) || null;
 
-async function reads({ app, req, body: raw, send }: Call, story: ServedStory) {
-  const key = stateKeyOf(story.id, story.meta);
-  const data = app.stories.load(story.id) as StoryData;
-  const now = story.meta.kind === 'local' ? readMeta(story.dir) : story.meta; // load() follows a local story's branch
-  if (req.method === 'POST') {
-    return send(200, await noteChapterRead(app, key, data, now, parseBody('readNote', raw)));
-  }
-  const readsByChapter = readReads(app.home, key);
-  // what changed after they read each chapter: one compare per commit they read at (gh, cached; or git for a local story)
+/** What changed after they read each chapter: one compare per commit they read at (gh, cached; or git for a local story). */
+async function compareReads(now: StoryMeta, readsByChapter: ReturnType<typeof readReads>) {
   const changes = new Map<string, Map<string, FileChange>>();
   let error: string | null = null;
   const bases = new Map<string, string | null>(); // the base a local story's read was made over, by its head
@@ -95,6 +86,18 @@ async function reads({ app, req, body: raw, send }: Call, story: ServedStory) {
       error = `couldn't compare ${shortSha(sha)} with the story's head: ${(e as Error).message}`;
     }
   }
+  return { changes, error };
+}
+
+async function reads({ app, req, body: raw, send }: Call, story: ServedStory) {
+  const key = stateKeyOf(story.id, story.meta);
+  const data = app.stories.load(story.id) as StoryData;
+  const now = story.meta.kind === 'local' ? readMeta(story.dir) : story.meta; // load() follows a local story's branch
+  if (req.method === 'POST') {
+    return send(200, await noteChapterRead(app, { key, data, now }, parseBody('readNote', raw)));
+  }
+  const readsByChapter = readReads(app.home, key);
+  const { changes, error } = await compareReads(now, readsByChapter);
   return send(200, {
     reads: readsByChapter,
     since: sinceOf(readsByChapter, data.chapters, now.head_oid || null),
