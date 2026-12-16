@@ -5,7 +5,7 @@
  */
 import { parseLineRef } from '@once-upon-a-diff/terms/line-refs';
 import type { Chapter } from '@once-upon-a-diff/contracts/types';
-import type { Plan } from './chapters.ts';
+import type { Plan, PlanChapter } from './chapters.ts';
 
 /** The file a name is (an exact path), else every file it is a path suffix of. */
 export const findIn = (name: string, scope: string[]): string | string[] =>
@@ -22,38 +22,44 @@ export const textOf = (
     .filter(Boolean)
     .join('\n\n');
 
+const namesListedFile = (name: string, listed: string[]) => {
+  if (!mayBeFile(name)) {
+    return false;
+  }
+  const found = findIn(name, listed);
+  return typeof found === 'string' || found.length > 0;
+};
+
+const looksLikeRef = (code: string, listed: string[]) => {
+  const { name, line } = parseLineRef(code);
+  return namesListedFile(name, listed) || !!(line && (!name || mayBeFile(name)));
+};
+
+function textRefsOf(chapter: PlanChapter): string[] {
+  const listed = (chapter.files || []).map((entry) =>
+    typeof entry === 'string' ? entry : entry.rel,
+  );
+  const src = textOf({
+    headline: chapter.headline || '',
+    scenario: chapter.scenario || '',
+    summary: chapter.summary || '',
+    narrative: chapter.narrative || '',
+  })
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[[^\]]*\]\(ref:[^)\s]*\)/g, ' '); // a ref link's text is a link already
+  const codes = [...src.matchAll(/`([^`\n]+)`/g)].map((match) => match[1]);
+  return [...new Set(codes.filter((code) => looksLikeRef(code, listed)))];
+}
+
 /**
  * Warnings for the backticks in a plan's chapter text that name one of the chapter's files or point at lines
  * (`path:45`, `:45`) and are not inside a ref link: they draw as plain code. One line per chapter and mention.
  */
 export function lintTextRefs(plan: Plan): string[] {
-  const warnings: string[] = [];
-  (plan.chapters || []).forEach((chapter, i) => {
-    const listed = (chapter.files || []).map((entry) =>
-      typeof entry === 'string' ? entry : entry.rel,
-    );
-    const seen = new Set<string>();
-    const src = textOf({
-      headline: chapter.headline || '',
-      scenario: chapter.scenario || '',
-      summary: chapter.summary || '',
-      narrative: chapter.narrative || '',
-    })
-      .replace(/```[\s\S]*?```/g, ' ')
-      .replace(/\[[^\]]*\]\(ref:[^)\s]*\)/g, ' '); // a ref link's text is a link already
-    for (const match of src.matchAll(/`([^`\n]+)`/g)) {
-      const { name, line } = parseLineRef(match[1]);
-      const names =
-        mayBeFile(name) &&
-        (typeof findIn(name, listed) === 'string' || (findIn(name, listed) as string[]).length > 0);
-      const looksLikeRef = names || (line && (!name || mayBeFile(name)));
-      if (looksLikeRef && !seen.has(match[1])) {
-        seen.add(match[1]);
-        warnings.push(
-          `chapter ${i + 1}: \`${match[1]}\` is text, not a link: add a ref and write [text](ref:<id>)`,
-        );
-      }
-    }
-  });
-  return warnings;
+  return (plan.chapters || []).flatMap((chapter, i) =>
+    textRefsOf(chapter).map(
+      (code) =>
+        `chapter ${i + 1}: \`${code}\` is text, not a link: add a ref and write [text](ref:<id>)`,
+    ),
+  );
 }

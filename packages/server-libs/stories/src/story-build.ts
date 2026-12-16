@@ -72,22 +72,26 @@ export interface Built {
   served: Plan | null;
 }
 
-/**
- * The first half of a build: keys the chapters, expands hunk ids into refs, runs the gate and writes D/file-map.json, saying
- * each step on the run. It throws what the gate refuses.
- */
-export async function buildStory(opts: StoryOpts, run: StoryRun): Promise<Built> {
-  const { dir } = opts;
-  const { pr, diff } = load(dir);
-  const plan = readPlan(opts.chapters || path.join(dir, 'chapters.json'));
-  const chapters = plan.chapters || [];
-  // every chapter gets its key now, and keeps it: the bridge assigns what is missing, and it is written back here
+type FileMap = ReturnType<typeof buildMap>;
+
+const chaptersFileOf = (opts: StoryOpts) => opts.chapters || path.join(opts.dir, 'chapters.json');
+
+/** Every chapter gets its key now, and keeps it: the bridge assigns what is missing, and it is written back here. */
+function keyChapters(plan: Plan, chaptersFile: string, run: StoryRun) {
   const keyed = assignKeys(plan);
   if (keyed.length) {
-    writeJsonAtomic(opts.chapters || path.join(dir, 'chapters.json'), plan);
+    writeJsonAtomic(chaptersFile, plan);
     run.say(`Gave ${keyed.length} chapters a key: ${keyed.join(', ')}`);
   }
-  // a chapter's `hunks` ids become refs on those hunks, written back (before the checks below read refs)
+}
+
+/** A chapter's `hunks` ids become refs on those hunks, written back (before the checks read refs). */
+function expandChapterHunks(
+  opts: StoryOpts,
+  plan: Plan,
+  diff: Map<string, DiffFile>,
+  run: StoryRun,
+) {
   const hunked = expandHunks(
     plan,
     diff,
@@ -98,9 +102,39 @@ export async function buildStory(opts: StoryOpts, run: StoryRun): Promise<Built>
   }
   run.extra.expanded = hunked.expanded;
   if (hunked.expanded) {
-    writeJsonAtomic(opts.chapters || path.join(dir, 'chapters.json'), plan);
+    writeJsonAtomic(chaptersFileOf(opts), plan);
     run.say(`Expanded ${hunked.expanded} hunk ids into refs`);
   }
+}
+
+function sayFileMap(map: FileMap, plan: Plan, diff: Map<string, DiffFile>, run: StoryRun) {
+  const chapters = plan.chapters || [];
+  const all = [...diff.values()];
+  const placed =
+    all.length - Object.values(map.files).filter((file) => !file.chapters.length).length;
+  const partials = Object.values(map.files).filter((file) => file.partial_in.length).length;
+  const hunks = all.reduce((sum, file) => sum + file.hunks.length, 0);
+  run.extra.chapters = chapters.length;
+  run.extra.hunks = hunks;
+  const missed = map.uncovered.reduce((sum, file) => sum + file.hunks.length, 0);
+  run.say(
+    `Wrote file-map.json: ${chapters.length} chapters, ${all.length} files, ${placed} placed, ${partials} partial, ${hunks - missed} of ${hunks} hunks covered${map.thin.length ? `, ${map.thin.length} told thinly` : ''}`,
+  );
+  if (missed) {
+    run.say(hunksNotCovered(map.uncovered));
+  }
+}
+
+/**
+ * The first half of a build: keys the chapters, expands hunk ids into refs, runs the gate and writes D/file-map.json, saying
+ * each step on the run. It throws what the gate refuses.
+ */
+export async function buildStory(opts: StoryOpts, run: StoryRun): Promise<Built> {
+  const { dir } = opts;
+  const { pr, diff } = load(dir);
+  const plan = readPlan(chaptersFileOf(opts));
+  keyChapters(plan, chaptersFileOf(opts), run);
+  expandChapterHunks(opts, plan, diff, run);
   const served = servedPlan(dir, pr);
   if (opts.noBridge) {
     // the bridge checks the plan itself when it publishes, against what it published before; this is the same check without that
@@ -128,20 +162,7 @@ export async function buildStory(opts: StoryOpts, run: StoryRun): Promise<Built>
     ...(map.uncovered.length ? { uncovered_hunks: map.uncovered } : {}),
     ...(map.thin.length ? { thin_hunks: map.thin.length } : {}),
   });
-  const all = [...diff.values()];
-  const placed =
-    all.length - Object.values(map.files).filter((file) => !file.chapters.length).length;
-  const partials = Object.values(map.files).filter((file) => file.partial_in.length).length;
-  const hunks = all.reduce((sum, file) => sum + file.hunks.length, 0);
-  run.extra.chapters = chapters.length;
-  run.extra.hunks = hunks;
-  const missed = map.uncovered.reduce((sum, file) => sum + file.hunks.length, 0);
-  run.say(
-    `Wrote file-map.json: ${chapters.length} chapters, ${all.length} files, ${placed} placed, ${partials} partial, ${hunks - missed} of ${hunks} hunks covered${map.thin.length ? `, ${map.thin.length} told thinly` : ''}`,
-  );
-  if (missed) {
-    run.say(hunksNotCovered(map.uncovered));
-  }
+  sayFileMap(map, plan, diff, run);
   return { plan, diff, served };
 }
 
@@ -164,7 +185,7 @@ function countedFindings(findings: Finding[], run: StoryRun): Finding[] {
 
 /** The story's quality findings, one per line on stdout; fails the run when any is a `fail`, 0 for warnings or none. */
 export async function checkStory(opts: StoryOpts, run: StoryRun): Promise<void> {
-  const plan = readPlan(opts.chapters || path.join(opts.dir, 'chapters.json'));
+  const plan = readPlan(chaptersFileOf(opts));
   const served = servedPlan(opts.dir);
   const diff = diffOf(opts);
   const findings = countedFindings(

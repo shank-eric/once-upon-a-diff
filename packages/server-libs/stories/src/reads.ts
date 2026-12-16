@@ -64,42 +64,50 @@ export function readReads(home: string, key: string): Reads {
   return reads && typeof reads === 'object' && !Array.isArray(reads) ? reads : {};
 }
 
+const shaOrNull = (sha: string | null | undefined) =>
+  SHA_RE.test(String(sha || '')) ? (sha as string) : null;
+
+const stepOf = (step: number | string | null = null) =>
+  Number.isFinite(+(step as number)) ? Math.trunc(+(step as number)) : null;
+
+const secondsOf = (seconds: number | string | null | undefined) =>
+  Number.isFinite(+(seconds as number)) && seconds !== null
+    ? { seconds: Math.round(+(seconds as number)) }
+    : {};
+
+interface ReadInput {
+  head_sha?: string | null;
+  story_head?: string | null;
+  base_sha?: string | null;
+  reason?: string;
+  title?: string | null;
+  step?: number | string | null;
+  seconds?: number | string | null;
+}
+
+function readRecordOf(input: ReadInput): ReadRecord {
+  const { head_sha, story_head, base_sha, reason = 'time', title, step, seconds } = input;
+  return {
+    head_sha: shaOrNull(head_sha),
+    story_head: shaOrNull(story_head),
+    ...(shaOrNull(base_sha) ? { base_sha: base_sha as string } : {}),
+    at: new Date().toISOString(),
+    reason: READ_REASONS.includes(reason) ? reason : 'time',
+    title: String(title || '').slice(0, 300),
+    step: stepOf(step),
+    ...secondsOf(seconds),
+  };
+}
+
 /** Record (or refresh) one chapter's read. A later read of the same chapter replaces the earlier one. */
 export function noteRead(
   home: string,
   key: string,
   chapter: string,
-  {
-    head_sha = null,
-    story_head = null,
-    base_sha = null,
-    reason = 'time',
-    title = '',
-    step = null,
-    seconds = null,
-  }: {
-    head_sha?: string | null;
-    story_head?: string | null;
-    base_sha?: string | null;
-    reason?: string;
-    title?: string | null;
-    step?: number | string | null;
-    seconds?: number | string | null;
-  } = {},
+  input: ReadInput = {},
 ): ReadRecord {
   const all = readReads(home, key);
-  all[chapter] = {
-    head_sha: SHA_RE.test(String(head_sha || '')) ? head_sha : null,
-    story_head: SHA_RE.test(String(story_head || '')) ? story_head : null,
-    ...(SHA_RE.test(String(base_sha || '')) ? { base_sha: base_sha as string } : {}),
-    at: new Date().toISOString(),
-    reason: READ_REASONS.includes(reason) ? reason : 'time',
-    title: String(title || '').slice(0, 300),
-    step: Number.isFinite(+(step as number)) ? Math.trunc(+(step as number)) : null,
-    ...(Number.isFinite(+(seconds as number)) && seconds !== null
-      ? { seconds: Math.round(+(seconds as number)) }
-      : {}),
-  };
+  all[chapter] = readRecordOf(input);
   writeJsonAtomic(stateFileToWrite(home, key, READS), all);
   return all[chapter];
 }
@@ -128,6 +136,34 @@ export function retireReads(home: string, key: string, chapterKeys: string[]): n
 export const readSha = (read: Partial<ReadRecord> | null | undefined): string | null =>
   (read && (read.story_head || read.head_sha)) || null;
 
+type ChangedFile = Pick<DiffFile, 'kind'> & { hunks: { oldStart: number; oldLines: number }[] };
+
+const touchesLine = (file: ChangedFile, line: number) =>
+  file.kind === 'deleted' ||
+  file.kind === 'renamed' ||
+  file.hunks.some(
+    (hunk) => line >= hunk.oldStart && line < hunk.oldStart + Math.max(hunk.oldLines, 1),
+  );
+
+type StaleComment = { step: number; index: number; path: string; line: number; since: string };
+
+function staleCommentsOf(
+  chapter: Chapter,
+  diff: Map<string, ChangedFile>,
+  step: number,
+  since: string,
+): StaleComment[] {
+  const stale: StaleComment[] = [];
+  (chapter.comments || []).forEach((comment, index) => {
+    const file = comment.path && Number(comment.line) > 0 ? diff.get(comment.path) : null;
+    const line = Number(comment.line);
+    if (file && touchesLine(file, line)) {
+      stale.push({ step, index, path: comment.path, line, since });
+    }
+  });
+  return stale;
+}
+
 /**
  * Since they read them: the chapters (other than "Since you read it" ones) whose files changed after the commit they
  * read them at, and the drafted comments whose line changed. `changes` is Map(sha -> changesSince(meta, sha)).
@@ -137,14 +173,11 @@ export const readSha = (read: Partial<ReadRecord> | null | undefined): string | 
 export function changedSinceRead(
   chapters: Chapter[] | null | undefined,
   reads: Reads | null | undefined,
-  changes: Map<
-    string,
-    Map<string, Pick<DiffFile, 'kind'> & { hunks: { oldStart: number; oldLines: number }[] }> | null
-  >,
+  changes: Map<string, Map<string, ChangedFile> | null>,
   storyHead: string | null | undefined,
 ) {
   const changed: { step: number; chapter: string; since: string; files: string[] }[] = [];
-  const stale: { step: number; index: number; path: string; line: number; since: string }[] = [];
+  const stale: StaleComment[] = [];
   (chapters || []).forEach((chapter, i) => {
     if (chapter.since) {
       return;
@@ -159,22 +192,7 @@ export function changedSinceRead(
     if (files.length) {
       changed.push({ step: i + 1, chapter: key, since: sha as string, files });
     }
-    (chapter.comments || []).forEach((comment, index) => {
-      const file = comment.path && Number(comment.line) > 0 ? diff.get(comment.path) : null;
-      if (!file) {
-        return;
-      }
-      const line = Number(comment.line);
-      const hit =
-        file.kind === 'deleted' ||
-        file.kind === 'renamed' ||
-        file.hunks.some(
-          (hunk) => line >= hunk.oldStart && line < hunk.oldStart + Math.max(hunk.oldLines, 1),
-        );
-      if (hit) {
-        stale.push({ step: i + 1, index, path: comment.path, line, since: sha as string });
-      }
-    });
+    stale.push(...staleCommentsOf(chapter, diff, i + 1, sha as string));
   });
   return { changed, stale_comments: stale };
 }

@@ -18,17 +18,9 @@ import type { Plan } from './chapters.ts';
 
 const fail = (status: number, message: string) => Object.assign(new Error(message), { status });
 
-export function addComment(
-  dir: string,
-  meta: StoryMeta | null,
-  {
-    chapter,
-    path: rel,
-    line,
-    body,
-  }: { chapter: unknown; path?: unknown; line?: unknown; body?: unknown },
-): { chapter: number; comment: DraftComment; added: boolean; files: string[] } {
-  const step = Number(chapter);
+type Draft = { path?: unknown; line?: unknown; body?: unknown };
+
+function commentOf({ path: rel, line, body }: Draft): DraftComment {
   const text = typeof body === 'string' ? body.trim() : '';
   if (!text) {
     throw fail(400, 'the comment body is empty');
@@ -36,42 +28,69 @@ export function addComment(
   if (text.length > 20000) {
     throw fail(400, 'the comment body is too long');
   }
-  const comment: DraftComment = {
+  return {
     path: typeof rel === 'string' && rel.trim() ? rel.trim().slice(0, 1000) : '(general)',
     line: Number.isInteger(Number(line)) && Number(line) > 0 ? Number(line) : 0,
     body: text,
   };
+}
+
+function planFiles(dir: string, meta: StoryMeta | null): string[] {
   const targets = [path.join(dir, 'chapters.json')];
   const src = meta && meta.source ? path.join(meta.source, 'chapters.json') : null;
   if (src && existsSync(src) && path.resolve(src) !== path.resolve(targets[0])) {
     targets.push(src);
   }
+  return targets;
+}
+
+type Outcome = 'skipped' | 'duplicate' | 'written';
+
+function putComment(
+  file: string,
+  chapter: unknown,
+  comment: DraftComment,
+  first: boolean,
+): Outcome {
+  const step = Number(chapter);
+  const plan: Plan = JSON.parse(readFileSync(file, 'utf8'));
+  const target = Array.isArray(plan.chapters) ? plan.chapters[step - 1] : null;
+  if (!Number.isInteger(step) || !target) {
+    if (first) {
+      throw fail(400, `no chapter ${chapter} (the story has ${(plan.chapters || []).length})`);
+    }
+    return 'skipped'; // the source copy doesn't match; leave it alone
+  }
+  target.comments = Array.isArray(target.comments) ? target.comments : [];
+  const dup = target.comments.some(
+    (existing) =>
+      existing.path === comment.path &&
+      Number(existing.line || 0) === comment.line &&
+      String(existing.body).trim() === comment.body,
+  );
+  if (dup) {
+    return 'duplicate';
+  }
+  target.comments.push(comment);
+  writeJsonAtomic(file, plan);
+  return 'written';
+}
+
+export function addComment(
+  dir: string,
+  meta: StoryMeta | null,
+  { chapter, ...draft }: Draft & { chapter: unknown },
+): { chapter: number; comment: DraftComment; added: boolean; files: string[] } {
+  const comment = commentOf(draft);
   let added = false;
   const files: string[] = [];
-  targets.forEach((file, i) => {
-    const plan: Plan = JSON.parse(readFileSync(file, 'utf8'));
-    const target = Array.isArray(plan.chapters) ? plan.chapters[step - 1] : null;
-    if (!Number.isInteger(step) || !target) {
-      if (i === 0) {
-        throw fail(400, `no chapter ${chapter} (the story has ${(plan.chapters || []).length})`);
-      }
-      return; // the source copy doesn't match; leave it alone
+  planFiles(dir, meta).forEach((file, i) => {
+    const outcome = putComment(file, chapter, comment, i === 0);
+    if (outcome === 'skipped') {
+      return;
     }
-    target.comments = Array.isArray(target.comments) ? target.comments : [];
-    const dup = target.comments.some(
-      (existing) =>
-        existing.path === comment.path &&
-        Number(existing.line || 0) === comment.line &&
-        String(existing.body).trim() === comment.body,
-    );
-    if (!dup) {
-      target.comments.push(comment);
-      writeJsonAtomic(file, plan);
-      if (i === 0) {
-        added = true;
-      }
-    }
+    added = added || (outcome === 'written' && i === 0);
     files.push(file);
   });
-  return { chapter: step, comment, added, files };
+  return { chapter: Number(chapter), comment, added, files };
 }

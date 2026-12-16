@@ -48,6 +48,36 @@ function hunkList(diff: Map<string, DiffFile>) {
   return { entries, hunks, idsOf };
 }
 
+const madeBy = (entry: HunkEntry, owners?: HunkOwners | null) =>
+  (owners?.get(entry.id) || [])
+    .map((part) => `commit ${part.commit} ${part.side}${part.start}-${part.end}`)
+    .join('; ');
+
+function hunkBlock(entry: HunkEntry, owners?: HunkOwners | null): string[] {
+  const { added, removed } = changedLines(entry.hunk);
+  const made = madeBy(entry, owners);
+  return [
+    `## ${entry.id}  ${entry.side}${entry.start}-${entry.end}  +${added} -${removed}  ${entry.hunk.header}${made ? `  [made by ${made}]` : ''}`.trimEnd(),
+    ...numberedHunk(entry.hunk),
+  ];
+}
+
+const needsNoRefs = (file: DiffFile) => file.kind === 'deleted' || LOCKFILES.test(file.rel);
+
+function fileBlock(file: DiffFile, own: HunkEntry[], owners?: HunkOwners | null): string[] {
+  const head = `### ${file.rel} (${file.binary ? 'binary' : file.kind}, +${file.stats.added} -${file.stats.removed})`;
+  if (file.binary || !own.length) {
+    return [head, ''];
+  }
+  if (needsNoRefs(file)) {
+    return [
+      `${head} ${own[0].id}-${own[own.length - 1].id}: listing the file covers it, no refs needed`,
+      '',
+    ];
+  }
+  return [head, ...own.flatMap((entry) => hunkBlock(entry, owners)), ''];
+}
+
 /**
  * hunks.txt: the diff as the storyteller reads it, one block per hunk under its id with the line numbers to cite (R new
  * side, L old side). A deleted file or a lockfile needs no refs (listing it covers it), so it prints only its header.
@@ -57,36 +87,13 @@ function hunksText(
   entries: HunkEntry[],
   owners?: HunkOwners | null,
 ): string {
-  const out: string[] = [
+  const head = [
     'Hunk ids for chapters.json: a chapter lists `"hunks": ["h7", "h8"]` and each id becomes a ref on that hunk (the file must be in the chapter\'s `files`).',
     '',
   ];
-  for (const file of diff.values()) {
-    const own = entries.filter((entry) => entry.rel === file.rel);
-    const head = `### ${file.rel} (${file.binary ? 'binary' : file.kind}, +${file.stats.added} -${file.stats.removed})`;
-    if (file.binary || !own.length) {
-      out.push(head, '');
-    } else if (file.kind === 'deleted' || LOCKFILES.test(file.rel)) {
-      out.push(
-        `${head} ${own[0].id}-${own[own.length - 1].id}: listing the file covers it, no refs needed`,
-        '',
-      );
-    } else {
-      out.push(head);
-      for (const entry of own) {
-        const { added, removed } = changedLines(entry.hunk);
-        const made = (owners?.get(entry.id) || [])
-          .map((part) => `commit ${part.commit} ${part.side}${part.start}-${part.end}`)
-          .join('; ');
-        out.push(
-          `## ${entry.id}  ${entry.side}${entry.start}-${entry.end}  +${added} -${removed}  ${entry.hunk.header}${made ? `  [made by ${made}]` : ''}`.trimEnd(),
-          ...numberedHunk(entry.hunk),
-        );
-      }
-      out.push('');
-    }
-  }
-  return out.join('\n');
+  const ownOf = (file: DiffFile) => entries.filter((entry) => entry.rel === file.rel);
+  const blocks = [...diff.values()].flatMap((file) => fileBlock(file, ownOf(file), owners));
+  return head.concat(blocks).join('\n');
 }
 
 /**
@@ -118,47 +125,40 @@ function localBrief(opts: RangeOpts) {
   };
 }
 
-/** Prints the brief as JSON and writes D/hunks.txt: from D/pr.json, or for a local story from its --repo, --base and --head. */
-export async function briefStory(opts: StoryOpts, run: StoryRun) {
-  const { dir } = opts;
-  if (!existsSync(path.join(dir, 'pr.json'))) {
-    if (!hasRange(opts)) {
-      throw new Error(
-        `no pr.json in ${dir}: for a local story pass --repo <checkout> --base <ref> --head <ref>`,
-      );
-    }
-    const local = localBrief(opts);
-    const { entries, hunks: plain, idsOf } = hunkList(local.diff);
-    const owners = ownersOf(opts, local.diff, (line) => run.say(line));
-    const hunks = plain.map((hunk) => {
-      const parts = owners?.get(hunk.id);
-      return parts
-        ? { ...hunk, commits: parts.map(({ commit, start, end }) => ({ commit, start, end })) }
-        : hunk;
-    });
-    writeFileAtomic(path.join(dir, 'hunks.txt'), hunksText(local.diff, entries, owners));
-    run.extra.hunks = hunks.length;
-    const files = [...local.diff.values()];
-    run.print(
-      `${JSON.stringify(
-        {
-          local: local.local,
-          totals: totalsOf(files),
-          files: files.map((file) => ({
-            rel: file.rel,
-            kind: file.kind,
-            stats: file.stats,
-            hunks: idsOf(file.rel),
-          })),
-          commits: local.commits,
-          hunks,
-        },
-        null,
-        2,
-      )}\n`,
-    );
-    return;
-  }
+function printLocalBrief(opts: StoryOpts & RangeOpts, run: StoryRun) {
+  const local = localBrief(opts);
+  const { entries, hunks: plain, idsOf } = hunkList(local.diff);
+  const owners = ownersOf(opts, local.diff, (line) => run.say(line));
+  const hunks = plain.map((hunk) => {
+    const parts = owners?.get(hunk.id);
+    return parts
+      ? { ...hunk, commits: parts.map(({ commit, start, end }) => ({ commit, start, end })) }
+      : hunk;
+  });
+  writeFileAtomic(path.join(opts.dir, 'hunks.txt'), hunksText(local.diff, entries, owners));
+  run.extra.hunks = hunks.length;
+  const files = [...local.diff.values()];
+  run.print(
+    `${JSON.stringify(
+      {
+        local: local.local,
+        totals: totalsOf(files),
+        files: files.map((file) => ({
+          rel: file.rel,
+          kind: file.kind,
+          stats: file.stats,
+          hunks: idsOf(file.rel),
+        })),
+        commits: local.commits,
+        hunks,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+}
+
+function printPrBrief(dir: string, run: StoryRun) {
   const { pr, diff, threads, checks, viewed } = load(dir);
   const files = [...diff.values()];
   const { entries, hunks, idsOf } = hunkList(diff);
@@ -230,4 +230,19 @@ export async function briefStory(opts: StoryOpts, run: StoryRun) {
     },
   };
   run.print(JSON.stringify(brief, null, 2) + '\n');
+}
+
+/** Prints the brief as JSON and writes D/hunks.txt: from D/pr.json, or for a local story from its --repo, --base and --head. */
+export async function briefStory(opts: StoryOpts, run: StoryRun) {
+  const { dir } = opts;
+  if (existsSync(path.join(dir, 'pr.json'))) {
+    printPrBrief(dir, run);
+    return;
+  }
+  if (!hasRange(opts)) {
+    throw new Error(
+      `no pr.json in ${dir}: for a local story pass --repo <checkout> --base <ref> --head <ref>`,
+    );
+  }
+  printLocalBrief(opts, run);
 }

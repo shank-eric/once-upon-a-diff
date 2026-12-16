@@ -32,7 +32,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { parseUnifiedDiff } from '../src/diff.ts';
 import type { Plan } from '../src/chapters.ts';
-import { rulesHash, storyFindings, storyRulesOf, wordCount, type Finding } from '../src/quality.ts';
+import { rulesHash, storyFindings, storyRulesOf, wordCount } from '../src/quality.ts';
+import { failedTelling, recordOf, reportText, type Result } from './story-eval-report.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SKILL = path.resolve(HERE, '../../../../skills/once-upon/SKILL.md');
@@ -71,45 +72,26 @@ const systemDir = mkdtempSync(path.join(tmpdir(), 'story-eval-rules-'));
 const systemFile = path.join(systemDir, 'system-prompt.md');
 writeFileSync(systemFile, rules);
 
-interface Result {
-  name: string;
-  chapters: number;
-  words: number[];
-  fails: Finding[];
-  warns: Finding[];
-  gate: string | null;
-  work: string;
-  costUsd: number | null;
-  /** how long the model call took, its turns and output tokens (from claude's JSON), and how long the build gate took; null when unknown */
-  seconds: number | null;
-  turns: number | null;
-  outputTokens: number | null;
-  gateSeconds: number | null;
-  error: string | null;
-}
+const number = (value: unknown) => (typeof value === 'number' ? value : null);
 
-function tell(name: string): Result {
-  const fixture = path.join(values.fixtures!, name);
-  const work = mkdtempSync(path.join(tmpdir(), `story-eval-${name}-`));
-  cpSync(path.join(fixture, 'pr.json'), path.join(work, 'pr.json'));
-  cpSync(path.join(fixture, 'pr.diff'), path.join(work, 'pr.diff'));
-  const result: Result = {
-    name,
-    chapters: 0,
-    words: [],
-    fails: [],
-    warns: [],
-    gate: null,
-    work,
-    costUsd: null,
-    seconds: null,
-    turns: null,
-    outputTokens: null,
-    gateSeconds: null,
-    error: null,
-  };
-  const modelStarted = performance.now();
-  const model = spawnSync(
+const newResult = (name: string, work: string): Result => ({
+  name,
+  chapters: 0,
+  words: [],
+  fails: [],
+  warns: [],
+  gate: null,
+  work,
+  costUsd: null,
+  seconds: null,
+  turns: null,
+  outputTokens: null,
+  gateSeconds: null,
+  error: null,
+});
+
+function runModel(name: string, work: string) {
+  return spawnSync(
     'claude',
     [
       '-p',
@@ -142,15 +124,16 @@ function tell(name: string): Result {
       timeout: 25 * 60 * 1000,
     },
   );
-  result.seconds = (performance.now() - modelStarted) / 1000;
+}
+
+function noteModelStats(result: Result, stdout: string | null) {
   try {
-    const done = JSON.parse(model.stdout || '{}') as {
+    const done = JSON.parse(stdout || '{}') as {
       total_cost_usd?: number;
       duration_ms?: number;
       num_turns?: number;
       usage?: { output_tokens?: number };
     };
-    const number = (value: unknown) => (typeof value === 'number' ? value : null);
     result.costUsd = number(done.total_cost_usd);
     result.turns = number(done.num_turns);
     result.outputTokens = number(done.usage?.output_tokens);
@@ -160,15 +143,9 @@ function tell(name: string): Result {
   } catch {
     /* not JSON: no cost to report */
   }
-  if (model.error || model.status !== 0) {
-    result.error = `claude failed (${model.error?.message ?? `exit ${model.status}`}): ${(model.stderr || '').slice(0, 300)}`;
-    return result;
-  }
-  const chaptersFile = path.join(work, 'chapters.json');
-  if (!existsSync(chaptersFile)) {
-    result.error = 'claude wrote no chapters.json';
-    return result;
-  }
+}
+
+function runGate(result: Result, work: string) {
   // the gate first: it gives a chapter with no key its key and writes it back, so the checks read what it left
   const gateStarted = performance.now();
   const built = spawnSync(process.execPath, [STORY, 'build', '--dir', work, '--no-bridge'], {
@@ -178,84 +155,65 @@ function tell(name: string): Result {
   if (built.status !== 0) {
     result.gate = (built.stderr || '').trim().split('\n').slice(0, 6).join(' | ');
   }
+}
+
+function checkTelling(result: Result, chaptersFile: string) {
   let plan: Plan;
   try {
     plan = JSON.parse(readFileSync(chaptersFile, 'utf8')) as Plan;
   } catch {
     result.error = 'chapters.json is not JSON';
-    return result;
+    return;
   }
-  const diff = parseUnifiedDiff(readFileSync(path.join(work, 'pr.diff'), 'utf8'));
+  const diff = parseUnifiedDiff(readFileSync(path.join(result.work, 'pr.diff'), 'utf8'));
   const findings = storyFindings(plan, diff);
   result.fails = findings.filter((finding) => finding.level === 'fail');
   result.warns = findings.filter((finding) => finding.level === 'warn');
   result.chapters = (plan.chapters || []).length;
   result.words = (plan.chapters || []).map((chapter) => wordCount(chapter.narrative || ''));
+}
+
+function tell(name: string): Result {
+  const fixture = path.join(values.fixtures!, name);
+  const work = mkdtempSync(path.join(tmpdir(), `story-eval-${name}-`));
+  cpSync(path.join(fixture, 'pr.json'), path.join(work, 'pr.json'));
+  cpSync(path.join(fixture, 'pr.diff'), path.join(work, 'pr.diff'));
+  const result = newResult(name, work);
+  const modelStarted = performance.now();
+  const model = runModel(name, work);
+  result.seconds = (performance.now() - modelStarted) / 1000;
+  noteModelStats(result, model.stdout);
+  if (model.error || model.status !== 0) {
+    result.error = `claude failed (${model.error?.message ?? `exit ${model.status}`}): ${(model.stderr || '').slice(0, 300)}`;
+    return result;
+  }
+  const chaptersFile = path.join(work, 'chapters.json');
+  if (!existsSync(chaptersFile)) {
+    result.error = 'claude wrote no chapters.json';
+    return result;
+  }
+  runGate(result, work);
+  checkTelling(result, chaptersFile);
   return result;
 }
 
-const spread = (words: number[]) => {
-  const sorted = [...words].sort((left, right) => left - right);
-  return sorted.length
-    ? `${sorted[0]}/${sorted[Math.floor(sorted.length / 2)]}/${sorted.at(-1)}`
-    : '-';
-};
-
-const gateWord = (result: Result) => {
-  if (result.gate) {
-    return 'REFUSED';
-  }
-  return result.error ? '-' : 'ok';
-};
+function record(result: Result) {
+  const recorded = path.join(values.fixtures!, result.name, 'recorded');
+  mkdirSync(recorded, { recursive: true });
+  cpSync(path.join(result.work, 'chapters.json'), path.join(recorded, 'chapters.json'));
+  writeFileSync(
+    path.join(recorded, 'record.json'),
+    `${JSON.stringify(recordOf(result, values.model, rulesHash(skill)), null, 2)}\n`,
+  );
+  process.stdout.write(`  recorded to ${recorded}\n`);
+}
 
 /** What one fixture's telling came to: a table row, its findings and, with --record, the telling kept. True when it failed. */
 function report(result: Result): boolean {
-  const failed = !!result.error || !!result.gate || result.fails.length > 0;
-  const cost = result.costUsd === null ? '' : `  $${result.costUsd.toFixed(2)}`;
-  const time = [
-    result.seconds === null ? '' : `  ${Math.round(result.seconds)}s`,
-    result.turns === null ? '' : `  ${result.turns} turns`,
-    result.outputTokens === null ? '' : `  ${(result.outputTokens / 1000).toFixed(1)}k out`,
-    result.gateSeconds === null ? '' : `  gate ${result.gateSeconds.toFixed(1)}s`,
-  ].join('');
-  process.stdout.write(
-    `${result.name.padEnd(12)} ${result.chapters} chapters  words min/median/max ${spread(result.words)}  ${result.fails.length} fail  ${result.warns.length} warn  gate ${gateWord(result)}${cost}${time}\n`,
-  );
-  if (result.error) {
-    process.stdout.write(`  error: ${result.error}\n`);
-  }
-  if (result.gate) {
-    process.stdout.write(`  gate: ${result.gate}\n`);
-  }
-  for (const finding of [...result.fails, ...result.warns]) {
-    process.stdout.write(
-      `  ${finding.level} ${finding.check}${finding.chapter ? ` (chapter ${finding.chapter})` : ''}: ${finding.message}\n`,
-    );
-  }
+  const failed = failedTelling(result);
+  process.stdout.write(reportText(result));
   if (values.record && !failed) {
-    const recorded = path.join(values.fixtures!, result.name, 'recorded');
-    mkdirSync(recorded, { recursive: true });
-    cpSync(path.join(result.work, 'chapters.json'), path.join(recorded, 'chapters.json'));
-    writeFileSync(
-      path.join(recorded, 'record.json'),
-      `${JSON.stringify(
-        {
-          source: `yarn eval:stories --record (claude -p, ${values.model})`,
-          model: values.model,
-          date: new Date().toISOString().slice(0, 10),
-          rulesHash: rulesHash(skill),
-          costUsd: result.costUsd,
-          seconds: result.seconds === null ? null : Math.round(result.seconds),
-          turns: result.turns,
-          outputTokens: result.outputTokens,
-          gateSeconds:
-            result.gateSeconds === null ? null : Math.round(result.gateSeconds * 10) / 10,
-        },
-        null,
-        2,
-      )}\n`,
-    );
-    process.stdout.write(`  recorded to ${recorded}\n`);
+    record(result);
   } else if (values.record) {
     process.stdout.write('  not recorded: it failed\n');
   }

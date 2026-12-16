@@ -460,14 +460,6 @@
     "packages/server-libs/state/test/phase-rows.test.ts": {
       "complexity": 4
     },
-    "packages/server-libs/stories/scripts/story-eval.ts": {
-      "complexity": 2,
-      "max-lines": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/stories/src/comments.ts": {
-      "complexity": 1
-    },
     "packages/server-libs/stories/src/local-story.ts": {
       "complexity": 3,
       "guards/long-guard": 1,
@@ -480,41 +472,13 @@
     "packages/server-libs/stories/src/placement.ts": {
       "complexity": 1
     },
-    "packages/server-libs/stories/src/quality.ts": {
-      "complexity": 2,
-      "max-lines": 1,
-      "max-lines-per-function": 1,
-      "max-params": 1
-    },
-    "packages/server-libs/stories/src/reads.ts": {
-      "complexity": 2
-    },
     "packages/server-libs/stories/src/review-record.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/stories/src/story-brief.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1
-    },
-    "packages/server-libs/stories/src/story-build.ts": {
       "complexity": 1
     },
     "packages/server-libs/stories/src/story-data.ts": {
       "max-params": 1
     },
-    "packages/server-libs/stories/src/story-shoot.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-params": 1
-    },
     "packages/server-libs/stories/src/story-state.ts": {
-      "max-lines": 1,
-      "max-params": 1
-    },
-    "packages/server-libs/stories/src/text-refs.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/stories/src/validate.ts": {
       "max-lines": 1,
       "max-params": 1
     },
