@@ -27,6 +27,7 @@ const BOOLEAN_FLAGS = new Set([
   'cardless',
   'attach',
   'write',
+  'undo',
   'keep',
   'with-key',
   'uninstall',

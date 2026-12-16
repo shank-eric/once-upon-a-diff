@@ -20,18 +20,11 @@ import { CARD_ARCHIVE_DAYS, DAY_MS, RUN_ARCHIVE_DAYS } from '@once-upon-a-diff/t
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { liveRegistry } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
-import {
-  commitOf,
-  defaultBranchRefOf,
-  isAncestor,
-  isCherryPicked,
-} from '@once-upon-a-diff/adapters/git';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { checkoutFor } from '@once-upon-a-diff/foundation/repos';
 import { appendArchive, monthOf } from '@once-upon-a-diff/adapters/stores/fs/archive';
 import { jsonLines, readLogText, replaceLog } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
-import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { BacklogStore, foldBacklogEvents } from '@once-upon-a-diff/state/queues/backlog/index';
 import { planBacklogLines } from '@once-upon-a-diff/state/queues/backlog/backlog-compact';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
@@ -43,8 +36,7 @@ import { planAgentLines } from '@once-upon-a-diff/state/records/agents/compact';
 import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
 import { isOpenRunState } from '@once-upon-a-diff/terms/run-states';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { isAutoMark, isLapsed } from '@once-upon-a-diff/stories/story-state';
-import { readReviewRecord } from '@once-upon-a-diff/stories/review-record';
+import { branchSettled, storySettled } from '../../features/cards/branch-settled.ts';
 import { closedAtMs, isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 
 /** A finished run that ended inside this many days keeps all its beats: none by default, a beat before the last is no reader's (the fold keeps the last). */
@@ -79,45 +71,6 @@ export function bigLogs(home: string): string[] {
     const size = existsSync(file) ? statSync(file).size : 0;
     return size > limit ? [`${name} ${megabytes(size)}`] : [];
   });
-}
-
-/**
- * Whether the card's branch is gone (no local and no origin ref) or merged into the default branch, or it has none. A repo whose
- * checkout is unknown cannot say, so the card stays.
- */
-function branchSettled(
-  item: BacklogItem,
-  checkoutOf: (repo: string | null | undefined) => string | null,
-): boolean {
-  if (!item.branch) {
-    return true;
-  }
-  const checkout = checkoutOf(item.repo);
-  if (!checkout) {
-    return false;
-  }
-  const tips = [`refs/heads/${item.branch}`, `refs/remotes/origin/${item.branch}`].flatMap(
-    (ref) => commitOf(checkout, ref) ?? [],
-  );
-  const main = defaultBranchRefOf(checkout);
-  const mains = main ? [`refs/heads/${main.name}`, main.ref] : [];
-  // deploy-local cherry-picks, so a deployed branch is merged when main has every one of its commits, not only when it is behind main
-  return tips.every((tip) =>
-    mains.some((ref) => isAncestor(checkout, tip, ref) || isCherryPicked(checkout, ref, tip)),
-  );
-}
-
-/** Whether the card has no story, or its story has an approval that has not lapsed or a mark a check made (landed). A story record that cannot be read is not. */
-function storySettled(item: BacklogItem, stories: StoryStore): boolean {
-  if (!item.story) {
-    return true;
-  }
-  const record = readReviewRecord(stories, item.story);
-  if (!record) {
-    return false;
-  }
-  const approved = !!record.approval && !isLapsed(record.approval);
-  return approved || isAutoMark(record.mark?.by);
 }
 
 /** The whole lines of a log's text. */

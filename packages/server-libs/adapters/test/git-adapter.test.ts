@@ -13,6 +13,8 @@ import {
   isAncestor,
   isAncestorAsync,
   parseCommitLog,
+  refTip,
+  remoteBranchNames,
   remoteBranchSha,
   unpushedCount,
 } from '../src/git.ts';
@@ -131,4 +133,26 @@ test('unpushedCount counts the branch commits no remote ref holds, and is null w
   assert.equal(unpushedCount(repo, 'feature'), 1);
   assert.equal(unpushedCount(repo, 'no-such-branch'), null);
   assert.equal(unpushedCount(path.join(repo, 'gone'), 'feature'), null);
+});
+
+test('remoteBranchNames lists the branches origin has, and says why when it cannot be asked', async () => {
+  const { repo } = localRepo();
+  const origin = tmp('origin');
+  git(origin, 'init', '-q', '--bare');
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', 'origin', 'feature');
+  git(repo, 'push', '-q', 'origin', 'feature:feat/other');
+  const listed = await remoteBranchNames(repo);
+  assert.ok(listed.ok);
+  assert.deepEqual([...(listed.ok ? listed.names : [])].sort(), ['feat/other', 'feature']);
+  git(repo, 'remote', 'set-url', 'origin', path.join(origin, 'nowhere'));
+  const down = await remoteBranchNames(repo);
+  assert.equal(down.ok, false);
+});
+
+test('refTip tells a ref that does not exist from a git that failed', () => {
+  const { repo } = localRepo();
+  assert.equal(refTip(repo, 'HEAD').state, 'found');
+  assert.deepEqual(refTip(repo, 'refs/heads/nope'), { state: 'absent' });
+  assert.deepEqual(refTip(tmp('not-a-repo'), 'HEAD'), { state: 'failed' });
 });

@@ -2,7 +2,7 @@
 import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
 import { jsonLines } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { tailLog } from '@once-upon-a-diff/adapters/stores/fs/tail-log';
-import { isClosed, waitsOn } from './card-state.ts';
+import { isClosed, isDropped, waitsOn } from './card-state.ts';
 import type { BacklogEvent, BacklogItem } from './types.ts';
 
 /** The events in a file's text, in order. Lines that aren't events are skipped. */
@@ -28,8 +28,17 @@ interface BacklogFold {
   added: Map<string, { branch: string | null; repo: string | null }>;
   /** when each item was last reopened and set aside, which `reset_at` reads */
   marks: Map<string, BacklogMarks>;
+  /** what each drop changed on its card, latest last, which an undrop puts back */
+  drops: Map<string, DropSnapshot[]>;
   order: string[];
 }
+
+/** The fields a drop rewrites, as they stood (a key the card did not have is absent): an undrop sets them back. */
+type DropSnapshot = Pick<
+  BacklogItem,
+  'state' | 'dropped_at' | 'someday' | 'hold' | 'hold_reason' | 'hold_at'
+>;
+const DROP_KEYS = ['state', 'dropped_at', 'someday', 'hold', 'hold_reason', 'hold_at'] as const;
 
 /** One event applied to the card it names (`item`, undefined for an id no add made yet); each op takes the events that apply to its card and ignores the rest. */
 interface BacklogStep<Op extends BacklogEvent['op'] = BacklogEvent['op']> {
@@ -222,12 +231,31 @@ export function pastIso(stamp: string | null | undefined): string | null {
   return Number.isFinite(time) && time <= Date.now() ? new Date(time).toISOString() : null;
 }
 
-function foldDrop({ event, item, when }: BacklogStep<'drop'>): void {
+function foldDrop({ fold, event, item, when }: BacklogStep<'drop'>): void {
   if (item) {
+    const snapshot = Object.fromEntries(
+      DROP_KEYS.filter((key) => Object.hasOwn(item, key)).map((key) => [key, item[key]]),
+    ) as DropSnapshot;
+    fold.drops.set(item.id, [...(fold.drops.get(item.id) ?? []), snapshot]);
     item.state = 'dropped';
     item.dropped_at = event.closed_at || when;
     item.someday = false;
     releaseHold(item);
+  }
+}
+
+/** A dropped card goes back to what its latest drop found; one that is not dropped, or was never dropped, is left as it is. */
+function foldUndrop({ fold, item }: BacklogStep<'undrop'>): void {
+  const snapshot = item && isDropped(item) ? fold.drops.get(item.id)?.pop() : undefined;
+  if (!item || !snapshot) {
+    return;
+  }
+  for (const key of DROP_KEYS) {
+    if (Object.hasOwn(snapshot, key)) {
+      Object.assign(item, { [key]: snapshot[key] });
+    } else {
+      delete item[key];
+    }
   }
 }
 
@@ -325,6 +353,7 @@ const BACKLOG_STEPS: { [Op in BacklogEvent['op']]?: (step: BacklogStep<Op>) => v
   someday: foldSomeday,
   drop: foldDrop,
   reopen: foldReopen,
+  undrop: foldUndrop,
   edit: foldEdit,
   move: foldMove,
 };
@@ -339,7 +368,13 @@ function resetAt(item: BacklogItem, mark: BacklogMarks): string | null {
 
 /** The items the events fold to, by id, oldest first. */
 export function foldBacklogEvents(events: BacklogEvent[]): BacklogItem[] {
-  const fold: BacklogFold = { items: new Map(), added: new Map(), marks: new Map(), order: [] };
+  const fold: BacklogFold = {
+    items: new Map(),
+    added: new Map(),
+    marks: new Map(),
+    drops: new Map(),
+    order: [],
+  };
   for (const event of events) {
     const step = BACKLOG_STEPS[event.op] as ((step: BacklogStep) => void) | undefined;
     step?.({

@@ -528,6 +528,15 @@ export class BacklogStore implements BacklogStorage {
     return this.find(id);
   }
 
+  /** Puts a dropped item back as it was before its latest drop (state, attach, start, hold, someday, the old `dropped_at`); an item that is not dropped is returned as it is. */
+  undrop(id: string, who?: string | null): BacklogItem {
+    if (!isDropped(this.find(id))) {
+      return this.find(id);
+    }
+    this.append({ op: 'undrop', id, by: clean(who, 'the name', BY_MAX) || 'cli' });
+    return this.find(id);
+  }
+
   /** Brings a dropped item back as an open one, with the same id (so an id a registry event or a log line names still means it). */
   reopen(id: string, who?: string | null): BacklogItem {
     const item = this.find(id);

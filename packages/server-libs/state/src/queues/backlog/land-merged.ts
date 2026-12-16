@@ -26,7 +26,7 @@ const ASK_MS = 40000;
  * When the card's work began, in ms: the earlier of its start and the first run that names it (a card added with a
  * branch and run without `--branch` is never `started`), or null when none of them exists.
  */
-function workBeganAt(item: BacklogItem, agents: LedgerAgent[]): number | null {
+export function workBeganAt(item: BacklogItem, agents: LedgerAgent[]): number | null {
   const times = [item.started_at, ...runsOf(item, agents).map((run) => run.started?.toISOString())]
     .map((stamp) => (stamp ? Date.parse(stamp) : NaN))
     .filter((time) => !Number.isNaN(time));
@@ -42,10 +42,13 @@ function workBeganAt(item: BacklogItem, agents: LedgerAgent[]): number | null {
 export function isClosedUnmerged(pr: MergedPr | ClosedPr): pr is ClosedPr {
   return !pr.merged_at;
 }
+/** Whether something that ended at `endedAt` ended before `began` (ms): an unreadable time counts as before. */
+export function endedBefore(endedAt: string, began: number): boolean {
+  return !(Date.parse(endedAt) >= began);
+}
 /** Whether the PR ended (merged or closed) before the card's work began: a branch name used again, or the PR that already dropped a reopened card. */
 function endedBeforeWork(pr: MergedPr | ClosedPr, began: number): boolean {
-  const endedAt = isClosedUnmerged(pr) ? pr.closed_at : pr.merged_at;
-  return !(Date.parse(endedAt) >= began);
+  return endedBefore(isClosedUnmerged(pr) ? pr.closed_at : pr.merged_at, began);
 }
 
 /** Whether a card may land by its PR: not landed, dropped or someday, with a branch and repo, and its work begun (a card only added with a branch is not). */

@@ -30,6 +30,7 @@ const stamped = { id, at: lenient(string()), by: lenient(string()) };
  *   {op:'link',  id, repo?, branch?, worktree?, pr?, story?, session?, source?, merge_noticed_at?, by, at}   a fact learned about the card, written once (ADR-29); `source` only as `backlog` (adopt)
  *   {op:'done',  id, sha?, merged_at?, by, at} the work landed (`merged_at`: when its PR merged, when GitHub said so)
  *   {op:'drop' | 'reopen', id, by, at}   a drop may carry `closed_at`: when GitHub closed the card's PR unmerged, which is its `dropped_at`
+ *   {op:'undrop', id, by, at}   a dropped card is as it was before its latest drop (`card settle --undo`)
  *   {op:'move',  id, before | edge, by, at}    `before` is another item's id; `edge` is 'top' or 'bottom'
  *   {op:'edit',  id, title?, note?, repo?, story?, by, at}
  *   {op:'claim', id, agent, sid?, session?, worktree?, by, at}   retired (ADR-29): nothing writes it, an old row is read for its `worktree`
@@ -100,6 +101,7 @@ const BacklogEventSchema = variant('op', [
   looseObject({ op: literal('after'), ...stamped, other: lenient(string()) }),
   looseObject({ op: literal('drop'), ...stamped, closed_at: lenient(string()) }),
   looseObject({ op: literal('reopen'), ...stamped }),
+  looseObject({ op: literal('undrop'), ...stamped }),
   looseObject({
     op: literal('move'),
     ...stamped,

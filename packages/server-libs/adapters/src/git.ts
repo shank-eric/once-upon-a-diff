@@ -127,6 +127,24 @@ export function unpushedCount(dir: string, branch: string): number | null {
   }
 }
 
+export type RefTip = { state: 'found'; sha: string } | { state: 'absent' } | { state: 'failed' };
+
+/** Where a ref points: `absent` when git says there is no such ref (exit 1), `failed` when git could not say (no repo, a timeout, a crash). */
+export function refTip(repo: string, ref: string, timeoutMs?: number): RefTip {
+  try {
+    const sha = runGit(
+      repo,
+      ['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`],
+      { quiet: true, timeoutMs },
+    ).trim();
+    return sha ? { state: 'found', sha } : { state: 'absent' };
+  } catch (error) {
+    return (error as { status?: number | null }).status === 1
+      ? { state: 'absent' }
+      : { state: 'failed' };
+  }
+}
+
 /** `git worktree list --porcelain` run in a folder (throws when it is no git folder): the worktrees of the repo it belongs to. */
 export const worktreeList = (dir: string): string =>
   runGit(dir, ['worktree', 'list', '--porcelain'], { quiet: true, timeoutMs: 10000 });
@@ -693,6 +711,21 @@ export async function remoteBranchSha(
     return { ok: false, error: listed.stderr.trim().split('\n')[0] || 'git ls-remote failed' };
   }
   return { ok: true, sha: listed.stdout.trim().split(/\s+/)[0] || null };
+}
+
+/** The branch names origin has, asked of origin itself (no fetch): `ok` is false, with git's first line of complaint, when origin can't be reached. */
+export async function remoteBranchNames(
+  repo: string,
+  timeout?: number,
+): Promise<{ ok: true; names: Set<string> } | { ok: false; error: string }> {
+  const listed = await runGitAsync(repo, ['ls-remote', '--heads', '--end-of-options', 'origin'], {
+    timeout,
+  });
+  if (listed.code !== 0) {
+    return { ok: false, error: listed.stderr.trim().split('\n')[0] || 'git ls-remote failed' };
+  }
+  const names = listed.stdout.split('\n').flatMap((line) => line.split('\trefs/heads/')[1] ?? []);
+  return { ok: true, names: new Set(names) };
 }
 
 /** branchName without blocking the bridge: the current branch, null when HEAD is detached or the folder isn't a repo. */

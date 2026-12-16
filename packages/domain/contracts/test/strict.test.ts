@@ -364,3 +364,9 @@ test('an attach with no branch or repo is refused', () => {
   assert.notDeepEqual(strictBacklogEvent(backlog('attach', { repo: '', branch: 'feat/x' })), []);
   assert.deepEqual(strictBacklogEvent(backlog('attach', { repo: 'a/b', branch: 'feat/x' })), []);
 });
+
+test('an undrop is accepted and read', () => {
+  const event = backlog('undrop');
+  assert.deepEqual(strictBacklogEvent(event), []);
+  assert.notEqual(readBacklogEvent(event), null);
+});
