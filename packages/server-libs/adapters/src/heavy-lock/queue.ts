@@ -1,6 +1,7 @@
 import fs, { rmSync } from 'node:fs';
 import path from 'node:path';
 import { pidAlive } from '../os.ts';
+import { identityOf, removeJudged, type FolderIdentity } from '../stores/fs/folder-claim.ts';
 import { heavyLockPath, holderFile, lstatSafe, readdirSafe, readFileSafe } from './paths.ts';
 
 /** A deploy waiter's record older than this is not believed (a reused pid, a hung deploy): the others take their turn. */
@@ -99,14 +100,29 @@ function otherHolderLives(lock: string): boolean {
  * and its own. A dead holder's lock keeps its real mtime and goes stale as usual.
  */
 export function lockFsSparingLiveHolders(lock: string): typeof fs {
+  let seen: FolderIdentity | undefined;
+  let own = false;
   return {
     ...fs,
+    mkdir: ((file: string, ...rest: unknown[]) => {
+      const done = rest.pop() as (err: Error | null) => void;
+      (fs.mkdir as (...args: unknown[]) => void)(file, ...rest, (err: Error | null) => {
+        if (!err && file === lock) {
+          seen = identityOf(file) ?? undefined;
+          own = true;
+        }
+        done(err);
+      });
+    }) as typeof fs.mkdir,
     stat: ((file: string, ...rest: unknown[]) => {
       const done = rest.pop() as (err: Error | null, stat?: fs.Stats) => void;
       (fs.stat as (...args: unknown[]) => void)(
         file,
         ...rest,
         (err: Error | null, stat?: fs.Stats) => {
+          if (stat && file === lock) {
+            seen = { ino: stat.ino, birthtimeMs: stat.birthtimeMs };
+          }
           if (stat && file === lock && otherHolderLives(lock)) {
             stat.mtimeMs = Date.now();
             stat.mtime = new Date(stat.mtimeMs);
@@ -115,5 +131,19 @@ export function lockFsSparingLiveHolders(lock: string): typeof fs {
         },
       );
     }) as typeof fs.stat,
+    rmdir: ((file: string, ...rest: unknown[]) => {
+      if (file === lock && seen) {
+        const done = rest.pop() as (err: Error | null) => void;
+        try {
+          removeJudged(file, seen, own);
+          seen = undefined;
+          done(null);
+        } catch (error) {
+          done(error as Error);
+        }
+        return;
+      }
+      (fs.rmdir as (...args: unknown[]) => void)(file, ...rest);
+    }) as typeof fs.rmdir,
   };
 }

@@ -5,12 +5,11 @@
  * and clears what an earlier version of once-upon left at the lock path: a lock FILE, or a folder with files in it, which the
  * package would neither judge nor remove (its stale takeover is an `rmdir`).
  *
- * A holder stalled past `staleMs` can lose its lock to another process. Its release then fails (and the release here swallows
- * that) or, since the package removes whatever folder is at the path, takes the new holder's lock with it.
+ * A holder stalled past `staleMs` can lose its lock to another process. Its release then fails, and the release here swallows that.
  *
  * The holder writes its pid beside the folder, in `<lock>.who` (as the heavy lock does). When that pid is not alive the lock
  * counts as stale after DEAD_STALE_MS, so a killed CLI blocks waiters for about 2 s, not `staleMs`. The package still does the
- * judging and the taking (nothing new removes a lock); a lock with a live holder, or no `.who` for its folder, keeps `staleMs`.
+ * judging and the taking (its removal goes through folder-claim.ts); a lock with a live holder, or no `.who` for its folder, keeps `staleMs`.
  * The short age is tied to the folder judged dead (its inode): if another holder has made a new folder since, the package's
  * stat of it reads fresh, so a stalled waiter never takes a live holder's lock at 2 s. (Live holders cannot refresh the lock's
  * mtime instead: their work is sync, so the package's update timer never runs while they hold.)
@@ -26,8 +25,10 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import * as fs from 'node:fs';
+import type { Stats } from 'node:fs';
 import lockfile from 'proper-lockfile';
 import { pidAlive } from '../../os.ts';
+import { identityOf, removeJudged, type FolderIdentity } from './folder-claim.ts';
 import type { LockRule } from './lock-rule.ts';
 
 const STEP_MS = 5;
@@ -111,9 +112,9 @@ export function decideTaken(error: unknown, lock: string, rule: LockRule): Taken
 }
 
 /** The pid in `<lock>.who`, for the folder there now (a `.who` older than the folder belongs to an earlier lock); 0 when none. */
-function holderOf(lock: string): number {
+function holderOf(lock: string, folder?: Stats): number {
   try {
-    if (statSync(lock).birthtimeMs > statSync(`${lock}.who`).mtimeMs) {
+    if ((folder ?? statSync(lock)).birthtimeMs > statSync(`${lock}.who`).mtimeMs) {
       return 0;
     }
     const pid = Number(readFileSync(`${lock}.who`, 'utf8').trim());
@@ -125,12 +126,10 @@ function holderOf(lock: string): number {
 
 /** The inode of the lock folder there now when `<lock>.who` names a dead process for it, else 0 (the short stale age is for that folder only). */
 function deadHolderIno(lock: string): number {
-  const pid = holderOf(lock);
-  if (pid === 0 || pidAlive(pid)) {
-    return 0;
-  }
   try {
-    return statSync(lock).ino;
+    const folder = statSync(lock);
+    const pid = holderOf(lock, folder);
+    return pid === 0 || pidAlive(pid) ? 0 : folder.ino;
   } catch {
     return 0; // gone since
   }
@@ -143,15 +142,24 @@ function deadHolderIno(lock: string): number {
  */
 export function fsJudging(lock: string, ino: number): Record<string, unknown> {
   const judged = path.resolve(lock); // the package stats the resolved path, whatever form the caller gave
+  let seen: FolderIdentity | undefined;
+  let own = false;
   return {
     ...fs,
+    mkdirSync: (target: string, ...rest: unknown[]) => {
+      (fs.mkdirSync as (...args: unknown[]) => unknown)(target, ...rest);
+      if (path.resolve(target) === judged) {
+        seen = identityOf(target) ?? undefined;
+        own = true;
+      }
+    },
     statSync: (target: string) => {
       const stat = fs.statSync(target);
-      if (
-        path.resolve(target) === judged &&
-        stat.ino !== ino &&
-        Date.now() - stat.mtimeMs > DEAD_STALE_MS
-      ) {
+      const isLock = path.resolve(target) === judged;
+      if (isLock) {
+        seen = { ino: stat.ino, birthtimeMs: stat.birthtimeMs };
+      }
+      if (isLock && ino > 0 && stat.ino !== ino && Date.now() - stat.mtimeMs > DEAD_STALE_MS) {
         const fresh = new Date();
         return Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, {
           mtime: fresh,
@@ -159,6 +167,14 @@ export function fsJudging(lock: string, ino: number): Record<string, unknown> {
         });
       }
       return stat;
+    },
+    rmdirSync: (target: string) => {
+      if (path.resolve(target) === judged && seen) {
+        removeJudged(target, seen, own);
+        seen = undefined;
+        return;
+      }
+      fs.rmdirSync(target);
     },
   };
 }
@@ -185,7 +201,7 @@ export function lockFolder(file: string, options: LockRule): (() => void) | null
       const release = lockfile.lockSync(file, {
         realpath: false,
         stale: deadIno > 0 ? DEAD_STALE_MS : options.staleMs,
-        ...(deadIno > 0 ? { fs: fsJudging(`${file}.lock`, deadIno) } : {}),
+        fs: fsJudging(`${file}.lock`, deadIno),
         onCompromised: () => {}, // nothing to do: the work in hand goes on, and its release lets go of nothing then
       });
       nameHolder(`${file}.lock`);

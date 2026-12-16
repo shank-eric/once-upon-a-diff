@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -9,6 +9,7 @@ import {
   readFileSync,
   rmdirSync,
   statSync,
+  type Stats,
   rmSync,
   symlinkSync,
   unlinkSync,
@@ -19,6 +20,9 @@ import lockfile from 'proper-lockfile';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { updateJson, waitSeam, withLock } from '../src/stores/fs/lock.ts';
+import { syncBuiltinESMExports } from 'node:module';
+import nodeFs from 'node:fs';
+import { removeJudged } from '../src/stores/fs/folder-claim.ts';
 import { fsJudging, removeLeftover } from '../src/stores/fs/folder-lock.ts';
 
 const LOCK_MODULE = JSON.stringify(path.resolve(import.meta.dirname, '../src/stores/fs/lock.ts'));
@@ -342,6 +346,37 @@ test("a waiter that judged a dead holder's lock does not take a newer live holde
   release();
 });
 
+test("a waiter stalled between its stat and its rmdir does not take the live holder's lock from the waiter that took the dead holder's", async () => {
+  const file = path.join(tmp('lock'), 'builds.json');
+  const lock = heldBy(file, await deadPid());
+  ageOf(lock, 3);
+  const judgedIno = statSync(lock).ino;
+  const options = { realpath: false, stale: 2000, onCompromised: () => {} };
+  const waiterA = fsJudging(lock, judgedIno);
+  const waiterB = fsJudging(lock, judgedIno);
+  let released: (() => void) | undefined;
+  let stalled = false;
+  const stallingB = {
+    ...waiterB,
+    statSync: (target: string) => {
+      const stat = (waiterB.statSync as (target: string) => Stats)(target);
+      if (!stalled) {
+        stalled = true; // B has judged the dead folder; A takes it over before B's rmdir
+        released = lockfile.lockSync(file, { ...options, fs: waiterA });
+      }
+      return stat;
+    },
+  };
+  assert.throws(
+    () => lockfile.lockSync(file, { ...options, fs: stallingB }),
+    (err: NodeJS.ErrnoException) => err.code === 'ELOCKED',
+    'B must not take the lock while A holds it',
+  );
+  assert.ok(existsSync(lock), "A's folder is still there");
+  released?.();
+  assert.ok(!existsSync(lock), 'and A can let go of it');
+});
+
 test('the judged-lock shim holds for a relative lock path too', async () => {
   const file = path.join(tmp('lock'), 'builds.json');
   const lock = heldBy(file, await deadPid());
@@ -363,4 +398,129 @@ test('the judged-lock shim holds for a relative lock path too', async () => {
     (err: NodeJS.ErrnoException) => err.code === 'ELOCKED',
   );
   assert.ok(existsSync(lock), "B's lock is still there");
+});
+
+function judgedClaim(lock: string): { seen: { ino: number; birthtimeMs: number }; claim: string } {
+  const stat = statSync(lock);
+  const seen = { ino: stat.ino, birthtimeMs: stat.birthtimeMs };
+  return { seen, claim: `${lock}.take-${seen.ino}-${seen.birthtimeMs}` };
+}
+
+const codeOf = (code: string) => (err: NodeJS.ErrnoException) => err.code === code;
+
+test('removeJudged removes the judged folder and leaves no claim behind', () => {
+  const lock = path.join(tmp('lock'), 'a.lock');
+  mkdirSync(lock);
+  const { seen, claim } = judgedClaim(lock);
+  removeJudged(lock, seen);
+  assert.ok(!existsSync(lock));
+  assert.ok(!existsSync(claim));
+});
+
+test('removeJudged on a folder that is gone throws ENOENT and makes nothing', () => {
+  const lock = path.join(tmp('lock'), 'a.lock');
+  mkdirSync(lock);
+  const { seen, claim } = judgedClaim(lock);
+  rmdirSync(lock);
+  assert.throws(() => removeJudged(lock, seen), codeOf('ENOENT'));
+  assert.ok(!existsSync(lock));
+  assert.ok(!existsSync(claim));
+});
+
+test('removeJudged refuses while another waiter holds the claim, and leaves the folder', () => {
+  const lock = path.join(tmp('lock'), 'a.lock');
+  mkdirSync(lock);
+  const { seen, claim } = judgedClaim(lock);
+  mkdirSync(claim);
+  assert.throws(() => removeJudged(lock, seen), codeOf('ELOCKED'));
+  assert.ok(existsSync(lock));
+  assert.ok(existsSync(claim), "the other waiter's claim is not ours to remove");
+});
+
+test('a claim left by a killed process is cleared once it is old, and the takeover then goes', () => {
+  const lock = path.join(tmp('lock'), 'a.lock');
+  mkdirSync(lock);
+  const { seen, claim } = judgedClaim(lock);
+  mkdirSync(claim);
+  ageOf(claim, 60);
+  assert.throws(() => removeJudged(lock, seen), codeOf('ELOCKED'));
+  assert.ok(!existsSync(claim));
+  removeJudged(lock, seen);
+  assert.ok(!existsSync(lock));
+});
+
+test('removeJudged refuses a folder another process made since, and a stall after the claim cannot change that', () => {
+  const lock = path.join(tmp('lock'), 'a.lock');
+  mkdirSync(lock);
+  const { seen, claim } = judgedClaim(lock);
+  rmdirSync(lock);
+  mkdirSync(lock);
+  assert.throws(() => removeJudged(lock, seen), codeOf('ELOCKED'));
+  assert.ok(existsSync(lock));
+  assert.ok(!existsSync(claim));
+});
+
+test('a lock judged by age alone (no dead holder named) is still guarded: its rmdir refuses a folder made since', () => {
+  const file = path.join(tmp('lock'), 'builds.json');
+  const lock = `${file}.lock`;
+  mkdirSync(lock);
+  const shim = fsJudging(lock, 0);
+  (shim.statSync as (target: string) => unknown)(lock);
+  rmdirSync(lock);
+  mkdirSync(lock);
+  assert.throws(() => (shim.rmdirSync as (target: string) => void)(lock), codeOf('ELOCKED'));
+  assert.ok(existsSync(lock));
+});
+
+function failClaims(code: string, afterClaim?: () => void): void {
+  const real = nodeFs.mkdirSync;
+  mock.method(nodeFs, 'mkdirSync', (target: string, ...rest: unknown[]) => {
+    if (!String(target).includes('.take-')) {
+      return (real as (...args: unknown[]) => unknown)(target, ...rest);
+    }
+    if (!afterClaim) {
+      throw Object.assign(new Error(code), { code });
+    }
+    (real as (...args: unknown[]) => unknown)(target, ...rest);
+    afterClaim();
+    return undefined;
+  });
+  syncBuiltinESMExports();
+}
+
+function restoreFs(): void {
+  mock.restoreAll();
+  syncBuiltinESMExports();
+}
+
+test('a holder lets go of its own lock when no claim folder can be made, and a takeover then still throws', () => {
+  const lock = path.join(tmp('lock'), 'a.lock');
+  mkdirSync(lock);
+  const { seen } = judgedClaim(lock);
+  failClaims('ENOSPC');
+  try {
+    assert.throws(() => removeJudged(lock, seen), codeOf('ENOSPC'));
+    assert.ok(existsSync(lock));
+    removeJudged(lock, seen, true);
+    assert.ok(!existsSync(lock));
+  } finally {
+    restoreFs();
+  }
+});
+
+test('a folder swapped in after the claim is made is refused: the second check, not the first, guards the rmdir', () => {
+  const lock = path.join(tmp('lock'), 'a.lock');
+  mkdirSync(lock);
+  const { seen, claim } = judgedClaim(lock);
+  failClaims('', () => {
+    rmdirSync(lock);
+    mkdirSync(lock);
+  });
+  try {
+    assert.throws(() => removeJudged(lock, seen), codeOf('ELOCKED'));
+  } finally {
+    restoreFs();
+  }
+  assert.ok(existsSync(lock), 'the swapped-in folder is not removed');
+  assert.ok(!existsSync(claim));
 });

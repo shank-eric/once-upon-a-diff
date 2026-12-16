@@ -15,6 +15,7 @@ import {
   rmdirSync,
   rmSync,
   statSync,
+  type Stats,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -22,6 +23,8 @@ import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 import { heavyHolders, runHeavy } from '../src/heavy-lock/index.ts';
+import lockfile from 'proper-lockfile';
+import { lockFsSparingLiveHolders } from '../src/heavy-lock/queue.ts';
 import { take } from '../src/heavy-lock/take.ts';
 
 const heavyLockModule = new URL('../src/heavy-lock/index.ts', import.meta.url).href;
@@ -333,6 +336,39 @@ test('a live holder is not taken from when the lock turns stale between our look
   await new Promise((resolve) => holder.once('close', resolve));
   const { release } = await run;
   await release();
+});
+
+test('a waiter that stalled between its stat and its rmdir of a dead holder’s lock does not remove the lock the waiter that took it made', async () => {
+  const dir = tmp('heavy-lock');
+  const lock = path.join(dir, 'lock');
+  mkdirSync(lock);
+  writeFileSync(`${lock}.who`, `crashed\npid ${deadPid()}\n`);
+  ageOf(lock, 120);
+  const options = { lockfilePath: lock, realpath: false, stale: 5000, onCompromised: () => {} };
+  const sparing = lockFsSparingLiveHolders(lock);
+  let released: (() => void) | undefined;
+  let stalled = false;
+  const stallingB = {
+    ...sparing,
+    stat: (file: string, done: (err: Error | null, stat?: Stats) => void) =>
+      (sparing.stat as (file: string, done: unknown) => void)(
+        file,
+        (err: Error | null, stat?: Stats) => {
+          if (!stalled) {
+            stalled = true; // B has judged the dead folder; A takes it over before B's rmdir
+            released = lockfile.lockSync(lock, options);
+          }
+          done(err, stat);
+        },
+      ),
+  };
+  await assert.rejects(
+    lockfile.lock(lock, { ...options, fs: stallingB as typeof sparing }),
+    (err: NodeJS.ErrnoException) => err.code === 'ELOCKED',
+  );
+  assert.ok(existsSync(lock), 'A’s lock is still there');
+  released?.();
+  assert.ok(!existsSync(lock));
 });
 
 test('a stale lock whose holder’s pid is dead is taken over', async () => {
