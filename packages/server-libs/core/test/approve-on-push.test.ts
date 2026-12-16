@@ -11,12 +11,14 @@ import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { readPushed } from '@once-upon-a-diff/stories/pushed';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { AutoReview } from '../src/features/review/github-watcher.ts';
 import { lookForPush, rememberOrigin } from '../src/features/review/approve-on-push.ts';
 import { clearApproval } from '../src/features/review/approve.ts';
 import { isPlainMergeOn } from '../src/features/review/carry-approval.ts';
 import { localEntries, markStoryReviewed } from '../src/features/review/story-lists.ts';
+import { moveBranch } from '../src/features/runs/move-branch.ts';
 import { approveAtHead } from '../src/features/review/approve-runs.ts';
 
 const commitFile = (repo: string, file: string, text: string, message: string) => {
@@ -555,4 +557,34 @@ test('an octopus merge, or a merge of a branch that is not the default one, is n
   git(other.repo, 'checkout', '-q', 'feature');
   git(other.repo, 'merge', '-q', '--no-ff', '-m', 'merge topic', 'topic');
   assert.ok(!isPlainMergeOn(other.repo, other.head, git(other.repo, 'rev-parse', 'feature')));
+});
+
+/** The card on `feature` linked to the story, then renamed to `renamed` the way `backlog branch` does. */
+function renamedWorld(pushedAsRenamed: boolean) {
+  const told = world();
+  const store = new BacklogStore(told.home);
+  const item = store.add({ title: 'x', repo: 'acme/widgets' });
+  store.start(item.id, { branch: 'feature', repo: 'acme/widgets', by: 'b' });
+  store.link(item.id, { story: told.id });
+  if (pushedAsRenamed) {
+    git(told.repo, 'update-ref', '-m', 'update by push', 'refs/remotes/origin/renamed', told.head);
+  }
+  git(told.repo, 'branch', '-m', 'feature', 'renamed');
+  moveBranch(told.home, item.id, 'renamed');
+  return told;
+}
+
+test('a move to a branch already on origin approves nothing', async () => {
+  const { deps, id, head, stories, home } = renamedWorld(true);
+  assert.equal(readPushed(home, id)?.oid, head);
+  assert.equal(await lookForPush(deps, id), false);
+  assert.equal(readApproval(stories, id), null);
+});
+
+test('a move to a branch not on origin takes a null baseline, and a push of the head approves', async () => {
+  const { deps, id, repo, head, stories, home } = renamedWorld(false);
+  assert.equal(readPushed(home, id)?.oid, null);
+  git(repo, 'update-ref', '-m', 'update by push', 'refs/remotes/origin/renamed', head);
+  assert.equal(await lookForPush(deps, id), true);
+  assert.equal(readApproval(stories, id)?.head_oid, head);
 });
