@@ -103,13 +103,10 @@ export function normalize(node: Node, subject: string): string {
 
   const chain = chainText(inner);
   if (chain !== null) {
-    return chain === subject ? '$0' : replaceRoot(chain, subject);
+    return replaceRoot(chain, subject);
   }
-  if (typescript.isPropertyAccessExpression(inner)) {
-    return `${text(inner.expression)}.${inner.name.text}`;
-  }
-  if (typescript.isElementAccessExpression(inner)) {
-    return `${text(inner.expression)}[${text(inner.argumentExpression)}]`;
+  if (typescript.isPropertyAccessExpression(inner) || typescript.isElementAccessExpression(inner)) {
+    return normalizeAccess(inner, subject);
   }
   if (typescript.isStringLiteralLike(inner)) {
     return JSON.stringify(inner.text);
@@ -126,14 +123,31 @@ export function normalize(node: Node, subject: string): string {
   if (typescript.isConditionalExpression(inner)) {
     return `(${text(inner.condition)}?${text(inner.whenTrue)}:${text(inner.whenFalse)})`;
   }
-  if (typescript.isArrowFunction(inner) || typescript.isFunctionExpression(inner)) {
+  if (isFunctionLike(inner)) {
     return `fn(${inner.getText()})`;
   }
   return inner.getText().replace(/\s+/g, ' ');
 }
 
+function normalizeAccess(
+  node: typescript.PropertyAccessExpression | typescript.ElementAccessExpression,
+  subject: string,
+): string {
+  const target = normalize(node.expression, subject);
+  return typescript.isPropertyAccessExpression(node)
+    ? `${target}.${node.name.text}`
+    : `${target}[${normalize(node.argumentExpression, subject)}]`;
+}
+
+function isFunctionLike(node: Node): boolean {
+  return typescript.isArrowFunction(node) || typescript.isFunctionExpression(node);
+}
+
 /** `agent.state` with the subject `agent` swapped to `$0`: a chain that starts at the subject keeps its tail. */
 function replaceRoot(chain: string, subject: string): string {
+  if (chain === subject) {
+    return '$0';
+  }
   return chain.startsWith(`${subject}.`) ? `$0${chain.slice(subject.length)}` : chain;
 }
 

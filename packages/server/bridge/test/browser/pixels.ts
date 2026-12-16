@@ -209,65 +209,81 @@ export function createPixels(options: {
     }
     return rel(path.join(failureDir, `${name}-${diff ? 'diff' : 'actual'}.png`));
   };
+  type Verdict = { ok: boolean; line: string };
+  const settledShot = async (page: Page, name: string, shotOptions: ShotOptions) => {
+    // a poll that redraws, or a layout that is still settling, shows up as two different shots back to back: take
+    // up to six, 700 ms apart, until two in a row match, and fail loudly if none do
+    let actual = await take(page, shotOptions);
+    let twin = { diffPixels: 1, diffPng: null as Buffer | null };
+    for (let again = 0; again < 6 && twin.diffPixels > 0; again++) {
+      await page.waitForTimeout(again === 0 ? ELEMENT_MIN_SETTLE_MS : 700);
+      const next = await take(page, shotOptions);
+      twin = compare(actual, next);
+      actual = next;
+    }
+    if (twin.diffPixels === 0) {
+      return { actual };
+    }
+    const file = keepFailure(`${name}-unstable`, actual, twin.diffPng);
+    return {
+      failed: {
+        ok: false,
+        line: `pixels ${name}: two shots back to back keep differing, by ${twin.diffPixels} px the last time (a redraw or a clock?), see ${file}`,
+      },
+    };
+  };
+  const writeBaseline = (name: string, actual: Buffer): Verdict => {
+    const file = path.join(dir, `${name}.png`);
+    const old = existsSync(file) ? readFileSync(file) : null;
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, actual);
+    if (!old) {
+      return { ok: true, line: `pixels ${name}: baseline created (${rel(file)})` };
+    }
+    const was = compare(old, actual);
+    return {
+      ok: true,
+      line:
+        was.sizeMismatch || was.diffPixels > 0
+          ? `pixels ${name}: baseline updated (${was.sizeMismatch ?? `${was.diffPixels} px changed`})`
+          : `pixels ${name}: baseline unchanged`,
+    };
+  };
+  const checkBaseline = (name: string, actual: Buffer): Verdict => {
+    const file = path.join(dir, `${name}.png`);
+    if (!existsSync(file)) {
+      keepFailure(name, actual, null);
+      return {
+        ok: false,
+        line: `pixels ${name}: no baseline at ${rel(file)}; run UPDATE_SNAPSHOTS=1 yarn test:extension and commit it`,
+      };
+    }
+    const result = compare(readFileSync(file), actual);
+    if (result.sizeMismatch) {
+      const out = keepFailure(name, actual, null);
+      return { ok: false, line: `pixels ${name}: ${result.sizeMismatch}, see ${out}` };
+    }
+    if (result.diffPixels > MAX_DIFF_PIXELS) {
+      const out = keepFailure(name, actual, result.diffPng);
+      const percent = ((100 * result.diffPixels) / result.total).toFixed(3);
+      return {
+        ok: false,
+        line: `pixels ${name}: ${result.diffPixels} of ${result.total} px differ (${percent}%, limit ${MAX_DIFF_PIXELS}), diff at ${out}`,
+      };
+    }
+    return { ok: true, line: `pixels ${name}: matches its baseline` };
+  };
   return {
     active,
     async shot(page, name, shotOptions = {}) {
       await settle(page);
-      // a poll that redraws, or a layout that is still settling, shows up as two different shots back to back: take
-      // up to six, 700 ms apart, until two in a row match, and fail loudly if none do
-      let actual = await take(page, shotOptions);
-      let twin = { diffPixels: 1, diffPng: null as Buffer | null };
-      for (let again = 0; again < 6 && twin.diffPixels > 0; again++) {
-        await page.waitForTimeout(again === 0 ? ELEMENT_MIN_SETTLE_MS : 700);
-        const next = await take(page, shotOptions);
-        twin = compare(actual, next);
-        actual = next;
+      const settled = await settledShot(page, name, shotOptions);
+      if (settled.failed) {
+        return settled.failed;
       }
-      if (twin.diffPixels > 0) {
-        const file = keepFailure(`${name}-unstable`, actual, twin.diffPng);
-        return {
-          ok: false,
-          line: `pixels ${name}: two shots back to back keep differing, by ${twin.diffPixels} px the last time (a redraw or a clock?), see ${file}`,
-        };
-      }
-      const file = path.join(dir, `${name}.png`);
-      if (options.update) {
-        const old = existsSync(file) ? readFileSync(file) : null;
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(file, actual);
-        if (!old) {
-          return { ok: true, line: `pixels ${name}: baseline created (${rel(file)})` };
-        }
-        const was = compare(old, actual);
-        return {
-          ok: true,
-          line:
-            was.sizeMismatch || was.diffPixels > 0
-              ? `pixels ${name}: baseline updated (${was.sizeMismatch ?? `${was.diffPixels} px changed`})`
-              : `pixels ${name}: baseline unchanged`,
-        };
-      }
-      if (!existsSync(file)) {
-        keepFailure(name, actual, null);
-        return {
-          ok: false,
-          line: `pixels ${name}: no baseline at ${rel(file)}; run UPDATE_SNAPSHOTS=1 yarn test:extension and commit it`,
-        };
-      }
-      const result = compare(readFileSync(file), actual);
-      if (result.sizeMismatch) {
-        const out = keepFailure(name, actual, null);
-        return { ok: false, line: `pixels ${name}: ${result.sizeMismatch}, see ${out}` };
-      }
-      if (result.diffPixels > MAX_DIFF_PIXELS) {
-        const out = keepFailure(name, actual, result.diffPng);
-        const percent = ((100 * result.diffPixels) / result.total).toFixed(3);
-        return {
-          ok: false,
-          line: `pixels ${name}: ${result.diffPixels} of ${result.total} px differ (${percent}%, limit ${MAX_DIFF_PIXELS}), diff at ${out}`,
-        };
-      }
-      return { ok: true, line: `pixels ${name}: matches its baseline` };
+      return options.update
+        ? writeBaseline(name, settled.actual)
+        : checkBaseline(name, settled.actual);
     },
   };
 }

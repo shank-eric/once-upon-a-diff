@@ -34,6 +34,61 @@ const NETWORK_MODULE =
 const NETWORK_GLOBAL = new Set(['fetch', 'WebSocket', 'EventSource', 'XMLHttpRequest']);
 const PROGRAM = /(^|[\s/])(curl|wget|nc|ncat|socat|telnet|kill|pkill|killall)(\s|$)/;
 
+type Rule = [kind: string, test: (node: typescript.Node) => boolean];
+
+const namedBy = (node: typescript.Node, names: string[]): boolean =>
+  typescript.isIdentifier(node) && names.includes(node.text);
+
+const importsNetworkModule = (node: typescript.Node): boolean => {
+  const specifier =
+    typescript.isImportDeclaration(node) || typescript.isExportDeclaration(node)
+      ? node.moduleSpecifier
+      : undefined;
+  return Boolean(
+    specifier && typescript.isStringLiteral(specifier) && NETWORK_MODULE.test(specifier.text),
+  );
+};
+
+/** A module named by something other than a literal could be any. */
+const loadsUnknownModule = (node: typescript.Node): boolean => {
+  if (!typescript.isCallExpression(node)) {
+    return false;
+  }
+  const [first] = node.arguments;
+  const dynamic =
+    node.expression.kind === typescript.SyntaxKind.ImportKeyword ||
+    (typescript.isIdentifier(node.expression) && node.expression.text === 'require');
+  return (
+    dynamic && (!first || !typescript.isStringLiteralLike(first) || NETWORK_MODULE.test(first.text))
+  );
+};
+
+const constructsRequest = (node: typescript.Node): boolean =>
+  typescript.isNewExpression(node) &&
+  typescript.isIdentifier(node.expression) &&
+  node.expression.text === 'Request';
+
+const NODE_RULES: Rule[] = [
+  ['network-module', importsNetworkModule],
+  ['network-module', loadsUnknownModule],
+  ['network-global', (node) => namedBy(node, [...NETWORK_GLOBAL])],
+  ['request', constructsRequest],
+  ['kill', (node) => namedBy(node, ['kill', 'signalProcess'])],
+  ['connect', (node) => namedBy(node, ['connect', 'createConnection'])],
+];
+
+const LITERAL_RULES: Array<[kind: string, test: (value: string) => boolean]> = [
+  ['program', (value) => PROGRAM.test(value)],
+  ['loopback', (value) => /127\.0\.0\.1|localhost/.test(value)],
+  ['api-path', (value) => value.includes('/api/')],
+];
+
+const isLiteralText = (node: typescript.Node): node is typescript.LiteralLikeNode =>
+  typescript.isStringLiteralLike(node) ||
+  typescript.isTemplateHead(node) ||
+  typescript.isTemplateMiddle(node) ||
+  typescript.isTemplateTail(node);
+
 /**
  * Every line of one source file that could reach the bridge, as `<kind> <file> :: <the line, trimmed>` (kinds: `network-module`,
  * `network-global`, `request`, `kill`, `connect`, `program`, `loopback`, `api-path`), one for each kind on each line.
@@ -45,62 +100,14 @@ export function reachesFor(file: string, text: string): string[] {
     const { line } = source.getLineAndCharacterOfPosition(node.getStart(source));
     found.add(`${kind} ${file} :: ${text.split('\n')[line].trim()}`);
   };
-  const literal = (value: string, node: typescript.Node) => {
-    if (PROGRAM.test(value)) {
-      add('program', node);
-    }
-    if (/127\.0\.0\.1|localhost/.test(value)) {
-      add('loopback', node);
-    }
-    if (value.includes('/api/')) {
-      add('api-path', node);
-    }
-  };
   const visit = (node: typescript.Node): void => {
-    const specifier =
-      typescript.isImportDeclaration(node) || typescript.isExportDeclaration(node)
-        ? node.moduleSpecifier
-        : undefined;
-    if (specifier && typescript.isStringLiteral(specifier) && NETWORK_MODULE.test(specifier.text)) {
-      add('network-module', node);
+    for (const [kind] of NODE_RULES.filter(([, test]) => test(node))) {
+      add(kind, node);
     }
-    if (typescript.isCallExpression(node)) {
-      const [first] = node.arguments;
-      const dynamic =
-        node.expression.kind === typescript.SyntaxKind.ImportKeyword ||
-        (typescript.isIdentifier(node.expression) && node.expression.text === 'require');
-      // a module named by something other than a literal could be any
-      if (
-        dynamic &&
-        (!first || !typescript.isStringLiteralLike(first) || NETWORK_MODULE.test(first.text))
-      ) {
-        add('network-module', node);
+    if (isLiteralText(node)) {
+      for (const [kind] of LITERAL_RULES.filter(([, test]) => test(node.text))) {
+        add(kind, node);
       }
-    }
-    if (typescript.isIdentifier(node) && NETWORK_GLOBAL.has(node.text)) {
-      add('network-global', node);
-    }
-    if (
-      typescript.isNewExpression(node) &&
-      typescript.isIdentifier(node.expression) &&
-      node.expression.text === 'Request'
-    ) {
-      add('request', node);
-    }
-    if (typescript.isIdentifier(node) && ['kill', 'signalProcess'].includes(node.text)) {
-      add('kill', node);
-    }
-    if (typescript.isIdentifier(node) && ['connect', 'createConnection'].includes(node.text)) {
-      add('connect', node);
-    }
-    if (typescript.isStringLiteralLike(node)) {
-      literal(node.text, node);
-    } else if (
-      typescript.isTemplateHead(node) ||
-      typescript.isTemplateMiddle(node) ||
-      typescript.isTemplateTail(node)
-    ) {
-      literal(node.text, node);
     }
     typescript.forEachChild(node, visit);
   };

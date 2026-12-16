@@ -185,17 +185,25 @@ test('the old /assets/api-client/ URLs are gone', () => {
   }
 });
 
+function assetUrlsIn(pages: string[]): string[] {
+  return pages.flatMap((page) =>
+    [...page.matchAll(/\b(?:href|src)="(\/assets\/[^"]+)"/g)].map((match) => match[1] as string),
+  );
+}
+
+function importedPaths(url: string, body: string): string[] {
+  return [...body.matchAll(IMPORT)]
+    .map(([, , specifier]) => specifier as string)
+    .filter((specifier) => specifier.startsWith('/') || specifier.startsWith('.'))
+    .map((specifier) => new URL(specifier, `http://x${url}`).pathname);
+}
+
 test('every asset the local page and the board page load, and every module under them, is fetched from a running bridge with a 200', async () => {
   const { boardPage, localPage } = await import('@once-upon-a-diff/server/pages');
   const bridge = await startBridge({ home: tmp('home') });
   try {
     const seen = new Set<string>();
-    const queue: string[] = [];
-    for (const page of [String(localPage('s', { title: 't' })), String(boardPage())]) {
-      for (const [, url] of page.matchAll(/\b(?:href|src)="(\/assets\/[^"]+)"/g)) {
-        queue.push(url);
-      }
-    }
+    const queue = assetUrlsIn([String(localPage('s', { title: 't' })), String(boardPage())]);
     assert.ok(queue.includes('/assets/local/local.ts'), 'the local page loads its entry script');
     assert.ok(queue.includes('/assets/local/local.css'), 'and its stylesheet');
     assert.ok(queue.includes('/assets/board/board.css'), 'the board loads its own');
@@ -209,11 +217,7 @@ test('every asset the local page and the board page load, and every module under
       assert.equal(response.status, 200, url);
       const body = await response.text();
       if (url.endsWith('.ts')) {
-        for (const [, , specifier] of body.matchAll(IMPORT)) {
-          if (specifier.startsWith('/') || specifier.startsWith('.')) {
-            queue.push(new URL(specifier, `http://x${url}`).pathname);
-          }
-        }
+        queue.push(...importedPaths(url, body));
       }
     }
     for (const url of [

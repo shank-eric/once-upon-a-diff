@@ -315,48 +315,14 @@
       "max-lines": 1,
       "max-params": 1
     },
-    "packages/server/bridge/scripts/lib/diff.ts": {
-      "complexity": 1
-    },
-    "packages/server/bridge/scripts/lib/normalize.ts": {
-      "complexity": 1
-    },
-    "packages/server/bridge/scripts/lib/predicates.ts": {
-      "complexity": 1
-    },
-    "packages/server/bridge/test/assets-graph.test.ts": {
-      "max-depth": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server/bridge/test/backlog.test.ts": {
-      "complexity": 1
-    },
-    "packages/server/bridge/test/browser/pixels.ts": {
       "complexity": 1
     },
     "packages/server/bridge/test/card-keeper.test.ts": {
       "complexity": 1
     },
-    "packages/server/bridge/test/cli-never-calls-server.test.ts": {
-      "complexity": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server/bridge/test/doc-refs.test.ts": {
-      "complexity": 1
-    },
-    "packages/server/bridge/test/editors.test.ts": {
-      "complexity": 1
-    },
     "packages/server/bridge/test/fixtures/board-worlds/worlds.ts": {
       "complexity": 2,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server/bridge/test/layer-rules.test.ts": {
-      "complexity": 2
-    },
-    "packages/server/bridge/test/usage-helpers.ts": {
-      "complexity": 1,
-      "max-depth": 2,
       "sonarjs/cognitive-complexity": 1
     },
     "packages/server/cli/src/args.ts": {

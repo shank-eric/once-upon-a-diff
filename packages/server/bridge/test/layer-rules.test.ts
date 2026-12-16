@@ -555,6 +555,18 @@ const groupOf = (file: string) =>
   Object.keys(GROUPS).find((group) => GROUPS[group].includes(file.split('/')[0])) as string;
 const SERVER_SIDE = ['server', 'server-libs'];
 const CLIENT_SIDE = ['client', 'client-libs'];
+const GROUP_RULES: Array<[name: string, trips: (from: string, into: string) => boolean]> = [
+  ['domain-is-the-floor', (from, into) => from === 'domain' && into !== 'domain'],
+  [
+    'client-side-not-server-side',
+    (from, into) => CLIENT_SIDE.includes(from) && SERVER_SIDE.includes(into),
+  ],
+  [
+    'server-side-not-client-side',
+    (from, into) => SERVER_SIDE.includes(from) && CLIENT_SIDE.includes(into),
+  ],
+  ['libs-not-apps', (from, into) => from.endsWith('-libs') && ['client', 'server'].includes(into)],
+];
 /**
  * The group rules a probe trips on top of the ones it names, worked out from the groups (configs/layers.mjs GROUPS) so the probes
  * above do not each repeat them: the floor imports nothing above it, the two sides never import each other, a libs folder never
@@ -565,18 +577,7 @@ const groupRules = (file: string, target: Target): string[] => {
     return [];
   }
   const [fromGroup, toGroup] = [groupOf(file), groupOf(target)];
-  return [
-    ...(fromGroup === 'domain' && toGroup !== 'domain' ? ['domain-is-the-floor'] : []),
-    ...(CLIENT_SIDE.includes(fromGroup) && SERVER_SIDE.includes(toGroup)
-      ? ['client-side-not-server-side']
-      : []),
-    ...(SERVER_SIDE.includes(fromGroup) && CLIENT_SIDE.includes(toGroup)
-      ? ['server-side-not-client-side']
-      : []),
-    ...(fromGroup.endsWith('-libs') && ['client', 'server'].includes(toGroup)
-      ? ['libs-not-apps']
-      : []),
-  ];
+  return GROUP_RULES.filter(([, trips]) => trips(fromGroup, toGroup)).map(([name]) => name);
 };
 const rulesOf = (rule: string | string[] | null) => [rule ?? []].flat();
 const expectedRules = ([file, target, rule]: Probe) => [
@@ -588,10 +589,9 @@ const writeSource = (file: string, source: string) => {
   writeFileSync(file, source);
 };
 
-test('each rule in the dependency-cruiser config fires on its probe, and on nothing else', async () => {
-  const dir = tmp('layer-rules');
+/** An npm package the probes import, the one a rule lets through, and the workspace links by which the real packages name each other. */
+function writeNodeModules(dir: string): void {
   const packages = path.join(dir, 'packages');
-  // an npm package the probes import, and the one a rule lets through
   for (const name of ['valibot', 'left-pad']) {
     writeSource(
       path.join(dir, 'node_modules', name, 'package.json'),
@@ -599,7 +599,6 @@ test('each rule in the dependency-cruiser config fires on its probe, and on noth
     );
     writeSource(path.join(dir, 'node_modules', name, 'index.js'), 'exports.leaf = 1;\n');
   }
-  // the workspace links by which the real packages name each other
   for (const name of ['contracts', 'terms']) {
     writeSource(
       path.join(packages, dirOf(name), 'package.json'),
@@ -611,8 +610,10 @@ test('each rule in the dependency-cruiser config fires on its probe, and on noth
       path.join(dir, 'node_modules/@once-upon-a-diff', name),
     );
   }
-  // a leaf for every file a probe imports, unless it is a probe itself
-  const probeFiles = new Set(PROBES.map(([file]) => file));
+}
+
+/** A leaf for every file a probe imports, unless it is a probe itself. */
+function writeLeaves(packages: string, probeFiles: Set<string>): void {
   const leaves = PROBES.flatMap(([, target]) => (typeof target === 'string' ? [target] : []));
   for (const leaf of new Set([
     ...leaves,
@@ -623,18 +624,25 @@ test('each rule in the dependency-cruiser config fires on its probe, and on noth
       writeSource(path.join(packages, real(leaf)), 'export const leaf = 1;\n');
     }
   }
-  // one file per probe file, one import per probe in it
+}
+
+const specifierOf = (packages: string, file: string, target: Target): string => {
+  if (typeof target !== 'string') {
+    return target.spec;
+  }
+  const from = path.join(packages, path.dirname(real(file)));
+  const rel = path
+    .relative(from, path.join(packages, real(target)))
+    .split(path.sep)
+    .join('/');
+  return rel.startsWith('.') ? rel : `./${rel}`;
+};
+
+/** One file per probe file, one import per probe in it. */
+function writeProbeFiles(packages: string, probeFiles: Set<string>): void {
   const imports = new Map<string, string[]>();
   for (const [file, target, , kind] of PROBES) {
-    const from = path.join(packages, path.dirname(real(file)));
-    const rel =
-      typeof target === 'string'
-        ? path
-            .relative(from, path.join(packages, real(target)))
-            .split(path.sep)
-            .join('/')
-        : target.spec;
-    const specifier = typeof target === 'string' && !rel.startsWith('.') ? `./${rel}` : rel;
+    const specifier = specifierOf(packages, file, target);
     const line = `import${kind === 'type' ? ' type' : ''} { leaf as one${imports.get(file)?.length ?? 0} } from '${specifier}';\n`;
     imports.set(file, [...(imports.get(file) ?? []), line]);
   }
@@ -642,6 +650,15 @@ test('each rule in the dependency-cruiser config fires on its probe, and on noth
     assert.ok(!existsSync(path.join(packages, real(file))) || probeFiles.has(file));
     writeSource(path.join(packages, real(file)), `${lines.join('')}export const used = 1;\n`);
   }
+}
+
+test('each rule in the dependency-cruiser config fires on its probe, and on nothing else', async () => {
+  const dir = tmp('layer-rules');
+  const packages = path.join(dir, 'packages');
+  writeNodeModules(dir);
+  const probeFiles = new Set(PROBES.map(([file]) => file));
+  writeLeaves(packages, probeFiles);
+  writeProbeFiles(packages, probeFiles);
   const stdout = await new Promise<string>((resolve) => {
     execFile(
       process.execPath,

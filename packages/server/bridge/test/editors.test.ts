@@ -81,6 +81,37 @@ const viewsOf = (data: BoardData): Map<string, BoardAgent> =>
       .map((one) => [one.name, one]),
   );
 
+function assertEditorIsNoAgent(data: BoardData): void {
+  // the editor is no agent: no card, and no agent anywhere on the board
+  assert.equal(viewsOf(data).has('editor-widgets'), false);
+  assert.equal(
+    data.lanes.some((lane) => lane.cards.some((card) => card.title === 'editor-widgets')),
+    false,
+  );
+}
+
+function assertAuthorsNameTheirEditor(data: BoardData): void {
+  const views = viewsOf(data);
+  // each author says which editor controls it (by its session); the others have none
+  for (const name of ['ou-a', 'ou-b', 'ou-done']) {
+    assert.equal(views.get(name)?.editor?.session, EDITOR_SESSION, name);
+    assert.equal(views.get(name)?.editor?.label, 'widgets', name);
+  }
+  for (const name of ['review-x', 'look-x', 'ou-f']) {
+    assert.equal(views.get(name)?.editor ?? null, null, name);
+  }
+}
+
+function assertAuthorCardNamesEditor(data: BoardData): void {
+  // an author's own card says "from Editor · widgets", as the voice session's says "Voice session"
+  const card = data.lanes
+    .flatMap((lane) => lane.cards)
+    .find((one) => one.kind === 'agent' && one.title === 'ou-b');
+  assert.equal(card?.parent, 'Editor · widgets');
+  // and "from" brings the editor's registered session forward
+  assert.equal(card?.focus_session, EDITOR_SESSION);
+}
+
 test('an editor shows with the authors it controls: running, plan and fixing ones hold its slots, the other kinds and sessions are no authors', async () => {
   const { registry, live, snapshot } = world();
   registry.start({ ...EDITOR, slots: 3, at: ago(300) });
@@ -130,28 +161,9 @@ test('an editor shows with the authors it controls: running, plan and fixing one
     note: '',
   });
   assert.equal(editor.authors.find((one) => one.name === 'ou-b')?.state, 'plan');
-  // the editor is no agent: no card, and no agent anywhere on the board
-  const views = viewsOf(data);
-  assert.equal(views.has('editor-widgets'), false);
-  assert.equal(
-    data.lanes.some((lane) => lane.cards.some((card) => card.title === 'editor-widgets')),
-    false,
-  );
-  // each author says which editor controls it (by its session); the others have none
-  for (const name of ['ou-a', 'ou-b', 'ou-done']) {
-    assert.equal(views.get(name)?.editor?.session, EDITOR_SESSION, name);
-    assert.equal(views.get(name)?.editor?.label, 'widgets', name);
-  }
-  for (const name of ['review-x', 'look-x', 'ou-f']) {
-    assert.equal(views.get(name)?.editor ?? null, null, name);
-  }
-  // an author's own card says "from Editor · widgets", as the voice session's says "Voice session"
-  const card = data.lanes
-    .flatMap((lane) => lane.cards)
-    .find((one) => one.kind === 'agent' && one.title === 'ou-b');
-  assert.equal(card?.parent, 'Editor · widgets');
-  // and "from" brings the editor's registered session forward
-  assert.equal(card?.focus_session, EDITOR_SESSION);
+  assertEditorIsNoAgent(data);
+  assertAuthorsNameTheirEditor(data);
+  assertAuthorCardNamesEditor(data);
 });
 
 test('an editor is shown only while its registered session is live and its run is open; a restart in the session shows it once', async () => {

@@ -170,6 +170,20 @@ function declaredInCode(source: string, name: string): boolean {
   ].some((pattern) => pattern.test(source));
 }
 
+function jsonKeyProblem(source: string, file: string, name: string): string | null {
+  return new RegExp(`"${name}"\\s*:`).test(source) ? null : `no key \`${name}\` in ${file}`;
+}
+
+function shellNameProblem(source: string, file: string, name: string): string | null {
+  const shell = [
+    `^\\s*(?:function\\s+)?${name}\\s*\\(\\)`,
+    `^\\s*(?:export\\s+|local\\s+|readonly\\s+)?${name}=`,
+  ];
+  return shell.some((pattern) => new RegExp(pattern, 'm').test(source))
+    ? null
+    : `\`${name}\` is not declared in ${file}`;
+}
+
 /** What is wrong with one name cited for a file, or null. A plain identifier must be declared there (not a keyword or a word every file has);
  * anything else (`app.board.snapshot(`, `v: 1`, `'Index-only stories'`) is a snippet and must be in the file as written. */
 function nameProblem(source: string, file: string, name: string): string | null {
@@ -180,16 +194,10 @@ function nameProblem(source: string, file: string, name: string): string | null 
     return `\`${name}\` is in every file: cite the function, class, const or type it is in, or the call as written`;
   }
   if (file.endsWith('.json')) {
-    return new RegExp(`"${name}"\\s*:`).test(source) ? null : `no key \`${name}\` in ${file}`;
+    return jsonKeyProblem(source, file, name);
   }
   if (file.endsWith('.sh')) {
-    const shell = [
-      `^\\s*(?:function\\s+)?${name}\\s*\\(\\)`,
-      `^\\s*(?:export\\s+|local\\s+|readonly\\s+)?${name}=`,
-    ];
-    return shell.some((pattern) => new RegExp(pattern, 'm').test(source))
-      ? null
-      : `\`${name}\` is not declared in ${file}`;
+    return shellNameProblem(source, file, name);
   }
   if (!CODE_EXT.test(file)) {
     return holds(source, name) ? null : `no \`${name}\` in ${file}`;

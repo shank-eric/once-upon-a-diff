@@ -126,23 +126,25 @@ function exportedFunctions(statement: typescript.Statement): Declared[] {
   });
 }
 
+function onlyParameter(func: Declared['func']): typescript.Identifier | null {
+  const [param] = func.parameters;
+  return func.parameters.length === 1 && param && typescript.isIdentifier(param.name)
+    ? param.name
+    : null;
+}
+
 /** The body of a function that takes one plain parameter and is a boolean rule written as one expression: the body and the parameter's name. */
 function ruleBody({ name, func }: Declared): { body: Node; param: string } | null {
-  const [param] = func.parameters;
+  const param = onlyParameter(func);
   const expression = singleExpression(func);
-  if (
-    func.parameters.length !== 1 ||
-    !param ||
-    !typescript.isIdentifier(param.name) ||
-    !expression
-  ) {
+  if (!param || !expression) {
     return null;
   }
   const body = unwrap(expression);
   // a call to a named function is a wrapper (`isFinished = isEndState(agent.state)`), not a rule written out
   const wrapper = typescript.isCallExpression(body) && typescript.isIdentifier(body.expression);
   const rule = isBooleanShape(body) || (BOOLEAN_NAME.test(name) && !chainText(body));
-  return wrapper || !rule || isBareRead(body) ? null : { body, param: param.name.text };
+  return wrapper || !rule || isBareRead(body) ? null : { body, param: param.text };
 }
 
 /** The rules a file defines, keyed by normalized body. */
