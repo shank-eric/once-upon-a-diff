@@ -24,7 +24,7 @@ import { ensureCard, findCard } from '@once-upon-a-diff/state/queues/backlog/ens
 import type { EnsureInput } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LearnedCard, LearnedCards } from './learned.ts';
-import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { closedAtMs, isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { cardOnlyInvariantProblems } from '@once-upon-a-diff/state/queues/backlog/invariants';
 
 /** Writes one build may attempt: after a restart every live work is new, and they are spread over the next builds. */
@@ -58,13 +58,21 @@ function checked(card: LearnedCard): LearnedCard | null {
   };
 }
 
-/** Whether a card in any state (landed or dropped included; the caller leaves out cards passed over) already names this story on this repo: the story has its card, so it is not given a second. */
+/** Whether a closed card's story was told again after the card closed: new work, so the card no longer claims it. No build time or close time known is not. */
+function toldAgainAfter(item: BacklogItem, card: LearnedCard): boolean {
+  return isClosed(item) && Date.parse(card.storyBuiltAt ?? '') > closedAtMs(item);
+}
+
+/** Whether an open card, or a closed one the story was not told again after, names this work's story on its repo (another PR's card is not the story's). */
 function hasCardFor(items: BacklogItem[], card: LearnedCard): boolean {
   return (
     !!card.story &&
     items.some(
       (item) =>
-        item.story === card.story && (card.repo ? sameRepo(item.repo, card.repo) : !item.repo),
+        item.story === card.story &&
+        (card.repo ? sameRepo(item.repo, card.repo) : !item.repo) &&
+        !(card.pr && item.pr && item.pr !== card.pr) &&
+        !toldAgainAfter(item, card),
     )
   );
 }
@@ -233,8 +241,7 @@ export class CardKeeper {
         if (found && this.holds(found, card)) {
           continue;
         }
-        const live = items.filter((item) => !this.passedOver(item, card));
-        if (!found && hasCardFor(live, card)) {
+        if (!found && hasCardFor(items, card)) {
           continue;
         }
         writes++;

@@ -916,6 +916,83 @@ test('a story whose card is done or dropped gets no second card', () => {
   assert.equal(store.items().length, 3, 'a story with no card still gets one');
 });
 
+test('a story whose PR card landed gets no second card once its PR leaves the board, even after a restart; new work on the branch still does', () => {
+  const home = tmp('keeper-landed-story');
+  const store = new BacklogStore(home);
+  const keeper = new CardKeeper(home, () => undefined);
+  const prWork = learned(1, { source: 'pr', pr: 5, branch: 'feat/n-1' });
+  keeper.apply(handed([prWork], [], [{ repo: REPO, number: 5 }]));
+  const [card] = store.items();
+  assert.equal(card.story, 'story-1');
+  store.done(card.id, { sha: 'abc1234' });
+  const storyWork = learned(1, { branch: 'feat/n-1', newestLocal: true });
+  keeper.apply(handed([storyWork], [{ repo: REPO, number: 5 }]));
+  assert.deepEqual(ids(store.items()), [card.id], 'no second card while the bridge saw the PR end');
+  // a bridge restart loses `ended`: the PR is simply not open
+  new CardKeeper(home, () => undefined).apply(handed([storyWork]));
+  assert.deepEqual(ids(store.items()), [card.id], 'none after a restart');
+  new CardKeeper(home, () => undefined).apply(
+    handed([learned(1, { branch: 'feat/n-1', story: 'story-new', newestLocal: true })]),
+  );
+  assert.equal(store.items().length, 2, 'a new story gets its own card');
+  new CardKeeper(home, () => undefined).apply(
+    handed(
+      [learned(1, { source: 'pr', branch: 'feat/n-1', pr: 7 })],
+      [],
+      [{ repo: REPO, number: 7 }],
+    ),
+  );
+  assert.equal(store.items().find((item) => item.id === card.id)?.pr, 5);
+  assert.notEqual(
+    store.items().find((item) => item.pr === 7)?.id,
+    card.id,
+    'a new PR is its own card',
+  );
+  const alone = tmp('keeper-landed-new-pr');
+  const aloneStore = new BacklogStore(alone);
+  new CardKeeper(alone, () => undefined).apply(handed([prWork], [], [{ repo: REPO, number: 5 }]));
+  aloneStore.done(aloneStore.items()[0].id, { sha: 'abc1234' });
+  new CardKeeper(alone, () => undefined).apply(
+    handed(
+      [learned(1, { source: 'pr', branch: 'feat/n-1', pr: 7 })],
+      [],
+      [{ repo: REPO, number: 7 }],
+    ),
+  );
+  assert.deepEqual(
+    aloneStore.items().map((item) => item.pr),
+    [5, 7],
+  );
+});
+
+test('a story told again after its card closed (landed or dropped) gets one new card; not told again, or with no build time, gets none', () => {
+  const home = tmp('keeper-told-again');
+  const store = new BacklogStore(home);
+  const keeper = new CardKeeper(home, () => undefined);
+  const landed = store.add({ title: 'told', repo: REPO, branch: 'feat/n-1', story: 'story-1' });
+  store.start(landed.id, { branch: 'feat/n-1', repo: REPO });
+  store.done(landed.id, { sha: 'abc1234' });
+  const gone = store.add({ title: 'dropped', repo: REPO, branch: 'feat/n-2', story: 'story-2' });
+  store.drop(gone.id);
+  const before = new Date(Date.now() - 60_000).toISOString();
+  const after = new Date(Date.now() + 60_000).toISOString();
+  const told = (num: number, storyBuiltAt?: string) =>
+    learned(num, { newestLocal: true, ...(storyBuiltAt ? { storyBuiltAt } : {}) });
+  keeper.apply(handed([told(1, before), told(2, before), told(1), told(2)]));
+  assert.deepEqual(
+    ids(store.items()),
+    [landed.id, gone.id],
+    'not told again, or no build time: none',
+  );
+  keeper.apply(handed([told(1, after), told(2, after)]));
+  assert.equal(store.items().length, 4, 'told again after landing and after a drop: one card each');
+  keeper.apply(handed([told(1, after), told(2, after)]));
+  new CardKeeper(home, () => undefined).apply(handed([told(1, after), told(2, after)]));
+  assert.equal(store.items().length, 4, 'a second pass and a restarted keeper add no more');
+  const fresh = store.items().filter((item) => ![landed.id, gone.id].includes(item.id));
+  assert.deepEqual(fresh.map((item) => item.story).sort(), ['story-1', 'story-2']);
+});
+
 test('the keeper logs a branch or story two open cards share once, again only when a new one appears, and writes no card for it', () => {
   const home = tmp('keeper-invariants');
   const logs: string[] = [];
