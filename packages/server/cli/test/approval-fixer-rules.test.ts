@@ -1,5 +1,5 @@
 // The rules for which fixer keeps an approved story's approval, by `runVerb` (a temp home and a temp git repo, no spawn). The
-// rules themselves are core's carry-approval.ts; this checks them through the verbs a card's runs go through.
+// rules themselves are core's carry/approval.ts; this checks them through the verbs a card's runs go through.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';

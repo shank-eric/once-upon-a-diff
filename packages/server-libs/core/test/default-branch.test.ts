@@ -21,7 +21,7 @@ import {
 } from '@once-upon-a-diff/adapters/git';
 import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import { baseRefs, retellOwed } from '../src/features/review/carry-approval.ts';
+import { baseRefs, retellOwed } from '../src/features/review/carry/approval.ts';
 import { inDefaultBranch } from '../src/features/review/default-branch.ts';
 import { defaultBranch } from '../src/features/runs/checkout.ts';
 

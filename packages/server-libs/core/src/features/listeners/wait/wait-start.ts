@@ -14,11 +14,11 @@ import { ownSession } from '@once-upon-a-diff/state/records/listeners/binding';
 import { beat, wasStopped } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { join } from 'node:path';
-import { repoIdleMsOf, sessionWatch, stopsFile } from './auto-stop.ts';
-import { repoAt, resolveStory } from './story-ref.ts';
+import { repoIdleMsOf, sessionWatch, stopsFile } from '../auto-stop.ts';
+import { repoAt, resolveStory } from '../story-ref.ts';
 import { waitingQuestions } from './wait-hand.ts';
-import { pollMsOf } from './wait-poll.ts';
-import type { Flag, WaitOptions, WaitScope } from './wait-types.ts';
+import { pollMsOf } from './poll.ts';
+import type { Flag, WaitOptions, WaitScope } from './types.ts';
 
 const BEAT_MS = 5000;
 const DEFAULT_TYPES = 'question,build_request,fix_request,approved';

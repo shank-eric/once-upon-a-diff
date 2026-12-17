@@ -8,7 +8,7 @@ import { forgetMoved, refreshLocal, movedSince } from '@once-upon-a-diff/stories
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { pageKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { prStories, localStories } from '@once-upon-a-diff/core/features/review/story-lists';
-import { approvableTip } from '@once-upon-a-diff/core/features/review/carry-approval';
+import { approvableTip } from '@once-upon-a-diff/core/features/review/carry/approval';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
 import { indexStory } from '@once-upon-a-diff/stories/placement';
 

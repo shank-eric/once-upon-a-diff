@@ -5,7 +5,7 @@ import { runCli, tmp } from './helpers.ts';
 import { idleBoards } from './board-stub.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { startRun } from '@once-upon-a-diff/core/features/runs/start-run';
+import { startRun } from '@once-upon-a-diff/core/features/runs/start/run';
 import {
   AUTHOR,
   IMPLICIT,

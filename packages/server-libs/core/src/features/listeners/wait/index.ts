@@ -16,11 +16,11 @@
  * a due timeout over a story's stop, and that over the repo's.
  */
 import { openListening } from './wait-start.ts';
-import { listen } from './wait-loop.ts';
-import type { WaitOptions, WaitOutcome } from './wait-types.ts';
+import { listen } from './loop.ts';
+import type { WaitOptions, WaitOutcome } from './types.ts';
 
-export { pollMsOf } from './wait-poll.ts';
-export type { WaitOptions, WaitOutcome } from './wait-types.ts';
+export { pollMsOf } from './poll.ts';
+export type { WaitOptions, WaitOutcome } from './types.ts';
 
 /**
  * Waits for the next request this listener takes, and returns it (or why it stopped). Throws for a bad --repo or a --story it

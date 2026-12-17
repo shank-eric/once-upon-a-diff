@@ -3,13 +3,7 @@ import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index'
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { keepsApproval } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isDropped, isLanded, isOnHold } from '@once-upon-a-diff/state/queues/backlog/cards/state';
-import {
-  DISPATCH_ROLES,
-  text,
-  type DispatchInput,
-  type DispatchRole,
-  type Item,
-} from './dispatch-input.ts';
+import { DISPATCH_ROLES, text, type DispatchInput, type DispatchRole, type Item } from './input.ts';
 
 /** The shape of a launch: its role and the author's two shapes, a plan and a build. */
 export function refuseBadShape(input: DispatchInput): void {

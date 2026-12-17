@@ -25,7 +25,7 @@ import type { LocalMeta } from '@once-upon-a-diff/stories/types';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { approveAtHead } from './approve-runs.ts';
-import { plainMergeVerdict } from './carry-approval.ts';
+import { plainMergeVerdict } from './carry/approval.ts';
 import { isLocalStory } from './story-lists.ts';
 
 /** What a look needs of a story's list entry, so a caller that has listed the stories passes it in. */

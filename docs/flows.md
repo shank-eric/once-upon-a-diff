@@ -68,11 +68,11 @@ flowchart LR
 |---|---|---|---|
 | 12 | `app` | `once-upon wait --repo` (started by the once-upon-listen skill) enters the CLI | `packages/server/bridge/bin/once-upon.ts` (`main`) |
 | 13 | `app` | the command table runs `wait` | `packages/server/cli/src/index.ts` (`entry.run(`) |
-| 14 | `service` | each loop asks for build requests to hand over | `packages/server-libs/core/src/features/listeners/wait-hand.ts` (`builds.toHand(`) |
+| 14 | `service` | each loop asks for build requests to hand over | `packages/server-libs/core/src/features/listeners/wait/wait-hand.ts` (`builds.toHand(`) |
 | 15 | `service` | `Builds.toHand` picks this wait's requests | `packages/server-libs/state/src/queues/requests/builds/store.ts` (`toHand`) |
 | 16 | `service` | and claims them in the same locked write, so no other wait gets them | `packages/server-libs/state/src/queues/requests/queue.ts` (`take`) |
 | 17 | `app` | the wait returns the request, the CLI prints it and exits, which wakes the session | `packages/server/cli/src/commands/inbox.ts` (`outcome`) |
-| 18 | `service` | with nothing to hand, it sleeps until the inbox file changes or 2 s pass | `packages/server-libs/core/src/features/listeners/wait-poll.ts` (`watch`) |
+| 18 | `service` | with nothing to hand, it sleeps until the inbox file changes or 2 s pass | `packages/server-libs/core/src/features/listeners/wait/poll.ts` (`watch`) |
 
 **The story is written and published**
 
@@ -146,9 +146,9 @@ flowchart LR
 | 4 | `app` | the story route checks the body and appends the question | `packages/server/server/src/routes/questions.ts` (`app.inbox.append(`) |
 | 5 | `service` | `Inbox.append` gives it an id and a time | `packages/server-libs/state/src/queues/requests/inbox.ts` (`append`) |
 | 6 | `adapter` | **appends a line to `inbox.jsonl`** | `packages/server-libs/adapters/src/stores/fs/files.ts` (`appendText`) |
-| 7 | `service` | a running `wait` wakes on the file change and reads past its cursor | `packages/server-libs/core/src/features/listeners/wait-loop.ts` (`unread`) |
+| 7 | `service` | a running `wait` wakes on the file change and reads past its cursor | `packages/server-libs/core/src/features/listeners/wait/loop.ts` (`unread`) |
 | 8 | `service` | `unread` reads from the cursor's byte offset and **writes the cursor** (`cursors/<consumer>.json`) | `packages/server-libs/state/src/queues/requests/inbox.ts` (`unread`) |
-| 9 | `service` | which questions this wait takes | `packages/server-libs/core/src/features/listeners/wait-hand.ts` (`questionsToTake`) |
+| 9 | `service` | which questions this wait takes | `packages/server-libs/core/src/features/listeners/wait/wait-hand.ts` (`questionsToTake`) |
 | 10 | `service` | routing, and **writes `handed.json`** under `handed.json.lock`: a question another wait has is skipped, a story's own live listener beats a repo listener (which defers to it), and each question taken is marked as this wait's in the same locked write, so two waits can't both take it | `packages/server-libs/state/src/queues/requests/conversation.ts` (`updateJson`) |
 | 11 | `service` | a story built by an agent this session launched is relayed to that agent | `packages/server-libs/state/src/records/listeners/binding.ts` (`relayBinding`) |
 | 12 | `service` | marks again under the lock once the relays are known: a relayed question is noted as `via` the agent, so `answer` credits the right session | `packages/server-libs/state/src/queues/requests/conversation.ts` (`noteHanded`) |
@@ -242,7 +242,7 @@ flowchart LR
 | 12 | `service` | the bridge makes the line itself, and the body never carries text: `/once-upon-listen <repo>` for the repo, or `--story <id>` for the story scope (`packages/server-libs/board/src/sessions/listening.ts` (`listenStoryPromptFor`), chosen at `packages/server-libs/board/src/sessions/session-typing.ts` (`listenStoryPromptFor`)) | `packages/server-libs/board/src/sessions/listening.ts` (`listenPromptFor`) |
 | 13 | `adapter` | **types it** into the tab found from the session's tty | `packages/server-libs/adapters/src/iterm.ts` (`typeLine`) |
 | 14 | `outside` | the session runs the once-upon-listen skill, which starts `once-upon wait` in the background |  |
-| 15 | `service` | the wait **writes its `waiting` beat** every 5 s | `packages/server-libs/core/src/features/listeners/wait-start.ts` (`beat`) |
+| 15 | `service` | the wait **writes its `waiting` beat** every 5 s | `packages/server-libs/core/src/features/listeners/wait/wait-start.ts` (`beat`) |
 | 16 | `app` | back: the pulse says whether a listener is live for the story or its repo | `packages/server/server/src/routes/story.ts` (`Listening`) |
 | 17 | `library` | the light turns green | `packages/client/panel/src/shell/overlay/pulse.ts` (`moved`) |
 
@@ -269,12 +269,12 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 1 | `app` | `once-upon agent start <name> --role author --card <id> …` (a parent session's own work: `once-upon agent start --self --role author --card <id> …`, which mints the name `self-XXXXXX`; with no `--card`, an author, helper or research start first stores a card, `source: agent`, or joins the open card on its branch) | `packages/server/cli/src/commands/agent.ts` (`startRun(`), which runs `packages/server-libs/core/src/features/runs/start-run.ts` (`startRun`), whose registry call is in `packages/server-libs/core/src/features/runs/start-card-plan.ts` (`registry.start(`) |
+| 1 | `app` | `once-upon agent start <name> --role author --card <id> …` (a parent session's own work: `once-upon agent start --self --role author --card <id> …`, which mints the name `self-XXXXXX`; with no `--card`, an author, helper or research start first stores a card, `source: agent`, or joins the open card on its branch) | `packages/server/cli/src/commands/agent.ts` (`startRun(`), which runs `packages/server-libs/core/src/features/runs/start/run.ts` (`startRun`), whose registry call is in `packages/server-libs/core/src/features/runs/start/card-plan.ts` (`registry.start(`) |
 | 2 | `service` | `AgentRegistry.start` checks the fields (the card exists and is open, one author at a time, a critic or fixer names its card, the card's repo and branch are the run's and a typed `--kind`, `--repo`, `--branch`, `--pr` or `--lane` beside `--card` is refused: ADR-25) and gives the run an id | `packages/server-libs/state/src/records/agents/registry/index.ts` (`AgentRegistry`) |
 | 3 | `adapter` | **appends a `start` event to `agents.jsonl`** | `packages/server-libs/adapters/src/stores/agents-file.ts` (`appendAgentEvent`) |
 | 4 | `service` | and a log line to the ledger file through the adapter's `appendLine`, when `board_ledger_file` is set (a mirror for the status line, the iTerm hook and people; the board never reads it) | `packages/server-libs/state/src/records/agents/registry/mirror.ts` (`appendLine`) |
 | 5 | `app` | the editor launches an agent with `once-upon dispatch <card> --role author …`, which makes hops 1 to 4 for it and prints the Agent call and its brief | `packages/server/cli/src/commands/dispatch.ts` (`dispatchRun(`) |
-| 6 | `service` | `dispatchRun` writes nothing else for an author (a second open author is the registry's refusal at hop 2); a fixer's start links the worktree it verified to the card | `packages/server-libs/core/src/features/runs/dispatch.ts` (`store.link(`) |
+| 6 | `service` | `dispatchRun` writes nothing else for an author (a second open author is the registry's refusal at hop 2); a fixer's start links the worktree it verified to the card | `packages/server-libs/core/src/features/runs/dispatch/index.ts` (`store.link(`) |
 | 7 | `adapter` | **appends a `link` event to `backlog.jsonl`** (a fixer only) | `packages/server-libs/adapters/src/stores/backlog-file.ts` (`appendBacklogEvent`) |
 | 8 | `app` | `once-upon backlog start <id> --branch <b>` starts a card on a branch (the retired `backlog claim --branch` did the same) | `packages/server/cli/src/commands/backlog-card.ts` (`store.start(`) |
 

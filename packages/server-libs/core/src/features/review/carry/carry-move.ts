@@ -19,9 +19,9 @@ import {
 import { readApproval, type Approval } from '@once-upon-a-diff/stories/story-state';
 import type { CarryVia } from '@once-upon-a-diff/stories/review-record';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
-import { localEntries, type LocalEntry } from './story-lists.ts';
-import { updateReviewRecord } from './review-record.ts';
-import { rebasedOnto } from './carry-rebase.ts';
+import { localEntries, type LocalEntry } from '../story-lists.ts';
+import { updateReviewRecord } from '../review-record.ts';
+import { rebasedOnto } from './rebase.ts';
 
 export interface MoveApprovalOptions {
   stories: StoryStore;

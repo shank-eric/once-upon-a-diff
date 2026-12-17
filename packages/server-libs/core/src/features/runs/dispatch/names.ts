@@ -1,8 +1,8 @@
 import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { createHash } from 'node:crypto';
-import type { Shape } from './briefs.ts';
-import { flat } from './checkout.ts';
-import { text, type DispatchInput } from './dispatch-input.ts';
+import type { Shape } from '../briefs.ts';
+import { flat } from '../checkout.ts';
+import { text, type DispatchInput } from './input.ts';
 
 /** An author's plan and build are shapes of the author role; every other role is its own shape. */
 export function shapeOf(input: DispatchInput): Shape {

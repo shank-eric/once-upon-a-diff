@@ -1,7 +1,7 @@
 /**
  * What changed on an approved story's branch since the approval, for the page to say when the approval lapses. The
  * approved commits (the approval's `base_oid..head_oid`) are compared with the commits on the branch now by the rule
- * carry-rebase.ts uses, `git patch-id --stable` (a reworded message is the same commit), so "lapsed" and "what
+ * carry/rebase.ts uses, `git patch-id --stable` (a reworded message is the same commit), so "lapsed" and "what
  * changed" cannot disagree. A commit whose message and patch both changed reads as one dropped and one added.
  */
 import { commitLog, mergeBase } from '@once-upon-a-diff/adapters/git';
@@ -10,7 +10,7 @@ import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import type { Approval } from '@once-upon-a-diff/stories/story-state';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
-import { baseRefs, patchIdOr } from './carry-approval.ts';
+import { baseRefs, patchIdOr } from './carry/approval.ts';
 import type { LocalEntry } from './story-lists.ts';
 
 /** More commits than this on either side, or more changes than this, are not listed. */

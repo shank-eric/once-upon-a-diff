@@ -1,4 +1,4 @@
-import type { Printable, StopScope } from './hand-over.ts';
+import type { Printable, StopScope } from '../hand-over.ts';
 
 /** A flag as the command line parsed it: its text, true for a bare flag, or missing. */
 export type Flag = string | true | undefined;

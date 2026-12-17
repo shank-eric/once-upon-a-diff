@@ -14,7 +14,7 @@ import {
   openSelfRun,
   beatingClaudePid,
 } from '@once-upon-a-diff/core/features/runs/service';
-import { carryReport } from '@once-upon-a-diff/core/features/review/carry-approval';
+import { carryReport } from '@once-upon-a-diff/core/features/review/carry/approval';
 import { out } from '../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
@@ -115,7 +115,7 @@ function finish({ home, opts, mirror, warn, name, sid, run, prefer, who }: Call)
     },
     { warn, mirror },
   );
-  // a fixer's commit on an approved story's card keeps the approval (carry-approval.ts)
+  // a fixer's commit on an approved story's card keeps the approval (carry/approval.ts)
   const carried = carryReport(home, finished);
   const approval = carried ? `, ${carried.said}` : '';
   return out(`${name} finished${approval}`);

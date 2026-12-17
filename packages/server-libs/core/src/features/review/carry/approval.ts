@@ -43,7 +43,7 @@ import {
   carryTarget,
   startedFromApproved,
   type CarryTarget,
-} from './carry-steps.ts';
+} from './steps.ts';
 
 export {
   baseRefs,
@@ -51,14 +51,14 @@ export {
   approvableTip,
   rebasedOnto,
   type RebasedOntoOptions,
-} from './carry-rebase.ts';
+} from './rebase.ts';
 export {
   carryApprovalByHand,
   carryRebasedApproval,
   isPlainMergeOn,
   plainMergeVerdict,
 } from './carry-move.ts';
-export { approvedCommitOf, clearForNewWork, retellOwed } from './carry-story.ts';
+export { approvedCommitOf, clearForNewWork, retellOwed } from './story.ts';
 
 /** What a carry reports: where the approval went from and to, `via: 'rebase'` for a rebase, and the delta of a conflict fix or a rebase whose patches changed. */
 export interface Carried {

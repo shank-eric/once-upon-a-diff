@@ -5,12 +5,22 @@ import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { readSettings, repoSettings, shipsByPr } from '@once-upon-a-diff/foundation/settings';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import path from 'node:path';
-import { LAUNCH, namesUiWork, renderBrief, type Shape } from './briefs.ts';
-import { flat } from './checkout.ts';
-import { optional, text, type DispatchInput, type Item } from './dispatch-input.ts';
+import { LAUNCH, namesUiWork, renderBrief, type Shape } from '../briefs.ts';
+import { flat } from '../checkout.ts';
+import { optional, text, type DispatchInput, type Item } from './input.ts';
 
 /** The standing rules of a lean agent type: its definition's body, in this checkout's agents/ folder (the once-upon repo's). */
-const AGENTS_DIR = path.resolve(import.meta.dirname, '..', '..', '..', '..', '..', '..', 'agents');
+const AGENTS_DIR = path.resolve(
+  import.meta.dirname,
+  '..',
+  '..',
+  '..',
+  '..',
+  '..',
+  '..',
+  '..',
+  'agents',
+);
 function agentRules(type: string): string | null {
   const file = readLogText(path.join(AGENTS_DIR, `${type}.md`));
   const body = /^---\n[\s\S]*?\n---\n([\s\S]*)$/.exec(file)?.[1] ?? '';

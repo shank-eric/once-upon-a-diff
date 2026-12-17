@@ -8,7 +8,7 @@
  *   state/records/listeners/   the files: heartbeats (listeners/<consumer>.json), the binding (state/<id>/agent.json), the history.
  *                        They stay a tier down because the request queues read heartbeats to route a claim, and a queue can't
  *                        import a feature.
- *   wait.ts              the loop: take or defer, approvals, relays, the stops.  hand-over.ts: what the session reads after it.
+ *   wait/index.ts        the loop: take or defer, approvals, relays, the stops.  hand-over.ts: what the session reads after it.
  *   auto-stop.ts         seen.json, the idle windows, the board's Stop listening.
  *   relay.ts             the messages for the agent that built a story (relay-routes.ts: which entries go to it).
  *   (which session listens, and the Listeners lane, are the board's: board/src/listeners/board-view.ts.)
@@ -34,7 +34,7 @@ import {
 } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { noteSeen, requestStop } from './auto-stop.ts';
 import { resolveStory, repoAt } from './story-ref.ts';
-import { wait, type WaitOptions, type WaitOutcome } from './wait.ts';
+import { wait, type WaitOptions, type WaitOutcome } from './wait/index.ts';
 
 export class Listening {
   private readonly home: string;
@@ -120,4 +120,4 @@ export { stoppedEvent, stoppedLines } from './hand-over.ts';
 export { readHistory, type History } from '@once-upon-a-diff/state/records/listeners/history';
 export type { Binding, Listener };
 export type { Printable } from './hand-over.ts';
-export type { WaitOptions, WaitOutcome } from './wait.ts';
+export type { WaitOptions, WaitOutcome } from './wait/index.ts';

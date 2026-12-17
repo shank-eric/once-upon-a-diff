@@ -1,7 +1,7 @@
 /**
  * "Is this the same change" has one rule (stories/src/same-change.ts: `sameChange`, `sameCommitChange`,
  * `changeFingerprint`): carry, follow and landing call it. No other source compares patch-ids or content hashes, reuses its
- * lockfile rule (`isRegenerated`), or defines its own same-change function. Allowed: `patchIdOr` in carry-rebase.ts and the lapse
+ * lockfile rule (`isRegenerated`), or defines its own same-change function. Allowed: `patchIdOr` in carry/rebase.ts and the lapse
  * note in lapse-changes.ts (they label how a lapse differs, never judge "same"), local-freshness.ts (hashes a file to tell whether it
  * changed since a story), the adapters, and diff.ts's own definition.
  */
@@ -17,7 +17,7 @@ const ALLOWED = [
   'server-libs/stories/src/diff.ts',
   'server-libs/core/src/features/review/lapse-changes.ts',
   'server-libs/core/src/features/review/local-freshness.ts',
-  'server-libs/core/src/features/review/carry-rebase.ts',
+  'server-libs/core/src/features/review/carry/rebase.ts',
 ];
 const OWN_RULE = [
   /\bpatchId\w*\s*\(/,

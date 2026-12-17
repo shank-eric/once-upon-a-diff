@@ -3,7 +3,7 @@ import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
 import { runGitAsync } from '@once-upon-a-diff/adapters/git';
 import { readApproval, stillAt } from '@once-upon-a-diff/stories/story-state';
 import { clearApproval } from '../approve.ts';
-import { carryRebasedApproval } from '../carry-approval.ts';
+import { carryRebasedApproval } from '../carry/approval.ts';
 import { followKeys, type FollowOutcome } from '../follow-pr.ts';
 import { lapseChangesOf } from '../lapse-changes.ts';
 import { inDefaultBranch } from '../default-branch.ts';

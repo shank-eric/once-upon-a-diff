@@ -1,5 +1,5 @@
 /*
- * `once-upon dispatch CARD --role ...`: launches an agent for a card in one call (core's features/runs/dispatch.ts): it registers
+ * `once-upon dispatch CARD --role ...`: launches an agent for a card in one call (core's features/runs/dispatch/index.ts): it registers
  * the run, which is what takes the card, and prints the Agent call's arguments and the brief to use as its prompt.
  * `once-upon handback NAME` is the agent's way back.
  */
@@ -16,7 +16,7 @@ import {
   carryReport,
   clearForNewWork,
   retellOwed,
-} from '@once-upon-a-diff/core/features/review/carry-approval';
+} from '@once-upon-a-diff/core/features/review/carry/approval';
 import { keepsApproval, stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
 import { given } from '../options.ts';
 import { out, err } from '../output.ts';

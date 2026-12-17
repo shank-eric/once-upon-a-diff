@@ -1,7 +1,7 @@
-import type { MirrorMode } from './registry.ts';
-import type { RelatedRun } from './related-runs.ts';
+import type { MirrorMode } from '../registry.ts';
+import type { RelatedRun } from '../related-runs.ts';
 import type { RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
-import type { Liveness } from './live-sids.ts';
+import type { Liveness } from '../live-sids.ts';
 
 /** What a start is asked for, as typed: strings that are empty count as absent. */
 export interface RunStartInput {

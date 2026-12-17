@@ -12,7 +12,7 @@ import { unwrittenCount } from '@once-upon-a-diff/stories/skeleton';
 import { approvalAtTip } from '@once-upon-a-diff/stories/story-state';
 import { approveStory, clearApproval } from '@once-upon-a-diff/core/features/review/approve';
 import { rememberOrigin } from '@once-upon-a-diff/core/features/review/approve-on-push';
-import { approvableTip } from '@once-upon-a-diff/core/features/review/carry-approval';
+import { approvableTip } from '@once-upon-a-diff/core/features/review/carry/approval';
 import { finishStoryRuns } from '@once-upon-a-diff/core/features/review/approve-runs';
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
 import { readShot } from '@once-upon-a-diff/stories/story-shots';

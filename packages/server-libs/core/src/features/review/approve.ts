@@ -79,7 +79,7 @@ export function approveStory(stories: StoryStore, inbox: Inbox, input: ApproveIn
 /**
  * Clears the approval (the story is in Ready again unless it has a mark). False when there was none. `lapsed` is for the
  * background check, when the branch moved: the approval stays in the record, marked `lapsed`, so a fixer's commit on the card
- * can still carry it (carry-approval.ts), with `lapse`, what changed on the branch (lapse-changes.ts), when it was worked out; an explicit clear (`--undo`, Approve off) deletes it, so it is never carried. The
+ * can still carry it (carry/approval.ts), with `lapse`, what changed on the branch (lapse-changes.ts), when it was worked out; an explicit clear (`--undo`, Approve off) deletes it, so it is never carried. The
  * story's mark is not touched either way.
  */
 export function clearApproval(

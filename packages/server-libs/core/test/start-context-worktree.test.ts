@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
 import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { worktreeOn } from '../src/features/runs/start-context.ts';
+import { worktreeOn } from '../src/features/runs/start/context.ts';
 
 test('worktreeOn: a linked worktree on the branch is stored, the main checkout on the branch is not', () => {
   const repo = worktreeFixture();

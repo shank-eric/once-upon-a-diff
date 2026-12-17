@@ -3,9 +3,9 @@ import { isApprovalPushed, isCarriableByFixer } from '@once-upon-a-diff/stories/
 import type { Approval } from '@once-upon-a-diff/stories/story-state';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
-import { rebasedOnto } from './carry-rebase.ts';
-import { approvedStoryOf, isFinishedFixer } from './carry-story.ts';
-import type { LocalEntry } from './story-lists.ts';
+import { rebasedOnto } from './rebase.ts';
+import { approvedStoryOf, isFinishedFixer } from './story.ts';
+import type { LocalEntry } from '../story-lists.ts';
 
 /** Whether the run amends the approved commits and keeps the approval: a failed deploy's fix, or a fix that resolves a conflict with another approved branch. */
 export const amendsApproved = (run: Pick<LedgerAgent, 'deployFix' | 'conflictFix'>): boolean =>

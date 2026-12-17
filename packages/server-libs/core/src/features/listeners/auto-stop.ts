@@ -9,7 +9,7 @@
  * (listen_idle_minutes, default 10), and also when the board's Stop listening asks (a stop request: stopRequest). Both
  * are logged to <home>/listeners.log, as is a story wait's stop. Catch-all waits never stop this way. Every wait that has a Claude
  * session also stops, logged the same way, once that session's process is gone or the session has sat idle for
- * SESSION_IDLE_MS (an hour, the prompt-cache window) by its registry entry (wait.ts), --keep or not.
+ * SESSION_IDLE_MS (an hour, the prompt-cache window) by its registry entry (wait/index.ts), --keep or not.
  *
  * A tab in the background doesn't pulse, but its page is still open: while the tab is hidden the panel and the local
  * page send a slow "still open" signal instead (POST /api/stories/<id>/seen, about once a minute, STILL_OPEN_MS in

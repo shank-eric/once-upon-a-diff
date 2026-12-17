@@ -1,7 +1,7 @@
 /*
  * A local story's state, answered in one place: reviewed, approved, lapsed and carried (the card's round is the same kind of
  * module beside cards/state.ts: state/queues/backlog/round.ts). The record's format and its parsing stay in review-record.ts;
- * the writers (review/approve.ts, review/carry-approval.ts, the watcher) stay in core and build what they write through the
+ * the writers (review/approve.ts, review/carry/approval.ts, the watcher) stay in core and build what they write through the
  * builders here and in story-carried.ts (`lapsedApproval`, `carriedApproval`), so the shape of a lapsed or a carried approval is written once.
  * Callers ask these; none writes `.lapsed`, `.carried` or the automatic-mark set out by hand (the bridge's
  * story-state-guard.test.ts refuses).

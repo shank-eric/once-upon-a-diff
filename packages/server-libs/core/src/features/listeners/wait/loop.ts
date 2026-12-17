@@ -8,13 +8,13 @@ import {
 import { noteHanded } from '@once-upon-a-diff/state/queues/requests/conversation';
 import type { Binding } from '@once-upon-a-diff/state/records/listeners/binding';
 import { beat } from '@once-upon-a-diff/state/records/listeners/listeners';
-import { logStop, repoStopReason, stopReason, stopRequested } from './auto-stop.ts';
-import type { Printable } from './hand-over.ts';
-import { noteRelayed, relaysOf } from './relay.ts';
+import { logStop, repoStopReason, stopReason, stopRequested } from '../auto-stop.ts';
+import type { Printable } from '../hand-over.ts';
+import { noteRelayed, relaysOf } from '../relay.ts';
 import { beatHanding, entriesToHand, itemsFor, questionsToTake } from './wait-hand.ts';
-import { inboxChange, pause, raceBackoff, untilFree } from './wait-poll.ts';
+import { inboxChange, pause, raceBackoff, untilFree } from './poll.ts';
 import type { Listening } from './wait-start.ts';
-import type { WaitOutcome } from './wait-types.ts';
+import type { WaitOutcome } from './types.ts';
 
 /** An idle wait only stats its files each poll; the whole pass (stories, listeners, the queues) runs once per this many polls. */
 const FULL_PASS_EVERY = 15;

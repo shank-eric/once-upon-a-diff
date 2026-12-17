@@ -11,8 +11,8 @@ import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isDropped } from '@once-upon-a-diff/state/queues/backlog/cards/state';
-import { localEntries, type LocalEntry } from './story-lists.ts';
-import { clearApproval } from './approve.ts';
+import { localEntries, type LocalEntry } from '../story-lists.ts';
+import { clearApproval } from '../approve.ts';
 
 /** The card's stored item (an agent's, ADR-29, included); a run whose card nothing stores has the run's own repo and branch. */
 function cardItemOf(home: string, run: Pick<LedgerAgent, 'card' | 'repo' | 'branch'>) {

@@ -11,35 +11,35 @@ import { runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
 import path from 'node:path';
-import { LAUNCH, agentCall, type Shape } from './briefs.ts';
-import { defaultBranch, mainCheckout, workPaths } from './checkout.ts';
-import { startRun, type RunIo } from './start-run.ts';
-import { briefOf, type Launching } from './dispatch-brief.ts';
+import { LAUNCH, agentCall, type Shape } from '../briefs.ts';
+import { defaultBranch, mainCheckout, workPaths } from '../checkout.ts';
+import { startRun, type RunIo } from '../start/run.ts';
+import { briefOf, type Launching } from './brief.ts';
 import {
   text,
   type DispatchInput,
   type DispatchRole,
   type Dispatched,
   type Item,
-} from './dispatch-input.ts';
-import { nameOf, shapeOf } from './dispatch-names.ts';
+} from './input.ts';
+import { nameOf, shapeOf } from './names.ts';
 import {
   branchOf,
   launchableCard,
   refuseBadShape,
   refuseNoCheck,
   refuseNoStory,
-} from './dispatch-refusals.ts';
+} from './refusals.ts';
 import {
   RUNS_IN_CARD_WORKTREE,
   checkedOutAt,
   checkoutDir,
   recreateMissingWorktree,
-} from './dispatch-worktree.ts';
+} from './worktree.ts';
 
-export { DISPATCH_ROLES } from './dispatch-input.ts';
-export type { DispatchInput, DispatchRole, Dispatched } from './dispatch-input.ts';
-export { fitRunName, runNameOf } from './dispatch-names.ts';
+export { DISPATCH_ROLES } from './input.ts';
+export type { DispatchInput, DispatchRole, Dispatched } from './input.ts';
+export { fitRunName, runNameOf } from './names.ts';
 
 type RunStart = Parameters<typeof startRun>[1];
 

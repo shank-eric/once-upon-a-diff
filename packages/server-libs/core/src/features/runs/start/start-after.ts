@@ -6,12 +6,12 @@ import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
 import { isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { mainCheckout } from './checkout.ts';
-import { relatedRuns, type RelatedRun } from './related-runs.ts';
-import { joinsByBranch, text, worktreeOn } from './start-context.ts';
-import type { Item, Stamp, Start, StartInput, Started } from './start-context.ts';
-import type { CardPlan } from './start-card-plan.ts';
-import type { StartedRun } from './start-types.ts';
+import { mainCheckout } from '../checkout.ts';
+import { relatedRuns, type RelatedRun } from '../related-runs.ts';
+import { joinsByBranch, text, worktreeOn } from './context.ts';
+import type { Item, Stamp, Start, StartInput, Started } from './context.ts';
+import type { CardPlan } from './card-plan.ts';
+import type { StartedRun } from './types.ts';
 
 /** Whether the run works in a checkout of its own: an author or a fixer, or a run of the author kind with no role. */
 const worksInWorktree = (role: string | null, kind: string | null): boolean =>

@@ -16,7 +16,7 @@ import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { AutoReview } from '../src/features/review/github-watcher.ts';
 import { lookForPush, rememberOrigin } from '../src/features/review/approve-on-push.ts';
 import { clearApproval } from '../src/features/review/approve.ts';
-import { isPlainMergeOn } from '../src/features/review/carry-approval.ts';
+import { isPlainMergeOn } from '../src/features/review/carry/approval.ts';
 import { localEntries, markStoryReviewed } from '../src/features/review/story-lists.ts';
 import { moveBranch } from '../src/features/runs/move-branch.ts';
 import { approveAtHead } from '../src/features/review/approve-runs.ts';

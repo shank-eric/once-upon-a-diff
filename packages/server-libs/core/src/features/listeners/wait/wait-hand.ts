@@ -12,12 +12,12 @@ import { fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes/index
 import type { Binding } from '@once-upon-a-diff/state/records/listeners/binding';
 import { beat, listeners } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { stopReason } from './auto-stop.ts';
-import { relayEntryMessage, relayFallback } from './relay.ts';
-import type { Relayable } from './relay.ts';
-import { handOverLines, relayBlock, type Printable } from './hand-over.ts';
-import type { HandedItem, WaitScope } from './wait-types.ts';
-import { untilFree } from './wait-poll.ts';
+import { stopReason } from '../auto-stop.ts';
+import { relayEntryMessage, relayFallback } from '../relay.ts';
+import type { Relayable } from '../relay.ts';
+import { handOverLines, relayBlock, type Printable } from '../hand-over.ts';
+import type { HandedItem, WaitScope } from './types.ts';
+import { untilFree } from './poll.ts';
 
 /** Questions a repo-wide wait left to a live story listener, kept beside its cursor to look at again. */
 const deferredFile = (messages: Inbox, consumer: string) =>

@@ -8,10 +8,10 @@ import {
   flagsBesideCardError,
 } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
-import { roleKind, selfProblem } from './roles.ts';
-import { joinsByBranch, onlyCardOn, text, validRepo } from './start-context.ts';
-import type { Item, Start } from './start-context.ts';
-import type { RunStartInput } from './start-types.ts';
+import { roleKind, selfProblem } from '../roles.ts';
+import { joinsByBranch, onlyCardOn, text, validRepo } from './context.ts';
+import type { Item, Start } from './context.ts';
+import type { RunStartInput } from './types.ts';
 
 /** A name that is a session's own run, or an editor, is refused: those register another way. */
 function refuseOtherRegistration(input: RunStartInput): void {

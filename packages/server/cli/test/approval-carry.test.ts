@@ -1,4 +1,4 @@
-// `once-upon approval carry` by `runVerb`: a temp home and a temp git repo, no spawn. The rule itself is carry-approval.ts's
+// `once-upon approval carry` by `runVerb`: a temp home and a temp git repo, no spawn. The rule itself is carry/approval.ts's
 // `carryApprovalByHand`; this checks the verb's wiring and the outcomes the card names.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

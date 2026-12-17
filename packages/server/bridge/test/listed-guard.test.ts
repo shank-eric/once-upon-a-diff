@@ -16,9 +16,9 @@ const ALLOWED: Record<string, string> = {
   'server/cli/src/commands/backlog-call.ts': '`adopt`, which lists a card an agent made',
   'server/cli/src/commands/backlog-show.ts': '`backlog list`',
   'server/cli/src/typed-repo.ts': 'the repos a person has cards on, for a typed repo name',
-  'server-libs/core/src/features/runs/start-begin.ts':
+  'server-libs/core/src/features/runs/start/start-begin.ts':
     'the repos a person has cards on, for a typed repo name',
-  'server-libs/core/src/features/runs/start-branch.ts':
+  'server-libs/core/src/features/runs/start/branch.ts':
     'the repos a person has cards on, for a typed repo name',
   'server-libs/board/src/actions.ts': 'the repos a person has cards on, for a typed repo name',
   'server-libs/core/src/orchestration/bridge/doctor.ts':

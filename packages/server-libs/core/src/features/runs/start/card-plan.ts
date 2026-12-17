@@ -8,9 +8,9 @@ import { ensureCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { implicitTitle } from '@once-upon-a-diff/state/records/agents/implicit';
 import type { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { LinkInput } from '@once-upon-a-diff/state/queues/backlog/index';
-import { onlyCardOn, text, validRepo, worktreeOn } from './start-context.ts';
-import type { Start, StartInput, Started } from './start-context.ts';
-import type { StartedRun } from './start-types.ts';
+import { onlyCardOn, text, validRepo, worktreeOn } from './context.ts';
+import type { Start, StartInput, Started } from './context.ts';
+import type { StartedRun } from './types.ts';
 
 /** The card a start joined, and what to write to it once the start is accepted. */
 interface Join {

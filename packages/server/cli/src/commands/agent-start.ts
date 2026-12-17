@@ -5,7 +5,7 @@ import {
   type RunStartInput,
   type StartedRun,
 } from '@once-upon-a-diff/core/features/runs/service';
-import { clearForNewWork } from '@once-upon-a-diff/core/features/review/carry-approval';
+import { clearForNewWork } from '@once-upon-a-diff/core/features/review/carry/approval';
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { cwdOf } from '../run-context.ts';

@@ -9,7 +9,7 @@ import {
 } from '@once-upon-a-diff/adapters/git';
 import { attachedTo } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { existsSync } from 'node:fs';
-import type { DispatchRole, Item } from './dispatch-input.ts';
+import type { DispatchRole, Item } from './input.ts';
 
 /** True when `dir` is a checkout whose origin, on any host (GitHub, Azure DevOps, https or ssh), names `repo`. */
 function isCheckoutOf(dir: string, repo: string): boolean {

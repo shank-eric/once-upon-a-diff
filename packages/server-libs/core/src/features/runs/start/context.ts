@@ -5,7 +5,7 @@ import { canonicalKind } from '@once-upon-a-diff/state/records/agents/events';
 import type { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
 import { cardsOnBranch } from '@once-upon-a-diff/state/queues/backlog/ensure';
-import type { RunStartInput, StartedRun } from './start-types.ts';
+import type { RunStartInput, StartedRun } from './types.ts';
 
 export const text = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : null;

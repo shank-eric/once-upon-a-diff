@@ -3,7 +3,7 @@
  * build request (wait, the listener a Claude session runs as a background
  * task), and answer a question (answer).
  *
- * `wait` itself is core's listening service (core/src/features/listeners/wait.ts): it returns what it took or why it stopped,
+ * `wait` itself is core's listening service (core/src/features/listeners/wait/index.ts): it returns what it took or why it stopped,
  * and this prints it, line for line what the once-upon-listen skill acts on.
  */
 import {

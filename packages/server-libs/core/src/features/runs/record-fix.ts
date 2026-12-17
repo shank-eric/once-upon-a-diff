@@ -8,7 +8,7 @@
  * finished one whose commit is it): that run is the answer. The caller carries an approval with `carryApproval` on the finished
  * run, as `agent finish` does (core's features never import each other).
  */
-import { runNameOf } from './dispatch.ts';
+import { runNameOf } from './dispatch/index.ts';
 import { commitOf, commitTime, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { BACKLOG_NOTE_MAX } from '@once-upon-a-diff/terms/text';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
@@ -19,7 +19,7 @@ import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { finishRun } from './finish-run.ts';
 import { runRegistry } from './registry.ts';
-import { startRun, type RunIo } from './start-run.ts';
+import { startRun, type RunIo } from './start/run.ts';
 
 export interface RecordFixInput {
   repo: string;

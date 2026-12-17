@@ -1,8 +1,8 @@
 import { repoOfCheckout, typedRepoNote } from '@once-upon-a-diff/foundation/repos';
 import { prHeadBranch } from '@once-upon-a-diff/foundation/gh';
-import { needsBranch, text } from './start-context.ts';
-import type { Stamp, Start } from './start-context.ts';
-import type { RunIo } from './start-types.ts';
+import { needsBranch, text } from './context.ts';
+import type { Stamp, Start } from './context.ts';
+import type { RunIo } from './types.ts';
 
 /** The PR's head branch, or null (with a warning) when gh cannot say; a storyteller with no card has nothing else to read, so it is refused. */
 async function askPrHead(run: Start, repo: string | null, options: RunIo): Promise<string | null> {

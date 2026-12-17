@@ -4,7 +4,7 @@
  * run's cwd is the main checkout, whose HEAD is never the author's), the branch and the card. A planner or a capped author with
  * no commit of its own records the card alone. Waiting, plan and review move the run's state; a waiting author's hand-back
  * also holds its branch tip (heldCommit) when the branch moved, a plan or review one holds nothing. The caller runs
- * carry-approval on what comes back, as `agent finish` does (core's features never import each other).
+ * carry/approval on what comes back, as `agent finish` does (core's features never import each other).
  */
 import { commitLog, mergeBase } from '@once-upon-a-diff/adapters/git';
 import { madeAboveBase } from '@once-upon-a-diff/state/records/agents/made';

@@ -2,7 +2,7 @@
  * Starts a run on a card, in one place (ADR-25). The CLI's `agent start` parses its flags into a RunStartInput and calls this;
  * a later dispatch can call it with no CLI types. It owns everything that decides whether a start is allowed and what it is
  * stamped with: the role table, the flags a card refuses, the PR's head branch, the card's stamp, and the typed-repo warning.
- * Its parts: start-types, start-context, start-begin, start-branch, start-card-plan (the card plan, the registry's input) and start-after.
+ * Its parts: types, context, start-begin, branch, card-plan (the card plan, the registry's input) and start-after.
  *
  * Write order: a card this start makes (a run with no card is its own, ADR-27 and ADR-29) is stored first, then the run, then
  * what the run teaches an existing card. The registry refuses a start before it writes, so a refused start leaves an existing
@@ -12,17 +12,17 @@
  */
 import type { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { owningClaudePid } from '@once-upon-a-diff/adapters/claude-sessions/claude-processes';
-import { trustedLiveness } from './live-sids.ts';
-import { liveWrites } from './live-writes.ts';
-import { runRegistry } from './registry.ts';
+import { trustedLiveness } from '../live-sids.ts';
+import { liveWrites } from '../live-writes.ts';
+import { runRegistry } from '../registry.ts';
 import { beginStart } from './start-begin.ts';
-import { branchOfPr, stampOfBranch, warnTypedRepo } from './start-branch.ts';
-import { planCard, registryStart, startInputOf } from './start-card-plan.ts';
+import { branchOfPr, stampOfBranch, warnTypedRepo } from './branch.ts';
+import { planCard, registryStart, startInputOf } from './card-plan.ts';
 import { relatedOf, settleStart } from './start-after.ts';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import type { RunIo, RunStartInput, StartedRun } from './start-types.ts';
+import type { RunIo, RunStartInput, StartedRun } from './types.ts';
 
-export type { RunStartInput, RunIo, StartedRun } from './start-types.ts';
+export type { RunStartInput, RunIo, StartedRun } from './types.ts';
 
 async function sweepGone(
   home: string,

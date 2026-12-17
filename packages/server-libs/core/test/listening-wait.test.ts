@@ -23,7 +23,7 @@ import {
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { approveStory } from '../src/features/review/approve.ts';
 import { Listening } from '../src/features/listeners/service.ts';
-import { pollMsOf } from '../src/features/listeners/wait.ts';
+import { pollMsOf } from '../src/features/listeners/wait/index.ts';
 import { handOverLines, stoppedEvent, stoppedLines } from '../src/features/listeners/hand-over.ts';
 import { indexStory } from '@once-upon-a-diff/stories/placement';
 
