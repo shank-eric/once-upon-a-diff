@@ -1,15 +1,5 @@
-/*
- * The subagent hooks' progress lines (extras/hooks/auto-beat.sh calls `once-upon agent auto-beat` on a subagent's PostToolUse
- * and on SubagentStart): a line in the progress file only, so every subagent shows a beat row without its brief asking for one.
- * No beat event: a registered run's step (N/M) and the finishedItsBeats test read the ledger's `beat`, which only
- * `once-upon beat` writes, so a milestone is never overwritten and an automatic line reuses its N/M.
- *
- * A subagent with an open registered run (named by its meta, in the launching session) beats under that run. One nobody
- * registered gets a hook row in the ledger (`by` auto-start, kind helper, no card: hookRegistry records without minting one)
- * named `<description slug>-<first 6 of its id>`, so the iTerm rows (which show only names with a ledger line) show it; the
- * board leaves such a row out (stages/build-gather.ts) and keeps the light row of subagents.ts. SubagentStop ends it (autoFinishRun).
- * The hook passes the subagent's transcript path (`<projects>/<proj>/<session>/subagents/agent-<id>.jsonl`); nothing is guessed.
- */
+// The line goes in the progress file only, never a `beat` event, so a registered run's milestone is never overwritten.
+// An unregistered subagent gets a hook row (no card, none minted) that the board leaves out.
 import path from 'node:path';
 import {
   readSubagentMeta,
@@ -125,10 +115,6 @@ function openHookRow(
   });
 }
 
-/**
- * One subagent event: opens the hook row of an unregistered subagent when it has none, then writes the progress line (when a
- * tool ran). Returns the name it wrote under, or null when the transcript is not a subagent's.
- */
 export function autoBeat(home: string, input: AutoBeatInput): string | null {
   const where = input.transcript ? whereOf(input.transcript, input.session) : null;
   if (!input.transcript || !where) {

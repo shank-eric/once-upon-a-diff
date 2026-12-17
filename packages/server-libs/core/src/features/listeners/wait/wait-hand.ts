@@ -23,10 +23,6 @@ import { untilFree } from './poll.ts';
 const deferredFile = (messages: Inbox, consumer: string) =>
   messages.cursorFile(consumer).replace(/\.json$/, '.deferred.json');
 
-/**
- * This wait's share of the questions: new ones, plus ones it left to a story listener before. Hands back the ones
- * to take now and remembers the rest.
- */
 export function questionsToTake(facts: {
   home: string;
   messages: Inbox;
@@ -52,11 +48,7 @@ export function questionsToTake(facts: {
   return take;
 }
 
-/**
- * The approvals this wait takes: a story's live listener (`wait --story`) takes its story's, and a repo or catch-all wait
- * leaves them to it while it is live, so a session hears one approval once. Not held back for later: a story listener
- * was running when it was clicked.
- */
+/** A story's live listener takes its approvals and a repo wait leaves them to it, so a session hears each once; none is held for later. */
 function approvalsToTake(
   home: string,
   consumer: string,
@@ -82,10 +74,7 @@ function stillApproved(home: string, entry: InboxEntry): boolean {
   );
 }
 
-/**
- * The questions among the inbox's entries with no answer yet and not expired (isQuestionExpired), oldest first. Whether one is
- * dismissed or already handed over is left to routeQuestions.
- */
+/** Whether one is dismissed or already handed over is left to routeQuestions. */
 export function waitingQuestions(entries: InboxEntry[], now = Date.now()): InboxEntry[] {
   const answered = new Set(
     entries.flatMap((entry) => (entry.type === 'answer' ? [entry.question] : [])),

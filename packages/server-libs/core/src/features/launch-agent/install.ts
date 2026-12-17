@@ -1,8 +1,3 @@
-/*
- * `once-upon install-launch-agent [--uninstall]`: the steps. Install writes the plist for main's bridge folder and loads it;
- * uninstall unloads it and removes the file. The CLI passes plain values (its home and its own script path); this builds the
- * Runner from the adapters. A test passes its own Runner, agents folder and uid, so it never touches launchd.
- */
 import { existsSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

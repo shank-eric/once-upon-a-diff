@@ -1,18 +1,4 @@
-/*
- * Listening, in one place. A Claude Code session listens for a repo's (or one story's) requests by running `once-upon wait`;
- * this is the way into everything that does: the wait itself, who is listening and the panel's light, the stop signals, the
- * story-to-agent binding and the board's Listeners lane. The CLI, the HTTP app and the board import this file and nothing else
- * of listening (configs/.dependency-cruiser.mjs, `listening-through-service`).
- *
- * What sits behind it:
- *   state/records/listeners/   the files: heartbeats (listeners/<consumer>.json), the binding (state/<id>/agent.json), the history.
- *                        They stay a tier down because the request queues read heartbeats to route a claim, and a queue can't
- *                        import a feature.
- *   wait/index.ts        the loop: take or defer, approvals, relays, the stops.  hand-over.ts: what the session reads after it.
- *   auto-stop.ts         seen.json, the idle windows, the board's Stop listening.
- *   relay.ts             the messages for the agent that built a story (relay-routes.ts: which entries go to it).
- *   (which session listens, and the Listeners lane, are the board's: board/src/listeners/board-view.ts.)
- */
+// Heartbeats and the binding stay in state/records/listeners: the request queues read heartbeats and can't import a feature.
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import {
   AGENT_RE,

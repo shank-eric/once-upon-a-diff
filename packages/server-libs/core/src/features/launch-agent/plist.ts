@@ -1,9 +1,4 @@
-/*
- * The bridge's LaunchAgent plist, as text. Pure: the install step (install.ts) works out the paths and the adapter writes the
- * file. It runs `node bin/once-upon.mjs serve` from the main checkout's bridge folder at login. No KeepAlive on purpose: a
- * deploy restarts the bridge with `launchctl kickstart -k` (scripts/lib/respawn-bridge.sh), which starts it whether or not it
- * runs, and launchd's own restart would fight a bridge stopped by hand and crash-loop against one started by hand.
- */
+// No KeepAlive: a deploy restarts the bridge with `launchctl kickstart -k`; launchd's own restart would fight a hand stop.
 
 export interface LaunchAgentInput {
   label: string;
@@ -24,10 +19,6 @@ const escapeXml = (text: string): string =>
 
 const str = (text: string): string => `<string>${escapeXml(text)}</string>`;
 
-/**
- * The job's PATH: Node's folder first, then the install shell's entries without fnm's per-shell links (which vanish with the
- * shell), then the places `gh`, `git` and `claude` live. launchd's own default is only /usr/bin:/bin:/usr/sbin:/sbin.
- */
 export function launchPath({
   nodeDir,
   installPath,

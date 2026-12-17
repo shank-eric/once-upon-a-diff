@@ -1,13 +1,5 @@
-/*
- * Local stories told before they recorded their card (`doctor --fix`; plain `doctor` is the dry run and lists what it would do).
- * A story gets `card` in its meta.json by the rule in story-card-rule.ts: the one card that names it, else the one card on its
- * branch, else (several name it) the card of the storyteller run whose outcome is its id, else the only one with recorded work.
- * Every other story is listed with why and left alone. A plain doctor counts them; `doctor --story-cards` is the dry run that prints
- * each link with the step that made it and each story left alone with why (storyCardLines), and writes nothing.
- * The writes are journaled in <home>/story-card.migration.json before they are made; `doctor --undo-story-cards` takes each
- * recorded `card` back out of its story (only where it still says what the journal wrote and was not told again since: its
- * `built_at` is journaled). Each meta.json is re-read just before its write; a story that has a card by then is skipped.
- */
+// Journaled before the writes; the undo takes back only a `card` that still says what the journal wrote, on a story not told again.
+// Each meta.json is re-read just before its write.
 import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';

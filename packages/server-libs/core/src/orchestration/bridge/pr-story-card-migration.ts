@@ -1,13 +1,5 @@
-/*
- * PR stories published before they recorded their card (`doctor --fix`; plain `doctor` is the dry run and lists what it would do).
- * A story that is not merged gets `card` in its meta.json when exactly one card names it in its `story` slot, else when exactly one
- * card holds its repo and PR number (a lookup made here, where the fact is first written, never by the board). Every other one is
- * listed with why and left alone; a merged story is not looked at. A dropped card is never the story's, and a card that holds another PR is not named by it.
- * The writes are journaled in <home>/pr-story-card.migration.json before they are made; `doctor --undo-pr-story-cards` takes each
- * recorded `card` back out (only where it still says what the journal wrote and the story was not published again since: its
- * `published_at` is journaled). Each meta.json is re-read just before its write; a story that has a card by then is skipped.
- * A write keeps the meta.json's file time, which is part of the story's built time (`storyVersion`).
- */
+// Journaled before the writes; the undo takes back only a `card` that still says what the journal wrote, on a story not published again.
+// A write keeps meta.json's file time, which is part of `storyVersion`.
 import path from 'node:path';
 import {
   readJson,

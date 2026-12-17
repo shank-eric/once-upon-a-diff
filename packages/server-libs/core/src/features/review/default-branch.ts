@@ -6,10 +6,7 @@ import {
   runGitAsync,
 } from '@once-upon-a-diff/adapters/git';
 
-/**
- * Whether a commit is already in the checkout's default branch (origin's, as last fetched): the commit is the branch's tip
- * or behind it. False when the ref or the commit is missing (git answers 128), so a story is never done by a guess.
- */
+/** False when the ref or the commit is missing (git answers 128), so a story is never done by a guess. */
 export async function inDefaultBranch(
   checkout: string,
   oid: string,

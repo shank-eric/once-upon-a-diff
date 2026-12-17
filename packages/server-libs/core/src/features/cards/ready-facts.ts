@@ -1,10 +1,4 @@
-/**
- * The facts the Ready doors read for a card (state/src/queues/backlog/ready.ts), rebuilt from files and git so `once-upon card status` can
- * give the board's column without the bridge (ADR-15): GitHub's last answer for the card's branch and typed PR from
- * `<home>/github-answers.json` (what the board itself shows after a restart; a week old at most), and the commits of its branch on no remote
- * ref, counted in the checkout its latest work run started in. What is not there reads as unknown, which `readyColumn` treats as Ready, as the
- * board does before GitHub has answered. Not read: the moved-past-the-reviewed-commit fact (`working`), which needs patch ids.
- */
+/** Rebuilt from files and git so `once-upon card status` needs no bridge (ADR-15); a missing fact reads as unknown. */
 import {
   readGithubAnswers,
   type GithubAnswers,

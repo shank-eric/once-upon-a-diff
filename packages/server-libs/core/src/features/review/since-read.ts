@@ -1,8 +1,4 @@
-/*
- * "Since you read it": a local story's branch change as it was when a chapter was read against what it is now, per file, with
- * the commits main gained in between left out (adapters/git interdiffText). A conflicted replay answers nothing available:
- * `once-upon since` prints the `git range-diff` for that case, so the page names it instead of showing a mixed diff.
- */
+// A conflicted replay answers 'nothing available': `once-upon since` prints the `git range-diff`, so the page names it, not a mixed diff.
 import { commitOf, interdiffText, mergeBase } from '@once-upon-a-diff/adapters/git';
 import { parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
 import { localFilesOf } from '@once-upon-a-diff/stories/local/diff';

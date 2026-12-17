@@ -1,22 +1,4 @@
-/*
- * A story listener's natural end. A page showing a story tells the bridge so: the panel's pulse (every 5s while
- * its tab shows) and the local page's version poll (while its panel is closed). The bridge notes the time as the
- * story's seen.json, at most every SEEN_WRITE_MS. A `wait --story` has no idle window: an idle wait costs nothing, so
- * it keeps waiting while the story is in review, whether or not a page shows it, and stops once it is not: the story is
- * gone (deleted), or an approval that counts is on it (a wait started on an approved story, as after handling an
- * approval, ends at once). An approval, a fix request and a question made while it waits end it by being handed over.
- * A `wait --repo` stops once no page has shown any of the repo's stories for the idle window
- * (listen_idle_minutes, default 10), and also when the board's Stop listening asks (a stop request: stopRequest). Both
- * are logged to <home>/listeners.log, as is a story wait's stop. Catch-all waits never stop this way. Every wait that has a Claude
- * session also stops, logged the same way, once that session's process is gone or the session has sat idle for
- * SESSION_IDLE_MS (an hour, the prompt-cache window) by its registry entry (wait/index.ts), --keep or not.
- *
- * A tab in the background doesn't pulse, but its page is still open: while the tab is hidden the panel and the local
- * page send a slow "still open" signal instead (POST /api/stories/<id>/seen, about once a minute, STILL_OPEN_MS in
- * panel/src/shell/overlay/index.ts and web/public/local/polls.ts). It does nothing but note the story as seen, so a reader who keeps the
- * story's tab in the background doesn't lose the repo listener. Only a closed tab, or a browser that stops its timers,
- * lets the idle window run out.
- */
+// A hidden tab sends a slow 'still open' signal, so only a closed tab or stopped timers let the idle window run out (ADR-6).
 import { repoKey } from '@once-upon-a-diff/terms/ids';
 import { isFixClaimed, readFixes } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
@@ -80,10 +62,7 @@ export function inHand(home: string, consumer: string, story: string): string | 
   return rebuilding ? 'a rebuild' : null;
 }
 
-/**
- * Why the story's listener should stop now, or null: the story is no longer in review (it is gone, or an approval that
- * still counts is on it), never that no page shows it.
- */
+/** Why the story's listener should stop now, or null: never that no page shows it. */
 export function stopReason({
   stories,
   story,
@@ -134,10 +113,7 @@ function repoInHand(
   return building ? 'a build' : null;
 }
 
-/**
- * Why a repo's listener should stop now, or null: no page has shown any of the repo's stories for the idle window (counted
- * from when the wait started, if none has since), unless it has a fix request or a build of the repo in hand.
- */
+/** Null while the repo has a fix request or a build in hand, even past the idle window. */
 export function repoStopReason({
   home,
   stories,

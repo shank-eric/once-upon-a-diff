@@ -42,12 +42,7 @@ export function approvedStoryOf(
     : null;
 }
 
-/**
- * Deletes the approval of the card's newest local story when new work starts on it (an author's build or a fixer without
- * `--rebase`, `--deploy-fix` or `--conflict-fix`); returns the line to print, or null when nothing was cleared. A plan
- * author and every other role never touch it. With `reported` (a fix recorded after the fact), an approval that already
- * names that commit or the branch tip stays: it was given for this very work.
- */
+/** With `reported` (a fix recorded after the fact), an approval already naming that commit or the tip stays. */
 export function clearForNewWork(
   home: string,
   start: {
@@ -118,12 +113,7 @@ const isRetellable = (
 ): entry is LocalEntry & { repo_path: string; head_ref: string; told_head_oid: string } =>
   !!entry?.repo_path && !!entry.head_ref && !!entry.told_head_oid && !entry.approval;
 
-/**
- * The card id a finished fixer run owes a retell on: its card has a local story that is not approved (a carried approval counts)
- * and the branch tip has moved past the commit the story was told over, by the board's own rule (`branchMovedPastAsync`, which
- * a pure rebase does not trip). The story is the newest on the card's branch, else the one the card holds. Null for any other
- * run, a landed or dropped card, a story with no told commit, or a story in step.
- */
+/** Null for another run, a dropped card, an approved story (a carried approval counts), no told commit or a story in step. */
 export async function retellOwed(
   home: string,
   run: LedgerAgent,

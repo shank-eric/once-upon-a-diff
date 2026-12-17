@@ -14,11 +14,6 @@ export class PushLooks extends BranchPrs {
   /** when each story's branch was last looked at on origin for a push */
   protected pushLooked = new Map<string, number>();
 
-  /**
-   * Looks at the story's branch on origin (the local ref) for a push, in the background, a few seconds apart: a push of the
-   * story's head approves it (approve-on-push.ts). The board's build and the bridge's timer (`kickPushes`) both come here,
-   * and a branch with an open PR is left to the PR's story (`canBePushed`).
-   */
   protected kickPush(story: PushStory & { repo: string | null }, now: number): void {
     if (!this.canBePushed(story)) {
       return;

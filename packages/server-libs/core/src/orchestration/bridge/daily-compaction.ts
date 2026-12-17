@@ -5,11 +5,7 @@ import { DAY_MS } from '@once-upon-a-diff/terms/retention';
 /** The first compaction runs this long after the bridge starts, then every day. */
 export const FIRST_COMPACTION_MS = 5 * 60 * 1000;
 
-/**
- * Runs `once-upon compact` from the bridge: once a few minutes after it starts, then every 24 hours, as a child process (its
- * synchronous git calls under the logs' locks must not hold the bridge's event loop). The child takes the same lock `doctor --fix`
- * does. A failed child is logged once and never reaches the bridge. The timer is unref'd. Returns a function that stops it.
- */
+/** A child process so its synchronous git calls under the logs' locks don't hold the bridge's event loop; same lock as `doctor --fix`. */
 export function startDailyCompaction(
   home: string,
   log: (line: string) => void,

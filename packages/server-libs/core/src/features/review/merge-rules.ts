@@ -37,12 +37,7 @@ function blockedSummary(input: {
   return { ready: false, text, tone };
 }
 
-/**
- * What stands between a PR and its merge button, in one plain line. Whether a PR merges cleanly only says there are no
- * conflicts, so this reads the merge state (clean: the button works; blocked: required reviews or checks are
- * missing; behind, unstable, dirty, draft) and, for blocked, says which of approvals, changes requested, checks or open
- * threads is the reason. null while GitHub is still working it out (unknown).
- */
+/** 'Merges cleanly' only means no conflicts: this reads the merge state and names why it is blocked; null while unknown. */
 export function mergeSummary(input: {
   status: MergeState | null | undefined;
   approvals: number;

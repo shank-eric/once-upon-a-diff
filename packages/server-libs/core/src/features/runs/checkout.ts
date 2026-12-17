@@ -1,7 +1,3 @@
-/*
- * Where a card's work lives on disk, from git: the repo's main checkout (the first of `git worktree list`), its default branch,
- * and the worktree and notes-file paths the rules give a branch (`../<repo>-worktrees/<branch>`, `<branch>.notes.md` beside it).
- */
 import path from 'node:path';
 import {
   defaultBranchOf,

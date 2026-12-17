@@ -1,10 +1,4 @@
-/*
- * Ends a run, with the card checks: a critic on a card finishes with a findings count (a null would read as a pass).
- * The CLI's `agent finish` and the board's Finish both come here. An author's finish also teaches its card (ADR-29): a card with no
- * branch takes the one git found in the author's worktree, written before the finish row so a board built between the two writes
- * never sees a finished card with no branch (phase row 7). A storyteller's finish (and its hand-back to review) links the story it
- * names in its outcome to its card, so the card never reaches Ready for review with no story.
- */
+// The card learns the branch before the finish row, so a board built between never sees a finished card with no branch.
 import type { FinishInput } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { clean } from '@once-upon-a-diff/foundation/input';
@@ -15,11 +9,7 @@ import { runRegistry, type MirrorMode } from './registry.ts';
 import { isResearchRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 
-/**
- * A research run's done finish lands its research card (no code: no critic, story or deploy), keeping the outcome on the card.
- * Only a card marked research closes (a lookup run on a code card never does), only on done, and the outcome is the record, so a
- * done with none is refused. Written before the finish row, so a throw leaves the run open. A card already landed or dropped is left.
- */
+/** Only a research card closes, only on done, and its outcome is the record, so a done with none is refused; a throw leaves the run open. */
 function closeResearchCard(home: string, agent: LedgerAgent, name: string, outcome: string | null) {
   if (!agent.card || !isResearchRun(agent)) {
     return;

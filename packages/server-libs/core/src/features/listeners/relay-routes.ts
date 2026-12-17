@@ -27,11 +27,7 @@ export function relayStory(entry: {
   return null;
 }
 
-/**
- * The entries of a wait that go on to their story's agent, by entry id: those whose story has a binding that `owner`
- * (the session this wait runs in) may relay to, and that the agent may take. A used binding is touched so a long
- * session's does not expire under it.
- */
+/** A used binding is touched so a long session's does not expire under it. */
 export function relaysOf(
   home: string,
   entries: { type: string; id?: unknown; story?: unknown; mode?: unknown }[],
@@ -78,12 +74,7 @@ function isAuthor(home: string, agent: string): boolean {
     .some((one) => one.name === agent && one.kind === 'author');
 }
 
-/**
- * May this entry go to the story's bound agent? A question or a rebuild goes to whoever told the story. A fix request
- * or an approval is the branch author's: it amends or finishes its own run in its own worktree. So they are relayed
- * only to a registered author, and only for a local story: a PR's branch is already pushed, and the session that
- * listens for it handles those as it always did.
- */
+/** Questions and rebuilds go to the teller; fix requests and approvals only to a registered author, for a local story. */
 export function mayRelay(
   home: string,
   entry: { type: string; story?: unknown },

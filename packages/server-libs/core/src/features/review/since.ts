@@ -1,9 +1,3 @@
-/**
- * What a local story's Update starts from, and what the storyteller needs to tell it: where the reviewer's reading
- * stopped (read.json, else the commits the chapters were told over) and what the story's diff changed since. Update is
- * asked from the panel (the story route) or `once-upon update`, and `once-upon since` prints the report; none of them
- * calls the bridge.
- */
 import { commitOf, commitsBetween, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { refreshLocal } from '@once-upon-a-diff/stories/local/diff';

@@ -1,15 +1,4 @@
-/**
- * Add a drafted comment to the reviewer's pending review on a PR, through the code host.
- *
- * This is the one write to GitHub, and only on a click of Add to my review: a comment goes
- * into the reviewer's *pending* review (visible only to them until they submit it). It never
- * submits a review, never posts a standalone comment, never approves, and never touches
- * Viewed. If there's no pending review yet, one is started without an event, which
- * GitHub keeps as PENDING.
- *
- * Runs as the logged-in gh user (GITHUB_TOKEN is dropped first when
- * config.json sets gh_unset_github_token).
- */
+// The one write to GitHub: a comment into the pending review; it never submits, posts alone, approves or touches Viewed.
 import { github } from '@once-upon-a-diff/foundation/gh';
 
 /** Adds the draft to the reviewer's pending review on repo ("owner/name") #number, starting one when there's none. */

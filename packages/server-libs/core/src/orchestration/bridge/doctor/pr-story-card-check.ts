@@ -8,11 +8,6 @@ const stepCounts = (done: { step: PrLinkStep }[]): string =>
     .map(([step, count]) => `${count} ${step}`)
     .join(', ');
 
-/**
- * A PR story that is not merged records its card (pr-story-card-migration.ts). A plain doctor counts what would be written, by step,
- * and the stories left alone, and names `doctor --pr-story-cards`, which prints each one; `--fix` writes (and journals it:
- * `doctor --undo-pr-story-cards` takes it back).
- */
 export const prStoriesCardCheck: Check = ({ home, fix }) => {
   const { done, listed } = prStoriesToCard(home, { write: fix });
   const found: Finding[] = [];

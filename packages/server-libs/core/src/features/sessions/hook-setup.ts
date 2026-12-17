@@ -1,7 +1,4 @@
-/**
- * `once-upon install-hooks` and doctor's Listen hook check: the hook that starts a queued Start listening in whatever
- * Claude Code session you use next (extras/hooks/listen-pending.sh). Only text: nothing here writes the user's settings.
- */
+// Only text: nothing here writes the user's settings.
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,10 +46,6 @@ export function installHooksText(
 export const AUTO_BEAT_HOOK = 'auto-beat.sh';
 export const AUTO_FINISH_HOOK = 'auto-finish-run.sh';
 
-/**
- * The optional agent hooks beside the listen script: auto-beat.sh (PostToolUse and SubagentStart) and auto-finish-run.sh
- * (SubagentStop). Printed after the listen block by `install-hooks`; never written for you.
- */
 export function agentHooksText(script = listenHookPath()): string[] {
   const dir = path.dirname(script);
   const command = (file: string) => shellQuote(path.join(dir, file));
@@ -83,11 +76,7 @@ export const SUBAGENT_ROWS_MOD = 'subagent-rows';
 export const subagentRowsModPath = (script = listenHookPath()): string =>
   path.join(path.dirname(script), '..', 'mods', SUBAGENT_ROWS_MOD);
 
-/**
- * The optional subagent-rows mod (beat rows in the subagent panel, waiting agents above the prompt), which replaces
- * extras/subagent-statusline.py now that Claude Code is dropping `subagentStatusLine`. Printed after the agent hooks
- * by `install-hooks`; never written for you.
- */
+/** Replaces extras/subagent-statusline.py; printed by `install-hooks`. */
 export function subagentRowsText(script = listenHookPath()): string[] {
   const mod = subagentRowsModPath(script);
   const env = { env: { CLAUDE_CODE_PLUGIN_DIRS: mod } };
@@ -107,10 +96,7 @@ export function subagentRowsText(script = listenHookPath()): string[] {
 export const listenHookWired = (configDir = claudeConfigDir()): boolean | 'unreadable' =>
   settingsMention(configDir, LISTEN_HOOK);
 
-/**
- * The optional CLAUDE.md line that makes a session load the once-upon-agents skill before launching agents or fixing
- * by hand (its description only triggers on an Agent call or a heavy command). Printed last by `install-hooks`; never written for you.
- */
+/** Suggests a CLAUDE.md line, since the once-upon-agents skill loads only before an Agent call or a heavy command; printed last. */
 export function claudeMdSuggestionText(configDir = claudeConfigDir()): string[] {
   return [
     '',

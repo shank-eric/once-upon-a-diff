@@ -4,11 +4,7 @@ import { markStoryReviewed, storyHasState } from '../story-lists.ts';
 import { PushLooks } from './push-looks.ts';
 
 export class LocalMarks extends PushLooks {
-  /**
-   * A local story whose head is in the default branch is done. One approved at that head has shipped, so its approval
-   * ends too (the approval cleared, which takes it out of Ready to ship) and its mark becomes `delivered`, or `pr` when a
-   * merged PR is what showed it (a squash merge).
-   */
+  /** An approved story at that head has shipped: its approval is cleared and it is marked `delivered`, or `pr` for a squash merge. */
   protected markDelivered(id: string, head: string, why: MarkBy = 'delivered'): void {
     const shipped = updateReviewRecord(this.stories, id, (record) => {
       if (record.approval?.head_oid !== head) {

@@ -1,15 +1,5 @@
-/*
- * Local stories move into the once-upon home (`doctor --fix`; plain `doctor` is the dry run and lists what it would do).
- * A story told in a worktree sat in <worktree>/.once-upon/<id>/ and died with it; the kept copy under kept-stories/ pointed
- * at a dead worktree. A story is moved (an in-checkout folder to <home>/<id>) or filled (a kept folder stays where it is)
- * only when everything it needs is recorded:
- *   - its branch, in its own meta.json (told with it);
- *   - its repo: meta.repo, else the `attached.repo` of the one card (stored, done or archived) whose `story` is the story's
- *     id and whose `attached.branch` is the story's branch. No such card, or more than one: listed, nothing attached;
- *   - its main checkout: meta.checkout, else the main checkout git itself reports for its worktree while that is there, else
- *     the one checkouts.json records for the repo when that folder is a main checkout (git's common dir is its own .git).
- * Everything else is listed with the field it lacks, for the user. No folder is searched for, no name or path is matched.
- */
+// A story moves or is filled only when its branch, repo and main checkout are recorded; the rest are listed with the missing field.
+// Nothing is searched for or matched by name or path.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { moveDir } from '@once-upon-a-diff/adapters/stores/fs/files';

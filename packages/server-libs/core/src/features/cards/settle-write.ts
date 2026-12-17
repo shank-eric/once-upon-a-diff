@@ -1,8 +1,4 @@
-/*
- * `card settle --write` and `--undo`: the journal is on disk before the first card is touched; each card is read again just before its write
- * and skipped when it changed, or a run opened on it; a card closed that a run opens on during the batch gets its card back; undo puts back
- * the cards the journal says were dropped, while they are still dropped at that sweep's time.
- */
+// Journaled before the first card is touched; each card is re-read before its write and skipped if it changed or got a run.
 import {
   readSettleJournal,
   writeSettleJournal,

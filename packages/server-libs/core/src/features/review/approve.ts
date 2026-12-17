@@ -1,13 +1,4 @@
-/**
- * Approve on a local story: "this is ready to ship". It is the `approval` in the story's review record, <home>/state/<id>/
- * review.json: {at, head_oid, base_oid}, written by the page's Approve button and `once-upon approve`. It names the head it
- * approved, so it counts only while the story's head is that commit (a new commit clears it: `approvalOf` on read,
- * `AutoReview.kickLocal` on disk), and for APPROVED_DAYS at most.
- *
- * An approval that counts also shows the story as reviewed (by `approved`, derived from it: stories/src/review-record.ts
- * `markOf` in story-state.ts), so it leaves Ready for your review, and clearing the approval takes that away and the story returns to Ready.
- * The story's own mark, hand made or a check's, is a separate part of the record: approving and clearing never touch it.
- */
+// Counts only while the story's head is its head_oid (or carried.from), for APPROVED_DAYS; never touches the story's own mark.
 import { updateReviewRecord } from './review-record.ts';
 import { carriedNote } from '@once-upon-a-diff/stories/story-carried';
 import {
@@ -37,10 +28,6 @@ export interface ApproveInput {
   via?: 'push';
 }
 
-/**
- * Approves the story at its head. Returns false (and does nothing) when it is already approved at that head. Otherwise
- * writes the approval into the record and appends the `approved` event.
- */
 export function approveStory(stories: StoryStore, inbox: Inbox, input: ApproveInput): boolean {
   const prior = readApproval(stories, input.id);
   // a lapsed approval is no approval: this one starts fresh, without its `lapsed` or `carried`
@@ -76,12 +63,7 @@ export function approveStory(stories: StoryStore, inbox: Inbox, input: ApproveIn
   return true;
 }
 
-/**
- * Clears the approval (the story is in Ready again unless it has a mark). False when there was none. `lapsed` is for the
- * background check, when the branch moved: the approval stays in the record, marked `lapsed`, so a fixer's commit on the card
- * can still carry it (carry/approval.ts), with `lapse`, what changed on the branch (lapse-changes.ts), when it was worked out; an explicit clear (`--undo`, Approve off) deletes it, so it is never carried. The
- * story's mark is not touched either way.
- */
+/** `lapsed` keeps the approval so a fixer's commit can carry it; an explicit clear deletes it, so it is never carried. */
 export function clearApproval(
   stories: StoryStore,
   id: string,

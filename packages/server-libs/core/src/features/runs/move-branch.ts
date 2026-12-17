@@ -1,8 +1,4 @@
-/*
- * A card's branch changed (`backlog branch`): the card is what the board reads, each open run of the card keeps its own
- * copy, and the card's local story names the branch too, so all three move. The card is written first, then the runs and
- * the story: after a crash, running it again finishes the move.
- */
+// The card is written first, then the runs and the story: after a crash, running it again finishes the move.
 import path from 'node:path';
 import { readJson, writeJsonKeepingTime } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';

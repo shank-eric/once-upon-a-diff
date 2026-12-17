@@ -1,8 +1,4 @@
-/**
- * The local stories the review inbox lists (`once-upon local`: a branch's story before any PR), built in the last STORY_DAYS
- * days and kept like the PR stories (review.json, position.json, reads). A story an earlier version made for a turn of the
- * retired turn capture (its meta names a `turn`) is left out.
- */
+// A story an earlier version made for the retired turn capture (its meta names a `turn`) is left out.
 import path from 'node:path';
 import { DAY_MS } from '@once-upon-a-diff/terms/retention';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
@@ -96,10 +92,6 @@ function localEntry(
   };
 }
 
-/**
- * The local stories (newest first), or only a repo's (owner/name), with what the checks look at. A story left by the
- * retired turn capture is not one.
- */
 export function localEntries(
   stories: StoryLister,
   {
@@ -141,10 +133,7 @@ export function localStories(
   return localEntries(stories, options).map((entry) => entry.story);
 }
 
-/**
- * Whether the id is a listed local story (a local one, not the retired turn capture's, told in the last STORY_DAYS days),
- * the answer `localStory` gives, from the one story's folder: no approval or git work, which a link to the story does not need.
- */
+/** From the one story's folder: no approval or git work, which a link to the story does not need. */
 export function isListedLocalStory(stories: StoryStore, id: string, now = Date.now()): boolean {
   const story = stories.get(id);
   if (!story || !isLocalStory(story)) {

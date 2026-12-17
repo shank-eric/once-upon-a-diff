@@ -11,10 +11,6 @@ import {
 } from '@once-upon-a-diff/stories/rebuild';
 import type { Plan } from '@once-upon-a-diff/stories/chapters';
 
-/**
- * Once a rebuild is published: moves the questions asked on re-told chapters and sets aside the reads of chapters
- * re-told over other files. `stateKey` is where the story's read.json lives (stateKeyOf). Returns rebuildNote's line.
- */
 export function afterRebuild(
   home: string,
   {

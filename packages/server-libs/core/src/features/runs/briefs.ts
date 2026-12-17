@@ -1,8 +1,4 @@
-/*
- * The prompt an editor hands a launched agent, as a pure function of facts (`once-upon dispatch` fills them in). What is the same for
- * every run of a role (the rules: no push, no stash, probes under a timeout, line ranges, the soft cap) lives in agents/*.md; this
- * file holds what differs per run: the name, the card, the paths, the success check and the exact beat, heavy and handback lines.
- */
+// What is the same for every run of a role lives in agents/*.md; this holds what differs per run.
 import { ROLE_WORD, STEPS, type BriefFacts, type Shape } from './brief-facts.ts';
 
 export { LAUNCH, namesUiWork, type BriefFacts, type Shape } from './brief-facts.ts';

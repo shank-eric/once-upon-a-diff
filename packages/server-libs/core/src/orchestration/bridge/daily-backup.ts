@@ -5,11 +5,7 @@ import { DAY_MS } from '@once-upon-a-diff/terms/retention';
 /** The first backup runs this long after the bridge starts (after the compaction's five minutes), then every day. */
 export const FIRST_BACKUP_MS = 8 * 60 * 1000;
 
-/**
- * Runs `once-upon backup --if-due` from the bridge, as a child process (the copy reads and writes files synchronously): once
- * after it starts, then every 24 hours. The child does nothing when no backup_dir is set or the newest copy is fresh. A failed
- * child is logged and never reaches the bridge. Returns a function that stops it.
- */
+/** A child process because the copy reads and writes files synchronously; a failed child is logged and never reaches the bridge. */
 export function startDailyBackup(
   home: string,
   log: (line: string) => void,

@@ -1,9 +1,5 @@
-/*
- * Story folders of landed work that sit at the home's root (where worktree-cleanup.sh used to move them) go under
- * <home>/kept-stories/ (stories/src/placement.ts), `doctor --fix`. Only a story whose work landed moves: a card of it landed, its
- * merged.json says merged, or a check marked it done. The move re-records the story's folder in stories.json (readers go through
- * the index only), and runs after the index repair so a root folder missing from it is found first.
- */
+// Only a story whose work landed moves (a card landed, merged.json says merged, or a check marked it done).
+// It runs after the index repair, so a root folder missing from the index is found first.
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { moveDir } from '@once-upon-a-diff/adapters/stores/fs/files';

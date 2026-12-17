@@ -1,10 +1,4 @@
-/**
- * Is a PR story up to date with the PR's latest commit? The story's meta
- * says which head it was told from (once-upon's pr.json). The
- * bridge reads the PR's current head and, when it differs, what changed
- * between the two, with read-only host calls cached for 60s: the PR's head
- * commit, and the comparison of the story head with it (commits and files since).
- */
+// Read-only host calls, cached for 60s.
 import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
 import { parseHunkHeader } from '@once-upon-a-diff/stories/diff';
 import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
@@ -43,11 +37,7 @@ const hunksOf = (patch: string | undefined) =>
       return hunk ? [{ oldStart: hunk.oldStart, oldLines: hunk.oldLines }] : [];
     });
 
-/**
- * What changed from `sha` to the story's head: Map(path -> {kind, hunks: [{oldStart, oldLines}]}).
- * A PR story asks gh's compare (read-only, cached 60s); a local story asks git (localChanges), `thenBase` being the base
- * the read at `sha` had (the story's told base, else its base, when the read didn't keep one). Throws when it can't tell.
- */
+/** A PR story asks gh's compare, a local one asks git; `thenBase` is the base the read at `sha` had. Throws if unknown. */
 export async function changesSince(
   meta: StoryMeta,
   sha: string | null,
@@ -114,11 +104,7 @@ export function isFinishedUpdateFrom(build: Build | null, story: string): build 
   return isFinishedUpdate && hasBaseSha && startsElsewhere;
 }
 
-/**
- * An update that rewrote the story in place, with no "Since you read it" chapter for it: the last build for the PR was
- * a finished update from an older commit, and no chapter covers that range. Then the panel can still say what's new,
- * from GitHub's compare of the old head with the story's. Null when there's nothing to say or gh can't tell.
- */
+/** A story rewritten in place has no 'Since you read it' chapter, so this asks GitHub's compare; null if gh can't tell. */
 async function updatedInPlace(
   meta: StoryMeta,
   chapters: FreshnessChapterFiles[],
@@ -156,11 +142,6 @@ async function updatedInPlace(
   };
 }
 
-/**
- * {state: 'current'|'stale'|'unknown', story_head, current_head, newer, rewritten, changed_files, chapters_touched, updated, error}
- * chapters_touched: the chapters that list a file changed since the story's head.
- * updated: on a current story, updatedInPlace() for the PR's last build (`lastBuild`, from builds.json), or null.
- */
 export async function freshness(
   meta: StoryMeta,
   chapters: FreshnessChapterFiles[],

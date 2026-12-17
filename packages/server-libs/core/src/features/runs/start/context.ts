@@ -10,10 +10,7 @@ import type { RunStartInput, StartedRun } from './types.ts';
 export const text = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : null;
 
-/**
- * The checkout a run works in, when it is a checkout of the branch the run is on: that is the card's worktree. A dispatched
- * author starts in the main checkout (it makes its worktree after), so a folder on another branch is not the work's.
- */
+/** A dispatched author starts in the main checkout and makes its worktree after, so a folder on another branch is not the work's. */
 export const worktreeOn = (cwd: string, branch: string | null): string | null =>
   branch && isAbsolute(cwd) && worktreeFacts(cwd)?.branch === branch && !isMainCheckout(cwd)
     ? cwd

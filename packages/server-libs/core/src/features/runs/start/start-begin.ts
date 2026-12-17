@@ -36,10 +36,7 @@ function refuseOtherRegistration(input: RunStartInput): void {
   }
 }
 
-/**
- * A run on a card takes its repo and branch from the card, and what it does from --role: the typed ones are refused
- * (ADR-25, the flip), all named at once, before anything is written. An unknown card is the registry's to refuse.
- */
+/** The typed repo, branch and kind are refused (ADR-25, the flip), all named at once, before anything is written. */
 function refuseFlagsBesideCard(run: Start): void {
   const { input, card } = run;
   if (!card) {
@@ -75,11 +72,7 @@ function openCardOfBranch(run: Start): Item | undefined {
   return branch && !run.typedPr ? onlyCardOn(run, validRepo(repo), branch) : undefined;
 }
 
-/**
- * A critic or fixer works on a card: one with no --card but a --branch (or a checkout of a feature branch) is on the open card
- * that branch has, and the card gives the branch and repo from here on. Several open cards are the run's to choose between,
- * and none leaves the missing card for refuseNoWork to say.
- */
+/** Several open cards are the run's to choose between; none leaves the missing card for refuseNoWork to say. */
 function joinCardOfBranch(run: Start): void {
   const { input } = run;
   if (run.card || !joinsByBranch(run)) {

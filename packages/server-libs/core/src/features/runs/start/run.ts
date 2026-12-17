@@ -1,15 +1,5 @@
-/*
- * Starts a run on a card, in one place (ADR-25). The CLI's `agent start` parses its flags into a RunStartInput and calls this;
- * a later dispatch can call it with no CLI types. It owns everything that decides whether a start is allowed and what it is
- * stamped with: the role table, the flags a card refuses, the PR's head branch, the card's stamp, and the typed-repo warning.
- * Its parts: types, context, start-begin, branch, card-plan (the card plan, the registry's input) and start-after.
- *
- * Write order: a card this start makes (a run with no card is its own, ADR-27 and ADR-29) is stored first, then the run, then
- * what the run teaches an existing card. The registry refuses a start before it writes, so a refused start leaves an existing
- * card as it was, and a made one idle and hidden (nothing lists a card an agent made until it is adopted). The two files have two
- * locks and no lock spans both: if the stamp fails after the run is written, the error says so and names
- * `once-upon backlog branch`, which is idempotent and repairs it.
- */
+// Two files, two locks, none spanning both: a card this start makes is stored first, then the run, then the stamp on an old card.
+// A stamp that fails after the run is written names `once-upon backlog branch`, which is idempotent and repairs it.
 import type { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { owningClaudePid } from '@once-upon-a-diff/adapters/claude-sessions/claude-processes';
 import { trustedLiveness } from '../live-sids.ts';

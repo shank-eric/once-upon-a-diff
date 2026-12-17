@@ -1,17 +1,6 @@
-/*
- * A push counts as approving the story only once its chapters are written: a push made while any is unwritten approves
- * nothing and is consumed like a fetch (origin's tip becomes the baseline), and only a later push of the complete story
- * approves. `lookForPush` reads the local `origin/<branch>` ref (no network) and compares it with the baseline
- * stories/src/pushed.ts keeps. It approves only when origin's tip IS the eligible head (the told head, or the told head
- * with only clean merges of the default branch on top, `isPlainMergeOn`), the tip differs from the baseline, and the
- * newest reflog entry of the ref set this tip and reads `update by push`: a fetch, a tip past the head or a ref with no
- * reflog approves nothing. The story is then approved at the tip with `via: 'push'` (the `approved` event, the
- * storyteller's run finishing and the card's column follow as for a click). Every look that decides moves the baseline to
- * the tip it saw, so an undone approval is never given again without a new push; a look that cannot decide (git trouble)
- * leaves it for the next. Run by the bridge's timer and board builds (the watcher) and by the page's Push, right after its
- * own push (which needs no reflog entry). The story records no time for its last chapter, so a push first looked at after
- * the last chapter landed (the bridge was down, or the 30 s timer had not come round) counts as made after it.
- */
+// A push approves when origin moves to the told head, or to it with only clean default-branch merges on top.
+// A terminal push must also be the ref's newest reflog entry (`update by push`); the page's Push needs no reflog entry.
+// Every deciding look moves the baseline to the tip it saw, so an undone approval is not given again without a new push.
 import { newestReflogAsync, refStateAsync } from '@once-upon-a-diff/adapters/git';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
@@ -92,7 +81,7 @@ async function pushedTip(subject: Subject, tip: string): Promise<Verdict> {
     : { verdict: 'skip' };
 }
 
-/** Whether a push that left origin at `tip` approves the story (see the header): `wait` when git cannot say yet. */
+/** Whether a push that left origin at `tip` approves the story: `wait` when git cannot say yet. */
 async function verdictOf(
   { stories }: PushDeps,
   subject: Subject,
@@ -108,17 +97,14 @@ async function verdictOf(
       return { verdict: merged === 'not' ? 'skip' : 'wait' };
     }
   }
+  // no time is stored for the last chapter, so a push first looked at after it landed counts as made after it
   if (unwrittenCount(subject.dir) > 0) {
     return { verdict: 'skip' };
   }
   return justPushed ? { verdict: 'approve', head: tip } : pushedTip(subject, tip);
 }
 
-/**
- * One look at a story's branch on origin. True when it approved the story. `assumeMoved` (the page's Push, which has just
- * pushed) takes a story with no baseline yet as one that origin did not hold before, and needs no reflog entry. `story` is
- * the story's list entry when the caller has it (reading the id again reads every story folder).
- */
+/** `assumeMoved` (the page's Push, just pushed) reads a story with no baseline as newly pushed and needs no reflog entry. */
 export async function lookForPush(
   deps: PushDeps,
   id: string,

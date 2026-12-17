@@ -1,8 +1,3 @@
-/*
- * `once-upon card settle`: the sweep that closes the stored cards nothing else will (state/src/queues/backlog/settle.ts has the rules).
- * `planSettle` reads and asks (git, GitHub, the story folders) and writes nothing; settle-write.ts journals, closes and undoes. Nothing here
- * runs by itself.
- */
 import { readGithubAnswers } from '@once-upon-a-diff/adapters/stores/github-answers';
 import type { MergedCheck } from '@once-upon-a-diff/adapters/host-types';
 import { remoteBranchNames } from '@once-upon-a-diff/adapters/git';

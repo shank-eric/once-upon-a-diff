@@ -28,11 +28,7 @@ async function askPrHead(run: Start, repo: string | null, options: RunIo): Promi
 const prRepoOf = (run: Start, item: { repo?: string | null } | null | undefined): string | null =>
   (run.card ? item?.repo : null) ?? text(run.input.repo) ?? repoOfCheckout(run.input.cwd);
 
-/**
- * --pr and no --branch: the PR's head branch is the run's branch, and a card that has none gets it too, so the board joins
- * the run, the card, the PR and the story by one branch. gh being down is no reason to refuse a start, except for a
- * storyteller: with no branch it has nothing to read.
- */
+/** gh being down is no reason to refuse a start, except for a storyteller: with no branch it has nothing to read. */
 export async function branchOfPr(
   run: Start,
   options: RunIo,
@@ -70,10 +66,6 @@ export function stampOfBranch(run: Start): Stamp | null {
   };
 }
 
-/**
- * A repo typed on a run that has no card (or whose card has no repo yet, so the typed one is kept) is checked; a run on a
- * card that has a repo takes the card's, and the registry already says so.
- */
 export function warnTypedRepo(run: Start): void {
   const typedRepo = text(run.input.repo);
   const cardHasRepo = !!(run.card && run.lookup(run.card)?.repo);

@@ -1,8 +1,3 @@
-/**
- * The joins `once-upon doctor` reports across the stores, as pure functions over what the doctor read (so nothing here
- * touches a file, and nothing is fixed): a state folder that matches no story, an inbox story that is no story, and a repo on
- * a card or a cardless run that looks like a typo of a repo the machine otherwise knows. Keys are the id module's.
- */
 import { canonicalRepo, repoAlias, repoKey } from '@once-upon-a-diff/terms/ids';
 
 /** A state/ folder and how many files it holds. */
@@ -62,11 +57,7 @@ const editDistance = (first: string, second: string): number => {
   return row[second.length];
 };
 
-/**
- * How near a repo key is to another's, or null when too far to call a typo. One edit counts from a 6-character name and two
- * from 10, so short siblings (`app`, `ui`, `api`) are not typos of each other, and keys that differ only in a trailing number
- * (`svc-1`, `svc-2`) are different repos.
- */
+/** One edit counts from 6 characters and two from 10, so short siblings (`app`, `ui`, `api`) and keys differing in a trailing number are not typos. */
 function closeness(key: string, other: string): number | null {
   if (key.replace(/\d+$/, '') === other.replace(/\d+$/, '')) {
     return null;
@@ -146,12 +137,7 @@ function ownerProblems(settled: SettledRepo[]): string[] {
     );
 }
 
-/**
- * The repos on cards and cardless runs, checked against `anchored`: the repos a store that never takes a typed repo vouches
- * for (a checkout's remote, a PR's URL). Nothing here asks the network. A repo that is not anchored is a suspect when it
- * has the name of an anchored repo under another owner, or is within one edit of one (two for a long name, see `closeness`). `owners` lists a name that more than
- * one owner uses (a fork, or a typo: doctor does not say which). `unvouched` lists the rest of the repos nothing vouches for.
- */
+/** `anchored` repos are vouched for by a store that never takes a typed repo; `owners` lists a name more than one owner uses. */
 export function repoProblems(
   anchored: string[],
   uses: RepoUse[],

@@ -39,10 +39,7 @@ function openCardOn(run: Start, repo: string | null, branch: string): Join | nul
   };
 }
 
-/**
- * Makes the card this run is the start of. The find above and the make are one step in ensureCard, so two starts on one branch
- * make one card: a start that joined this card between the find and the make is joined and linked.
- */
+/** The find and the make are one step in ensureCard, so two starts on one branch make one card. */
 function makeCard(
   run: Start,
   {
@@ -97,12 +94,7 @@ export interface CardPlan {
 const joinableBranch = (run: Start, branch: string | null): string | null =>
   !run.input.newCard && isFeatureBranch(branch) ? branch : null;
 
-/**
- * A run with no card makes its own (the registry mints its id): the card is stored first, with that id, so the run row and
- * the card agree. An author with no branch is refused by the registry, so nothing is stored for it. A run on a branch whose
- * card is still open (a story, a finished author run, a card not landed or dropped) joins that card instead, unless
- * --new-card.
- */
+/** An author with no branch is refused by the registry, so nothing is stored; a branch whose card is open joins it unless --new-card. */
 export function planCard(
   run: Start,
   registry: AgentRegistry,

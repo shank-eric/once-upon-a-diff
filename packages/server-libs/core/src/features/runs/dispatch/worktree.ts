@@ -21,11 +21,7 @@ function isCheckoutOf(dir: string, repo: string): boolean {
   }
 }
 
-/**
- * The folder the card's checkout is found from: `cwd` only when its origin names the card's repo (a checkout with another
- * origin, or none, is not the card's), else the checkout checkouts.json (or checkout_dirs) knows for the card's repo, else
- * a refusal. A card with no repo keeps `cwd`.
- */
+/** `cwd` counts only when its origin names the card's repo, else the checkout checkouts.json (or checkout_dirs) knows, else a refusal. */
 export function checkoutDir(home: string, item: Item, cwd: string): string {
   if (!item.repo || isCheckoutOf(cwd, item.repo)) {
     return cwd;
@@ -39,10 +35,7 @@ export function checkoutDir(home: string, item: Item, cwd: string): string {
   return known;
 }
 
-/**
- * The roles that run in the card's worktree and are not the author, which makes its own (a plan or build's brief says how): the
- * fixer and storyteller write there and the critic reads it. A helper is left out: its brief names no worktree.
- */
+/** An author is left out because it makes its own worktree, a helper because its brief names none. */
 export const RUNS_IN_CARD_WORKTREE: ReadonlySet<DispatchRole> = new Set([
   'fixer',
   'storyteller',
@@ -81,13 +74,7 @@ export function checkedOutAt(main: string, branch: string): string | null {
   }
 }
 
-/**
- * A fixer, critic or storyteller (the readers get the same, so the brief's path always exists) whose worktree folder is gone gets
- * it back: `git worktree add <path> <branch>` from the repo's known checkout, on the same `branch` the path and brief name. Every
- * input is a recorded fact: no recorded branch, a record that differs from `branch`, or no local branch of that name refuses
- * before anything is made (no fetch, no new branch from a guessed base). A folder that is there is left alone for the worktree
- * check to judge; a folder git still registers but that is gone is forgotten first.
- */
+/** Refuses before anything is made (no fetch, no guessed base) when no branch is recorded, it differs from `branch`, or it is not local. */
 export function recreateMissingWorktree(facts: {
   item: Item;
   main: string;

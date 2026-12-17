@@ -1,10 +1,4 @@
-/**
- * `once-upon doctor`: is everything connected? The Node it runs on, the config and token, the
- * bridge, a Claude session listening, and the extension. Each check prints
- * PASS, WARN or FAIL with what it found and, when it isn't passing, the fix. It writes nothing, except with `fix`
- * (`--fix`), which compacts the logs that only grow, archives what goes and keeps the latest old log (compact-logs.ts, also `once-upon compact`) and folds old reviewed.json and
- * approved.json files into review.json (convert-review-files.ts).
- */
+// Writes nothing except with `fix`.
 import os from 'node:os';
 import path from 'node:path';
 import type { Config } from '@once-upon-a-diff/foundation/settings';

@@ -81,11 +81,7 @@ export const backlogCheck: Check = ({ home, items, agents }) => {
   ];
 };
 
-/**
- * The facts that hold between cards, runs and the default branch (state's invariants.ts): one open card per branch and per story,
- * no open card whose work is in the default branch, no open run on a closed card. They look at every stored card, whoever made
- * it. Doctor only reports: what to do with a pair is the person's call.
- */
+/** Looks at every stored card, whoever made it; doctor only reports, what to do with a pair is the person's call. */
 export const cardInvariantsCheck: Check = ({ home, agents }) => {
   const items = new BacklogStore(home).items();
   const tips = recordedTips(new AgentRegistry(home).events());
@@ -209,10 +205,6 @@ export const repoCheck: Check = ({ home, items, agents, stories: facts }) => {
   return found;
 };
 
-/**
- * A file in a worktrees folder that is not a `<branch>.notes.md`: the folders are each known checkout's `-worktrees` folder and the
- * `-worktrees` folders the cards' worktrees sit in (never a main checkout's parent). Dotfiles and folders (`notes-archive/`) are skipped.
- */
 export function strayWorktreeFiles(
   worktrees: (string | null)[],
   checkouts: string[] = [],

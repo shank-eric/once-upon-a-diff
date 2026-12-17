@@ -1,9 +1,5 @@
-/**
- * What changed on an approved story's branch since the approval, for the page to say when the approval lapses. The
- * approved commits (the approval's `base_oid..head_oid`) are compared with the commits on the branch now by the rule
- * carry/rebase.ts uses, `git patch-id --stable` (a reworded message is the same commit), so "lapsed" and "what
- * changed" cannot disagree. A commit whose message and patch both changed reads as one dropped and one added.
- */
+// Compared by `git patch-id --stable`, not carry/rebase.ts's sameCommitChange, so a regenerated lockfile can read as changed.
+// A commit whose message and patch both changed reads as one dropped and one added.
 import { commitLog, mergeBase } from '@once-upon-a-diff/adapters/git';
 import type { LocalCommit, LocalLapse, LocalLapseChange } from '@once-upon-a-diff/contracts/types';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -16,11 +12,7 @@ import type { LocalEntry } from './story-lists.ts';
 /** More commits than this on either side, or more changes than this, are not listed. */
 const MAX_COMMITS = 30;
 
-/**
- * The commits that differ between `approved` and `now` (both newest first, as `commitLog` gives them). `idOf` is a commit's
- * patch id, null for an empty one; it is asked lazily, only for commits whose sha is not on both sides. At most
- * MAX_COMMITS changes come back, with `more` the number left out.
- */
+/** `idOf` (a commit's patch id) is asked lazily, only for commits not on both sides; MAX_COMMITS come back, `more` counts the rest. */
 export function commitChanges(
   approved: LocalCommit[],
   now: LocalCommit[],
@@ -170,13 +162,7 @@ function changesNow(
   return all;
 }
 
-/**
- * The lapse note for an approval the branch has left: the approved commits compared with the commits from the branch's
- * merge-base with the story's base ref (told, origin's default, main, master: the nearest to `tip`, as carry tries them all) to `tip`; a branch reset to its base
- * has no commits left, so every approved one reads as dropped. Null, so
- * no note, when nothing can be compared (no base commit, a range over 30 commits, git trouble) or nothing differs (the
- * lapse had another reason: the approval aged out, an empty commit). Never throws: the lapse itself must not wait on this.
- */
+/** Null when nothing can be compared or nothing differs; never throws, since the lapse itself must not wait on this. */
 export function lapseChangesOf(
   stories: StoryStore,
   entry: LocalEntry,
@@ -222,10 +208,7 @@ function commitsToCompare(
   return { repo, approved, current };
 }
 
-/**
- * The commits from the nearest merge-base with any base ref carry's rebasedOnto tries (the shortest range) to `tip`: that is
- * where the branch's own commits start, so a branch rebased onto origin's main is not compared from a stale local main.
- */
+/** From the nearest merge-base with any base ref, so a branch rebased onto origin's main is not compared from a stale local main. */
 function nearestRange(repo: string, told: string | undefined, tip: string): LocalCommit[] | null {
   let current: LocalCommit[] | null = null;
   for (const ref of new Set(baseRefs(repo, told))) {

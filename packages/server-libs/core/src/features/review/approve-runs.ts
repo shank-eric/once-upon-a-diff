@@ -1,13 +1,4 @@
-/**
- * Approve finishes the card's story run. The storyteller parks at `[review]` (the board's "your story review") and is
- * done once you have approved the story, so approving ends every parked storyteller run of the story's card (waiting on
- * the review or a question; one still running is writing, and is left): the runs that name a backlog card that holds the story
- * (`card.story`, whatever branch the card has now) or is on the story's repo and branch, and a run whose card is not stored or has none, on that repo and branch
- * (started with `--branch` or `--pr`). Run by the page's Approve button and `once-upon approve`, after approveStory says it approved.
- * A story's open PR finishes only the storyteller its binding names (finishStoryRunsOnPr, run by the page's Create pull
- * request routes), and only when the PR was opened after that run last spoke (its park at `[review]`): a PR that was
- * already open when a re-told story parked is not what the review waits on.
- */
+/** Ends the card's parked storyteller runs, not a running one; with an open PR only the bound run, if the PR opened after it spoke. */
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { readBinding } from '@once-upon-a-diff/state/records/listeners/binding';
@@ -53,10 +44,6 @@ export function approveAtHead(
   return true;
 }
 
-/**
- * The story's PR is open: finishes the storyteller its binding names as done, outcome "PR #N opened", when that run is
- * parked and the PR was opened after the run's last event. Returns how many (0 for an unbound story or a PR with no time).
- */
 export function finishStoryRunsOnPr(
   home: string,
   story: ApproveStoryRef & { id: string },

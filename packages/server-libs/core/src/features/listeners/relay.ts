@@ -1,8 +1,4 @@
-/**
- * What a session that owns the story's agent sends it for a question (`wait` prints it, and `--json` carries it as
- * `relay.message`). The session forwards the message with SendMessage and starts its wait again. The agent, resumed with
- * its context, answers with `once-upon answer` itself, so the panel shows its answer under the question.
- */
+// The session forwards it with SendMessage and waits again; the agent answers a question itself (`once-upon answer`).
 import { cliCommand } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { isSafeRef } from '@once-upon-a-diff/stories/meta';
 import type { QuestionEntry } from '@once-upon-a-diff/state/queues/requests/inbox';
@@ -96,10 +92,7 @@ const startAgain = (cli: string, agent: string, task: string) =>
 
 const quote = (text: string | null | undefined) => JSON.stringify(text ?? '');
 
-/**
- * A story's checkout path as the rebuild message prints it: the message is text an author runs in its shell, and a double
- * quote does not stop `$(...)` or a backtick, so a path with a character the shell reads specially is left out.
- */
+/** Double quotes don't stop `$(...)` or backticks, so a path with a character the shell reads is left out. */
 const shellSafePath = (value: string | null | undefined) =>
   value && /^[\w ./@+:=,~-]+$/.test(value) ? quote(value) : null;
 
@@ -200,10 +193,7 @@ export function relayEntryMessage(
   return relayMessage(entry, agent, cli);
 }
 
-/**
- * What the session does when SendMessage can't reach the agent: a fix request is fixed inline (the listen skill's section 6; `fixed
- * --sha` records it as a fixer run), a rebuild is failed back, an approval waits.
- */
+/** When SendMessage can't reach the agent: a fix request is fixed inline, a rebuild is failed back, an approval waits. */
 export function relayFallback(
   entry: Relayable,
   consumer: string,

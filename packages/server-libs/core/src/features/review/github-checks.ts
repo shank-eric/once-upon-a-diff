@@ -1,7 +1,3 @@
-/**
- * The read-only checks through the code host: a PR's facts (ghPrCheck), the open PRs waiting on you or yours
- * (ghRequestedCheck), and the PR a branch has (ghBranchCheck).
- */
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
 import { github } from '@once-upon-a-diff/foundation/gh';
@@ -16,11 +12,7 @@ import type {
 } from '@once-upon-a-diff/adapters/host-types';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 
-/**
- * What GitHub says about a PR: whether it merged, and why it counts as reviewed (null when it doesn't yet). Rejects when
- * GitHub can't be asked. `why` is the answer for a story built before your review; a story is judged on its own build
- * time from `reviewed_at` and `viewed`, when the check says them (a check that doesn't is read through `why`).
- */
+/** `why` is for a story built before your review; a check giving `reviewed_at` and `viewed` judges on its own build time. */
 export interface PrFacts {
   merged: boolean;
   /** closed without merging, and its head branch (in the fork, for a fork PR) is gone */
@@ -121,12 +113,7 @@ export function whyReviewed(facts: PrFacts, builtAt: string): PrFacts['why'] {
   return facts.viewed ? 'all viewed' : null;
 }
 
-/**
- * The open PRs the board starts from with or without a story, by repo and number: the ones GitHub is waiting on your
- * review for, and the ones you opened (a PR of yours with no story and no session on its branch is still yours to
- * watch). Only review requests made of you by name count (`user-review-requested:@me`, where `review-requested:@me`
- * also takes the teams you are in), the same as PrInfo's `review_requested`, which reads the requested reviewer as a User.
- */
+/** Only requests made of you by name count (`user-review-requested:@me`; `review-requested:@me` also takes your teams). */
 export type RequestedCheck = () => Promise<RequestedPr[]>;
 
 export const ghRequestedCheck: RequestedCheck = () => github.requestedPulls();
@@ -141,12 +128,7 @@ async function onBranch(checkout: string, branch: string, oid: string): Promise<
   return isAncestorAsync(checkout, oid, `refs/heads/${branch}`, 10000);
 }
 
-/**
- * The real branch check. Only PRs whose head is in this repo count (a fork's branch of the same name
- * is someone else's work). An open one wins. A merged one counts only when its head commit is the local branch's tip
- * or behind it, or one of the caller's heads is among its last commits (GitHub added a commit after the approval), so a
- * branch name reused after a merge doesn't pick up the old PR; the latest merged one is taken.
- */
+/** A merged PR counts only when its head is the local tip or behind it, or a caller's head is among its last commits (a reused name). */
 export const ghBranchCheck: BranchCheck = async (repo, branch, checkout, heads = []) => {
   const { open, merged } = await github.pullsOfBranch(repo, branch);
   if (open[0]) {

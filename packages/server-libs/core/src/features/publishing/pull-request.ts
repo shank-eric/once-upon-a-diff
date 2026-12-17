@@ -1,16 +1,5 @@
-/*
- * Create pull request, for a local story's branch. A session hands over the PR's title and body with
- * `once-upon pr-draft` (kept as the story's pr-draft.json). The page's button asks where the branch stands on
- * GitHub (prView), and on the reviewer's own click in its confirm box pushes it (pushBranch), then opens GitHub's
- * compare page with the title and body filled in. The PR itself is made there, by the reviewer: nothing here runs
- * `gh pr create`, and gh is only asked (read-only) whether the branch already has an open PR.
- *
- * The push is a plain `git push -u origin <branch>` with the reviewer's own git login. It never forces: a branch
- * whose GitHub copy has commits this checkout doesn't is reported as diverged and not pushed.
- *
- * aheadOf counts the local commits origin's copy lacks (`git ls-remote` and `git rev-list --count`, no fetch), for the
- * page's "N commits ahead" and the board's PR card.
- */
+// Never forced: a branch whose GitHub copy has commits this checkout lacks is reported diverged.
+// The PR is made on GitHub's compare page; gh is only asked, read-only, whether the branch has an open PR.
 import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
 import { github } from '@once-upon-a-diff/foundation/gh';
 import {
@@ -56,11 +45,7 @@ export function namedBase(repoPath: string, base: string | undefined): string | 
   return hasRemoteBranch(repoPath, name) ? name : null;
 }
 
-/**
- * How a branch that is not a fast-forward of origin's tip stands: `'behind'` when this checkout's head is already in origin's
- * history, or origin's tip isn't fetched here and this head has no commit of its own (GitHub's Update branch, a Dependabot rebase, a push from another checkout: a
- * pull fixes it, a force would drop their commits), `'diverged'` only when both sides have commits the other lacks.
- */
+/** 'behind': a pull fixes it, a force would drop their commits; 'diverged': both sides have commits the other lacks. */
 async function behindOrDiverged(
   repoPath: string,
   remoteSha: string,
@@ -186,11 +171,7 @@ export function pushBlocker(view: PrView, expectedSha: unknown): string | null {
   return null;
 }
 
-/**
- * The push of a branch to origin, never forced: the branch ref with `-u`, or with `sha` exactly that commit
- * (`<sha>:refs/heads/<branch>`, a storyless review's shown head), so a commit made since the check can't go out with it.
- * A sha has no local branch to track, so the push sets no upstream: pushWith sets it after.
- */
+/** With `sha` it pushes exactly that commit, so a later commit can't go out with it; sets no upstream (pushWith does). */
 export function branchPushArgs(branch: string, sha: string | null): string[] {
   if (sha) {
     return ['push', 'origin', `${sha}:refs/heads/${branch}`];
@@ -213,12 +194,7 @@ export async function pushBranch(
   return output;
 }
 
-/**
- * How many commits the local branch has that origin's copy lacks, from `git ls-remote` and `git rev-list --count`
- * without fetching: 0 when they match, `'diverged'` when origin answered with a tip this checkout does not have as an
- * ancestor of its head (a push would be refused over it: a rebase or a force-push elsewhere), and null when it can't be said
- * (origin unreachable, no such branch there or here, or git failed to count).
- */
+/** Without fetching: 0 when equal or only behind, 'diverged' when each side has commits the other lacks, null if unknown. */
 export async function aheadOf(
   repoPath: string,
   branch: string,

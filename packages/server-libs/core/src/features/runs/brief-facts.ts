@@ -91,10 +91,7 @@ export const ROLE_WORD: Record<Shape, string> = {
   finisher: 'a story finisher',
 };
 
-/**
- * Words in a card's title, task or note that mark a visual change; `dispatch --look` forces the step for a card with none.
- * Not `board`, `page`, `panel`, `column`, `header` or `layout`: in this repo they name server things (the agent board, `once-upon page`, HTTP headers, package layout).
- */
+/** Not `board`, `page`, `panel`, `column`, `header` or `layout`: in this repo they name server things. */
 const UI_WORDS =
   /\b(ui|ux|css|scss|html|screen|screenshots?|banner|panes?|modal|dialog|button|chip|badge|toast|tooltip|icon|font|spacing|margin|padding|hover|scroll(?:bar|ing)?|drag(?:ging)?|theme|sidebar|footer|colors?|styles?|styling|render(?:s|ed|ing)?|visual|pixels?|clipp(?:ed|ing)|overlap(?:s|ping)?|dark mode|components?)\b|\.(?:tsx|css|scss)\b|\bpackages\/client(?:-libs)?\//i;
 

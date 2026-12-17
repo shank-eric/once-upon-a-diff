@@ -1,27 +1,6 @@
-/**
- * A local story follows its branch onto the PR. Told over a branch that was not pushed yet, a story is local; once the
- * branch's commits reach its card's PR (the same change in every file, see `prMatchOf`: a rebase gives new commit ids and
- * the same patches) the story is the PR's: its chapters are published as the PR's story (kind `github`, under the PR's
- * id), what was read and where you were are copied to the PR's state, and the local story is retired with the `pr` mark so it
- * counts as done. The local story stays readable where it was.
- *
- * The approval is carried as a `manual` reviewed mark at the approval's time, since a PR story has no Approve of its own: it
- * is the reviewer's own word, read as hand-marked activity. It is carried only when it was given for the change the PR
- * carries (its own range matches the PR's, see `prMatchOf`: a lapsed approval over a commit the PR does not carry, then
- * retold, is not) and is under APPROVED_DAYS old; a lapsed one qualifies (a regenerated lockfile lapses it; that is the case
- * this exists for). Residual risk, accepted: a lockfile ignored by `prMatchOf` may resolve different versions than the story
- * was told over. The safeguard is that nothing is carried as viewed: a PR story's Viewed marks are GitHub's, so the lockfile
- * (like every file) reads as unviewed on the PR. The chapters' refs are moved to where the PR's diff has the lines
- * (`remapRefs`), and the reads' commits are the PR's head.
- *
- * Publishing and carrying are two steps, so a follow that stops between them (a throw, the bridge going down) leaves
- * `follow.json` in the local story's state: the next pass finds the story the follow published and carries into it. The
- * local story is not retired until the PR has its story, and until then the watcher keeps its `pr` mark off it.
- *
- * A PR whose diff is not the story's (a commit the story was not told over) is not followed: nothing is published, the
- * local story stays as it is and its update flow runs. A PR that has a story already is left alone. It lives here, not in
- * features/review, because it publishes (features/publishing) and the watcher in review only calls it through a hook.
- */
+// A follow stopped between publishing and carrying leaves `follow.json`; the next pass finishes it before the local story is retired.
+// Accepted risk: a lockfile `prMatchOf` ignores may resolve other versions, which is why nothing is carried as viewed.
+// Here, not in features/review, because it publishes; the review watcher only calls it through a hook.
 import path from 'node:path';
 import { diffText } from '@once-upon-a-diff/adapters/git';
 import { writeStoredPr } from '@once-upon-a-diff/foundation/gh';
@@ -66,10 +45,7 @@ const quiet: StoryRun = {
   extra: {},
 };
 
-/**
- * Whether the local story's record lets it follow: no mark yet, or the `pr` mark a check wrote. A hand mark, and a hand unmark
- * (a mark with `at: null`, the decision the checks leave alone), do not.
- */
+/** Only a story with no mark, or a check's `pr` mark, follows; a hand unmark (`at: null`) is a mark too. */
 function mayFollow(stories: StoryStore, id: string): boolean {
   const mark = readReviewRecord(stories, id)?.mark;
   return !mark || (mark.by === 'pr' && mark.at !== null);
@@ -198,12 +174,7 @@ async function followOrPublish(
   return heldUnindexed(deps, told, pr.number) ? 'retry' : publishAndFinish(deps, told, pr);
 }
 
-/**
- * Makes the local story the PR's story when the branch's PR carries what it was told over. Resolves `followed` when the PR
- * has the story and the local one is retired, `settled` when there is nothing to follow (the PR has a story of its own, or
- * the story was marked by hand), and `retry` when it did not or could not: the next pass tries again, and the local story is
- * not retired meanwhile (a story that cannot follow yet must not be marked done with no PR story).
- */
+/** On `retry` the story is not retired, so a story that cannot follow yet is not marked done with no PR story. */
 export async function followPr(
   deps: FollowDeps,
   entry: LocalEntry,

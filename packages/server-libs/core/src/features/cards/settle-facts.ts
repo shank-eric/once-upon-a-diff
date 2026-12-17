@@ -1,7 +1,3 @@
-/*
- * What `planSettle` reads for each card: the runs that name it, GitHub's cached or asked answer for its PR, the landed card it duplicates
- * and git's word on its branch (settle-sweep.ts puts them in the rules' facts).
- */
 import type { GithubAnswers } from '@once-upon-a-diff/adapters/stores/github-answers';
 import type { MergedCheck } from '@once-upon-a-diff/adapters/host-types';
 import { branchKey, prKey, repoKey } from '@once-upon-a-diff/terms/ids';
@@ -48,10 +44,7 @@ export function cachedPrEnd(item: BacklogItem, answers: GithubAnswers): PrEnd | 
   return branch?.number === item.pr ? endOfPr(branch) : null;
 }
 
-/**
- * One live ask per card with a PR the cache does not show open: the PR its branch has, when that is the card's. The cache has no base
- * branch and no close time, so a merged or closed answer counts only from the ask (MergeLander's check: merged into the default branch).
- */
+/** The cache has no base branch or close time, so a merged or closed answer counts only from this live ask. */
 export async function askedPrEnds(
   items: BacklogItem[],
   answers: GithubAnswers,

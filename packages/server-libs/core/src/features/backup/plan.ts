@@ -1,8 +1,4 @@
-/*
- * What a backup of the home copies: an allow-list, so a new file is never copied by surprise (the token above all). Top-level
- * files and folders named here are copied; a top-level folder that is neither here nor a bridge folder is a story folder and
- * is copied too. Everything else (the token, locks, bridge.*, caches, logs, `.bak` files) is left out.
- */
+// An allow-list, so a new file is never copied by surprise (the token above all).
 import { RESERVED_IDS } from '@once-upon-a-diff/stories/placement';
 import { entriesIn, filesUnder } from '@once-upon-a-diff/adapters/stores/fs/backup-files';
 import path from 'node:path';

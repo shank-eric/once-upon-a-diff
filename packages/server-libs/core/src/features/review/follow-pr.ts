@@ -1,15 +1,5 @@
-/**
- * Does a branch's PR carry what a local story was told over? The rule is stories/src/same-change.ts (the same one carry and
- * landing use). Compared by what each file's change says (diff.ts
- * `contentHash`: the +/- lines, not the commit ids or where the hunks sit) and by where in the file each change sits by name
- * (the `@@` header, the function git says the hunk is in), so a branch rebased onto a moved base, with new commit ids, still
- * matches, but the same line landing in another function after a conflict resolved otherwise does not. The line numbers are
- * left out on purpose: every rebase moves them (`remapRefs` shifts a story's refs by them instead). A lockfile is the one thing let go: a rebase regenerates it, so a lockfile that is a modified
- * file on both sides (the told range and the PR) is not compared. A lockfile added or removed on one side, and every other
- * file, package.json included, must match exactly. What this accepts: the lockfile's contents may differ (what it resolves
- * is not looked at). The follow (orchestration/bridge/follow-pr.ts) carries no Viewed marks over, so on the PR's page the
- * lockfile still reads as unviewed: that is the safeguard.
- */
+// Line numbers are left out on purpose: every rebase moves them (`remapRefs` shifts the refs instead).
+// A lockfile modified on both sides is not compared (a rebase regenerates it); no Viewed marks carry over.
 import { commitOf, diffText } from '@once-upon-a-diff/adapters/git';
 import { parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
 import { sameChange, type Range } from '@once-upon-a-diff/stories/same-change';
@@ -18,11 +8,7 @@ import type { LocalEntry } from './story-lists.ts';
 import type { BranchPr } from './github-checks.ts';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
 
-/**
- * `same`: the PR's head is the story's head. `rebased`: other commits, the same change in every file (a modified lockfile
- * on both sides aside). `differs`: the PR changes something the story was not told over. null: git can't read a commit
- * (not fetched yet), so nothing can be said.
- */
+/** null: git can't read a commit (not fetched yet), so nothing can be said. */
 export type PrMatch = 'same' | 'rebased' | 'differs' | null;
 
 export type { Range };
@@ -68,10 +54,7 @@ function changedLines(file: DiffFile): Changed[] {
 
 type Shift = (side: 'L' | 'R', line: number) => number;
 
-/**
- * How far a line of the story's diff moved in the PR's: the shift of the changed line nearest to it (the earlier on a tie).
- * Null when the two files do not change the same lines.
- */
+/** The shift of the changed line nearest to it (the earlier on a tie); null when the two files do not change the same lines. */
 function shifter(told: DiffFile, pr: DiffFile): Shift | null {
   const [before, after] = [changedLines(told), changedLines(pr)];
   const same =
@@ -102,12 +85,7 @@ function shiftRef(ref: PlanRef, shift: Shift): void {
   [ref.start, ref.end] = [start + shift(side, start), end + shift(side, end)];
 }
 
-/**
- * Moves a story's refs from the lines of the range it was told over to the same lines of the PR's range (a rebase moves
- * hunks, and a ref left where it was would highlight other code, or leave a moved hunk uncovered). Each ref line shifts as
- * the nearest changed line did. A file the two ranges do not change alike (a regenerated lockfile) keeps its refs, and the
- * publish gate says whether they still hold. Changes `plan` in place.
- */
+/** A file the two ranges do not change alike (a regenerated lockfile) keeps its refs; changes `plan` in place. */
 export function remapRefs(repo: string, told: Range, pr: Range, plan: Plan): void {
   const [before, after] = [filesOf(repo, told), filesOf(repo, pr)];
   const shifts = new Map<string, Shift | null>();
@@ -126,11 +104,7 @@ export function remapRefs(repo: string, told: Range, pr: Range, plan: Plan): voi
   }
 }
 
-/**
- * What a follow reports to the watcher: `followed` (the PR has the story), `settled` (nothing left to follow: the PR has a
- * story of its own, or the story was marked by hand), `retry` (not now: the next pass tries again, and the story is not
- * retired meanwhile).
- */
+/** `retry`: the next pass tries again and the story is not retired meanwhile. */
 export type FollowOutcome = 'followed' | 'settled' | 'retry';
 
 /** What a follow is kept by: the PR it is for (`repo#number`), and the story's follow of it (`id@number`). */

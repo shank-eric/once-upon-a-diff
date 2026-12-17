@@ -1,12 +1,4 @@
-/**
- * What the CLI may call live when it decides a run has lost its session (`agent sweep`, `agent start`, `card status`): the first
- * 8 of each live session's id from Claude Code's registry, and the pids of the running Claude processes. A run is gone only when
- * its session id is not live and the Claude process that started it is not running (a terminal keeps its process across `/clear`
- * while its session id changes; the programs the process started prove nothing). None of either when the scan cannot be trusted
- * (the registry folder is missing or unreadable, a file that could not be used has a running pid so its session is unknown, not
- * gone, or `ps` gave no answer). The registry half is the board's test (board/src/stages/sessions.ts); an empty list closes
- * nothing (state's registry `sweep`).
- */
+/** Gone = session id not live and its Claude process not running (a terminal keeps it across `/clear`); none if the scan can't be trusted. */
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { liveRegistry } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import {

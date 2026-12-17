@@ -95,11 +95,7 @@ function scopeOf(opts: WaitOptions, story: Flag, types: string[], owner: string 
   };
 }
 
-/**
- * A story's wait has no idle stop: it keeps waiting while the story is in review and ends on its own once it is not (a
- * story that was there when it began is deleted, or is approved). A wait for a story not told yet, by its number,
- * keeps waiting for it.
- */
+/** A wait for a story not told yet, by its number, keeps waiting for it. */
 function storyAutoStop(home: string, opts: WaitOptions, story: Flag): Listening['autoStop'] {
   const stories = new StoryStore({ home });
   return story && !opts.noAutoStop && !opts.keep && stories.dirOf(String(story))

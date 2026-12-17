@@ -1,8 +1,4 @@
-/*
- * What a listening session reads after `once-upon wait`: the lines under each request it was handed (what to run next), and the
- * notice that its wait stopped itself. The session acts on these words, so they live with the wait that decides when to print
- * them. The first line of each entry (`describe`) and the printing are the CLI's.
- */
+// The session acts on these words, so they live with the wait; `describe` and the printing are the CLI's.
 import type { InboxEntry } from '@once-upon-a-diff/state/queues/requests/inbox';
 import type { BuildRequestEntry } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes/index';
@@ -56,10 +52,6 @@ function buildGuidance(entry: Extract<Printable, { type: 'build_request' }>): st
   return lines;
 }
 
-/**
- * The lines printed after `describe(entry)` for an entry handed over to this session (one print call each, then a blank line),
- * when it is the session's own to handle. A relayed entry has its own block instead (see relayBlock).
- */
 export function handOverLines(entry: Printable): string[] {
   if (entry.type === 'question') {
     return [

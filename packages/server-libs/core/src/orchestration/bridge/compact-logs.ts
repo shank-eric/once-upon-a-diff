@@ -1,21 +1,4 @@
-/*
- * `once-upon compact` (and `doctor --fix`): the logs only grow, so this rewrites three of them smaller. Each is replaced through adapters'
- * `replaceLog` (under the file's lock, nothing appended meanwhile is lost; the latest old log is kept beside it as
- * `<file>.<yyyymmdd>.bak`), and what goes out of agents.jsonl and backlog.jsonl is first appended to `<home>/archive/<store>-YYYY-MM.jsonl`
- * (adapters/src/stores/fs/archive.ts), which the board never reads and `card status` does.
- *   agents.jsonl  runs that are over for good (ended more than `archiveDays` ago, on cards that are done or dropped by then, not failed or failed and
- *                 acked) go with their lines to the archive; every other run keeps its last beat, and a finished run that ended inside `keepDays`
- *                 keeps all its beats (state/src/records/agents/compact.ts)
- *   inbox.jsonl   the chapter reads, positions and build lines nothing writes any more go, whatever their age, and every consumer's cursor
- *                 moves with the file; the conversation stays (state/src/queues/requests/inbox-compact.ts)
- *   backlog.jsonl the stored cards of agents, sessions, PRs and stories that no run names and nobody can still be on (closed before the
- *                 cutoff, or an idle agent or session card with no PR and no story) go with their events to the archive, after agents.jsonl is
- *                 compacted so the runs it keeps are the ones that name a card; a card someone added goes too once it has been done or
- *                 dropped for `archive_done_days` (14), no open run names it, its branch is gone or merged and its story is approved or
- *                 landed (`backlog reopen` brings it back), else it stays whole (state/src/queues/backlog/compact.ts).
- * Before a file is swapped the folds of the old and the new lines are compared for every run and card that stays; a difference leaves
- * the file alone and says so. Nothing else rewrites a log, and a plain `doctor` only says when one is big.
- */
+// Before a swap the folds of the old and new lines are compared per run and card; a difference leaves the file alone and says so.
 import { CARD_ARCHIVE_DAYS, DAY_MS, RUN_ARCHIVE_DAYS } from '@once-upon-a-diff/terms/retention';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -39,11 +22,7 @@ export const DEFAULT_KEEP_DAYS = 0;
 /** Runs that ended longer ago than this (a week) go to the archive, on a card closed that long too. */
 export const DEFAULT_ARCHIVE_DAYS = RUN_ARCHIVE_DAYS;
 
-/**
- * A log this big gets a WARN from a plain doctor, naming `once-upon compact`. The limits sit above what a compacted log of this
- * size of work comes to (agents about 3.1 MB, inbox about 0.45 MB, backlog about 0.65 MB with 900 cards), so the warning means
- * compacting has not run for a while.
- */
+/** The limits sit above a compacted log's size (agents ~3.1 MB, inbox 0.45, backlog 0.65 with 900 cards): a warning means compacting lapsed. */
 export const BIG_LOG_BYTES: Record<string, number> = {
   'agents.jsonl': 3_500_000,
   'inbox.jsonl': 700_000,
@@ -101,10 +80,6 @@ function retentionOf(home: string, options: CompactOptions, nowMs: number): Rete
   };
 }
 
-/**
- * Compacts the logs; one line each for what changed (none when there was nothing to drop). With `dryRun` nothing is written and each
- * line says what would change.
- */
 export function compactLogs(home: string, options: CompactOptions): string[] {
   const { now = new Date(), dryRun = false } = options;
   const run: CompactRun = { home, now, dryRun, report: [] };

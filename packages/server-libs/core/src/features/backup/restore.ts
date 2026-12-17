@@ -1,9 +1,4 @@
-/*
- * `once-upon restore COPY`: puts a backup's files back as a home. It refuses a copy that is not whole (no manifest, a file whose
- * sha256 differs), a live bridge, and a home that has anything in it unless forced; a forced restore moves the old home aside
- * (`<home>.before-restore-<stamp>`, never deleted) and keeps its token. The new home is built beside the old and renamed
- * into place. Paths under the old machine's folders are rewritten when asked (rewrite-paths.ts).
- */
+// A forced restore moves the old home aside (never deleted) and keeps its token; it refuses a copy that is not whole.
 import os from 'node:os';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';

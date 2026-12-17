@@ -1,7 +1,3 @@
-/*
- * What the doctor needs to know of the bridge's LaunchAgent: whether its file is there, launchd has it loaded and under which
- * pid, and what the file runs. Read through the adapters' Runner, so a test passes its own.
- */
 import {
   launchAgentFile,
   launchAgentFileExists,

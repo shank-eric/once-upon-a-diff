@@ -1,18 +1,5 @@
-/*
- * `once-upon card backfill`: stores the cards the registry's runs made before ADR-29 (ADR-27's `ic_` ids, read from the runs until a card
- * of that id is stored) and, with `cardless`, gives the runs that still name no card one each. Both are safe to repeat: a card that is
- * stored is skipped, and the runs not yet moved are the ones left to move.
- *
- *   plain       every `ic_` id on a run with no stored card gets one `add` (source agent, `at` its first run's start). Stored cards of
- *               agents are not listed (isListed), so no board changes.
- *   cardless    the runs with no card (no standing helper, no editor) that are open or ended within `days` are grouped by agent (`sid:name`);
- *               each group gets one card, with an id made of the agent's key (so a half-done run finds its card again), and its
- *               runs are moved onto it (`setCard`, one `card` event a run). This moves runs on the live board (ADR-27: they "keep the
- *               placement they had until the flip"), so it is opt-in and meant for the moment before the flip. Older cardless runs stay.
- *
- * A card is found and made under the backlog file's lock (`store.add` throws on a stored id, so the check and the add are one step).
- * Dry run: the same counts, nothing written.
- */
+// `cardless` moves runs on the live board (ADR-27: they keep their placement until the flip), so it is opt-in.
+// A card is found and made under the backlog lock (`store.add` throws on a stored id).
 import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
 import { createHash } from 'node:crypto';

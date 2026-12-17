@@ -1,8 +1,3 @@
-/**
- * What a board build learned about the work it saw (ADR-29, branch B): the facts the card keeper (card-keeper.ts) writes onto stored
- * cards. The board builds these and writes nothing; the bridge hands them to the keeper. Types only.
- */
-
 /** One piece of work the build saw, with every fact it found for it. `pr` is set only when GitHub answered for that number. */
 export interface LearnedCard {
   /** a PR, branch or story's work, or a session on a branch of its own */

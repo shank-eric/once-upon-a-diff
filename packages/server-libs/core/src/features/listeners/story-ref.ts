@@ -1,8 +1,4 @@
-/*
- * The story a `--story` flag names. It takes the id itself, a card's id (the story the card holds: a question asked against the
- * card lands in the same inbox story and `state/` folder as one asked against the story, ADR-29), a PR (owner/name#N or its URL),
- * or a bare PR number in the repo of the checkout the command runs in. A PR's story is the one the bridge has for it, else the id `once-upon publish` will give it.
- */
+// `--story` takes a story id, a card id (its story: ADR-29), a PR (owner/name#N or URL) or a bare PR number in this repo.
 import { repoOfCheckout, checkoutRoot } from '@once-upon-a-diff/foundation/repos';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { parsePrRef, storyIdForPr } from '@once-upon-a-diff/terms/ids';

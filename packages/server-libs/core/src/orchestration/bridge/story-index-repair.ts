@@ -31,10 +31,7 @@ function entryState(home: string, id: string, entry: string | undefined, dir: st
   return isServableStoryDir(home, id, entry) ? 'ok' : 'dead';
 }
 
-/**
- * The one scan of the story folders: the home's kept-stories/ and root, a kept one first (a move is a rename, so a folder in
- * both places is an old root copy). Only the repair below reads it; the readers go through stories.json.
- */
+/** A kept folder is read first (a move is a rename, so a folder in both places is an old root copy); only the repair reads it. */
 export function homeStoryFolders(home: string): { id: string; dir: string }[] {
   const seen = new Map<string, string>();
   const folders = [...folderPathsIn(path.join(home, KEPT_STORIES)), ...folderPathsIn(home)];

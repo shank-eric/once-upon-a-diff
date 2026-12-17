@@ -1,7 +1,3 @@
-/*
- * What a run does on a card (`--role`) and the kind the board and the registry know it as (ADR-25). A fixer is an author's
- * kind with its own role, kept on the start row.
- */
 import { canonicalKind, runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { isSelfName } from '@once-upon-a-diff/terms/ids';

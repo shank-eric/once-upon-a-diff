@@ -1,8 +1,4 @@
-/**
- * The last transcript write of each open author and critic run, for the CLI's sweep (registry.ts `sweep`): the same adapter
- * answer the board's dead-run rule reads (a run holding or waiting for a heavy lock counts as writing now). Empty when nothing
- * is open or on any failure: no answer is no verdict, and the sweep's 24-hour rule stands.
- */
+/** A run holding or waiting for a heavy lock counts as writing now; empty on any failure, so the sweep's 24-hour rule stands. */
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import { isSweptRunState } from '@once-upon-a-diff/terms/run-states';

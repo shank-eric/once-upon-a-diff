@@ -98,10 +98,7 @@ export const listenHookCheck: Check = () => {
   ];
 };
 
-/**
- * The board's context and usage come from status line files: live sessions and none of them writing one is the setup left
- * undone (a session that is not interactive has no status line to render).
- */
+/** Live sessions but no status line file means setup was not done (a non-interactive session renders none). */
 export const statusLineCheck: Check = async ({ home }) => {
   const live = (await liveSessions(readSettings(home).board.sessionsDir)).filter(
     (session) => !session.kind || session.kind === 'interactive',

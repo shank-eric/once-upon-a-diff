@@ -25,13 +25,7 @@ export const SESSION_ENDED = 'its Claude session ended';
 /** A registry status that is the session waiting for its next prompt: "shell" is idle with a background shell (the wait itself) running. */
 const isIdleStatus = (status: string) => status === 'idle' || status === 'shell';
 
-/**
- * Why this wait's Claude session is over (and its id), or null; null too when there is nothing to watch. The session's process is found once, now: the first ancestor of
- * `fromPid` with a registry entry (a registry session id can name several processes, and Claude Code rewrites it on
- * /clear and /resume). From then on only that pid is asked, never through sessionLive's cache. Gone, or idle (status "idle"
- * or "shell" for idleMs by statusUpdatedAt), holds over two looks in a row, so one bad read can't end a live wait. No
- * session, no registry ancestor, a torn read or another status ("busy", "waiting"): never a reason.
- */
+/** Gone or idle must hold over two looks, so one bad read can't end a live wait. */
 export function sessionWatch(
   home: string,
   session: string | null | undefined,

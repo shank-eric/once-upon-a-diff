@@ -17,10 +17,6 @@ export const startedOnApproved = (repo: string, run: LedgerAgent, approved: stri
 
 export type CarryStep = { base: string | null } | { why: string };
 
-/**
- * Whether an amending run began at the approved commit, or at a rebase of it with the same patches: earlier work nobody
- * approved is not the run's to carry. An unknown start (or an approval with no base) is let through.
- */
 export function startedFromApproved(
   repo: string,
   run: LedgerAgent,

@@ -13,10 +13,7 @@ import { STEP_WORDS, type LinkStep } from '../story-card-rule.ts';
 import { inboxStoryProblems, stateFolderProblems } from '../doctor-joins.ts';
 import { type Check, type Finding, type DoctorStoryFacts, firstFive, lookAt } from './finding.ts';
 
-/**
- * The folders under a folder with how many files each holds, and the ones that cannot be read: one folder that cannot be
- * read is listed apart and does not stop the rest being looked at. A folder that is not there has none.
- */
+/** One folder that cannot be read is listed apart and does not stop the rest; a folder that is not there has none. */
 function folderNames(dir: string): {
   folders: { name: string; files: number }[];
   unreadable: string[];
@@ -42,10 +39,7 @@ function folderNames(dir: string): {
   return { folders, unreadable };
 }
 
-/**
- * The `story` of each inbox line, read straight from the file: the Inbox class chmods the home when made, and its reader
- * skips the types it no longer knows (`position`), which still name stories.
- */
+/** Read straight from the file: the Inbox class chmods the home when made and skips types it no longer knows (`position`), which still name stories. */
 function inboxStories(home: string): string[] {
   try {
     return readFileSync(path.join(home, 'inbox.jsonl'), 'utf8')
@@ -159,10 +153,6 @@ export const keptStoriesCheck: Check = ({ home, fix }) => {
     : [];
 };
 
-/**
- * Local stories told in a worktree (or kept after one) go into the home with their repo and main checkout recorded (story-home.ts).
- * A plain doctor is the dry run and lists the ones that would move and the ones that cannot; `--fix` writes.
- */
 export const storiesHomeCheck: Check = ({ home, fix }) => {
   const { done, listed } = storiesToHome(home, { write: fix });
   const found: Finding[] = [];
@@ -202,10 +192,6 @@ const stepCounts = (done: { step: LinkStep }[]): string =>
     .map(([step, count]) => `${count} ${step}`)
     .join(', ');
 
-/**
- * A local story records its card (story-card-migration.ts, the rule in story-card-rule.ts). A plain doctor counts what would be
- * written, by step, and what is left alone, and names `doctor --story-cards`, which prints each one; `--fix` writes (and journals it: `doctor --undo-story-cards` takes it back).
- */
 export const storiesCardCheck: Check = ({ home, fix, stories: facts }) => {
   const { done, listed } = storiesToCard(home, { write: fix });
   const found: Finding[] = [];

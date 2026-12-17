@@ -1,7 +1,3 @@
-/**
- * What the board shows about a PR (PrInfo), read from the PR check's first page: approvals, merge state, checks, and when
- * you and others last acted on it.
- */
 import { mergeSummary } from './merge-rules.ts';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import type { Person, PullSnapshot } from '@once-upon-a-diff/adapters/host-types';
@@ -20,18 +16,7 @@ const isBotLike = (author: Person | null) => !author || author.bot || BOT_LOGIN.
 /** The automated AI review posts under a person's account and leaves this marker in its comments. */
 const AI_REVIEW_MARKER = 'claude-ai-review';
 
-/**
- * When someone else last asked something of you on a PR, which the board compares with your own last activity.
- *
- * On your own PR anyone counts: a standing CHANGES_REQUESTED review, or an unresolved review thread whose latest
- * comment that counts is by someone else (bots don't count, and neither does an AI-review comment unless it opened the
- * thread). Issue comments and COMMENTED reviews don't count, because nothing is asked of you in them.
- *
- * On someone else's PR, where you are one reviewer among several, only an answer to you counts: the same kind of latest
- * comment, in an unresolved thread you started or commented in. A thread you aren't in is for the author and the others
- * in it, and so is another reviewer's CHANGES_REQUESTED. (A review GitHub asks of you again is the PR's
- * `review_requested`, which the board reads on its own.)
- */
+/** Own PR: anyone counts; another's: only an answer to you in your thread. Not bots, AI review (unless it opened one), issue comments or COMMENTED reviews. */
 function actionAt(pr: PullSnapshot, viewer: string): string | null {
   const own = pr.author?.login.toLowerCase() === viewer;
   const times = [

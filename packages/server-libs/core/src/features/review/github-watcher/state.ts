@@ -74,10 +74,7 @@ export class WatcherState {
   /** per PR: what GitHub last said and when that answer came (kept across a restart) */
   protected known = new Map<string, { at: number; info: PrInfo }>();
 
-  /**
-   * per PR or branch: how many asks in a row failed, when the last one did, and whether GitHub said the PR or repo does not
-   * exist (never asked again until a ping names it). A success clears it.
-   */
+  /** A PR or repo GitHub said does not exist is never asked again until a ping names it; a success clears the entry. */
   protected failures = new Map<string, { n: number; gone: boolean }>();
 
   /** per branch: how many asks were made (only the newest one's answer is kept, an older ask finishing later is dropped) */
@@ -86,10 +83,7 @@ export class WatcherState {
   /** per branch: the newest ask whose answer landed (a failed newest ask leaves an older one's good answer in place) */
   protected branchAnswered = new Map<string, number>();
 
-  /**
-   * The branches whose answer was loaded from the file and not yet replaced by one from this run: shown on the board as
-   * the last known state, but never a reason to write a permanent mark (kickLocal).
-   */
+  /** Shown on the board as the last known state, but never a reason to write a permanent mark (kickLocal). */
   protected loadedBranches = new Set<string>();
 
   /** where the answers are kept (the bridge's home), or undefined for none */
@@ -151,10 +145,7 @@ export class WatcherState {
 
   protected cacheMs: number;
 
-  /**
-   * Called after a background write to a story's mark or approval (a PR merged, a head moved): the board drops what it kept
-   * so the next poll shows it. Set by the Board.
-   */
+  /** Set by the Board: drops what it kept so the next poll shows a background write to a mark or approval. */
   onWrite: (() => void) | null = null;
 
   constructor(

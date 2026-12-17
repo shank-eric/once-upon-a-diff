@@ -43,10 +43,7 @@ function factsToTeach(
   };
 }
 
-/**
- * What the run teaches its card: the checkout an author or fixer works in, and a branch or repo the card lacked (a card an
- * agent made is not started by it: only a backlog card is, `store.start`). Returns the card the run is on.
- */
+/** Only a backlog card is started (`store.start`), not one an agent made. Returns the card the run is on. */
 function teachCard(
   run: Start,
   started: Started,
@@ -100,12 +97,7 @@ function attachTarget(
   return branch && repo ? { branch, repo } : null;
 }
 
-/**
- * A run on a card records the card's link to its work (`attach`, ADR-25): the repo and branch the card has, else the ones the run
- * works on. Only an author, fixer or storyteller run writes it (`writesWork`: a helper, critic, research or plan run on a card is no
- * work on its branch). A card with no branch or repo, a research card and a closed card record none. The run is already registered, so a
- * failure names the repair verb (the same one as the stamp's).
- */
+/** Only an author, fixer or storyteller run writes it; a card with no branch or repo, a research card and a closed card record none. */
 function attachRunCard(
   run: Start,
   started: { id: string; card?: string | null },

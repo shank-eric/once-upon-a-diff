@@ -1,20 +1,4 @@
-/*
- * The card keeper (ADR-29, branch B): turns what a board build learned (learned.ts) into stored cards. It writes the card for a PR, a
- * story, a branch a session is on, or a build in flight, with the facts the build found; the board then reads those cards (agents,
- * sessions and works join them by id), and listed cards (a backlog card) are only given the facts they lack, never a worktree. A card's
- * story is recorded where a story is told, never moved here. A work whose PR story recorded a card is written to that card (open: it gets
- * the facts; landed: left alone), never to one found by PR or branch, and no other card is made for it. A failure never reaches the board.
- *
- * How it stays cheap and quiet (`apply` runs on every board build, about every 2 s while a page polls):
- *   - it reads the cards once, lock-free, and takes the backlog lock (inside `ensureCard`) only for a card that lacks a fact the
- *     build has; an unchanged build writes nothing and takes no lock (the lock is synchronous: a waiter blocks the bridge);
- *   - a fact a card already has is never rewritten (`ensureCard` fills only what is missing), so "holds" means the card has SOME value
- *     where the build has one, not the same value;
- *   - at most MAX_WRITES attempts a build, the rest wait for the next; a card whose write failed is left alone for RETRY_MS, and each
- *     such failure is logged once;
- *   - new work on a branch whose card is another PR's, or a PR seen merged or closed, is a new card: the old card (nothing lands or
- *     closes a stored card until a later branch) is passed over, not joined.
- */
+// Writes stored cards from a board build's learned facts (ADR-29); a failure never reaches the board.
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
@@ -58,11 +42,7 @@ export class CardKeeper {
     this.log = log;
   }
 
-  /**
-   * Whether this card is another work's: one PR's card on a branch now carrying another PR, a PR that was seen to end, or (work
-   * that has no PR of its own) a PR this build did not see open. The last one is what a restart leaves: `ended` is lost with it, and a
-   * reused branch name must not join the old PR's card.
-   */
+  /** With no PR of its own or asked for, a PR not seen open is another work's (a restart loses `ended`); a reused branch must not join it. */
   private passedOver(item: BacklogItem, learned: LearnedCard): boolean {
     if (!item.pr) {
       return false;
@@ -93,10 +73,7 @@ export class CardKeeper {
     );
   }
 
-  /**
-   * The card `ensureCard` is to write to, as an `id` it takes as given: the one found, or a new one when the only match is a card
-   * passed over (ensureCard would find that one first); nothing when no card matches, so ensureCard finds and adds under the lock.
-   */
+  /** Only a passed-over card matches: pass a new id, or ensureCard would find that card first; no match passes none. */
   private target(
     found: BacklogItem | undefined,
     items: BacklogItem[],

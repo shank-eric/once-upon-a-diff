@@ -1,13 +1,4 @@
-/*
- * A fix made outside any run, recorded as one: whoever fixes a request in place (a listener editing the checkout) or whoever sees
- * a branch that moved with no run behind it (the board's Record as fix) ends up with a done fixer run on the branch's card whose
- * commit is the fix. The board reads only runs, so this is what takes the card out of "changed outside a run". `once-upon fixed
- * --sha` calls it, so a listener cannot skip it.
- *
- * Nothing is recorded when a run of the branch's card already accounts for the tip (`coveringRun`: the author or the editor's fixer still going, or a
- * finished one whose commit is it): that run is the answer. The caller carries an approval with `carryApproval` on the finished
- * run, as `agent finish` does (core's features never import each other).
- */
+// The caller carries the approval (core's features never import each other).
 import { runNameOf } from './dispatch/index.ts';
 import { commitOf, commitTime, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { BACKLOG_NOTE_MAX } from '@once-upon-a-diff/terms/text';

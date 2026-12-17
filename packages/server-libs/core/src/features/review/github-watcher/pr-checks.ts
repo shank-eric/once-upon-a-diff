@@ -9,10 +9,7 @@ import type { Check } from './state.ts';
 import { RequestedPrs } from './requested-prs.ts';
 
 export class PrChecks extends RequestedPrs {
-  /**
-   * The PR's check for this window: asked now unless it was asked lately or the last ask is still out (queued behind the
-   * slow gate counts: a second ask behind it would drop its answer), and kept whole so every caller sees the same answer.
-   */
+  /** A queued ask behind the slow gate counts as out (a second would drop its answer); the answer is kept whole for every caller. */
   protected ask(repo: string, number: number, now: number) {
     const key = prKey(repo, number);
     const last = this.checked.get(key);
@@ -61,11 +58,7 @@ export class PrChecks extends RequestedPrs {
     this.running.add(done);
   }
 
-  /**
-   * A finished story's stored non-listed card lands at the PR's `merged_at`, or, when the PR closed unmerged with its branch
-   * deleted (`closedAt` given), is dropped at its `closed_at` (a held card stays). A listed card is MergeLander's (one writer
-   * per card). A failure is swallowed: merged.json is written after it.
-   */
+  /** A listed card is MergeLander's (one writer per card); a failure is swallowed because merged.json is written after it. */
   protected settleStoredCard(
     story: { repo: string; number: number; id: string; card?: string },
     ended: { mergedAt: string | null } | { closedAt: string | null },

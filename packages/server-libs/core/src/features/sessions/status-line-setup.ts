@@ -1,7 +1,4 @@
-/**
- * The status line step of `once-upon setup`: what to add so Claude Code's status line feeds the board each session's
- * context and usage (extras/statusline-snippet.sh). Only text: setup never writes the user's settings or scripts.
- */
+// Only text: setup never writes the user's settings or scripts.
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -23,10 +20,6 @@ function shellQuote(file: string): string {
   return /^[\w@%+=:,./-]+$/.test(file) ? file : `'${file.replaceAll("'", `'\\''`)}'`;
 }
 
-/**
- * The optional step that feeds the board each session's context and usage. It only prints: whether the user has a status
- * line is theirs to say, so setup never writes Claude Code's settings.
- */
 export function statusLineStep(
   home: string,
   snippet = snippetPath(),

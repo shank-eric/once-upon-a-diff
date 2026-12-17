@@ -63,10 +63,7 @@ export interface RebasedOntoOptions {
   unmovedBase?: string | null;
 }
 
-/**
- * Whether `base` (the `tip~N` commit) is a parent branch's, not a commit of the branch itself: with no `ownRef` any
- * base counts; else it must be on the story's told ref or on a local branch other than `ownRef`.
- */
+/** With no `ownRef` any base counts; else it must be on the story's told ref or on a local branch other than `ownRef`. */
 function isParentBase(
   repo: string,
   base: string,
@@ -85,12 +82,7 @@ function isParentBase(
   return branchesContaining(repo, base).some((name) => name !== own);
 }
 
-/**
- * Where the branch's own commits now start when `tip` is a rebase of the commits approved (`approved` newest first, from
- * the approval's base to its head), made since `since`; null when it is not. A fixer's own rebase that conflicted may keep
- * the subjects with other patches; `patchesOnly` refuses that, for a caller that needs the same code. `tipFallback` false drops the `tip~N` base, so a hand rebase cannot carry a commit added below the
- * approved ones: the base must come from the story's base ref or main/master.
- */
+/** `patchesOnly` refuses a conflicted rebase's same-subjects match; no `tipFallback` so a commit added below the approved ones isn't carried. */
 export function rebasedOnto({
   repo,
   tip,
@@ -166,13 +158,7 @@ function candidateBases(
   return new Set(bases);
 }
 
-/**
- * What Approve on the page may record for a story pinned to a branch (`--head <branch>`) whose branch has moved since it
- * was told: null when the branch has not moved (approve the story's head as it is); the new tip and its base when the tip
- * is the story's commits rebased (the same patches, so the chapters still describe it); 'stale' when it moved any other way,
- * where an approval at the story's head would lapse at once against the tip and one at the tip would approve code the
- * story never told.
- */
+/** null: not moved; a tip and base: rebased, same patches; 'stale': moved otherwise (the head would lapse, the tip is untold code). */
 export function approvableTip(meta: LocalMeta): { tip: string; base: string } | 'stale' | null {
   const tip = movedNow(meta)?.head_oid;
   if (!tip) {

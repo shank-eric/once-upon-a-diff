@@ -1,7 +1,3 @@
-/**
- * What a follow carries from the local story to the PR's story, and the note it keeps so a follow that stops between
- * publishing and carrying is finished by the next pass (orchestration/bridge/follow-pr.ts says why).
- */
 import { freshApprovalOf, readApproval } from '@once-upon-a-diff/stories/story-state';
 import type { Reads } from '@once-upon-a-diff/stories/reads';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -53,13 +49,7 @@ function readsAtPrHead(reads: Reads, toldHead: string, prHead: string): Reads {
   return out;
 }
 
-/**
- * The PR story's own state gets what was read (read.json, under the PR's state key, at the PR's head), where you were
- * (position.json, under the story's id) and the approval as a reviewed mark (review.json, likewise) when it goes with the
- * follow; never over what its own has, so it can run again. The position is stamped now: publishing is not a rebuild you
- * have yet to see, and a story built after you last looked would read as unread. The local viewed marks are not carried: a PR
- * story's Viewed marks are GitHub's, so every file reads as unviewed.
- */
+/** Never over what the PR story's own state has, so it can run again; the position is stamped now; local Viewed marks are not carried. */
 function carryState(
   stories: StoryStore,
   localId: string,

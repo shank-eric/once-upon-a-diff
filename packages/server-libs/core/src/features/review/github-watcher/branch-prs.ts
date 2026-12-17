@@ -37,11 +37,8 @@ export class BranchPrs extends PrChecks {
       heads: asked,
       prHeads: last?.prHeads,
     });
-    // Asks can overlap and finish in any order. An answer older than one that already landed is dropped. The newest ask
-    // writes whole (its placeholder above covers what it asked, so an older one finishing first must not shrink that and
-    // cause another ask). An older ask finishing while the newest is out keeps its PR when it found one, under the
-    // placeholder's own time and heads, so that if the newest fails the good answer is still there. A "none" from it asked
-    // fewer heads than the newest, so it says nothing for them.
+    // Asks finish in any order: an answer older than one that already landed is dropped, and the newest writes whole.
+    // An older ask keeps its PR in case the newest fails; its 'none' asked fewer heads, so it says nothing.
     const seq = (this.branchSeq.get(key) ?? 0) + 1;
     this.branchSeq.set(key, seq);
     const job = this.checkBranch(repo, branch, checkout, asked)

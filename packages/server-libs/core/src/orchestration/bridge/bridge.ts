@@ -16,21 +16,12 @@ import { startDailyBackup } from './daily-backup.ts';
 import { makeBridgeLog } from './bridge-log.ts';
 import { restrictFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 
-/*
- * The bridge as a process: which one is running on a port, its log file, what it records about the extension, and starting
- * it. The HTTP app (server/index.ts) is what runs; the CLI's `serve` starts it through `startBridge`, which the entry point
- * (bin/once-upon.ts) hands the app's `createBridge`, so the CLI never imports the app.
- */
+// The CLI never imports the app: `startBridge` gets the app's `createBridge` from the entry point (bin/once-upon.ts).
 
 /** What is on a port: this home's bridge, one started with another token, something else, or nothing. */
 export type PortState = 'ours' | 'old-token' | 'foreign' | 'free';
 
-/**
- * Is this home's bridge on the port? Answered without calling it. A port something listens on is taken, and it's ours
- * when bridge.json (which the bridge writes when it starts listening) names a live process and this port. A bridge
- * started before the token was rotated is told apart by the token's fingerprint in that file. Anything else on the port
- * is "foreign": another program, another home's bridge, or a bridge whose file is gone.
- */
+/** Answered without calling it: 'ours' when bridge.json names a live process and this port, 'old-token' if only the token differs, else 'foreign'. */
 export async function portState(
   home: string,
   port: number | string,

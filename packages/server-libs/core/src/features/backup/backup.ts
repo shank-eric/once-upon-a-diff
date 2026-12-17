@@ -1,8 +1,4 @@
-/*
- * `once-upon backup`: a dated copy of what the home holds that nothing can rebuild, in a folder outside the home
- * (`backup_dir` in config.json). Each copy is built as `<name>.partial` and renamed when whole, with a manifest of every file's
- * size and sha256 (restore checks them). The two newest copies are kept. The token is never copied (plan.ts).
- */
+// A copy is built as <name>.partial and renamed when whole, with a manifest of sizes and sha256 that restore checks.
 import os from 'node:os';
 import path from 'node:path';
 import { lstatSync, readFileSync } from 'node:fs';

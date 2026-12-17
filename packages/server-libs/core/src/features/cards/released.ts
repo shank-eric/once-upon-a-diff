@@ -1,9 +1,4 @@
-/**
- * Which open backlog cards are released for review (`backlog after`, ADR-25): the one function the board and `card status` both call, so
- * they agree. A card is released when any sign says its work is approved (Eric 12/7): a local story approved at its head, Ready to ship,
- * or an approving PR review. Each reader supplies the signs it can see (the board sees all three; `card status` reads files only, so
- * it has no PR review). A card's own sign counts only while it is not itself held for an unreleased base (`releasedBases`).
- */
+/** The board and `card status` both call this, each passing the signs it can see (ADR-25). */
 import { releasedBases } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 

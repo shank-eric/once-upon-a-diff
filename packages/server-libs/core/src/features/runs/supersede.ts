@@ -1,19 +1,8 @@
-/**
- * A re-told story's older storyteller is finished when the story is bound to the new one. A story is bound to the
- * agent that told it (`publish --agent`, `local --agent`), so the binding it had before names the storyteller that
- * told it last: when that run is still parked (a story review or a question) it has been replaced, and an open run
- * left behind would block its card (phase row 1b). A storyteller of another story, one still running and one that
- * is not the previous binding's are left alone. The binding records the session that owns its agent, so a run of the
- * same name in another session (a name reused on another story) is left alone too.
- */
+// Left alone: a storyteller still running, one of another story, and a same-named run in another session (the binding records its owner).
 import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { runRegistry } from './registry.ts';
 
-/**
- * Finishes the previous binding's parked storyteller runs as done, "superseded by <newAgent>". `previous` is the
- * agent the story was bound to before this telling (null: none) and the session that owned it (null: not recorded,
- * so the name alone decides), `newAgent` the one it is bound to now.
- */
+/** `previous` is null when the story had no binding; its session is null when not recorded, so the name alone decides. */
 export function supersedeStoryteller(
   home: string,
   previous: { agent: string; session: string | null } | null,

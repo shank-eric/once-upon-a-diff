@@ -1,8 +1,4 @@
-/*
- * Path rewriting for a restore onto another machine: a string value that is a path under an old folder (or is that folder)
- * becomes the same path under the new one. Only whole string values are looked at, never keys and never text that merely
- * mentions a path. A jsonl line that does not parse is kept byte for byte.
- */
+// Only whole string values are rewritten, never keys or text that merely mentions a path; a jsonl line that does not parse is kept byte for byte.
 export interface PathMap {
   from: string;
   to: string;

@@ -11,12 +11,7 @@ export type { MergedPr, ClosedPr, MergedCheck };
 
 type Pull = LandingPulls['pulls'][number];
 
-/**
- * The real check. A PR counts when its head is in this repo (a fork's branch of the same name is someone else's work, which
- * github.landingPulls drops) and it merged into the repo's default branch (a stacked PR merged into another branch has not
- * shipped the card). The newest by merge time wins. A merge, a squash and a rebase all answer with the commit they made on
- * the base.
- */
+/** Its head must be in this repo (not a fork's same-named branch) and merged into the default branch (not a stacked PR); the newest wins. */
 export const ghMergedCheck: MergedCheck = async (repo, branch) => {
   const { defaultBranch, pulls: own } = await github.landingPulls(repo, branch);
   const best = own

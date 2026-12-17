@@ -1,11 +1,4 @@
-/*
- * A no-card start in a session that already has a recent no-card run: the two are likely one piece of work, and each got its
- * own card (ADR-29). The repo is not compared: a no-card run's repo is the checkout it started in, so one thread that moves
- * between checkouts (a research agent in Configuration, then ClariFi) is the case to catch; the hint names each card's repo, and
- * says `--card` on the next start is the way when `backlog drop --into` would refuse the two repos (`dropsInto`).
- * `relatedRuns` finds the earlier ones so `agent start` can say how to make it one card.
- * Pure: it reads the runs and cards it is given and writes nothing.
- */
+// The repo is not compared: a no-card run's repo is where it started, and a thread that moves between checkouts is what this catches.
 import { RUN_NAME_MAX } from '@once-upon-a-diff/terms/patterns';
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';

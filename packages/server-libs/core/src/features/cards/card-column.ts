@@ -36,11 +36,7 @@ export function fileSettingsOf(home: string): FileSettings {
 const skipsReview = (settings: FileSettings, item: BacklogItem): boolean =>
   !!repoSettings(settings, item.repo).skips_review;
 
-/**
- * The ids of the open cards released for review, as far as the files say (`releasedForReview`, core: the reading the board shares): a
- * card whose branch has a local story approved for its head, or whose run-decided phase is Ready to ship (a repo that skips review). An
- * approving PR review needs GitHub, which is not read here, so a base released only that way still reads as holding in `card status`.
- */
+/** As far as the files say: an approving PR review needs GitHub, which is not read here. */
 export function releasedFromFiles(input: {
   settings: FileSettings;
   items: BacklogItem[];
@@ -103,10 +99,6 @@ function hasFailedRun(runs: LedgerAgent[]): boolean {
 const isOffBoard = (item: BacklogItem, phase: CardPhase | null | undefined): boolean =>
   phase === null || (phase === undefined && !isOpenState(item));
 
-/**
- * The column the board shows: the runs' (`cardPhase`), then what the board's `columnOf` adds that the files hold (the card's local story: unreviewed
- * is Ready, approved is Ready to ship, unless a PR is open), then `placedColumn` for a hold and a wait, the rule the board's work cards use.
- */
 export function boardColumnOf(input: {
   item: BacklogItem;
   runs: LedgerAgent[];
@@ -196,10 +188,7 @@ export function fileColumnOf(input: {
   return { phase, board, waitsFor, held };
 }
 
-/**
- * The column the files give each card at the instant of one board build (invariant (c)), from the facts the build itself used (`readyOf`:
- * its GitHub answers, pushes and moved-past reading). A card off the board and a merged PR (the board lands it by its own paths) are left out.
- */
+/** Invariant (c): one column per card per board build; a card off the board and a merged PR are left out. */
 export function fileColumnsOf(input: {
   settings: FileSettings;
   items: BacklogItem[];

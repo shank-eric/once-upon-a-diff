@@ -1,13 +1,4 @@
-/*
- * Which card an old local story belongs to, for the one-time migration (story-card-migration.ts). The first step that gives exactly
- * one card wins; anything else links nothing and says why. No time is compared and nothing is guessed.
- *   named   exactly one card names the story in its `story` slot, unless that card has no recorded work and another card on its repo
- *           and branch has some and is not dropped, or it is dropped and the storyteller runs that told the story sit on another card
- *   branch  no card names it, and its repo and branch (never a default branch) have exactly one card
- *   teller  several name it: the card of the one storyteller run (a finisher is one) with an outcome that is the story id, if that card is one of them
- *   work    several name it: the only one with recorded work (an attach, a run or a landing) that was not dropped
- * Pure: it reads the cards and runs it is given.
- */
+// The first step that gives exactly one card wins (named, branch, teller, work); anything else links nothing and says why.
 import path from 'node:path';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
@@ -63,10 +54,7 @@ function outcomesByRun(events: AgentEvent[]): Map<string, string[]> {
   return outcomes;
 }
 
-/**
- * What the rule reads of the ledger: every run, and each storyteller run's own outcomes. The events are the archive's then the live
- * log's, so a run is told once whichever file holds it; an outcome belongs to the run it was written for, never to a later run of the same name.
- */
+/** Events are the archive's then the live log's, so a run is told once; an outcome belongs to its own run, not a later same-named one. */
 export function ledgerFacts(cards: BacklogItem[], events: AgentEvent[]): LinkFacts {
   const outcomes = outcomesByRun(events);
   const agents = foldAgentEvents(events);

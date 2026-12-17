@@ -1,9 +1,4 @@
-/*
- * Launches an agent for a card in one call: the preflight, the run's start and the brief the editor hands to its Agent call
- * (`once-upon dispatch`). The run is what takes the card (ADR-29): the registry keeps its own refusals (one open author per
- * card, a critic needs a branch...) and they are not copied here, so a refused start writes nothing. No CLI types, and nothing
- * written but the backlog and agents events: the author makes its own worktree.
- */
+// The registry keeps its own refusals (one open author per card, a critic needs a branch); they are not copied here.
 import { readLogText } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import { worktreeProblem } from '@once-upon-a-diff/state/queues/backlog/worktree-check';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';

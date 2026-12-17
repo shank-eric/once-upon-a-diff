@@ -1,10 +1,4 @@
-/*
- * `once-upon doctor --fix`, one step: the stories told before review.json still have the two files it replaced,
- * reviewed.json (the done mark) and approved.json (Approve). This writes the record they make into review.json and
- * removes them. Nothing else reads them any more, so a story folder that is not converted shows as not reviewed. The bridge
- * runs it at start; `once-upon doctor --fix` is the manual path.
- * Once `legacyReviewFolders` reports none on the machine, this file and its doctor lines can go.
- */
+// Once `legacyReviewFolders` reports none on the machine, this file and its doctor lines can go.
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
@@ -32,10 +26,7 @@ export function legacyReviewFolders(home: string): string[] {
   );
 }
 
-/**
- * The record a reviewed.json and approved.json make together. A hand unmark made before approving is kept as an unmark, and
- * a mark that says `approved` is the approval's own, so it is no mark.
- */
+/** A hand unmark made before approving is kept as an unmark, and a mark that says `approved` is the approval's own, so it is no mark. */
 function recordOfPair(reviewed: unknown, approved: unknown) {
   const done = isObject(reviewed) ? reviewed : null;
   const approval = isObject(approved) ? approved : null;
@@ -57,11 +48,7 @@ function facetsOf(stored: ReviewRecord, legacy: ReviewRecord) {
   };
 }
 
-/**
- * Converts every state folder that has the old pair: review.json gets the record they make (review.json is the newer record, so the old
- * files only fill a facet it lacks), then they are removed. Returns how many folders
- * it converted. A folder with none of them is left alone.
- */
+/** review.json is the newer record, so the old files only fill a facet it lacks. */
 export function convertReviewFiles(home: string): number {
   const stories = new StoryStore({ home });
   const keys = legacyReviewFolders(home);

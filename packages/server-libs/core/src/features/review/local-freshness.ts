@@ -28,13 +28,7 @@ const contentsOf = (repo: string, range: Range): Map<string, string> =>
     ]),
   );
 
-/**
- * What a local story's diff changed between two of its ranges: the files in only one of them or whose change differs
- * (the +/- lines, so a patch re-applied onto a moved base, or a new message on the same patch, changes nothing).
- * Not the commit graph: an amend, a rebase and a plain new commit are all just two ranges. Each file is keyed by its path
- * now, with its kind and, from `git diff then.head now.head`, its hunks (approximate when the base moved too). A landed
- * story (its base is its head: nothing of its own left) has no changes. Throws when git can't read a commit.
- */
+/** A landed story (its base is its head) has no changes; throws when git can't read a commit. */
 export function localChanges(repo: string, then: Range, now: Range): Map<string, FileChange> {
   const out = new Map<string, FileChange>();
   if (now.base === now.head) {
@@ -76,11 +70,7 @@ export function localChanges(repo: string, then: Range, now: Range): Map<string,
   return out;
 }
 
-/**
- * Where a local story's branch is now: the commits freshness, `since` and the read marks all measure against. A story
- * that follows HEAD is at its own range (refreshLocal keeps it current); a pinned one stays at the range it was told over,
- * so the tips its refs have now (movedSince) are what count.
- */
+/** A story that follows HEAD is at its own range; a pinned one stays at the range it was told over, so `movedSince` decides. */
 export function liveRange(meta: StoryMeta): { base: string | null; head: string | null } {
   const moved = movedSince(meta as Parameters<typeof movedSince>[0]);
   return {
@@ -89,13 +79,7 @@ export function liveRange(meta: StoryMeta): { base: string | null; head: string 
   };
 }
 
-/**
- * A local story is stale when its diff now says something the chapters were not told over (told_head_oid, told_base_oid):
- * a new commit, an amend, a rebase that changed a patch. A new message, or the same patch on a moved main, is current, and so
- * is a story that landed in its base (its diff is empty, so every told file would read as changed). A pinned story is
- * measured against where its branch is now (movedSince). 'n/a' for a story with no told plan, 'unknown' when git can't
- * read the commits it was told over.
- */
+/** A new message, the same patch on a moved main, or a landed story (its empty diff would read all files changed) is current. */
 export function localFreshness(meta: StoryMeta, chapters: FreshnessChapterFiles[]): Freshness {
   const told = meta.told_head_oid;
   const repo = meta.repo_path && gitDirOf(meta);

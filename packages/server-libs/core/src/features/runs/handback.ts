@@ -1,11 +1,5 @@
-/*
- * An agent's hand-back: `once-upon handback NAME`. Done (the default) records what the run made without the agent typing it:
- * the run's branch tip, read from `refs/heads/<branch>` in the run's checkout (a branch's ref is the same from every worktree; the
- * run's cwd is the main checkout, whose HEAD is never the author's), the branch and the card. A planner or a capped author with
- * no commit of its own records the card alone. Waiting, plan and review move the run's state; a waiting author's hand-back
- * also holds its branch tip (heldCommit) when the branch moved, a plan or review one holds nothing. The caller runs
- * carry/approval on what comes back, as `agent finish` does (core's features never import each other).
- */
+// The tip is read from `refs/heads/<branch>`: the run's cwd is the main checkout, whose HEAD is never the author's.
+// The caller carries the approval (core's features never import each other).
 import { commitLog, mergeBase } from '@once-upon-a-diff/adapters/git';
 import { madeAboveBase } from '@once-upon-a-diff/state/records/agents/made';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';

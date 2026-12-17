@@ -1,12 +1,5 @@
-/*
- * `once-upon card backfill --attach`: records the link (`attach`, ADR-25) of each card the board used to join by a guess. A card with no
- * recorded link that has a run naming it, or landed, or has a PR, gets the repo and branch it already records (`item.branch`: dispatch
- * works on the card's own branch), else the latest run's recorded branch. Two kinds of card are listed, not attached, because nothing
- * recorded says what they are attached to: a card with such a sign and no branch anywhere, and an open card with a branch that has a
- * local story told on it but no run naming the card (it may be that story's work, or not: a person decides with `backlog branch`).
- * Safe to repeat (a linked card is skipped). A dry run is the default: it prints, for each card, what it would attach and the work card
- * it would ride on, and each listed card with the reason; `write` records the attaches.
- */
+// Safe to repeat; a dry run is the default.
+// Listed, not attached (`backlog branch` decides): a card with a run, PR or landing but no branch; an open card with a story but no run.
 import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { StoryStore } from '@once-upon-a-diff/stories/store';

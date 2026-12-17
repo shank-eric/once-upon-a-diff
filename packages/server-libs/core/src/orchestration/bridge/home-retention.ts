@@ -1,13 +1,4 @@
-/*
- * `once-upon compact` and `doctor --fix` also keep the home's per-consumer and per-session files from growing for ever. Each kind
- * goes once its own end is a window old (terms/retention.ts):
- *   listeners/<consumer>.json  the last beat (`at`) is over LISTENER_FILE_WINDOW_MS old (no live listener beats that rarely)
- *   cursors/<consumer>.json    the cursor's `at` is over CURSOR_FILE_WINDOW_MS old and its listener file is gone (a consumer that
- *                              returns later reads the inbox again from the start; a story's consumer whose story shipped never returns)
- *   statusline/ and status/    the sweep of status-lines.ts (a day-old file of a session that is not live, a day-old leftover temp file)
- *   logs/deploy-*.log          written over DEPLOY_LOG_WINDOW_MS ago
- * A file is read again right before it is removed, so a beat or a cursor move that landed meanwhile keeps it.
- */
+// Each kind goes once its own end is a window old (terms/retention.ts); a file is re-read just before removal, so a late beat keeps it.
 import { readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';

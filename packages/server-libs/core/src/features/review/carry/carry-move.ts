@@ -91,11 +91,7 @@ export function plainMergeVerdict(repo: string, approved: string, tip: string): 
 export const isPlainMergeOn = (repo: string, approved: string, tip: string): boolean =>
   plainMergeVerdict(repo, approved, tip) === 'plain';
 
-/**
- * An approved story's branch moved to `tip` with no fixer run: carries the approval when the tip is the approved commits
- * rebased with every patch unchanged (a reworded message is fine; a reordered, dropped, added or edited commit is not).
- * Returns whether it carried; any git trouble means no.
- */
+/** A reworded message is fine; a reordered, dropped, added or edited commit is not; any git trouble means no. */
 export function carryRebasedApproval(
   stories: StoryStore,
   entry: LocalEntry,
@@ -185,13 +181,7 @@ function byHandTarget(stories: StoryStore, storyId: string, target: string, now:
   };
 }
 
-/**
- * `once-upon approval carry --story ID --to SHA`: carries the story's approval (current or lapsed, fresh) to `target`, which must
- * be the tip of the branch the story follows, when the tip is the approved commits rebased onto a moved base: the same rule as a
- * fixer's rebase (patches, else the same subjects one for one when the base moved; a stacked branch counts the approved
- * count below the tip as its base) minus the run's timing, so a rebase done outside a fixer run carries. Never a fix on top.
- * Throws the reason it refused, changing nothing; returns where from and to, and whether the commits matched by patch.
- */
+/** The fixer's rebase rule without the run's timing; never a fix on top. Throws the reason it refused, changing nothing. */
 export function carryApprovalByHand(
   stories: StoryStore,
   storyId: string,

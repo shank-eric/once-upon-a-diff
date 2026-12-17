@@ -49,10 +49,7 @@ export function branchVerdict(item: BacklogItem, checkoutsOf: CheckoutsOf): Bran
   return (['live', 'unknown', 'merged'] as const).find((one) => verdicts.includes(one)) ?? 'gone';
 }
 
-/**
- * Whether the card's branch is gone (no local and no origin ref) or merged into the default branch, or it has none. A repo whose
- * checkout is unknown, or that git cannot read, cannot say, so the card stays.
- */
+/** An unreadable repo cannot say, so the card stays. */
 export function branchSettled(item: BacklogItem, checkoutOf: CheckoutOf): boolean {
   const verdict = branchVerdict(item, (repo) => {
     const checkout = checkoutOf(repo);

@@ -1,8 +1,4 @@
-/*
- * `card settle --rule worktree`: on an open card, clears the stored worktree path that git no longer lists and the disk no longer has, or that is
- * the repo's main checkout (the same `unlink` Clean up writes). It never touches a folder, a branch or a card's state. A repo with no known checkout,
- * a git list that failed, a folder on disk that git does not list (only reported), a closed card and a card with an open run (not one parked on a story review) are left alone.
- */
+// Clears only a stored path git no longer lists and the disk no longer has, or the main checkout; touches no folder.
 import { existsSync } from 'node:fs';
 import { linkedWorktrees } from '@once-upon-a-diff/adapters/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';

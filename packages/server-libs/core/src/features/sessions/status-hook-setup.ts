@@ -1,7 +1,4 @@
-/**
- * The status hook step of `once-upon setup`: what to add to Claude Code's settings so the board learns that a session is
- * waiting on you or done (extras/hooks/board-status.sh), in any terminal. Only text: setup never writes the user's settings.
- */
+// Only text: setup never writes the user's settings.
 import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -26,11 +23,7 @@ const EVENTS: [string, string | null][] = [
   ['SessionEnd', null],
 ];
 
-/**
- * The step that feeds the board Waiting and Done. It only prints: the hooks are in the user's own settings.json, so setup
- * never writes it. Nothing is added when the hook has already written status files, or when the settings already name it
- * (then the hint is about jq, which the script needs).
- */
+/** Nothing is added when the hook has written status files or the settings name it (then the hint is about jq). */
 export function statusHookStep(
   home: string,
   script = hookScriptPath(),

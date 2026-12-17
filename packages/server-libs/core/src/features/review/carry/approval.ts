@@ -1,35 +1,4 @@
-/**
- * A rebase, a deploy fix or a conflict fix carries the approval; new work clears it. Approving a local story names the
- * head it approved, and a rebase changes that. A start of an author's build or of a fixer without `--rebase`, `--deploy-fix`
- * or `--conflict-fix` deletes the card's story approval (`clearForNewWork`, called by dispatch, `agent start` and `fixed`),
- * so a fix on top of an approved story is reviewed again. When a fixer's run on the card finishes `--commit` at the tip of
- * the story's branch, the approval moves to that commit, with `carried` recording where it came from (`via: 'rebase'`
- * when it was a rebase). The approval is the one you gave: `at` stays, so APPROVED_DAYS counts from it.
- *
- * It carries only when all hold: the run's role is `fixer` (the start row keeps it; an older run has none and never
- * carries), it is done, it names a card with a branch and repo, that card's newest local story has an approval
- * (current, or `lapsed` because the background check saw the new tip first) under APPROVED_DAYS, and the commit is the
- * tip of the ref the story follows and not the commit approved, and one of these:
- * - a conflict fix (`conflict_fix` on the run: it resolves a conflict with another approved branch; a deploy fix does the
- *   same for a failed deploy): the approved commit is behind the tip and every commit between them was made since the run
- *   started (a commit by someone else is not the fixer's to carry). A plain fixer's commit on top carries nothing;
- * - a rebase: the approved commit is not behind the tip, and the commits from the tip's new base (its merge-base with the
- *   story's base ref: the `base` the story was told over when that is a branch or ref, else origin's default branch or
- *   main/master) to the tip, all made since the run started, are the approved commits (those between the approval's
- *   `base_oid` and its `head_oid`) one for one, in order: the same change for each (stories/src/same-change.ts, the follow's and
- *   landing's rule too: a lockfile both commits modify is not compared), or, when a conflict
- *   was resolved and a patch-id differs, the same number of commits with the same subjects, but only when the base moved
- *   (the new base is not the approval's `base_oid`) in the run's own rebase (it started at the approved commit or past it): an amend in place on the same base that changes the code carries nothing, except for a deploy fix or conflict fix run, which amends and keeps its approval. A rebase that drops, adds or
- *   rewords a commit carries nothing. A branch stacked on another unlanded branch has its own commits at the top of the
- *   tip, whatever lies under them: the approved count of commits below the tip counts as the new base too.
- * A conflict fix carries only while the approval is unspent: once the approved commit is on origin (`origin/<branch>`, the push of
- * that round), a commit after it is a later round of the card (state/queues/backlog/round.ts) and is approved on its own, so
- * nothing carries. The rules (what counts, lapsed, carried, pushed) are stories/src/story-state.ts; this file moves the approval. A rebase still
- * carries after a push: the approved commits are the same, on a new base.
- * An undone approval is gone, so there is nothing to carry. A story pinned to the commits it was told over
- * (`--head <branch>`) keeps its head, so `carried.from` is the first approved commit: `approvalOf` counts the approval
- * for the story at that head too. The default branch merged on top, every commit a clean merge git itself would make (`isPlainMergeOn`), also carries it (`via: 'merge'`). A rebase done outside a fixer run is carried by hand (`carryApprovalByHand`, `via: 'manual'`).
- */
+// A fixer run's finished --commit carries the approval (ADR-25); carry-move.ts has the carries that need no run.
 import { commitLog, changeDelta, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { sameCommitChange } from '@once-upon-a-diff/stories/same-change';
 import { shortSha } from '@once-upon-a-diff/terms/text';

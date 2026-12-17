@@ -34,10 +34,7 @@ export const isLocalStory = (
   story: Pick<ReturnType<StoryStore['list']>[number], 'kind' | 'turn'>,
 ): boolean => story.kind === 'local' && !story.turn;
 
-/**
- * When a story was told, from meta.json: the folder's newest file time moves whenever a page remakes the diff after
- * HEAD or the base moves, which is not a rebuild. Stories made before built_at was kept fall back to it.
- */
+/** The folder's file time moves when a page remakes the diff (not a rebuild); stories from before built_at was kept fall back to it. */
 export function builtOf(story: { version: string }, meta: { built_at?: unknown }): number {
   const toldAt = Date.parse(typeof meta.built_at === 'string' ? meta.built_at : '');
   return Number.isNaN(toldAt) ? Number(story.version) : toldAt;

@@ -1,8 +1,4 @@
-/**
- * The status line files and the status hook's files of sessions that are gone, swept: the board only reads them (adapters
- * claude-sessions/statusline.ts and hook-status.ts), so a day-old file of a session that is not live any more is removed
- * here, by `once-upon agent start` and `agent sweep`.
- */
+// The board only reads these files; `agent start` and `agent sweep` remove a day-old file of a session that is not live.
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { liveSessions } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import { sweepStatusLines as sweep } from '@once-upon-a-diff/adapters/claude-sessions/statusline';

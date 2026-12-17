@@ -24,12 +24,7 @@ export class LocalStories extends LocalMarks {
   /** the follows that are over (`story id@number`): nothing is left to follow, so the marks below apply */
   protected followSettled = new Set<string>();
 
-  /**
-   * Marks the local stories done that are: the branch has a PR on GitHub, open or merged (`pr`), or the story's head is
-   * already in the default branch (`delivered`). Asked a few minutes apart per story, never waits, and leaves a story
-   * with a mark or an unmark in its review record as it is. The default branch is the checkout's last fetch of
-   * origin, which the bridge never refreshes, so `delivered` can lag a fetch. A squash merge shows as a merged PR.
-   */
+  /** The default branch is the checkout's last fetch, never refreshed by the bridge, so `delivered` can lag. */
   kickLocal(list: LocalEntry[], now: number): void {
     for (const entry of list) {
       this.kickLocalStory(entry, now);
@@ -58,12 +53,7 @@ export class LocalStories extends LocalMarks {
     this.kickDelivered(entry, now, !!onFeature);
   }
 
-  /**
-   * Hands a local story whose branch has an open PR to `followPr`, in the background, a few minutes apart. True until the
-   * follow is over (followed, or settled: nothing to follow), so a story that has not followed yet (it failed, the PR's
-   * head is not what it was told over, GitHub's facts are not in) is neither marked `pr` nor left to the delivered check,
-   * which would retire it with no PR story. False when there is nothing to follow, or the follow is over.
-   */
+  /** True until the follow is over, so the story is neither marked `pr` nor left to the delivered check, which would retire it with no PR story. */
   protected following(entry: LocalEntry, now: number): boolean {
     const { story, repo_path: checkout } = entry;
     if (!this.followPr || !checkout || !story.repo || !isFeatureBranch(story.branch)) {
@@ -114,12 +104,7 @@ export class LocalStories extends LocalMarks {
     this.running.add(job);
   }
 
-  /**
-   * Asks about the story's branch's PR and marks the story from it: a PR, open or merged, is done; for an approved story a
-   * squash merge leaves the approved head in no branch of the default one, so the merged PR is what shows it shipped (the PR's
-   * last commit is the approved head, or the approved head is among its commits: GitHub added one since). An open PR leaves
-   * the approval for the card to follow the PR. True when the story was marked.
-   */
+  /** A squash merge leaves the approved head in no default-branch commit, so the merged PR shows it shipped; an open PR leaves the approval. */
   protected markedByPr(entry: LocalEntry, checkout: string, now: number): boolean {
     const { story, approval } = entry;
     const [repo, branch] = [story.repo as string, story.branch as string];
@@ -178,11 +163,7 @@ export class LocalStories extends LocalMarks {
     this.running.add(job);
   }
 
-  /**
-   * An approved story whose branch has moved on is not approved any more: a cached `git rev-parse` of the ref the story
-   * follows, and when it names another commit, the approval (and the reviewed mark approving wrote) is cleared. A ref git
-   * can't resolve (repo gone, branch deleted) leaves it alone.
-   */
+  /** A ref git can't resolve (repo gone, branch deleted) leaves the approval alone. */
   protected checkApproval(entry: LocalEntry, now: number): void {
     const { approval, git_dir: checkout, head_ref: ref } = entry;
     if (!approval || !checkout || !ref) {

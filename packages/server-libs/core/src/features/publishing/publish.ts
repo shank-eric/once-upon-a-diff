@@ -133,12 +133,7 @@ function settleBuilds(
   }
 }
 
-/**
- * Publishes a once-upon folder (what skills/once-upon's story.mjs built: pr.json, chapters.json, file-map.json, pr.diff) where
- * the bridge finds it, and settles the build request for the PR. Resolves to the story's id and folder, and the note a
- * rebuild leaves (null when this was not one). Throws with a message the CLI prints. `onNote` hears a rebuild's note once
- * the build request is settled, or when settling throws, so the note is not lost to a failure there.
- */
+/** `onNote` also runs when settling the build request throws, so the note is not lost. */
 export function publishPrStory(
   home: string,
   {
