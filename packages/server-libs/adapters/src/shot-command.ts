@@ -1,11 +1,3 @@
-/*
- * The `cypress` shot engine of `once-upon story shoot`: a repo that already has a browser-test stack (its own login, its own
- * config) shoots with it. The recipe's `command` runs once, in the repo, in a process group of its own, with the screens to shoot in
- * a JSON file (`ONCE_UPON_SHOTS_INPUT`) and a folder to leave PNGs in (`ONCE_UPON_SHOTS_DIR`, also set with the `CYPRESS_` prefix
- * Cypress needs to hand them to a spec). Each shot is the file `<name>.png` anywhere under that folder (Cypress nests them under the
- * spec's name); an optional `<name>.json` beside it, `{ "status"?, "alerts"? }`, reports an error page the way Playwright's alert
- * scan does. The command's output goes to a log file, never to the terminal. docs/shot-engines.md is the contract for a spec.
- */
 import {
   closeSync,
   mkdirSync,

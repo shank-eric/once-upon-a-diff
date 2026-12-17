@@ -1,15 +1,3 @@
-/*
- * Which commit made each hunk, for a story whose chapters are commits (a chapter says `"commit": 2`, or a sha).
- *
- * The story's hunks (hunk-ids.ts) are the final diff's. Each commit's own diff (`git diff -M -U0 <parent> <sha>`, read by
- * the adapters) says what it added and removed; its added lines are carried forward through the later commits' diffs
- * (shifted past what they insert or remove, dropped where a later commit rewrote them) to the final diff, where the
- * line belongs to the last commit that wrote it. A hunk that only removes lines is owned by the commit whose diff
- * removed them, found by carrying the base's lines forward the same way. A hunk is owned in part by every commit that
- * wrote some of its lines, so a file changed by two commits is told in both chapters, each over its own lines.
- *
- * Pure: it reads parsed diffs. A hunk with both added and removed lines is owned by the commits that added its lines.
- */
 import type { DiffFile, DiffHunk } from '@once-upon-a-diff/contracts/types';
 import { hunkIdsOf } from './hunk-ids.ts';
 import type { HunkOwner, HunkOwners } from './commit-owner.ts';

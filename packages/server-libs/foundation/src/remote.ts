@@ -53,12 +53,7 @@ function repoSegments(host: string, repoPath: string): string[] | null {
   return parts.length < 2 || !parts.every((part) => SEGMENT_RE.test(part)) ? null : parts;
 }
 
-/**
- * Where a remote URL points, on any host: https (user:token@, port), `ssh://` (user, port) or scp-style
- * `git@host:path`. Azure DevOps' `_git` (https) and `v3` (ssh) markers are dropped, so both forms of one repo agree.
- * Local paths and `file:` URLs give null. This does not say the host is GitHub: `repoOfRemote` does, and every caller
- * that reaches `gh` or builds a github.com URL goes through that.
- */
+/** Azure DevOps' `_git` and `v3` markers are dropped so both forms of one repo agree; says nothing of GitHub (`repoOfRemote` does). */
 export function parseRemote(url: string | null | undefined): Remote | null {
   const split = splitRemote(String(url || '').trim());
   const host = split && hostOf(split.authority, split.scpForm);
@@ -69,10 +64,7 @@ export function parseRemote(url: string | null | undefined): Remote | null {
   return { host, owner: parts.slice(0, -1).join('/'), name: parts[parts.length - 1] };
 }
 
-/**
- * owner/name from a GitHub remote URL (https or ssh), else null: a GitHub Enterprise, GitLab or Azure DevOps origin is
- * null here on purpose. The result goes to `gh`, to github.com URLs and into repo keys that become them.
- */
+/** a GitHub Enterprise, GitLab or Azure DevOps origin is null on purpose: the result goes to `gh` */
 export function repoOfRemote(url: string | null | undefined): string | null {
   const remote = parseRemote(url);
   return remote && isGitHubHost(remote.host) && !remote.owner.includes('/')
@@ -80,11 +72,7 @@ export function repoOfRemote(url: string | null | undefined): string | null {
     : null;
 }
 
-/**
- * Whether a remote URL, on any host, is the repo `repo` (owner/name) names. The last owner segment counts as the owner
- * (`Platform/dashifi` for Azure DevOps), so `acme/widgets` also accepts `group/acme/widgets`. That looseness is
- * deliberate: this only guards a local `git rev-parse` in a checkout the agent was started in, and never reaches gh.
- */
+/** The last owner segment counts, so `acme/widgets` accepts `group/acme/widgets` too: it only guards a local rev-parse. */
 export function remoteNamed(
   url: string | null | undefined,
   repo: string | null | undefined,

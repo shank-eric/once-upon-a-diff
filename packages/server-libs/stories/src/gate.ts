@@ -7,10 +7,6 @@ import { chaptersOf, type Plan } from './chapters.ts';
 import { keptChapters } from './validate.ts';
 import { SMALL_FILE_LINES, uncoveredHunks } from './hunk-coverage.ts';
 
-/**
- * The files whose telling is never finished: the chapter that finishes a file (the last to list it, or the newest "Since
- * you read it" one that does: finishedInOf) lists it as partial. `index` is that chapter's place in `chapters`.
- */
 export function unfinishedPartials(
   chapters: Chapter[],
   diff: Map<string, DiffFile>,
@@ -37,10 +33,6 @@ export function partialProblems(chapters: Chapter[], diff: Map<string, DiffFile>
   );
 }
 
-/**
- * The build's placement problems for a story over `diff`: a chapter naming a file the diff does not have, a file in no
- * chapter, and a file left partial. `chapters` are chapters.json's, normalized (chaptersOf).
- */
 export function placementProblems(chapters: Chapter[], diff: Map<string, DiffFile>): string[] {
   const placed = new Set<string>();
   const problems: string[] = [];
@@ -73,10 +65,6 @@ export function hunksNotCovered(uncovered: UncoveredFile[]): string {
   ].join('\n');
 }
 
-/**
- * What the build's gate finds in a plan: the placement problems and the hunks no chapter tells. A chapter left as it was
- * published (`served`) counts every ref, as the rebuild's vet does. `chapters` and `kept` go on to the build's map.
- */
 export function gateCheck(plan: Plan, diff: Map<string, DiffFile>, served?: Plan | null) {
   const chapters = chaptersOf(plan);
   const kept = keptChapters(plan, served);

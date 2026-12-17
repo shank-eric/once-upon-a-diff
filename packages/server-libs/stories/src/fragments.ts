@@ -1,20 +1,4 @@
-/*
- * Chapters written in parallel. A story with many chapters is published as a skeleton first. Each chapter's text is then
- * written by its own writer, who hands back a fragment (never chapters.json, never a publish):
- *
- *   {"key": "…", "narrative": "…", "answer": "…", "refs": [{"id": "load", "path": "…", "side": "R", "start": 40, "end": 58}],
- *    "comments": [{"path": "…", "line": 12, "body": "…"}]}
- *
- * mergeFragments lays the fragments onto the plan. A fragment fills a chapter only while that chapter has no narrative, so
- * a chapter that is written (kept by a rebuild, edited by hand, told since) is never overwritten and a second merge changes
- * nothing. Its refs join the chapter's (a ref with an id the chapter has is skipped when it is the same, refused when it is
- * not), and its comments go after any already there, without exact duplicates. A fragment is refused, and its chapter stays
- * unwritten, when it would not build the way the plan does (validate.ts chapterProblems): a ref or comment on a file the
- * chapter does not list, a comment without the file's full path or on a line that is not in the diff, or a link to a ref
- * the chapter does not have.
- *
- * Pure: the caller reads and writes the files (`once-upon story merge`, story-fragments.ts). `sliceOf` (fragment-slice.ts) is the writer's packet.
- */
+/* each writer hands back a fragment (never chapters.json or a publish); mergeFragments fills only chapters with no narrative */
 import {
   entryOf,
   refOf,
@@ -164,10 +148,6 @@ function laidOn(
   return { plan: next, fresh: fresh.length };
 }
 
-/**
- * Lays each fragment on the plan, in order, and says what happened to each. Returns a new plan (the input is not changed);
- * it is the same as the input, content for content, when nothing merged.
- */
 export function mergeFragments(
   plan: Plan,
   fragments: unknown[],

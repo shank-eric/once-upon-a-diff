@@ -1,21 +1,4 @@
-/*
- * The formats of the files the CLI and the bridge share under ~/.once-upon: agents.jsonl, backlog.jsonl and inbox.jsonl (an
- * event or an entry a line, appended) and builds.json and fixes.json (a record by key, rewritten whole under a lock). They
- * are written by one process and read by another, so this is their contract, and the one place their shape is written: core's
- * stores read and write through it, and neither app has a copy. Server side only: it imports valibot, so the bridge never
- * serves this file to a page.
- *
- * A file outlives the code that wrote it, so each schema accepts what older code wrote and later code may add:
- *   - an object keeps the fields it doesn't list (a `looseObject`); and RequestQueue, which rewrites builds.json and
- *     fixes.json whole, writes a record back as it was on disk with only the fields a write changed, so a field the schema
- *     doesn't list or doesn't accept (a newer writer's kind, one bad note) survives a write
- *   - only what a reader can't do without is required (the id, the op or type, the time); every other field is `lenient`:
- *     absent, null or of the wrong type reads as absent (null stays null), which is what the readers did with such a field
- *   - an event or entry that fails (an unknown op or type, a missing id) is skipped by the readers, as a line that isn't
- *     JSON always was. The three logs are never rewritten, so skipping loses nothing; a whole record of the two queues that
- *     fails is carried through a write untouched.
- * The readers below return the value or null, so core needs no valibot of its own. story-kinds.json's format is in story-kinds.ts.
- */
+/* Lenient on read (ADR-26); strict.ts is what a writer may give. */
 import {
   array,
   boolean,
@@ -58,18 +41,7 @@ const AgentResultSchema = looseObject({
 /** What a finished run made: each part optional. */
 export type AgentResult = Listed<InferOutput<typeof AgentResultSchema>>;
 
-/**
- *   {op:'start',  v, id, sid8, session, claudePid, name, at, by, run, kind, role, standing, deploy_fix, conflict_fix, rebase, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes, slots}
- *   {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes, result: {commit, branch} on a waiting hand-back}
- *   {op:'beat',   ..., n, of, step, note}                 also the heartbeat: it counts as the agent's last sign of life
- *   {op:'branch', ..., run, branch}                       the open run's branch moved (a rename): `backlog branch` writes it with the card's
- *   {op:'card',   ..., run, card}                         a run, open or over, moved to another card (`backlog drop --into`)
- *   {op:'left',   ..., run}                              a done critic's findings were left for the reader as 'Agent review:' comments (`agent left`): row 4 stops holding the card
- *   {op:'ack',    ..., run}                               a failed run, open or over, was acknowledged (`agent ack`): the board stops counting it as failed
- *   {op:'finish', ..., state: done|failed|stopped, outcome, result: {commit, pr, branch, card}, uncommitted (a done author with no commit whose worktree had changes: read once at the finish), findings, notes}
- * A finish with `by` `auto-finish` (the SubagentStop hook, `agent auto-finish`) is replaced by the next finish of the run: the agent's own.
- * `id` is `<sid8>:<name>`. An old row may carry a `lane` tag: nothing reads it, and the row loads with it. `kind` is as stored: an old line may still say `builder` or `reviewer`, and a kind nobody knows reads as none.
- */
+/** events: ADR-26 (Event shapes) */
 const AgentEventSchema = looseObject({
   op: picklist(['start', 'state', 'beat', 'branch', 'card', 'ack', 'left', 'finish']),
   v: lenient(number()),
@@ -144,19 +116,7 @@ const inboxEntry = <T extends string, E extends Record<string, GenericSchema>>(
   });
 const objectOf = <T>() => custom<T>(isObject);
 
-/**
- * One line of inbox.jsonl: `type`, `id`, `at` and, for a story's, `story`. A type nobody reads (the `position`,
- * `build_request` and `build_done` lines older versions logged) is skipped, as the readers always ignored it. A `read`
- * is still taken (`wait --type read`, and the lines already in a file) but nothing writes one: a chapter read is in state/<key>/read.json.
- *   question       asked in the panel's Ask box or by voice
- *   answer         `once-upon answer`, to a question
- *   note           a fix-before-push note added, updated or deleted
- *   fix            a fix request sent, fixed or failed (the requests themselves are in fixes.json)
- *   read           a chapter read
- *   approved       Approve was clicked on a local story's page (or `once-upon approve` ran), or its branch was pushed (`via: 'push'`)
- *   review_comment a comment posted to GitHub
- *   comment        a drafted comment
- */
+/** types: ADR-26 (Event shapes) */
 const InboxEntrySchema = variant('type', [
   inboxEntry('question', {
     story: string(),

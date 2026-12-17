@@ -1,8 +1,4 @@
-/*
- * pending-listen/<key>.json: a queued Start listening, for the hook (extras/hooks/listen-pending.sh) to claim. The key is
- * `repo-<owner>-<name>` or `story-<id>`; `expires` is `at` plus 15 minutes (ms since the epoch). Its own file, without valibot,
- * because schemas.ts is at the package's file-length limit (as story-kinds.ts is). The hook checks every field again.
- */
+/* `expires` is `at` plus 15 minutes (ms) */
 export interface PendingListen {
   v: 1;
   key: string;

@@ -1,7 +1,3 @@
-/*
- * The stored coverage (usage/coverage-bridge.json, coverage-cli.json) and how a new take is merged into it: per file and
- * version (sha), the lines no run has covered yet. Pure.
- */
 import { andBits, countBits, fromBase64, toBase64 } from './lines.ts';
 
 /** How many versions (shas) of one path are kept: a deploy changes a file, and the oldest goes. */

@@ -1,7 +1,3 @@
-/**
- * A fresh id for an inbox entry, a request or a backlog card: the prefix, the time in base 36 and 3 random bytes. A run's id
- * is minted here too, in its own form (`RUN_ID_RE` in terms/ids.ts). Where each key is read or built is terms/ids.ts.
- */
 import { randomBytes } from 'node:crypto';
 
 export const newId = (prefix: string): string =>

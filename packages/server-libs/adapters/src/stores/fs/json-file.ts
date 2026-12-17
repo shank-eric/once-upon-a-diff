@@ -1,8 +1,4 @@
-/*
- * JSON files in the bridge's home and story folders: read with a fallback,
- * written pretty-printed. Writes go through a temp file and a rename, so a reader (or a
- * crash, or a second writer) never sees half a file.
- */
+/* written through a temp file and a rename, so a reader never sees half a file */
 import { randomBytes } from 'node:crypto';
 import {
   chmodSync,
@@ -77,12 +73,6 @@ export function forgetGoneJson(): void {
   }
 }
 
-/**
- * `readJson` for a file read again and again (a story's meta.json on every board build): the parse is kept per path and
- * reused while the file's mtime, size and inode are the same (a write here is a rename, so it changes the inode). Each
- * caller gets its own copy, so changing what it got never changes what is kept. A missing or unparsable file answers
- * the fallback and keeps nothing. `cachedJsonReads` counts the files actually read, for tests.
- */
 export function readJsonCached<T = unknown>(file: string, fallback: T | null = null): T | null {
   let stamp: string;
   try {
@@ -113,13 +103,7 @@ export function readJsonCached<T = unknown>(file: string, fallback: T | null = n
   }
 }
 
-/**
- * Writes the text through a temp file in the same folder and a rename. The temp name is its own for
- * each write (pid plus random), so writers at the same moment never share one. `mode` is the file's
- * permissions (0o600 for a secret); without one, an existing file keeps the mode it has. The temp
- * is flushed to disk before the rename, so a crash leaves the old file or the new one, not an empty one.
- * The rename replaces whatever is at `file`: a symlink there is swapped for a regular file, not written through.
- */
+/** flushed first, so a crash leaves the old file or the new; a symlink at `file` is replaced, not written through */
 export function writeFileAtomic(file: string, text: string, mode?: number): void {
   const temp = tempName(file);
   const want = mode ?? modeOf(file);
@@ -141,11 +125,7 @@ export function writeFileAtomic(file: string, text: string, mode?: number): void
   }
 }
 
-/**
- * `writeFileAtomic` off the event loop: the same temp file, mode rules, flush before the rename and cleanup on failure, but each
- * step is an async call, so the flush (slow on a loaded disk) never stalls the caller's loop. Two calls for one file are not
- * ordered here: a caller that needs the later one to win waits for the earlier (see BoardLooksWriter).
- */
+/** Two calls for one file are not ordered: a caller that needs the later to win waits for the earlier (BoardLooksWriter). */
 export async function writeFileAtomicAsync(
   file: string,
   text: string,
@@ -171,10 +151,7 @@ export async function writeFileAtomicAsync(
   }
 }
 
-/**
- * Makes the file with this text only if nothing is there, and says whether it did. The text is written to a temp file and linked
- * into place, so a reader sees the whole file or none, and of two writers at the same moment exactly one gets true.
- */
+/** Temp file plus link, not a `wx` write: a reader never sees it empty, and exactly one of two writers gets true. */
 export function writeFileIfAbsent(file: string, text: string, mode?: number): boolean {
   const temp = tempName(file);
   try {

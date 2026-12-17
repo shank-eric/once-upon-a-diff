@@ -1,7 +1,3 @@
-/*
- * The bridge-wide request bodies: page settings, usage counts, status-many and a build request. Server side only: it
- * imports valibot, so the bridge never serves this file to a page.
- */
 import {
   array,
   boolean,

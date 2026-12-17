@@ -1,9 +1,4 @@
-/*
- * A DOM for testing browser code with no browser: linkedom's document as the globals a component reads, with the pieces
- * linkedom lacks filled in (on<event> properties, a listener's `this`, focus, layout numbers, localStorage). Call
- * installDom once, before importing the code under test. Each test file is its own process, so one call per file; a second call throws.
- * The prototype patches themselves are in dom-patches.ts.
- */
+/* Call installDom once per test file, before importing the code under test. */
 import { parseHTML } from 'linkedom';
 import {
   hideNodeLinks,

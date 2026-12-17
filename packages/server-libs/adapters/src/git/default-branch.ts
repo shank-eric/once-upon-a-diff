@@ -21,10 +21,7 @@ const headRef = (name: string): string => `refs/heads/${name}`;
 /** Whether a ref is origin's copy of a branch (see originRef). */
 export const isOriginRef = (ref: string): boolean => ref.startsWith('refs/remotes/origin/');
 
-/**
- * The refs a comparison against the default branch reads: the local head first (a lagging origin one cannot widen a diff;
- * here local main runs ahead of origin's), then the resolved ref, once when they are the same.
- */
+/** Local head first: local main runs ahead of origin's, and a lagging origin ref would widen the diff. */
 export const defaultBranchBases = (found: DefaultBranch): string[] => [
   ...new Set([headRef(found.name), found.ref]),
 ];
@@ -40,11 +37,6 @@ const defaultBranchRefs = (init: string): DefaultBranch[] => {
 
 const nameOfOriginHead = (out: string): string => out.trim().replace(/^origin\//, '');
 
-/**
- * The one default-branch resolver: refs/remotes/origin/HEAD, else git's `init.defaultBranch`, else main or master, the
- * first that exists as an origin ref, then as a local branch; null when none. `ref` is the ref found, so a caller that
- * reads the branch never builds an origin ref that is not there.
- */
 export function defaultBranchRefOf(repo: string): DefaultBranch | null {
   try {
     const named = nameOfOriginHead(
@@ -73,7 +65,6 @@ export function defaultBranchRefOf(repo: string): DefaultBranch | null {
   );
 }
 
-/** The default branch's name (see defaultBranchRefOf), or null. */
 export const defaultBranchOf = (repo: string): string | null =>
   defaultBranchRefOf(repo)?.name ?? null;
 
@@ -88,10 +79,7 @@ const refExists = async (repo: string, ref: string, run: GitAsync): Promise<bool
   return out.code === 0 && !!out.stdout.trim();
 };
 
-/**
- * defaultBranchRefOf without blocking the bridge: the same answer through runGitAsync. The board's watcher asks this for every
- * local story's checkout each window, which as `spawnSync` held the event loop for seconds (a build's collectWorks).
- */
+/** as `spawnSync` it held the event loop for seconds when the watcher asked it per story checkout */
 export async function defaultBranchRefOfAsync(
   repo: string,
   run: GitAsync = runGitAsync,
@@ -118,14 +106,9 @@ export async function defaultBranchOfAsync(
   return (await defaultBranchRefOfAsync(repo, run))?.name ?? null;
 }
 
-/** The URL of the checkout's `origin` remote (throws when there is none). */
 export const remoteUrl = (dir: string): string =>
   runGit(dir, ['remote', 'get-url', 'origin'], { quiet: true });
 
-/**
- * The full sha of a commit the checkout has (a short sha, a ref), or null when it is not one of this repo's. With
- * `timeoutMs` a git that takes longer is killed and counts as null.
- */
 export function commitOf(repo: string, ref: string, timeoutMs?: number): string | null {
   try {
     return (
@@ -139,10 +122,6 @@ export function commitOf(repo: string, ref: string, timeoutMs?: number): string 
   }
 }
 
-/**
- * `commitOf` without blocking the bridge: the commit a ref names (null when git has no such ref), and whether git was
- * killed for running past the timeout (then the null says nothing about the ref).
- */
 export async function commitOfAsync(
   repo: string,
   ref: string,

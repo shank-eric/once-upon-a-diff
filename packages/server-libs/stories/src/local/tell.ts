@@ -26,10 +26,7 @@ export interface VetInput {
 }
 
 export const BY_FOLDER = 'by-folder';
-/**
- * Written by Review (reviewBranch) only, next to the story's chapters.json, with the sha it pinned the story to: this
- * story is a storyless review while it is still pinned there.
- */
+/** Written by Review (reviewBranch) only: the story is a storyless review while it is still pinned to that sha. */
 export const STORYLESS_FILE = 'storyless.json';
 
 /** the files a told-again publish writes before its gate can refuse it */
@@ -92,10 +89,6 @@ function recordToldCommits(metaFile: string, refreshed: LocalMeta): void {
   }
 }
 
-/**
- * Checks and writes the chapters file handed in (the refusals throw; the caller restores the folder). Returns how many hunk
- * ids were made into refs.
- */
 export function tellChapters({
   dir,
   chapters,
@@ -142,10 +135,7 @@ export function tellChapters({
   return expanded;
 }
 
-/**
- * A rebuild's plan has no `shots`, so a chapter with the key of a published one that has shots takes them over: the next
- * `story shoot` then shoots again only a chapter whose files changed. True when a chapter took any.
- */
+/** A rebuild's plan has no `shots`: a chapter with a published chapter's key takes its shots over, so `story shoot` reshoots only changed ones. */
 function carryShots(after: Plan, before: Plan): boolean {
   const shotsByKey = new Map(
     (before.chapters ?? [])

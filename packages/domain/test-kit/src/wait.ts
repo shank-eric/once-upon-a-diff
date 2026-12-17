@@ -1,9 +1,4 @@
-/*
- * Wait for what a test needs, not for a fixed time: a fixed sleep passes on a quiet Mac and fails under the load the deploy gate
- * runs in. `waitFor` polls a check until it holds; `waitForLine` polls some text (a log file, a child's captured output) for a
- * line. Both fail with a message naming what was awaited, after `timeoutMs` (generous: it is only ever spent when the thing never
- * happens). `fakeClock` freezes Date and the timers (node's mock.timers) so a test that needs time to pass ticks it instead.
- */
+/* a fixed sleep fails under the deploy gate's load */
 import { performance } from 'node:perf_hooks';
 import type { TestContext } from 'node:test';
 // node's own timer: a test file may replace the global one
@@ -47,10 +42,6 @@ export function waitForLine(
   });
 }
 
-/**
- * A fake clock over Date, setTimeout and setInterval from `start` (ms); `tick(millis)` moves it. It lives on the test's own
- * context, so node puts the real ones back when the test ends, even when it fails; `restore()` does so earlier.
- */
 export function fakeClock(ctx: TestContext, start = 0) {
   ctx.mock.timers.enable({ apis: ['Date', 'setTimeout', 'setInterval'], now: start });
   return {

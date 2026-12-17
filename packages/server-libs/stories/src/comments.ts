@@ -1,14 +1,4 @@
-/**
- * Drafted comments that come out of Q&A (by voice, chat or the Ask box) go
- * into the story's chapters.json, in the chapter's `comments`, so the panel
- * shows them under "Draft comments" on its next refresh. Nothing is posted
- * anywhere.
- *
- * A published PR story (~/.once-upon/<owner>-<repo>-<N>/) is a copy of
- * once-upon's scratch folder, which the next render copies over. So the
- * comment is written to both: the folder the bridge serves, and the
- * meta.json `source` folder when there is one.
- */
+/** A PR story's folder is a copy the next render overwrites, so the comment goes to both it and the `source` folder named in meta.json. */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';

@@ -1,10 +1,3 @@
-/*
- * <home>/github-answers.json: what GitHub last said, kept so a bridge that restarts shows the last known state of each
- * branch's PR, each PR and the lists of your PRs until GitHub answers again. Each entry carries the time it was answered
- * (ms); entries older than a week are dropped on read and on write, and a time ahead of now (a clock that was ahead when it was written) is read as now, so it expires a week on. A missing file, a file that isn't JSON or one of another
- * version reads as empty, and an entry of the wrong shape is skipped, so the next write leaves a clean file. Writes go
- * through writeJsonAtomic.
- */
 import { WEEK_MS } from '@once-upon-a-diff/terms/retention';
 import path from 'node:path';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';

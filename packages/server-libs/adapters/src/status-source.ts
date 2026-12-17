@@ -1,8 +1,3 @@
-/*
- * What a session-status source implements. A source gets the live sessions (with their ttys) and answers with a status
- * and detail for the ones it knows: the status hook (adapters/claude-sessions/hook-status.ts) is the one, and the board
- * uses Claude Code's registry busy/idle for the rest (board/src/sessions/sources.ts).
- */
 import type { BoardStatus } from '@once-upon-a-diff/contracts/types';
 import type { LiveSession } from './claude-sessions/live-sessions.ts';
 

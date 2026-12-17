@@ -1,12 +1,3 @@
-/*
- * A story told chapter by chapter is published first as a skeleton, with every chapter's narrative empty, so the bridge
- * keeps two facts about it that chapters.json alone doesn't say:
- *
- *   skeleton.json   the keys of chapters that were ever published without their text (in the story's served folder).
- *                   The panel doesn't infer a read for such a chapter from Viewed ticks made while it was being
- *                   written, since the text was never on screen then.
- *   unwrittenCount  how many chapters have no text now, for the board and Approve.
- */
 import path from 'node:path';
 import {
   readJson,

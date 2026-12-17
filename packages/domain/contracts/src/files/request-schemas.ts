@@ -37,10 +37,6 @@ const BuildReadSchema = looseObject({
 });
 export type BuildRead = Listed<InferOutput<typeof BuildReadSchema>>;
 
-/**
- * A build request, as builds.json keeps it, by `repo#number` (or `story:<id>` for a local story's rebuild): "there's no story
- * for this PR yet", "bring it up to the PR's latest commit" (mode 'update') or "tell it again" (mode 'rebuild' or 'rebuild_from').
- */
 const BuildSchema = looseObject({
   ...queued,
   repo: lenient(string()),

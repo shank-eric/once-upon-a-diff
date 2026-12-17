@@ -1,13 +1,3 @@
-/*
- * The pure parts of how a story's chapters are read, shared by the panel and the bridge: a chapter's stable key, where each
- * file is finished (marked viewed), and each chapter's number. They take just the fields they read, so the bridge can pass
- * chapters.json's own. No imports: the domain sits below the wire types.
- *
- * "Since you read it" chapters (a chapter with `since: {from, to}`) tell the commits that came after the reviewer read the
- * story, and come first. They aren't numbered: the chapters after them keep the numbers they were read with. A file one of
- * them lists is marked viewed there (the newest one wins), since the chapters after it were already read.
- */
-
 /** Just what the pure helpers read of a chapter, so the bridge can pass chapters.json's own. */
 export interface ChapterFiles {
   files?: { rel: string }[];
@@ -29,10 +19,7 @@ export function chapterKeyOf(
     .slice(0, 200);
 }
 
-/**
- * Where each file is marked viewed: the LAST chapter that lists it (earlier ones leave it untagged),
- * except that a "Since you read it" chapter (one with `since`) finishes its files, the newest (first) one winning.
- */
+/** The LAST chapter listing a file finishes it; a `since` chapter finishes first (newest wins) and is not numbered. */
 export function finishedInOf(chapters: ChapterFiles[]): Record<string, number> {
   const finishedIn: Record<string, number> = {};
   chapters.forEach((chapter, index) =>

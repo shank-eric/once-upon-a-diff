@@ -1,7 +1,3 @@
-/*
- * A local story's diff: remade when a HEAD story's refs move (refreshLocal), with a -w
- * copy for Hide whitespace, and the per-file view the local page draws.
- */
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFileAtomic, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import path from 'node:path';
@@ -21,10 +17,6 @@ import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 
 export { localFilesOf } from './files.ts';
 
-/**
- * The same range with -w, for Hide whitespace. Made the first time it's wanted and kept in local-w.diff
- * until the refs move (refreshLocal removes it). Null when git can't make it, so the full diff is drawn.
- */
 export function diffIgnoringWhitespace(dir: string, meta: StoryMeta): Map<string, DiffFile> | null {
   const file = path.join(dir, 'local-w.diff');
   if (!existsSync(file)) {
@@ -73,12 +65,7 @@ export class FileLinesRefusal extends Error {
   }
 }
 
-/**
- * The lines of one of the diff's files at the story's head commit, for the page's Expand controls. `rel` must be
- * exactly a file of the story's diff (never joined or tidied), and the commit is the story's own `head_oid`
- * (`meta`, as `refreshLocal` returned it), never one the page sent. Lines keep a `\r` as the diff's do, and an
- * empty last element from a final newline is dropped. Throws a FileLinesRefusal.
- */
+/** `rel` and the commit must be the story's own (a file of its diff, its `head_oid`), never what the page sent. */
 export function fileLinesAt(dir: string, meta: StoryMeta, rel: string): string[] {
   const diff = loadDiff(dir, meta);
   if (!diff?.has(rel) || !meta.repo_path || !meta.head_oid || checkedMeta(dir, meta).problem) {
@@ -95,11 +82,7 @@ export function fileLinesAt(dir: string, meta: StoryMeta, rel: string): string[]
   return lines;
 }
 
-/**
- * The commit a local story's diff starts from: the merge-base of its base ref and head, so a base that moved on after the
- * branch left it does not show its own commits undone in the two-dot diff, and `base_oid` is the merge-base used. A base
- * that shares no history with the head is the base ref's tip.
- */
+/** the merge-base of its base ref and head, so a base that moved on doesn't show its own commits undone */
 export function baseOidOf(repo: string, baseRef: string, headOid: string): string {
   try {
     return mergeBase(repo, baseRef, headOid);
@@ -120,11 +103,7 @@ function writePinnedDiff(dir: string, meta: LocalMeta, baseOid: string, headOid:
   }
 }
 
-/**
- * Whether the stored diff is still the one for these tips. A head the base now holds (the branch landed in it) has the
- * merge-base at itself: the story keeps its range, so it is not taken for one with no commits of its own, which the
- * delivered check leaves alone.
- */
+/** A head the base now holds (the branch landed) has the merge-base at itself: the story keeps its range. */
 function isUpToDate(meta: LocalMeta, baseOid: string, headOid: string, hasDiff: boolean): boolean {
   if (!hasDiff) {
     return false;
@@ -134,18 +113,7 @@ function isUpToDate(meta: LocalMeta, baseOid: string, headOid: string, hasDiff: 
   return sameTips || landedHead;
 }
 
-/**
- * `meta` is the raw meta.json. A story over `--head HEAD` follows the checkout: when HEAD (or the base ref) has
- * moved since the diff was made, remake local.diff. Viewed marks are kept per file diff, so a file whose diff
- * changed shows as unviewed again.
- *
- * `meta` is checked first (checkedMeta): a meta.json a checked-out branch has overwritten reaches no git call. A
- * problem leaves the story as it is (no diff made, nothing written) and returns the cleaned meta.
- *
- * Any other `--head` (a branch, a commit, HEAD~1) is pinned to the base_oid and head_oid stored when it was told:
- * a restack or a new commit on that branch does not change the story (movedSince says it did). Telling it again
- * (`once-upon local`) pins it to the tips as they are then.
- */
+/** A `--head HEAD` story follows the checkout and remakes local.diff when HEAD or base moves; any other is pinned to base_oid/head_oid. */
 export function refreshLocal(dir: string, given: LocalMeta): LocalMeta {
   const checked = checkedMeta(dir, given);
   if (checked.problem || checked.meta.kind !== 'local') {
@@ -190,11 +158,6 @@ const movedKept = new Map<string, { at: number; moved: LocalMoved | null }>();
 /** Forgets the kept answers (a test that moves a branch and asks again at once). */
 export const forgetMoved = (): void => movedKept.clear();
 
-/**
- * For a pinned story, where its base (the merge-base of the base ref and head, as told) and head refs are now when that is not where the story was told: the current
- * commit of each ref that moved (the other is null), or null when nothing moved, the story follows HEAD, or a ref
- * can't be read (the repo or branch is gone).
- */
 export function movedSince(meta: LocalMeta): LocalMoved | null {
   return movedKeptOrNow(meta, false);
 }

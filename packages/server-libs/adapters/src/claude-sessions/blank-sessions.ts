@@ -1,17 +1,3 @@
-/**
- * Blank sessions: live Claude Code sessions that have had no prompt yet (new, or just cleared). The registry says nothing
- * about it, so the session's transcript does: `<projects dir>/<cwd with every non-alphanumeric character as "-">/<session
- * id>.jsonl`, one JSON object per line. A cleared session gets a new id (the registry's sessionId changes in place) and a
- * transcript that is only the clear: a mode line, a file-history snapshot, a user line with `isMeta` (the command caveat),
- * the `/clear` command as a user line, and a system line. A session is blank when its transcript is missing, or has no
- * assistant line and no real user line. A real user line is not `isMeta`, not a sidechain, and has text left once the
- * command and caveat wrappers (`<command-name>`, `<local-command-stdout>` and the like) are taken out, or an image. A slash
- * command that starts a model turn (a skill, say) is followed by an assistant line, so it is caught by that.
- *
- * It stays cheap: the transcript is read from its start in chunks and the read stops at the first deciding line; the
- * answer is kept per session id and file size, and a session found to have a prompt is not looked at again (a session id
- * never goes back to blank).
- */
 import { open } from 'node:fs/promises';
 import { forgetExcept, locateTranscript } from './transcripts.ts';
 

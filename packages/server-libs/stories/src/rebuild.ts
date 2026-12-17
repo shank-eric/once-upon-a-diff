@@ -1,23 +1,3 @@
-/*
- * Rebuilding a story the reviewer already has: the panel's "Rebuild story"
- * (mode 'rebuild', the whole story re-told on the current diff) and "Rebuild
- * from here" (mode 'rebuild_from' with from_step N: chapters 1..N-1 stay
- * exactly as published, N and later are re-told).
- *
- * The story keeps its id and URL. When the new chapters.json is published
- * (`once-upon publish` for a PR, `once-upon local --chapters` for a local
- * story) while a rebuild request is pending:
- *   - rebuildProblems() refuses it when a kept chapter changed, a file of the
- *     diff has no chapter, or a hunk isn't covered (the whole story's coverage,
- *     not only the re-told part)
- *   - carryDrafts() keeps every drafted comment of the re-told chapters the new
- *     ones dropped: a draft whose line is still in the diff moves to the chapter
- *     that now tells that line or file (`carried`), and one whose line isn't is
- *     kept and flagged (`unmapped`), so nothing is dropped silently
- *   - questionMoves() points each question asked on a re-told chapter at the
- *     chapter that now tells its file (or the Overview), and retireReads() sets
- *     aside a read of a chapter whose files changed in the rebuild
- */
 import { plural } from '@once-upon-a-diff/terms/text';
 import { coverageProblems, type PublishCheck } from './rebuild-coverage.ts';
 import { canonical, withoutKey } from './validate.ts';
@@ -67,10 +47,6 @@ function keptChapterProblems(before: Plan, after: Plan, from: number): string[] 
   return problems;
 }
 
-/**
- * Why a rebuild can't be published as it is: [] when it can. build is the pending request ({mode, from_step}), before
- * chapters.json as published before the rebuild, after the new one, and diff the diff the story tells now.
- */
 export function rebuildProblems(
   build: RebuildAskFields,
   before: Plan,
@@ -101,10 +77,6 @@ export function rebuildNote(
   return parts.length ? `${what}: ${parts.join(', ')}.` : `${what}.`;
 }
 
-/**
- * Before a rebuild is published: refuses it (throws, with every problem) unless it keeps what it must and tells the
- * whole diff, then carries the dropped drafts into `after`. Returns the counts for afterRebuild.
- */
 export function vetRebuild(
   build: RebuildAskFields,
   before: Plan,

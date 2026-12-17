@@ -1,8 +1,3 @@
-/*
- * The file reads and writes a backup and a restore make: one file copied whole (read again when it grew while it was read, so
- * a log that is being appended to is not cut in the middle of what the copy sees), bytes written, a folder tree listed
- * without following links.
- */
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync, lstatSync, writeFileSync } from 'node:fs';
 import path from 'node:path';

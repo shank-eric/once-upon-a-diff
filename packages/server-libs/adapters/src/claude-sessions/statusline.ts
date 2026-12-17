@@ -1,15 +1,3 @@
-/**
- * What Claude Code's status line knows and the registry doesn't: each session's context use and the account's usage
- * limits. A status line script copies them, on every render, into `<home>/statusline/<session id>.json`:
- *
- *   {session_id, at (seconds), context (% used), rate_limits: {five_hour: {used_percentage, resets_at (seconds)},
- *    seven_day: {...}}}
- *
- * (Claude Code gives the script these as `context_window.used_percentage` and `rate_limits` on stdin; the README's
- * "Board status line" has the lines to add.) The board reads the live sessions' files: each one's context goes on its
- * session, and the usage is the freshest file's. Reading changes nothing: a file whose session is gone is removed once it is a
- * day old by `sweepStatusLines`, which `once-upon agent start` and `agent sweep` run.
- */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { DAY_MS } from '@once-upon-a-diff/terms/retention';
@@ -51,7 +39,6 @@ function limitOf(value: unknown): { percent: number; resets_at: string | null } 
 
 type StatusLines = { context: Map<string, number>; usage: BoardUsage | null };
 
-/** One status line file's text parsed to an object, or null when it is not one. */
 function parseLine(text: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(text);
@@ -158,10 +145,7 @@ function fieldOf(value: unknown, key: string): unknown {
   return value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : null;
 }
 
-/**
- * Claude Code's own status line setting, `statusLine.command` in `<config dir>/settings.json`: the command, '' when the
- * setting is there without one, null when there is none, 'unreadable' when the file is there and cannot be used.
- */
+/** '' when set without one, null when none, 'unreadable' when the file cannot be used */
 export function claudeStatusLine(configDir: string): string | null | 'unreadable' {
   let text: string;
   try {
@@ -182,10 +166,6 @@ export function claudeStatusLine(configDir: string): string | null | 'unreadable
   }
 }
 
-/**
- * Removes the status line files of sessions that are gone and a day old: the sweep that used to ride on the board's read.
- * `live` is asked only when some file is that old, so the usual run never looks at the sessions. Returns the removed names.
- */
 export function sweepStatusLines(
   home: string,
   live: () => Promise<Set<string>>,

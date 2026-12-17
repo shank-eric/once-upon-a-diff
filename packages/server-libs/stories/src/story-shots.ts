@@ -1,9 +1,3 @@
-/*
- * A local story's screenshots: PNGs kept in its folder, shots/<name>.png, that a chapter lists in `shots` and the local page
- * shows beside the chapter's text. This is the one place for their limits, the check that a file is a PNG (its 8-byte
- * signature and the size in its IHDR chunk, no decoder), what a chapter's `shots` may not be, and reading one for the
- * route that serves it and copying one in. Writes go through the adapters.
- */
 import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { REF_ID } from '@once-upon-a-diff/terms/line-refs';
@@ -50,10 +44,6 @@ export function pngSize(bytes: Buffer): { width: number; height: number } | null
     : null;
 }
 
-/**
- * The shot `name` of the story at `dir`, as the route answers it: null when there is no such shot, the name is not one a shot
- * has, the file is a link (never followed) or not a PNG of a size a shot may be.
- */
 export function readShot(dir: string, name: string): ShotData | null {
   if (!SHOT_NAME.test(name)) {
     return null;
@@ -183,10 +173,6 @@ function missingShotFiles(shots: Partial<ChapterShot>[], num: number, dir: strin
     );
 }
 
-/**
- * What is wrong with the chapter's `shots`, one line each: not a list, too many, and each shot's own problems. With `dir`
- * (the story's folder) a shot whose file is missing there is a problem too.
- */
 export function chapterShotProblems(chapter: ShotsOfChapter, num: number, dir?: string): string[] {
   const shots = chapter.shots as Partial<ChapterShot>[] | undefined;
   if (shots === undefined) {

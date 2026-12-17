@@ -1,9 +1,4 @@
-/**
- * Isolation for a test that touches the bridge's files: import this first. Tests never look in (or move stories into) the
- * real ~/Development checkouts, never read the real ~/.claude (the board's registry and transcripts are found under it by
- * default), never read the real ~/.once-upon (its config.json names the real Larmor checkout, so no test runs the real
- * voice_ctl or reads ~/.larmor), and take the proxy name as reaching this machine, so no test depends on the machine's DNS.
- */
+/** Import this first, so no test reads the real ~/Development, ~/.claude or ~/.once-upon. */
 import { mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

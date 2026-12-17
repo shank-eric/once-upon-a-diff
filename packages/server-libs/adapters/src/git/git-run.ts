@@ -8,10 +8,6 @@ export interface RunGitOptions {
   input?: string;
 }
 
-/**
- * Runs git in a checkout and returns stdout, untrimmed (throws on a non-zero exit). stderr goes into the thrown error,
- * or nowhere with `quiet`. With `timeoutMs` a call that takes longer is killed and throws. `input` is piped to stdin.
- */
 export const runGit = (repo: string, args: string[], options: RunGitOptions = {}): string =>
   execFileSync('git', ['-C', repo, ...args], {
     encoding: 'utf8',
@@ -40,10 +36,6 @@ export function gitVersionText(): string | null {
 /** Flags on every git call the board makes: no fsmonitor daemon to wedge on, and no index lock taken by a status. */
 const GIT_FLAGS = ['--no-optional-locks', '-c', 'core.fsmonitor=false'];
 
-/**
- * Runs git in a folder through an injected program runner (a test passes its own to count or hold up calls), with the
- * board's flags (GIT_FLAGS). Resolves like the runner does: never rejects, and says when it was killed at the limit.
- */
 export const gitVia = (
   run: Runner,
   cwd: string,
@@ -51,10 +43,7 @@ export const gitVia = (
   timeoutMs: number,
 ): Promise<RunResult> => run('git', ['-C', cwd, ...GIT_FLAGS, ...args], timeoutMs);
 
-/**
- * Runs git in a checkout without blocking the bridge: resolves to {code, stdout, stderr, killed}, never rejects
- * (`killed` is true when it ran past `timeout`). It never prompts (GIT_TERMINAL_PROMPT=0), so a missing credential fails instead of hanging.
- */
+/** GIT_TERMINAL_PROMPT=0, so a missing credential fails instead of hanging. */
 export function runGitAsync(
   repo: string,
   args: string[],
@@ -85,10 +74,6 @@ export function runGitAsync(
   });
 }
 
-/**
- * Runs a `git push` (`args` is the whole argument list, `push` first) in a checkout, waiting up to 5 minutes (a pre-push hook
- * may run checks). Resolves to git's lines; rejects with them on failure.
- */
 export async function gitPush(repo: string, args: string[]): Promise<string> {
   const pushed = await runGitAsync(repo, args, { timeout: 5 * 60 * 1000 });
   const output = `${pushed.stdout}${pushed.stderr}`.trim();

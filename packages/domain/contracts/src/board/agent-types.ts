@@ -15,11 +15,7 @@ export interface BoardBeat {
   note: string;
 }
 
-/**
- * A subagent Claude Code ran for a session that nobody registered with `once-upon agent start` (a quick lookup, a web fetch),
- * read from the session's subagent transcripts. A light row on the card or strip entry of the session that launched it: never a
- * card, and it never moves a column.
- */
+/** A subagent nobody registered with `once-upon agent start`: a light row on its session's card, never a card. */
 export interface BoardSubagent {
   /** `sid:agent-<id>`: the first 8 of the launching session's id and the transcript's name */
   key: string;
@@ -74,10 +70,6 @@ export interface BoardAgent {
   notes: string | null;
   /** a finished agent's card in Waiting leaves the board at this time, unless it does something more first (null on any other agent) */
   clears_at: string | null;
-  /**
-   * A finished agent's own card, in brief (null on any other agent): what it did (its card's title, else its
-   * task; null when that would only repeat the card's title) and why it is done, from its fields, never its outcome text
-   */
   summary: { did: string | null; why: string } | null;
 }
 
@@ -117,11 +109,6 @@ export interface BoardEditor extends BoardAgentEditor {
   }[];
 }
 
-/**
- * A gate between "an agent is building" and "ready for your review": a build agent stopped at its plan (`plan`), a
- * critic agent running (`review`, a running agent of kind `critic`), a storyteller writing the story (`story`, a running
- * agent of kind `storyteller`), a helper testing a built card (`test`), or the findings being fixed (`fixing`, with the count its state event gives).
- */
 export interface BoardGate {
   kind: 'plan' | 'review' | 'story' | 'fixing' | 'test';
   findings: number | null;

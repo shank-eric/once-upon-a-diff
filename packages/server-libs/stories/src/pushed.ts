@@ -1,10 +1,4 @@
-/*
- * What origin held for a story's branch when it was last looked at: <home>/state/<id>/pushed.json, {oid, at}. A push counts
- * as approving the story only when origin's tip moves off this baseline to exactly the story's head by a push (core's
- * review/approve-on-push.ts), so a branch that was already on origin before the story, or an approval that was undone, is
- * never approved by what is already there. `oid` null: origin had no such branch. Telling a story (re)writes it, and a
- * retell at the same head keeps it.
- */
+/* A push counts as approving only when origin's tip moves off this baseline to the story's head. `oid` null: no such branch. */
 import { commitOf } from '@once-upon-a-diff/adapters/git';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';

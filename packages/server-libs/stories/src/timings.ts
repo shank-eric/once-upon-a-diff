@@ -1,9 +1,3 @@
-/*
- * How long each story command took, for telling where a story build's time goes: one JSON line per run in
- * `<dir>/timings.jsonl`, {at, command, ms, ...what that command adds (hunks, chapters, fails...)}. The usage capture
- * (usage/src/cli-log.ts) is off in a linked worktree, where authors tell their own stories, and has no duration, so
- * this lives with the story's scratch folder instead. A convenience: it never throws.
- */
 import path from 'node:path';
 import { appendText } from '@once-upon-a-diff/adapters/stores/fs/files';
 

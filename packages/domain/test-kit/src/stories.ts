@@ -1,10 +1,6 @@
 import path from 'node:path';
 import { writeJson } from './files.ts';
 
-/**
- * A published story for acme/widgets#7 with two chapters (its pr.json too, so it also serves as a once-upon folder).
- * `meta` adds to or overrides its meta.json, such as the head_oid it was told from or its once-upon `source`.
- */
 export function githubStory(
   dir: string,
   { meta = {} }: { meta?: Record<string, unknown> } = {},

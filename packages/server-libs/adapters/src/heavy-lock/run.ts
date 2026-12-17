@@ -138,10 +138,6 @@ function spawnForwarding(
   });
 }
 
-/**
- * Runs `command` (a program and its arguments) once it holds the lock, and resolves to its exit code: the command's own,
- * 128 plus the signal's number when a signal ended it, 127 when it can't be started (the log, if any, says so too).
- */
 export async function runHeavy(
   name: string,
   command: string[],

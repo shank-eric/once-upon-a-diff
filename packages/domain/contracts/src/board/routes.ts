@@ -1,7 +1,3 @@
-/*
- * The agent board's calls: the board and its actions (the board page's key reaches these, except the link), and the
- * cookie handover. Nothing here runs valibot: a body's type comes from the schemas by `import type`, which is erased.
- */
 import { api, type In } from '../route-kit.ts';
 import type { ListenQueued, ListenSessions, Ok } from '../bridge/types.ts';
 import type { PrDraft } from '../story/answer-types.ts';

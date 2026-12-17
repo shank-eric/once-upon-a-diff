@@ -1,11 +1,3 @@
-/*
- * Markup built as strings: escaping, and the html`` tag that escapes every
- * value it's given unless it's markup already. Used by the panel, the content
- * scripts, the local page and the bridge's server, so it has no DOM or Node
- * dependencies. The markdown renderer that turns a story's or an answer's text into this markup is
- * packages/client-libs/ui-kit/src/markdown/render.ts.
- */
-
 /** Escapes &, <, >, " and ' so the text is safe in element content and in a quoted attribute. */
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -26,10 +18,6 @@ export function unescapeHtml(value: unknown): string {
     .replace(/&amp;/g, '&');
 }
 
-/**
- * Markup that html`` puts in as is: what html`` returns, and what raw() marks. It turns into its markup wherever a
- * string is wanted (String(), a plain template literal, +), so string-built markup can take it too.
- */
 export class Html {
   declare markup: string;
   constructor(markup: string) {
@@ -62,11 +50,6 @@ function interpolate(value: HtmlValue): string {
   return escapeHtml(value);
 }
 
-/**
- * A tagged template for markup: every ${value} is escaped, so text from a story, a PR or a person can't add
- * elements or attributes. html`` results and raw() go in as is, arrays are joined, and null, undefined and false
- * give nothing (so ${cond && html`...`} works). Attribute values go in quotes.
- */
 export function html(strings: TemplateStringsArray, ...values: HtmlValue[]): Html {
   let markup = strings[0];
   for (let i = 0; i < values.length; i++) {

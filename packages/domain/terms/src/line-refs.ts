@@ -1,9 +1,4 @@
-/*
- * How a story's text points at lines. A story links by data: a chapter's `refs` entry has an id, and the text links to
- * it as `[text](ref:<id>)` (refLinkId, refIdsIn). A link to a file's diff with a line anchor (#diff-<sha256>R45) names
- * its file by an exact id, so it jumps too (parseDiffLink). The backticked `path:45`, `path:40-58`, `path:L12` and bare
- * `:45` forms (parseLineRef) link nothing: only the bridge reads them, to lint a new story.
- */
+/* Backticked `path:45` forms link nothing; only the bridge reads them, to lint. */
 
 /** A side of a file's diff: 'L' the old lines, 'R' the new. */
 export type Side = 'L' | 'R';
@@ -16,10 +11,6 @@ export function toSide(value: unknown): Side {
   return value === 'L' ? 'L' : 'R';
 }
 
-/**
- * The backticked form of a place: `path`, `path:45`, `path:L45` (old side) or `path:40-58`. The reverse of
- * parseLineRef. A range shows only when `end` is past `start`.
- */
 export function formatLineRef(
   path: string,
   line: { side?: unknown; start: number; end?: number },

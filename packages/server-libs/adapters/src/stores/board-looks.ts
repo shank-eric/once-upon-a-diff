@@ -1,8 +1,3 @@
-/*
- * The board's background git looks, kept in a file in the bridge's home so a restart starts from what the last run saw
- * (board.ts): which tips moved past which commits (a pair of shas, never stale), where story refs were, and how far
- * branches are ahead of origin.
- */
 import path from 'node:path';
 import { readJson, writeFileAtomicAsync } from './fs/json-file.ts';
 
@@ -54,11 +49,6 @@ export function readBoardLooks(home: string): BoardLooks {
   };
 }
 
-/**
- * Writes the looks file without holding the caller's event loop (the flush is async) and in the order asked: each write
- * starts only after the one before it has landed, so a later write never loses a rename race to an earlier one. A failed
- * write is dropped (the next one writes again). `close()` resolves once every write asked for so far has landed.
- */
 export class BoardLooksWriter {
   private last: Promise<void> = Promise.resolve();
 

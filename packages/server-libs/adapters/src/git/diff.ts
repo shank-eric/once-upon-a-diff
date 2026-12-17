@@ -1,10 +1,6 @@
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
 import { runGit, gitVersionText, runGitAsync } from './git-run.ts';
 
-/**
- * The diff between two commits, as `git diff base head` prints it (renames found, no colour, no external diff tools).
- * `ignoreWhitespace` adds -w (--ignore-all-space), GitHub's "Hide whitespace": a file whose only changes are whitespace drops out.
- */
 export const diffText = (
   repo: string,
   baseOid: string,
@@ -48,12 +44,7 @@ function interdiffGitProblem(versionText: string | null): string | null {
 
 const TREE_OID = /^[0-9a-f]{40,64}$/;
 
-/**
- * What a branch's own change did between two of its ranges: the old branch change replayed onto the new base
- * (`git merge-tree --write-tree --merge-base`, git 2.40), diffed against the new head, so the commits main gained cancel
- * out. Answers `{ reason }` instead of text when it can't: git is older than 2.40 (the reason names its version), the replay
- * conflicts, or git failed (a commit it lacks). `gitVersion` is for a test to say which git it is.
- */
+/** `git merge-tree --write-tree` needs git 2.40; `{ reason }` when git is older, the replay conflicts or git failed. */
 export function interdiffText(
   repo: string,
   then: { base: string; head: string },
@@ -85,12 +76,7 @@ export function interdiffText(
 /** What `blobText` says when it does not answer with the text. */
 export type BlobRefusal = 'gone' | 'binary' | 'too-large';
 
-/**
- * The text of a file at a commit (`git show <oid>:<rel>`), or why there is none: `gone` (no such path at that commit, or
- * it is a folder or a submodule, not a blob), `too-large` (over `maxBytes`) or `binary` (a NUL byte). `rel` is passed as
- * part of one `<oid>:<rel>` argument to git (no shell), and the caller has already checked both: the oid is a full sha
- * and the path one of the story's diff files.
- */
+/** `rel` goes in one `<oid>:<rel>` argument (no shell); the caller checks the oid and path. */
 export function blobText(
   repo: string,
   oid: string,
@@ -137,12 +123,7 @@ export function parseCommitLog(text: string): LocalCommit[] {
 export const commitsBetween = (repo: string, baseOid: string, headOid: string): LocalCommit[] =>
   parseCommitLog(runGit(repo, ['log', LOG_FORMAT, '--end-of-options', `${baseOid}..${headOid}`]));
 
-/**
- * What each commit of `base..head` changed on its own, oldest first: `git diff -M -U0 <parent> <sha>` as text (renames
- * found, no context lines, so each hunk holds exactly the lines the commit touched). A commit git can't diff (a root
- * commit) is left out. null when the range has a merge commit: a merge from the base moves the base's coordinates under
- * the branch's commits, so who made a line cannot be told.
- */
+/** Null when the range has a merge commit: a merge from the base moves the base's coordinates. */
 export function commitDiffTexts(
   repo: string,
   baseOid: string,
@@ -178,10 +159,7 @@ export function commitDiffTexts(
   return out;
 }
 
-/**
- * The commits `git log` lists for a range (as `[a..b]`, or `[head, '--not', '--remotes=origin']`); none when git fails.
- * The two options are the only ones allowed: any other entry starting with `-` is refused (none, no git call).
- */
+/** Only `--not` and `--remotes=origin` may start an entry; any other `-` entry is refused with no git call. */
 export function commitLog(repo: string, range: string[]): LocalCommit[] {
   if (
     range.some((part) => part.startsWith('-') && part !== '--not' && part !== '--remotes=origin')

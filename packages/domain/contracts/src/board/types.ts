@@ -1,8 +1,3 @@
-/*
- * The agent board's whole answer (GET /api/board) and the parts around the cards: worktrees, voice, listeners,
- * helpers, usage and blank sessions. Types only: nothing here runs.
- */
-
 import type { BoardEditor, BoardSubagents } from './agent-types.ts';
 import type { BoardCard } from './card-types.ts';
 import type { BoardListening, BoardWorktree } from './worktree-types.ts';
@@ -15,10 +10,6 @@ export interface BoardData {
   warning: string | null;
   /** the voice session when voice mode is on and board_larmor_dir names the Larmor checkout; it is not on a card */
   voice: BoardVoice | null;
-  /**
-   * What Start voice may type into: the last voice session (when it is still live) and the live sessions with whether each is
-   * at its prompt. Null unless board_larmor_dir is set and the checkout can run voice_ctl.
-   */
   voice_start: BoardVoiceStart | null;
   /** the editors running a repo's queue (each a live session that registered), with their authors: the strip above the columns */
   editors: BoardEditor[];

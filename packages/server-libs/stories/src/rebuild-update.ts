@@ -7,11 +7,6 @@ import { canonical, withoutGoneFiles, withoutKey } from './validate.ts';
 import { coverageProblems, type PublishCheck } from './rebuild-coverage.ts';
 import type { Plan, PlanChapter } from './chapters.ts';
 
-/**
- * Why a local story's Update can't be published as it is: [] when it can. The first chapter is the new "Since you read it"
- * one, ending at the story's head (`headOid`); every chapter after it is a chapter of `before`, as published (a file the
- * update's commits removed may leave its chapter, as the skill allows); and the whole diff is placed and covered.
- */
 export function updateProblems(
   before: Plan,
   after: Plan,

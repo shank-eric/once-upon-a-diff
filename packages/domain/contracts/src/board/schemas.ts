@@ -1,7 +1,3 @@
-/*
- * The agent board's request bodies, and the cookie handover (POST /auth/session). Server side only: it imports
- * valibot, so the bridge never serves this file to a page.
- */
 import {
   boolean,
   check,

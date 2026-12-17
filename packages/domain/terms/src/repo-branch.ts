@@ -1,8 +1,3 @@
-/*
- * Whether something names both a repo and a branch: a card, a work or a story that can be looked up by its branch. Pure, so the
- * board and the engine under it share the one test.
- */
-
 /** A thing that may name a repo and a branch. */
 export interface MaybeBranch {
   repo: string | null;

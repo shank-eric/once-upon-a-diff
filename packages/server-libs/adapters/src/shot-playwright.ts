@@ -1,8 +1,3 @@
-/*
- * The default shot engine of `once-upon story shoot`: Playwright's chromium, a fresh page for each screen (imported only when a shot
- * is wanted, so nothing else pays for it). A shot is a PNG file in a folder this engine owns and removes on `close`, plus the
- * response status and alert text, so the caller can refuse a page that shows an error. It never intercepts or fakes a request.
- */
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

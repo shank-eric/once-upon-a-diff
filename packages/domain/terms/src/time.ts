@@ -1,9 +1,3 @@
-/*
- * Dates and times as the panel and the GitHub tags show them, in the viewer's
- * own locale and time zone, and as the board shows them: how long ago something was, how long a session has been
- * on a question. No DOM or Node dependencies.
- */
-
 const parse = (iso: string | null | undefined): Date | null => {
   const date = iso ? new Date(iso) : null;
   return date && !Number.isNaN(date.getTime()) ? date : null;
@@ -15,10 +9,6 @@ export function minutesSince(iso: string | null | undefined, now = Date.now()): 
   return date ? Math.max(0, Math.floor((now - date.getTime()) / 60000)) : null;
 }
 
-/**
- * The board's compact age since an ISO timestamp: "now", "5m", "3h" or "2d" (days from `daysAfterHours` on, 48 by
- * default), or '' when it isn't one. Intl.RelativeTimeFormat has no form this short, so prose like "5 minutes ago" is not built on it here.
- */
 export function compactAge(
   iso: string | null | undefined,
   now = Date.now(),

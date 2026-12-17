@@ -10,17 +10,9 @@ const CTL_COMMANDS: readonly string[] = ['start', 'stop', 'status', 'pause', 're
 const CTL_TIMEOUT_MS = 30 * 1000;
 /** status, pause and resume read and write a file: each is over in well under a second. The board polls status, so it never waits long. */
 const QUICK_TIMEOUT_MS = 3 * 1000;
-/**
- * start scans the sessions, types into iTerm and waits up to 15 s for voice (after a pause it cleared, up to 8 s more for the
- * engine), with each iTerm or ps call allowed 5 s: about 40 s in the worst case. The kill must not come after /larmor was typed.
- */
+/** start can take about 40 s worst case. The kill must not come after /larmor was typed. */
 const START_TIMEOUT_MS = 70 * 1000;
 
-/**
- * The two waits a test may widen with setVoiceWaits (production never calls it): how long a build with no answer yet waits for
- * voice_ctl before going on without it, and the kill of each quick call (status, log, pause, resume). A test on a loaded
- * machine can need longer than either for the fake voice_ctl, a node process, to start; the defaults are the board's own.
- */
 export interface VoiceWaits {
   coldWaitMs: number;
   quickTimeoutMs: number;
@@ -115,10 +107,6 @@ export function execCtl(
   });
 }
 
-/**
- * Runs `python app/voice_ctl.py <command>` from Larmor's checkout with its own venv python (no shell, a fixed list of
- * commands, a timeout) and returns the one JSON line it prints. Larmor owns the checks and the bridge; the board only asks.
- */
 export function runVoiceCtl(
   larmorDir: string,
   command: VoiceCommand,

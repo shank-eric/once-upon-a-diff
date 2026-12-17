@@ -1,10 +1,3 @@
-/**
- * The queued Start listening requests the hook claims: `<home>/pending-listen/<key>.json`, one per target, written whole
- * (tmp + rename) so the hook never reads half of one and a second click just refreshes it. The format is
- * `PendingListenSchema` (contracts/src/files/pending-listen.ts); this module only moves the files. The hook
- * (`extras/hooks/listen-pending.sh`) claims one by renaming it into `claimed/` and removes it at once, so `claimed/` only
- * holds a crash's leftovers, which `sweepClaimed` clears.
- */
 import { existsSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ensureDir, removeFile, writeText } from '../stores/fs/files.ts';

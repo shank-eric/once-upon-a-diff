@@ -1,9 +1,4 @@
-/*
- * The Claude Code processes on this Mac, read from the process table. A terminal keeps one `claude` process for its whole life
- * while its session id changes on every `/clear`, so a run is tied to the process that owned it (its pid, recorded at start), not
- * to an id. Only the `claude` program itself counts: the programs it starts (a shell, an MCP server, a bridge) outlive it or carry
- * a stale id, and prove nothing about it.
- */
+/* tied to the `claude` process that owned it, not to a session id, which changes on every `/clear` */
 import { run } from '../os.ts';
 
 interface Row {

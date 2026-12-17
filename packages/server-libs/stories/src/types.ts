@@ -1,7 +1,3 @@
-/*
- * What a story folder says it is (meta.json), and the story a call is about. Types only. The story and the answers the
- * panel takes are in @once-upon-a-diff/contracts/types.
- */
 import type { StoryKind } from '@once-upon-a-diff/contracts/files/story-kinds';
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';
 
@@ -27,10 +23,6 @@ export interface StoryMeta {
   base?: string;
   head?: string;
   base_oid?: string | null;
-  /**
-   * The commits the story's chapters were told over (set when a told plan passes the gate, kept when the diff is remade
-   * for a moved branch), so a local story can say what changed since: head_oid and base_oid follow the checkout.
-   */
   told_head_oid?: string | null;
   told_base_oid?: string | null;
   branch?: string | null;

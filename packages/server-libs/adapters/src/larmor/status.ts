@@ -41,13 +41,6 @@ function refreshStatus(larmorDir: string): Promise<void> {
   return call;
 }
 
-/**
- * What Larmor's voice_ctl last said voice is doing, or null when it cannot say (no checkout, it failed, timed
- * out or printed nothing usable: the board then shows voice as off). The board does not wait for voice_ctl: a build uses the
- * last answer, and when that is older than a poll (a failure: 10 s) starts one refresh in the background, one at a time. Only
- * with no answer at all does a build wait, and for a second at most (the cold wait, which a test may widen with
- * setVoiceWaits). Never rejects.
- */
 export function voiceState(larmorDir: string): Promise<CtlResult | null> {
   const kept = statusKept.get(larmorDir);
   if (kept) {
@@ -66,10 +59,6 @@ export function voiceState(larmorDir: string): Promise<CtlResult | null> {
   });
 }
 
-/**
- * After the board ran a voice_ctl command: its result carries the state after the command, so it is the new answer (the next
- * build needs no call), and any status call already running, which may have read the state before the command, is dropped.
- */
 export function rememberVoiceState(larmorDir: string, result: CtlResult): void {
   statusGeneration += 1;
   statusRunning.clear();

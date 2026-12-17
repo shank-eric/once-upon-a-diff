@@ -1,7 +1,3 @@
-/*
- * `once-upon story brief`: what Claude reads to plan a story: files, commits, reviews, threads, CI, viewed, and each hunk's
- * id, with the numbered diff written to D/hunks.txt. A local story passes --repo R --base B --head H in place of pr.json.
- */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { commitsBetween, diffText, revParse } from '@once-upon-a-diff/adapters/git';
@@ -78,10 +74,6 @@ function fileBlock(file: DiffFile, own: HunkEntry[], owners?: HunkOwners | null)
   return [head, ...own.flatMap((entry) => hunkBlock(entry, owners)), ''];
 }
 
-/**
- * hunks.txt: the diff as the storyteller reads it, one block per hunk under its id with the line numbers to cite (R new
- * side, L old side). A deleted file or a lockfile needs no refs (listing it covers it), so it prints only its header.
- */
 function hunksText(
   diff: Map<string, DiffFile>,
   entries: HunkEntry[],
@@ -96,10 +88,6 @@ function hunksText(
   return head.concat(blocks).join('\n');
 }
 
-/**
- * The brief of a local story (no pr.json): `--repo <checkout> --base <ref> --head <ref>`, the range `once-upon local`
- * tells. The commits and the diff are the range's, as the local flow makes them.
- */
 function localBrief(opts: RangeOpts) {
   const repo = path.resolve(opts.repo);
   const headOid = revParse(repo, opts.head);

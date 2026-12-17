@@ -1,22 +1,3 @@
-/*
- * A local story's state, answered in one place: reviewed, approved, lapsed and carried (the card's round is the same kind of
- * module beside cards/state.ts: state/queues/backlog/round.ts). The record's format and its parsing stay in review-record.ts;
- * the writers (review/approve.ts, review/carry/approval.ts, the watcher) stay in core and build what they write through the
- * builders here and in story-carried.ts (`lapsedApproval`, `carriedApproval`), so the shape of a lapsed or a carried approval is written once.
- * Callers ask these; none writes `.lapsed`, `.carried` or the automatic-mark set out by hand (the bridge's
- * story-state-guard.test.ts refuses).
- *
- *   reviewed  a PR story is reviewed when it has a done mark. A local story is reviewed only when a check marked it (`pr`,
- *             `delivered`): a hand mark, from an older version, counts for nothing there (`isReviewedStory`). An approval
- *             that counts shows as a derived mark `approved`, which is never stored.
- *   approved  it names the story's head (or, carried, the commit it was first given for), is under APPROVED_DAYS old and has
- *             not lapsed (`approvalOf`); `approvalAtTip` also asks where the ref is now.
- *   lapsed    the background check saw the branch leave the approved commit: it counts for nothing but a rebase, deploy fix or
- *             conflict fix may still carry it (`isCarriableByFixer`), while a rebase carries only one that has not lapsed (`isRebaseCarriable`).
- *   carried   a rebase, a deploy fix or a conflict fix moved the approval: `carriedApproval` and `carriedFrom`.
- *
- * (Not the same word: the board's `moved.carried` and phase/index.ts `carriedKeys` are about agents, not approvals.)
- */
 import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
 import { commitOf } from '@once-upon-a-diff/adapters/git';
 import type {
@@ -55,17 +36,10 @@ export const isAutoMark = (maker: ReviewedBy | null | undefined): boolean =>
 export const isAutoDone = (story: Pick<InboxLocalStory, 'reviewed_at' | 'reviewed_by'>): boolean =>
   !!story.reviewed_at && isAutoMark(story.reviewed_by);
 
-/**
- * Whether a story counts as reviewed: a PR story's own mark; a local story only when a check marked it (`isAutoDone`), never a
- * hand mark or the derived `approved` (an approved story is Ready to ship, not reviewed).
- */
+/** A local story: only a check's mark, never a hand mark or the derived `approved`. A PR story: any mark. */
 export const isReviewedStory = (story: InboxStory | InboxLocalStory): boolean =>
   'number' in story ? !!story.reviewed_at : isAutoDone(story);
 
-/**
- * When you marked a PR story reviewed by hand (ms), the back-to-you baseline: null for an automatic mark (it carries the time
- * the bridge noticed, so it is not your activity) and for any local story (a hand mark counts for nothing there).
- */
 export function handMarkedAt(
   story: Pick<InboxStory | InboxLocalStory, 'reviewed_at' | 'reviewed_by'> | undefined,
   isLocal: boolean,
@@ -75,17 +49,9 @@ export function handMarkedAt(
     : null;
 }
 
-/**
- * Whether the reviewer or a check has decided about the story, so the checks leave it alone: it has a mark (or a hand
- * unmark), or an approval that has not lapsed. A lapsed approval is no decision: the checks may mark the story again.
- */
 export const isDecided = (record: ReviewRecord | null): boolean =>
   !!record && (record.mark !== undefined || (!!record.approval && !isLapsed(record.approval)));
 
-/**
- * The done mark to show: the story's own mark when it has one, else its approval (`counted`, the one that still counts)
- * as `approved`, else none.
- */
 export function markOf(
   record: ReviewRecord | null,
   counted: Approval | null,
@@ -107,11 +73,7 @@ export const approvalFresh = (found: Pick<Approval, 'at'>, now = Date.now()): bo
   return !Number.isNaN(approvedMs) && now - approvedMs <= APPROVED_DAYS * DAY_MS;
 };
 
-/**
- * Whether an approval names this commit as the story's head: the commit it was given for, or, carried, the commit it was
- * first given for (a story pinned to its told-over commits, `--head <branch>`, keeps that head while the approval moves with
- * the fixer's commits).
- */
+/** the commit it was given for or, carried, the one it was first given for (a pinned story keeps that head) */
 export const namesHead = (approval: Approval, headOid: string): boolean =>
   approval.head_oid === headOid || approval.carried?.from === headOid;
 
@@ -129,10 +91,7 @@ export function freshApprovalOf(
   return found && approvalFresh(found, now) ? found : null;
 }
 
-/**
- * The approval that still counts: it names the story's current head and is under APPROVED_DAYS old. `headOid` is the
- * story's head from its meta.json (kept current while a page polls the story, and by the background check).
- */
+/** `headOid` is the head from meta.json, kept current by page polls and the background check. */
 export function approvalOf(
   stories: StoryStateReader,
   id: string,
@@ -171,13 +130,7 @@ function tipOf(repo: string, ref: string): string | null {
   return tip;
 }
 
-/**
- * `approvalOf`, also dropped when the story's ref (`meta.head`, in `meta.repo_path`) has left the approved commit.
- * meta.json's head_oid is only as current as the last page poll or background check, so a branch amended or moved
- * since the approval would still read as approved. A ref git can't resolve, or not within TIP_TIMEOUT_MS, leaves the
- * approval alone (the background check lets it go if the branch really moved). The board and the story page both say
- * this, so they agree.
- */
+/** A ref git can't resolve, or not within TIP_TIMEOUT_MS, leaves the approval alone. */
 export function approvalAtTip(
   stories: StoryStateReader,
   id: string,

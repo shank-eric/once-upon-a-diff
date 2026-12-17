@@ -1,9 +1,4 @@
-/*
- * What a script's text was when this process first ran it. A deploy switches the checkout to the new code BEFORE it stops
- * the old bridge, so by the time the old bridge's last flush reads a file from disk, it may be the new version. The first
- * time a script shows up its text and sha are kept here, and every later take of that script is mapped with the kept copy.
- * A script first seen in a file that was edited after this process started is skipped (null): it is not the text it ran.
- */
+/* A deploy switches the checkout before the old bridge stops, so a late flush could read the new version; such scripts are skipped (null). */
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { lineCount, shaOf } from './lines.ts';

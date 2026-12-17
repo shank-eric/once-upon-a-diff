@@ -1,8 +1,4 @@
-/**
- * Every time window that decides whether something is live, in one list for `once-upon doctor` to print: the story
- * listener's (terms/liveness.ts), the run's (terms/run-windows.ts) and GitHub's (github-windows.ts, named `github.<key>`).
- * test/windows.test.ts fails when an export of one of those is missing here.
- */
+/** test/windows.test.ts fails when an export of the three window files is missing here. */
 import * as liveness from '@once-upon-a-diff/terms/liveness';
 import * as runs from '@once-upon-a-diff/terms/run-windows';
 import { GITHUB_WINDOWS } from './github-windows.ts';

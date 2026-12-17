@@ -1,9 +1,3 @@
-/*
- * The theme tokens stay the one alias layer: no sheet but ui-kit's tokens.css names a Primer variable (--fgColor-*, --bgColor-*,
- * --borderColor-*; GitHub's theme or the fallbacks supply them there), and every --ou-<token> a sheet reads is one tokens.css
- * defines. A package that owns sheets calls this once with its own sheets and the path to tokens.css (the test-kit sits under
- * ui-kit, so it cannot find the tokens itself); it registers the three rules as tests of that file.
- */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';

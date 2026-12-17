@@ -1,8 +1,3 @@
-/*
- * A story's chapters as the panel takes them: each chapter's key, text, file
- * entries, drafted comments and "Since you read it" range, and a last chapter
- * for any file of the diff no chapter places.
- */
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
 import { SHA_RE } from '@once-upon-a-diff/terms/text';
 import type {
@@ -78,10 +73,6 @@ export interface Plan {
   chapters?: PlanChapter[];
 }
 
-/**
- * A "Since you read it" chapter's `since`: {from, to, commits}, the commits it tells (from..to).
- * The panel numbers chapters after it, puts "Mark viewed" on its files, and links GitHub's diff of just that range.
- */
 function sinceOfChapter(since: unknown): SinceRange | null {
   const range = since as { from?: string; to?: string; commits?: number } | null;
   if (
@@ -153,10 +144,6 @@ function linesOf(refs: ChapterRef[], entry: ChapterFile): ChapterFile['lines'] {
     }));
 }
 
-/**
- * chapters.json's chapters, normalized. Each file entry's `lines` are its chapter's refs on that file, so the panel's file
- * list and the local page's narrowing read ranges from one place.
- */
 export function chaptersOf(plan: Plan): Chapter[] {
   return (plan.chapters || []).map((chapter) => {
     const since = sinceOfChapter(chapter.since);
@@ -191,11 +178,6 @@ export function chaptersOf(plan: Plan): Chapter[] {
   });
 }
 
-/**
- * A story is published as a skeleton first (the plan: titles, headlines, files), then chapter by chapter. A chapter
- * with no narrative yet is `unwritten`: the panel says it's being written and holds its Mark viewed. Not the leftover
- * chapter, a "Since you read it" chapter, or any chapter of a by-folder story (a fallback whose text never comes).
- */
 export function markUnwritten(chapters: Chapter[], plan: { mode?: string }): void {
   if (plan.mode === 'by-folder') {
     return;

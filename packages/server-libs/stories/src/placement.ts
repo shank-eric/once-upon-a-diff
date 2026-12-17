@@ -1,23 +1,3 @@
-/**
- * Where stories live: in a hidden .once-upon/ folder inside the repo's own
- * checkout, kept out of git by that repo's .git/info/exclude (local-only and
- * never committed, so no .gitignore change and `git status` stays clean).
- *
- *   ~/.once-upon/<id>/                    a local story (it outlives its worktree: meta.json records its repo, branch and
- *                                         main checkout, git-dir.ts) and a story whose repo has no known checkout
- *   <main checkout>/.once-upon/<id>/      a PR story, in the repo's main checkout (worktrees come and go); a local story
- *                                         told before 12/10 sits in its worktree until `doctor --fix` moves it
- *   ~/.once-upon/kept-stories/<id>/       a story that landed and whose worktree was cleaned up (keptDirOf)
- *   ~/.once-upon/stories.json             the index: {id: folder}, the only map from a story id to its folder (no scan)
- *
- * Everything bridge-wide stays in ~/.once-upon: config, prefs, the inbox,
- * builds, and each story's state (viewed files, notes, the panel's step).
- *
- * Every story gets there one way: `once-upon publish` (which once-upon's
- * build runs) or `once-upon local`, through storyDirFor. The checkout is the
- * one the bridge knows for the repo, from local stories, `wait --repo` run in
- * a checkout, checkouts.json, or ~/Development/<name> with that origin.
- */
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { checkoutFor } from '@once-upon-a-diff/foundation/repos';
@@ -121,11 +101,7 @@ export const realPathOf = (file: string): string | null => {
   }
 };
 
-/**
- * Whether a story folder is in a checkout (<checkout>/.once-upon/<id>, where a checked-out branch can replace it) rather
- * than in the bridge's own folder (<home>/<id>, where no branch can write). The home is told apart by its path, never by
- * its name: the default home is ~/.once-upon, which is named like a checkout's story folder.
- */
+/** The home is told apart by its path, never its name: ~/.once-upon is named like a checkout's story folder. */
 export function inCheckout(dir: string, home: string = homeDir()): boolean {
   const parent = path.dirname(dir);
   if (path.basename(parent) !== STORY_FOLDER) {

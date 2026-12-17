@@ -1,10 +1,3 @@
-/*
- * Lane keys. A board lane is keyed by the full "owner/name" of its repo, so two owners' repos of one name are two lanes;
- * a lane with no repo (a folder, "General", "No live session") is keyed by its own name. A lane is shown by its short
- * name unless two lanes' short names are the same. Keys compare without regard to case (GitHub's owner and repo names
- * do, and the places that name a repo spell it differently). Pure, so the bridge, the board page and node tests share it.
- */
-
 /** The short name of a lane key: the repo's name for "owner/name", else the key as it is. */
 export const shortLane = (key: string): string => key.slice(key.indexOf('/') + 1);
 
@@ -23,11 +16,6 @@ const distinct = (keys: Iterable<string>): string[] => {
   return [...seen.values()];
 };
 
-/**
- * The label for each key given (every spelling of it): its short name, or the whole key when another lane has the same
- * short name, spelled as the first of its spellings in `keys` (the lane's own, when the lanes' keys come first). A key
- * with no short name (a session in "/") is labeled by the key itself.
- */
 export function laneLabels(keys: Iterable<string>): Map<string, string> {
   const all = [...new Set(keys)];
   const canonical = new Map(distinct(all).map((key) => [key.toLowerCase(), key]));

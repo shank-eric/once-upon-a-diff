@@ -1,7 +1,3 @@
-/**
- * Whether Claude Code's `<config dir>/settings.json` mentions a hook script by name (`once-upon doctor`'s check that
- * `extras/hooks/listen-pending.sh` is wired). Reads only: the settings are the user's, and nothing here edits them.
- */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 

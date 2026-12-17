@@ -1,14 +1,6 @@
-/**
- * The pure rules of "this work shipped": one time rule, one window and the worktree scanner's merged / superseded flags read as one
- * answer. Cards, PRs and stories each say when they shipped in their own fields; they all agree on these.
- */
-
 const HOUR_MS = 3600 * 1000;
 
-/**
- * The ms of the first time that parses, else NaN. A merge with no `merged_at` is shipped when we noticed it (a landing's
- * `landed_at`, merged.json's `at`, the reflog), so list the merge time first and the noticed time after it.
- */
+/** List the merge time first and the noticed time after it: a merge with no `merged_at` ships when we noticed it. */
 export function shippedAtMs(...times: (string | number | null | undefined)[]): number {
   for (const time of times) {
     const parsed = typeof time === 'string' ? Date.parse(time) : (time ?? NaN);
@@ -27,10 +19,6 @@ export const shippedPast = (atMs: number, nowMs: number, hours: number): boolean
 export const shippedWithin = (atMs: number, nowMs: number, hours: number): boolean =>
   nowMs - atMs <= hours * HOUR_MS;
 
-/**
- * A worktree's `merged` and `superseded` flags as one answer. The scanner sets both or neither (null: not answered yet), so a
- * tree is `shipped` when either is true, `open` when both are false, and `unknown` otherwise: a caller picks its side of unknown.
- */
 export function treeShipState(tree: {
   merged: boolean | null;
   superseded: boolean | null;
@@ -68,11 +56,6 @@ const saysShipped = (sources: ShipSources, treeState: string): boolean =>
   sources.story?.why === 'merged' ||
   treeState === 'shipped';
 
-/**
- * The one join: shipped when a card landed, a PR merged, a worktree's tree shipped or a story's merged.json says merged; open when
- * the tree says open or a PR is open and nothing says shipped; else unknown. A PR closed without a merge is not shipped.
- * `atMs` is the earliest time that parses (a merge time, a landing, merged.json's `at`, the noticed time), NaN when none does.
- */
 export function shipOf(sources: ShipSources): {
   state: 'shipped' | 'open' | 'unknown';
   atMs: number;

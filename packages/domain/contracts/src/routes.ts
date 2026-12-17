@@ -1,17 +1,3 @@
-/*
- * The route table: every call the bridge's HTTP API answers, with its method, its path, which keys may make it, the
- * body it takes and the answer it gives. The bridge registers its handlers from these entries, and the clients
- * (the extension, the board and the local page) call through them with the client in the bridge-client package, so a
- * route's path and shapes are written once.
- *
- * This file is the index. The entries are in each area's folder (bridge/, github/, board/, story/ routes.ts), built
- * with the factories in route-kit.ts, and the table is assembled here in the order the calls have always been listed.
- *
- * Nothing here runs valibot. A body's type comes from its schema in ./schemas.ts through `import type`, which is
- * erased, so a page that imports this file never loads the schemas. Types only for the rest, and no DOM or Node.
- *
- * Pages and assets (GET /local/<id>/, GET /board/, /assets/*) are served, not called, so they are not here.
- */
 import { BRIDGE_ROUTES } from './bridge/routes.ts';
 import { GITHUB_ROUTES } from './github/routes.ts';
 import { BOARD_ROUTES } from './board/routes.ts';

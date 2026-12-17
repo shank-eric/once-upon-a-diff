@@ -45,10 +45,6 @@ export interface LocalStory {
   moved: LocalMoved | null;
   /** what changed on the branch after it was approved, when the approval lapsed and the commits could be compared; absent otherwise */
   lapse?: LocalLapse;
-  /**
-   * a storyless review (a by-folder story: no story was told, the diff by folder). It has no Approve: seeing the diff and
-   * clicking Create pull request is the approval
-   */
   storyless: boolean;
 }
 
@@ -84,11 +80,6 @@ export interface PrDraft {
   at: string;
 }
 
-/**
- * Where a local story's branch stands on GitHub, for the page's Create pull request button (GET .../pr):
- * missing (not pushed yet), same (GitHub has this commit), ahead (new commits to push), behind (GitHub's copy
- * has commits this checkout lacks and has none of its own: pull, never push), diverged (each side has commits the other lacks, a rewrite) or unreachable (ls-remote failed).
- */
 type PrRemoteState = 'missing' | 'same' | 'ahead' | 'behind' | 'diverged' | 'unreachable';
 
 export interface PrView {
@@ -156,10 +147,7 @@ export interface FileLines {
   lines: string[];
 }
 
-/**
- * GET .../since: a local story's own change as it was when the reviewer read it against now, per file, with main's new
- * commits left out. Not available (with the `git range-diff` command to run by hand) when the branch no longer replays cleanly.
- */
+/** not available when the branch no longer replays cleanly; main's new commits are left out */
 export interface SinceReadView {
   available: boolean;
   reason: string | null;

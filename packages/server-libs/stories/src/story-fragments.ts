@@ -1,7 +1,3 @@
-/*
- * `once-upon story slice` and `merge`: the chapter writers' side of a fan-out. slice prints the packet one chapter's writer
- * reads; merge lays the fragments they wrote onto D/chapters.json (fragments.ts has the rules). Neither publishes.
- */
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
@@ -26,12 +22,7 @@ export async function sliceStory(opts: StoryOpts, run: StoryRun): Promise<void> 
   run.print(`${text}\n`);
 }
 
-/**
- * Lays the chapter writers' fragments (D/fragments/*.json) onto D/chapters.json, filling only chapters with no text yet
- * (fragments.ts). The file is read and written in one synchronous step, so it is the one writer of chapters.json while
- * it runs. It prints a line per fragment and exits 1 when any was refused. Publishing is a separate step: `build`,
- * or `once-upon local --chapters` for a local story.
- */
+/** One synchronous step, so the one writer of chapters.json meanwhile. Exits 1 when any fragment was refused. */
 export async function mergeStory(opts: StoryOpts, run: StoryRun): Promise<void> {
   const { dir } = opts;
   const fragmentDir = path.join(dir, 'fragments');

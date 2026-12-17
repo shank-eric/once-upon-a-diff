@@ -1,10 +1,3 @@
-/**
- * Local mode: a story over a local commit range instead of a GitHub PR. The
- * story lives in the checkout (or worktree) it diffs, at <top>/.once-upon/<id>/,
- * kept out of git by .git/info/exclude (placement.ts). The folder holds meta.json (repo, refs), local.diff (remade whenever the
- * refs move) and chapters.json in once-upon's format, so the same panel and
- * the same chapters work on either, and anchors.json (anchors.ts), the line of text each ref was told over.
- */
 import { slug } from '@once-upon-a-diff/terms/ids';
 import { existsSync, readFileSync } from 'node:fs';
 import {
@@ -43,12 +36,7 @@ const untold = (plan: Plan | null): boolean =>
   plan?.mode === BY_FOLDER &&
   !(plan.chapters || []).some((chapter) => String(chapter.narrative || '').trim());
 
-/**
- * Whether the story served from `dir` is a storyless review (no Approve: Push or Create pull request is the approval).
- * Only Review marks one, and the mark counts only while the story is still pinned to the sha Review pinned it to (a
- * branch's name, not HEAD) and is the by-folder fallback with no chapter told. Chapters published over it clear the mark
- * (createLocalStory), and a mark left from an older Review (a reused branch name, a story made again by hand) is ignored.
- */
+/** Only Review marks one, while pinned to the sha it pinned; chapters published over it clear the mark. */
 export function isStoryless(dir: string): boolean {
   const mark = readJson<{ head_oid?: unknown }>(path.join(dir, STORYLESS_FILE), null);
   const meta = readJsonCached<Partial<LocalMeta>>(path.join(dir, 'meta.json'), null);
@@ -63,13 +51,7 @@ export function isStoryless(dir: string): boolean {
   );
 }
 
-/**
- * Makes or refreshes a local story. `vet({id, meta, diff, before, after})`, when given, sees the new chapters (from
- * `chapters`) and the ones they replace before they're written: it throws to refuse them, or returns the chapters to
- * write instead (null writes them as they are). The written chapters go back to `chapters` too, so a later run keeps them.
- * Chapters are refused as the build refuses a plan: a file in no chapter, a chapter's file not in the diff, a file left
- * partial, hunks no chapter tells.
- */
+/** `vet` may throw to refuse the new chapters, or return chapters to write instead. */
 export function createLocalStory({
   home,
   repo,
@@ -201,11 +183,6 @@ function placementOf(plan: Plan, rels: string[], diff: Map<string, DiffFile>) {
   };
 }
 
-/**
- * A storyless review of a branch (the board's Review): a by-folder local story over the commits the branch has beyond
- * origin's default branch (else the local main or master), so the page has its diff and Create pull request. The base
- * is their merge-base as a sha (a local story's base is a merge-base anyway, local/diff.ts); the head is the branch's name, so the story records the branch. Told again, it refreshes the same story.
- */
 export function reviewBranch({
   home,
   path: dir,

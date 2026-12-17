@@ -1,27 +1,3 @@
-/**
- * What the reviewer has read: one record per chapter, with the commit that was
- * current when they read it. The panel reports a read when they leave a chapter
- * they spent real time on (READ_MS in terms/timing.ts, counted only while the tab is
- * showing), or when they've marked all its files viewed. A chapter whose files
- * were all Viewed already when the panel opened, with no record here, counts
- * too (reason 'inferred'): they reviewed it before reads were tracked.
- *
- *   <home>/state/<key>/read.json   {<chapter key>: {head_sha, story_head, at, reason, title, step}}
- *
- * <key> is the PR (pr-<owner>-<repo>-<N>, as drafts.json uses), so a
- * re-rendered or regenerated story keeps them, or a local story's id.
- *   head_sha    the PR's head when they read it (from the panel, else gh), or a local story's head commit
- *   story_head  the commit the story was told from at the time; the same as head_sha unless the story was out of date
- *
- * A chapter's key is its `key` in chapters.json, else its title without the
- * "Chapter N:" prefix, so putting a new chapter first doesn't change the
- * others' keys.
- *
- * sinceOf() works out where a story update should start: the story head they
- * read the earliest chapter at, ignoring reads made before they read the newest
- * "Since you read it" chapter (that chapter caught them up), and falling back
- * to the commit the story was told from.
- */
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
 import { readJsonCached, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
@@ -112,10 +88,6 @@ export function noteRead(
   return all[chapter];
 }
 
-/**
- * Sets aside the reads of these chapter keys, which a rebuild re-told: each moves to "<key> (before the rebuild)", so
- * the chapter counts as unread and the record stays in read.json. Returns how many moved.
- */
 export function retireReads(home: string, key: string, chapterKeys: string[]): number {
   const all = readReads(home, key);
   const moving = chapterKeys.filter((chapter) => all[chapter]);
@@ -164,12 +136,7 @@ function staleCommentsOf(
   return stale;
 }
 
-/**
- * Since they read them: the chapters (other than "Since you read it" ones) whose files changed after the commit they
- * read them at, and the drafted comments whose line changed. `changes` is Map(sha -> changesSince(meta, sha)).
- * A comment counts when its line falls in a changed hunk's old side (git's 3 lines of context give some slack),
- * or its file was deleted or renamed.
- */
+/** The chapters whose files changed since they were read, and the drafted comments whose line changed (in a changed hunk's old side, or the file was deleted or renamed). */
 export function changedSinceRead(
   chapters: Chapter[] | null | undefined,
   reads: Reads | null | undefined,
@@ -197,10 +164,6 @@ export function changedSinceRead(
   return { changed, stale_comments: stale };
 }
 
-/**
- * Where an update should start: from read.json, the story's chapters as stories.load gives them, and the commit the
- * story was told from.
- */
 export function sinceOf(
   reads: Reads | null | undefined,
   chapters: Pick<Chapter, 'key' | 'title' | 'since'>[] | null | undefined,

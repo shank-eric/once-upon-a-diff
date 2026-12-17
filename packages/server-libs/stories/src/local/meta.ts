@@ -4,11 +4,7 @@ import { followsHead } from './diff.ts';
 import { isCardId } from '../meta.ts';
 import type { LocalMeta, StoryMeta } from '../types.ts';
 
-/**
- * What names a local story's head: the branch when --head names it (or is HEAD), else the head itself. A commit stays its
- * own story, by its first nine characters when it is a full sha, so it never takes over the default story of the branch it
- * happens to tip.
- */
+/** A commit stays its own story, so it never takes over the default story of the branch it tips. */
 export function shownHead(head: string, branch: string | null | undefined): string {
   const named = head === 'HEAD' || head.replace(/^refs\/heads\//, '') === branch;
   return (named && branch) || (FULL_SHA_RE.test(head) ? head.slice(0, 9) : head);

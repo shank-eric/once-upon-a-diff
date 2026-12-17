@@ -1,21 +1,8 @@
-/*
- * What every area's route file builds its entries with: the key scopes, the shape of a route and the two factories (a
- * bridge-wide /api/ route, and a story's route under /api/stories/:id). A page loads this file with the area route files,
- * so it holds no valibot: a body's type comes from schemas.ts by `import type`, which is erased.
- */
+/* No valibot: a page loads this file. */
 import type { InferInput } from 'valibot';
 import type * as schemas from './schemas.ts';
 
-/**
- * Which keys may make the call (the bridge's token always may):
- *  - `token`: the token only
- *  - `token+board`: and the agent board page's key
- *  - `token+page`: and the full key of a local story's page, for that story
- *  - `token+page+view`: and the story's read-only key too
- *  - `none`: no key, the route checks the request itself (POST /auth/session)
- * The bridge enforces this in server/index.ts and server/page-key.ts. A test compares the two, so a route can't be
- * added to one without the other.
- */
+/** server/index.ts and server/page-key.ts enforce it and a test compares them. */
 export type Keys = 'token' | 'token+board' | 'token+page' | 'token+page+view' | 'none';
 
 /** One call. Body, answer, query and params are types only: the entry holds none of them. */

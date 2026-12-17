@@ -55,10 +55,6 @@ function refProblems(ref: PlanRef, ids: Set<string>, where: RefWhere): string[] 
   return [...usedTwice, ...(path ? [path] : []), ...refLinesProblems(id, ref)];
 }
 
-/**
- * The problems of a refs list, as lines: an id that is not a slug or is used twice, a path that is not one of `files`
- * (any file when `files` is not given) or not in the diff, lines that are not a range, a side that is not L or R.
- */
 export function refListProblems(refs: PlanRef[], where: RefWhere = {}): string[] {
   const ids = new Set<string>();
   return refs.flatMap((ref) => refProblems(ref, ids, where));
@@ -75,11 +71,6 @@ export function linkedRefProblems(refs: PlanRef[], text: string, where: RefWhere
   ];
 }
 
-/**
- * The refs an answer's text links to, from the JSON a `--refs` file holds: checked like a chapter's, and each `ref:<id>`
- * in `text` must be one of them. Throws with every problem. files: the
- * story's files, which a ref's path must be one of (the full path as the diff has it).
- */
 export function answerRefs(raw: unknown, text: string, files?: string[]): ChapterRef[] {
   if (!Array.isArray(raw)) {
     throw new Error(

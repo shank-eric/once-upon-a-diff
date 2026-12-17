@@ -1,16 +1,3 @@
-/*
- * A story's review record: one file, <home>/state/<story id>/review.json, for what the reviewer and the checks have
- * decided about it. It holds two facets, and nothing in one overwrites the other:
- *   - `mark`: the story's done mark: who made it (`by`: manual, review, all viewed, pr, delivered), when (`at`, null for
- *     an unmark by hand, which is a decision too: the checks leave the story alone), and the commit it applied to
- *     (`head_oid`, kept by the writers that know it: a local story's marks, not a PR story's);
- *   - `approval`: Approve on a local story, with the head it names (`head_oid`), the time it was first given and the
- *     lapse (with what changed on the branch, when it could be compared) and carry bookkeeping (approval.ts says what
- *     counts).
- * This module and core's `review/review-record.ts` (the writer) are the only code that knows the file's name and the
- * story key it lives under. It replaced reviewed.json and approved.json, which `once-upon doctor --fix` converts
- * (core's `orchestration/bridge/convert-review-files.ts`); nothing here reads them.
- */
 import type { LocalLapse, LocalLapseChange } from '@once-upon-a-diff/contracts/types';
 import type { StoryStateReader } from './types.ts';
 

@@ -1,19 +1,4 @@
-/*
- * The sync lock on a file's `<file>.lock` folder, shared by the store lock (lock.ts) and the usage lock (usage-file.ts), with the rule of lock-rule.ts: the
- * proper-lockfile package makes the folder (mkdir, so only one process can), judges it stale by its age alone (nothing in it
- * names a holder) and removes it on release. This file adds what the package's sync API lacks, a wait (it refuses `retries`),
- * and clears what an earlier version of once-upon left at the lock path: a lock FILE, or a folder with files in it, which the
- * package would neither judge nor remove (its stale takeover is an `rmdir`).
- *
- * A holder stalled past `staleMs` can lose its lock to another process. Its release then fails, and the release here swallows that.
- *
- * The holder writes its pid beside the folder, in `<lock>.who` (as the heavy lock does). When that pid is not alive the lock
- * counts as stale after DEAD_STALE_MS, so a killed CLI blocks waiters for about 2 s, not `staleMs`. The package still does the
- * judging and the taking (its removal goes through folder-claim.ts); a lock with a live holder, or no `.who` for its folder, keeps `staleMs`.
- * The short age is tied to the folder judged dead (its inode): if another holder has made a new folder since, the package's
- * stat of it reads fresh, so a stalled waiter never takes a live holder's lock at 2 s. (Live holders cannot refresh the lock's
- * mtime instead: their work is sync, so the package's update timer never runs while they hold.)
- */
+/* a dead holder's pid in `<lock>.who` makes it stale after DEAD_STALE_MS */
 import {
   lstatSync,
   readdirSync,
@@ -39,12 +24,7 @@ function pause(millis: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, millis);
 }
 
-/**
- * Removes what an earlier version left at the lock path, by its kind, never with a recursive remove (which could delete a fresh
- * lock another process made since it was judged): a file or symlink is unlinked (that fails on a folder made since), a folder
- * with files in it has its files unlinked and is then removed only if it is still the folder judged. An empty folder is the
- * package's own kind of lock and is left alone. Says whether it removed anything.
- */
+/** by kind and never recursively (that could delete a fresh lock); a filled folder only if still the one judged */
 export function removeLeftover(lock: string): boolean {
   try {
     const seen = lstatSync(lock);
@@ -54,7 +34,7 @@ export function removeLeftover(lock: string): boolean {
     }
     const names = readdirSync(lock);
     if (names.length === 0) {
-      return false;
+      return false; // empty: the package's own lock
     }
     for (const name of names) {
       try {
@@ -73,7 +53,6 @@ export function removeLeftover(lock: string): boolean {
   }
 }
 
-/** Removes a leftover once it is over `olderThanMs` old (see removeLeftover). */
 export function clearLeftover(lock: string, olderThanMs: number): boolean {
   try {
     if (Date.now() - lstatSync(lock).mtimeMs <= olderThanMs) {
@@ -135,11 +114,7 @@ function deadHolderIno(lock: string): number {
   }
 }
 
-/**
- * The `fs` for the package when `lock` was judged dead at `ino`: a stat of the lock path that finds another folder (a new
- * holder took it since) and an age past DEAD_STALE_MS reads as fresh, so the short age never takes a live holder's lock.
- * (A live holder cannot refresh the mtime itself: its work is sync, so the package's update timer never runs.)
- */
+/** A stat that finds another folder (a new holder) reads as fresh. A live holder can't refresh the mtime instead: its work is sync, so the package's timer never runs. */
 export function fsJudging(lock: string, ino: number): Record<string, unknown> {
   const judged = path.resolve(lock); // the package stats the resolved path, whatever form the caller gave
   let seen: FolderIdentity | undefined;
@@ -188,11 +163,6 @@ function nameHolder(lock: string): void {
   }
 }
 
-/**
- * Takes `<file>.lock`, waiting up to `waitMs` for a holder, and returns the release (which never throws), or null when the
- * wait ran out. Any other trouble throws at once (a folder that cannot be written is not waited for). The file need not
- * exist. `leftoverMs` is how old a lock file or filled folder from an earlier version must be before it is cleared away.
- */
 export function lockFolder(file: string, options: LockRule): (() => void) | null {
   const until = Date.now() + options.waitMs;
   for (;;) {

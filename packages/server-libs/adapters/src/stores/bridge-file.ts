@@ -1,8 +1,4 @@
-/*
- * <home>/bridge.json: which process is the bridge, and on which port. The bridge writes it when it starts listening and
- * removes it when it closes. `once-upon local` reads it to tell its own bridge from something else on the port without
- * calling it over HTTP (a call would need a token, and a stale one is the case to catch).
- */
+/* `once-upon local` reads it instead of an HTTP call, which needs a token (a stale one is the case to catch) */
 import { createHash } from 'node:crypto';
 import { readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';

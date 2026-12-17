@@ -1,7 +1,3 @@
-/*
- * What the extension reports about a GitHub page (page-made, so every field is checked). Server side only: it imports
- * valibot, so the bridge never serves this file to a page.
- */
 import {
   check,
   integer,

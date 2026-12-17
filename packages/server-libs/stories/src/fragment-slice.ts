@@ -50,10 +50,6 @@ function numbered(file: DiffFile, max: number): string[] {
   return out;
 }
 
-/**
- * What a chapter's writer reads: the story map, its neighbours, its key points, and the diff of the files it tells with
- * the line numbers to cite (R new side, L old side). Null when the plan has no such chapter.
- */
 export function sliceOf(
   given: Plan,
   which: string,

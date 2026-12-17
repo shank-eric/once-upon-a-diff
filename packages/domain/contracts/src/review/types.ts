@@ -1,8 +1,3 @@
-/*
- * The review loop's answers: questions and their answers, the drafted comments, and the fixes a reviewer sends back.
- * Types only: nothing here runs.
- */
-
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
 import type { ChapterRef, LocalNote } from '../story/types.ts';
 
@@ -140,10 +135,7 @@ export interface FixesView {
   requests: FixRequestView[];
   /** after a send: who got it */
   sent?: { to: string | null } | null;
-  /**
-   * New notes can be added: a local story always, a PR story only the viewer's own. When false the panel hides the
-   * Fix before push tools and Add to fix before push, and keeps notes already there readable. Missing means true.
-   */
+  /** New notes can be added: always on a local story, on a PR story only the viewer's own. Missing means true. */
   can_add?: boolean;
 }
 

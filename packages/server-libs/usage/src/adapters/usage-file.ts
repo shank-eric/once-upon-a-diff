@@ -1,8 +1,4 @@
-/*
- * <home>/usage/: what the usage capture keeps (coverage, action counts, the CLI's command log, the settings and the last
- * report's snapshot). The folder is the user's alone (0700) and every file 0600. Reads of a missing or unreadable file
- * give the fallback, so a damaged file never stops the tool.
- */
+/* 0700 folder, 0600 files; a missing or unreadable file gives the fallback, so a damaged file never stops the tool. */
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { lockFolder } from '@once-upon-a-diff/adapters/stores/fs/folder-lock';
@@ -60,19 +56,12 @@ export function appendUsageLine(home: string, name: string, line: string, cap: n
 
 const SETTINGS = 'settings.json';
 
-/**
- * The count of times `usage clear` has run. A running bridge keeps action counts in memory, so it compares this with the
- * number it started with before it writes: when it moved, what it holds was cleared and is dropped, not written back.
- */
+/** A running bridge compares it with its start-up number before writing: if it moved, its held data was cleared and is dropped. */
 export function clearEpoch(home: string): number {
   const epoch = readUsageJson<{ epoch?: unknown }>(home, SETTINGS)?.epoch;
   return typeof epoch === 'number' ? epoch : 0;
 }
 
-/**
- * Removes what the capture counted. It keeps the settings (clearing data is not choosing on or off, and a missing file
- * reads as on) with the clear epoch moved up.
- */
 export function clearUsage(home: string): void {
   const settings = readUsageJson<Record<string, unknown>>(home, SETTINGS) ?? {};
   const epoch = clearEpoch(home) + 1;
@@ -82,12 +71,7 @@ export function clearUsage(home: string): void {
 
 // The named exception in LOCK_RULES: the wait (1.5 s) is below stale (5 s), because usage must never block a tool.
 
-/**
- * Runs `work` while this process holds `<name>.lock` (a folder, which only one process can make). Read-merge-write on a file
- * several processes share needs it, or the later writer drops what the earlier one added. A lock older than a few seconds
- * is a crashed holder's and is taken over; after a wait, or when the lock folder cannot be made or removed, the work runs
- * anyway, because the tool must never hang on this.
- */
+/** When the folder can't be made or removed, the work runs anyway: the tool must never hang. */
 export function withUsageLock<T>(home: string, name: string, work: () => T): T {
   ownerOnly(home);
   ensureDir(usageDir(home), 0o700);

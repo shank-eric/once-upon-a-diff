@@ -1,11 +1,4 @@
-/*
- * A stand-in for a repo's Cypress spec, for the tests of the `cypress` shot engine: a small .mjs a test runs as the recipe's
- * `command`. It reads the screens in $ONCE_UPON_SHOTS_INPUT and leaves a copy of `--png FILE` as `<name>.png` under
- * $ONCE_UPON_SHOTS_DIR/spec.cy.ts/, the way Cypress nests its screenshots. Flags (after `--png`): `--skip NAME` leaves that
- * screen out, `--failed NAME` leaves `NAME (failed).png` instead, `--alerts NAME=TEXT` writes a sidecar `NAME.json` with those
- * alerts, `--print TEXT` prints a line, `--env FILE` writes the env vars it was given, `--exit N` ends with that code, and
- * `--hang` writes nothing and never ends (it needs the engine's limit to stop it).
- */
+/* copies `--png FILE` as `<name>.png` under $ONCE_UPON_SHOTS_DIR/spec.cy.ts/, as Cypress nests screenshots */
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 

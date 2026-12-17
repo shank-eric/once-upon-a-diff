@@ -1,16 +1,3 @@
-/*
- * How good a built story is, as checks over its chapters.json and the diff it tells (the story evals, packages/server-libs/stories/scripts).
- * Pure: it reads a plan and a parsed diff and returns findings, so `yarn test` runs it over recorded stories and the eval
- * runner runs it over a fresh model telling.
- *
- * Two levels. `fail` is something the panel or the reviewer would trip over: a file or hunk no chapter tells, a ref that
- * points where the page has no lines, a chapter that does not open or close as the skill says, far too many files in one
- * journey step. `warn` is a measure the skill gives as a target (≈300 words, ≈8 files, 2-4 refs): reported, never failing.
- *
- * What the build gate (`once-upon story build`, story-build.ts) already refuses is checked here again by the same functions
- * (chapterProblems, uncoveredHunks, unfinishedPartials) or, for placement, by the gate's own rule: a file in no
- * chapter, a name not in the diff.
- */
 import { createHash } from 'node:crypto';
 import type { Chapter, DiffFile } from '@once-upon-a-diff/contracts/types';
 import { chaptersOf, type Plan, type PlanRef } from './chapters.ts';
@@ -106,12 +93,7 @@ function commitFindings(
   ];
 }
 
-/**
- * Everything wrong or worth a look in a story, fails first. served: the plan already published, whose unchanged (kept)
- * chapters count every ref and are left alone by the chapter rules, as a rebuild's vet does. owners: who made each hunk
- * (commit-hunks.ts), for a story whose chapters say which `commit` they tell; without it those chapters are not checked
- * by commit (a warning says so).
- */
+/** `owners`: who made each hunk; without it commit chapters are not checked by commit. */
 export function storyFindings(
   given: Plan,
   diff: Map<string, DiffFile>,
@@ -160,10 +142,6 @@ export function storyFindings(
   ];
 }
 
-/**
- * The story rules the eval sends the model: SKILL.md's step 2 (plan chapters) and "How the story sounds". Throws when a
- * heading was renamed and a slice came back empty, so the eval never runs on a prompt with the rules missing.
- */
 export function storyRulesOf(skill: string): string {
   const between = (from: RegExp, until: RegExp) => {
     const start = from.exec(skill);

@@ -1,8 +1,4 @@
-/*
- * The CLI's command log, <home>/usage/cli-runs.log: one line per run, `YYYY-MM-DD command` or `YYYY-MM-DD command.verb`.
- * Only a command in the CLI's table is written by name (anything else is `unknown`), and a verb only when the command
- * lists its verbs; a free-text argument, a flag or an id can never reach the file. Capped at 1 MB.
- */
+/* named only from the CLI's table, so a free-text argument, flag or id never reaches the file; capped at 1 MB */
 import { appendUsageLine } from './adapters/usage-file.ts';
 import { isRunning } from './adapters/session.ts';
 import { etDay } from './days.ts';

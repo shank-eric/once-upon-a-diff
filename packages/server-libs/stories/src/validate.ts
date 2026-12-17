@@ -1,17 +1,3 @@
-/*
- * What a chapters.json must be to be published (a plan told now):
- *
- *   key       every chapter has one, unique in the story. The bridge assigns it when a chapter has none (assignKeys), from
- *             its title as the panel always derived it, and the author keeps it from then on.
- *   refs      every chapter has a `refs` list (an empty one is fine): [{id, path, side, start, end, label}], each on a
- *             file the chapter lists. The text links to one as `[text](ref:<id>)`, and only a ref id links anything.
- *   comments  a drafted comment's `path` is the file's full path in the diff.
- *   overview  the story map belongs in `overview`, never ahead of a chapter's own heading. The overview, summary and plan
- *             link by the plan's own `refs`, which may be on any file of the story.
- *
- * chapterProblems lists what is wrong, one line each. A chapter with no `refs` that is exactly the one already published
- * (a rebuild keeps chapters 1..N-1 byte for byte) is accepted: it is read as an older story's.
- */
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
 import { refIdsIn } from '@once-upon-a-diff/terms/line-refs';
 import { entryOf } from './chapters.ts';
@@ -44,11 +30,6 @@ export function canonical(value: unknown): string {
   return JSON.stringify(value ?? null);
 }
 
-/**
- * Gives every chapter with no key one: its title without "Chapter N:", lower-cased (what the panel has always used, so
- * what a reviewer read stays read), numbered " 2", " 3" when another chapter has it, `chapter-N` with no title.
- * Changes the plan in place and returns the keys it set.
- */
 export function assignKeys(plan: Plan): string[] {
   const chapters = plan.chapters || [];
   const taken = new Set(chapters.map(keyText).filter(Boolean));
@@ -88,11 +69,7 @@ export function withoutGoneFiles(chapter: PlanChapter, diff: Map<string, DiffFil
   };
 }
 
-/**
- * Which of the plan's chapters are kept: exactly the served chapter of the same key, key aside. A kept chapter is text
- * nobody touched in this telling, so a rule added since it was written does not apply to it. With the diff, a chapter that
- * only lost its refs and files on a file the diff no longer has is kept too.
- */
+/** A published chapter keeps its plan: a rule added since it was written does not apply to it; with the diff, one that only lost refs and vanished files is kept too. */
 export function keptChapters(
   plan: Plan,
   served?: Plan | null,
@@ -154,11 +131,7 @@ function overviewProblems(plan: Plan, { diff, served, pointers = true }: PlanRef
   ];
 }
 
-/**
- * The problems of a plan, as lines naming the chapter. diff: the diff the story tells (comment paths are checked against
- * it). served: the plan already published, whose chapters may stay as they are. pointers: whether a ref or a comment on lines
- * in no hunk is a problem (not for a chapter equal to the served one); the story check reports those itself, so it asks for none.
- */
+/** `pointers`: whether a ref or comment on lines in no hunk is a problem; the story check reports those itself. */
 export function chapterProblems(plan: Plan, opts: PlanRefsOpts = {}): string[] {
   const kept = keptChapters(plan, opts.served, opts.diff);
   const servedByKey = new Map((opts.served?.chapters || []).map((one) => [chapterKeyOf(one), one]));
@@ -187,10 +160,6 @@ export function chapterProblems(plan: Plan, opts: PlanRefsOpts = {}): string[] {
   ];
 }
 
-/**
- * Readies a plan for publishing: gives its chapters their keys (assignKeys) and refuses it, with every problem, unless
- * chapterProblems finds none. Returns the keys it assigned, so the caller can write them back to the author's file.
- */
 export function readyPlan(
   plan: Plan,
   opts: { diff?: Map<string, DiffFile>; served?: Plan | null; shotsOf?: string } = {},

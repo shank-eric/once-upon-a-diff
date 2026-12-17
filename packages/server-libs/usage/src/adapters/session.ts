@@ -1,13 +1,4 @@
-/*
- * The usage capture's V8 coverage session, the one adapter that talks to `node:inspector`, and what is read beside it: the
- * checkout it runs from, what usage/settings.json asks for, and the coverage shapes. The entry shims start it through
- * instrumentation/usage-probe.ts (`begin`), before any other module of this repo runs, so it imports nothing from this repo
- * and is never reported (UNMEASURED): it runs before the counting starts, and nothing it does counts against the code measured.
- *
- * Function level by default (precise coverage with no block ranges, which costs next to nothing); `lines` mode adds block
- * ranges, which measured about 2.4x CPU on hot code, so it is an opt-in (`once-upon usage on --lines`).
- * The inspector's callbacks run synchronously on the main thread, so a take works inside an `exit` or signal handler.
- */
+/* The entry shims start it first, so it imports nothing from this repo and is never reported (UNMEASURED). */
 import inspector from 'node:inspector';
 import { readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
@@ -47,10 +38,6 @@ export const homeOf = (env: NodeJS.ProcessEnv) =>
   env.ONCE_UPON_HOME || path.join(os.homedir(), '.once-upon');
 const usageDirOf = (home: string) => path.join(home, 'usage');
 
-/**
- * What usage/settings.json asks for ('function' when it is missing or unreadable), and 'off' when ONCE_UPON_USAGE=0.
- * Read without any other module of this repo, so the shims can ask before anything is loaded.
- */
 export function readMode(
   home = homeOf(process.env),
   env: NodeJS.ProcessEnv = process.env,

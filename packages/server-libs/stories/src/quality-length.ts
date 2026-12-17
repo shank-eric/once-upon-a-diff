@@ -15,10 +15,7 @@ function wordFindings(chapter: Chapter, num: number | undefined): Finding[] {
   return words < LIMITS.wordsWarnUnder ? [warn('length', message, num, 'too-short')] : [];
 }
 
-/**
- * The skill's exemptions: only a journey step splits by size; a "Since you read it" chapter lists every file of its commits;
- * a `whole` file, a lockfile and a deleted file cost the reader little.
- */
+/** Exempt from size: a "Since you read it" chapter, and a `whole`, lockfile or deleted file; only a journey step splits. */
 function fileCountFindings(
   chapter: Chapter,
   diff: Map<string, DiffFile>,

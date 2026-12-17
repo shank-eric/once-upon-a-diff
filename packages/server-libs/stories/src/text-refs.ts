@@ -1,8 +1,4 @@
-/*
- * Text that looks like a reference, which no longer links anything. A chapter's narrative links to a place by id
- * (`[text](ref:<id>)`, to an entry of the chapter's `refs`), never by a file name or a line in backticks. lintTextRefs warns an author whose
- * narrative still writes `` `path:45` `` or `` `name.ts` `` where a link was meant.
- */
+/* a narrative links by id (`[text](ref:<id>)`), never by a backticked file name or line */
 import { parseLineRef } from '@once-upon-a-diff/terms/line-refs';
 import type { Chapter } from '@once-upon-a-diff/contracts/types';
 import type { Plan, PlanChapter } from './chapters.ts';
@@ -51,10 +47,6 @@ function textRefsOf(chapter: PlanChapter): string[] {
   return [...new Set(codes.filter((code) => looksLikeRef(code, listed)))];
 }
 
-/**
- * Warnings for the backticks in a plan's chapter text that name one of the chapter's files or point at lines
- * (`path:45`, `:45`) and are not inside a ref link: they draw as plain code. One line per chapter and mention.
- */
 export function lintTextRefs(plan: Plan): string[] {
   return (plan.chapters || []).flatMap((chapter, i) =>
     textRefsOf(chapter).map(

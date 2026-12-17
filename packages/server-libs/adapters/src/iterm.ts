@@ -1,8 +1,3 @@
-/*
- * iTerm2, through its `it2` CLI: which sessions have a tab, typing a line into a tab, and raising a tab. Nothing here
- * decides what to type or which session may take it (core/src/features/sessions does); this only talks to iTerm. It
- * says nothing of a session's status: that comes from Claude Code's registry and the status hook.
- */
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -93,11 +88,6 @@ function lookTabs(it2: string, kept: KeptTabs, announceFirst: boolean): Promise<
   return kept.asking;
 }
 
-/**
- * `itermTabs` for the board's build, which must not wait on iTerm every poll: the last tab list is answered at once and
- * looked at again in the background when it is older than TABS_FRESH_MS (a change drops the board's snapshot). Only the
- * first look waits, and at most TABS_COLD_WAIT_MS.
- */
 export async function keptItermTabs(
   it2: string,
   sessions: { session: string; tty: string | null }[],
@@ -124,11 +114,7 @@ export async function keptItermTabs(
   return sessionsOn(kept.ttys ?? new Set(), sessions);
 }
 
-/**
- * Raises iTerm2 over the other apps. `it2 app activate` says it worked but macOS doesn't let a background process take the
- * front from the app you are in (the board is in your browser), so this asks LaunchServices the way a Dock click does:
- * `open -a iTerm2`, which raises the app and its windows and opens no new window while it has one. No permission needed.
- */
+/** `it2 app activate` can't take the front from the app you are in, so this asks LaunchServices as a Dock click does */
 async function raiseIterm(it2: string): Promise<void> {
   const opened = await run('open', ['-a', 'iTerm']);
   if (opened === null) {
@@ -154,10 +140,7 @@ async function tabOf(
   }
 }
 
-/**
- * Types a line into a session's iTerm tab and presses Enter (`it2 session run`), the tab found from the session's tty here.
- * The text is built by the bridge, never taken from the page. Resolves to null when it worked, else why not.
- */
+/** The text is built by the bridge, never taken from the page. */
 export async function typeLine(
   it2: string,
   tty: string | null,
@@ -172,11 +155,6 @@ export async function typeLine(
     : null;
 }
 
-/**
- * Brings a session's iTerm tab to the front, never opening a window: finds the tab by the session's tty (never by anything
- * the page said), raises its window and selects the tab and pane inside iTerm (`it2 window focus`, `it2 session focus`),
- * then raises iTerm over the other apps. Resolves to null when it worked, else why not.
- */
 export async function focusTab(
   it2: string,
   tty: string | null,

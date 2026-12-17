@@ -1,9 +1,3 @@
-/*
- * The engines behind `once-upon story shoot`: the only place that starts a repo's app (shot-app.ts) and a browser or a repo's own
- * browser-test command (the recipe's `engine`). `playwright`, the default, shoots each screen itself (shot-playwright.ts);
- * `cypress` runs the repo's own spec once for all screens and takes the PNGs it leaves (shot-command.ts). A shot is a PNG file in a
- * folder the engine owns and removes on `close`, plus the response status and alert text.
- */
 import { serveApp, type AppRecipe } from './shot-app.ts';
 import { commandShooter, commandTimeoutMs } from './shot-command.ts';
 import { playwrightShooter } from './shot-playwright.ts';

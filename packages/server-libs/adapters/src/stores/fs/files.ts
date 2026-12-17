@@ -1,8 +1,4 @@
-/*
- * File writes that are not JSON documents: folders, appended log lines, copies, removals and permissions. Anything in the
- * bridge that changes a file or folder goes through here or through json-file.ts, so a lint rule can keep the
- * services and the apps from reaching for `node:fs` writes themselves (configs/eslint.side-effects.mjs).
- */
+/* Anything that changes a file or folder goes through here or json-file.ts, so a lint rule can keep out `node:fs` writes. */
 import {
   appendFileSync,
   chmodSync,
@@ -21,11 +17,6 @@ import { readdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-/**
- * Makes the folder (and its parents) if it is missing, the user's alone (0700) unless `mode` says otherwise. The mode applies
- * only to a folder this call makes, so a reader that never calls this changes nothing, and the first write to a home that is
- * not there yet makes it owner-only.
- */
 export function ensureDir(dir: string, mode = 0o700): void {
   mkdirSync(dir, { recursive: true, mode });
 }
@@ -104,11 +95,6 @@ export function removeDir(dir: string): void {
   rmSync(dir, { recursive: true, force: true });
 }
 
-/**
- * Moves a file into a folder (made if missing), keeping its name; a file that is not there is fine. A name already taken there is
- * never overwritten: the file goes in as `<name minus .notes.md or its extension>.<YYYY-MM-DD>.<ext>`, then `...-2`, `-3`.
- * Returns whether it moved.
- */
 export function moveFileInto(file: string, dir: string): boolean {
   if (!existsSync(file)) {
     return false;

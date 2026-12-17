@@ -1,7 +1,3 @@
-/*
- * The gh runner: runs gh, parses what it prints, and says what a failure means. No GitHub path, query or field name is
- * here; those belong to the domain calls beside it.
- */
 import { execFile } from 'node:child_process';
 
 /** The gh binary: ONCE_UPON_GH when set (the tests' fake gh), else gh on PATH. */
@@ -13,10 +9,6 @@ export interface GhOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-/**
- * Runs gh with these arguments and resolves to its stdout.
- * Rejects with the first line of stderr (or of the error) when gh fails.
- */
 export function runGh(
   args: string[],
   { timeout = 20000, maxBuffer = 32 * 1024 * 1024, env = process.env }: GhOptions = {},
@@ -44,10 +36,6 @@ export function parseJson(text: string): unknown {
 const ghApi = (args: string[], options: GhOptions = {}): Promise<string> =>
   runGh(['api', ...args], options);
 
-/**
- * `gh api <path>`, parsed. With `paginate`, gh fetches every page and prints one JSON array per page; they come back
- * as one array.
- */
 export async function ghApiJson<T = unknown>(
   path: string,
   { paginate = false, ...options }: GhOptions & { paginate?: boolean } = {},
@@ -60,10 +48,6 @@ export async function ghApiJson<T = unknown>(
   ) as T;
 }
 
-/**
- * `gh api graphql` with a query and its variables (a number is sent as an integer with -F, a string with -f), parsed:
- * the whole `{ data, errors }` answer, so the caller decides what an error means.
- */
 export async function ghGraphql<T = unknown>(
   query: string,
   variables: Record<string, string | number> = {},
@@ -76,10 +60,6 @@ export async function ghGraphql<T = unknown>(
   return parseJson(await ghApi(args, options)) as T;
 }
 
-/**
- * True when GitHub said the PR or repo does not exist (gh's first stderr line, or the call's own "no such" when the
- * answer has no pull request or repository). Auth, network, timeout, rate limit and 5xx are not: they may pass.
- */
 export function isGone(error: unknown): boolean {
   const text = error instanceof Error ? error.message : String(error);
   return /^no such (PR|repo)$|Could not resolve to a (PullRequest|Repository)/.test(text);
@@ -90,10 +70,6 @@ export type GraphqlErrors = { errors?: { message: string }[] };
 export const failure = (out: GraphqlErrors, fallback: string) =>
   new Error(out.errors?.map((error) => error.message).join('; ') || fallback);
 
-/**
- * What a domain call runs gh through, with the environment `githubHost` was given: the paths and queries are the call's,
- * the argv, the environment, the parsing and what a GraphQL error means are here.
- */
 export interface Gh {
   api: <T>(path: string, options?: GhOptions & { paginate?: boolean }) => Promise<T>;
   graphql: <T>(

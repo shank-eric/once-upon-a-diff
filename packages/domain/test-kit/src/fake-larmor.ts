@@ -1,23 +1,3 @@
-/*
- * A fake Larmor checkout for tests. Its venv python is a node script that plays Larmor's `voice_ctl`: `status` answers from the
- * voice folder's `session` and `paused` files the way Larmor's voice_state does, `pause` and `resume` make
- * and remove `paused` (pause refuses with voice off), `log` reads spoken.jsonl and turns.jsonl there too (each call's flags go to `log.log`), and the other commands print a fixed
- * answer. Every call but status and log is
- * appended to `calls.log` in the checkout, each status call to `status.log`.
- *
- * Marker files in the checkout change what it does:
- *   slow         every command but status waits 1 s first
- *   silent       every command but status fails with a Python traceback and exit 3
- *   refuse       start answers ok: false
- *   status.raw   status prints this file's text instead of an answer (bad JSON, empty, a bare number)
- *   log.slow     the one log call that claims the marker (it is removed) waits 0.8 s first
- *   log.hang     log waits 20 s
- *   log.fail     log answers {ok: false}
- *   status.hang  status waits 20 s
- *   status.slow  the one status call that claims the marker (it is removed) reads the state, waits 0.8 s, then answers what it read
- *   status.late  every status call waits before answering, as many ms as the file says (1500 when empty): a slow start under load
- *   status.fail  status fails with a traceback and exit 3
- */
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 

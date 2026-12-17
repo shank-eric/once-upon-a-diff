@@ -1,14 +1,4 @@
-/**
- * The one rule for "is this the same change": carry (an approval follows a rebased commit), follow (a PR carries what a
- * story was told over) and landing (a deploy holds a card's commit) all ask it here, and `same-change-guard.test.ts` fails
- * a second one. Two ranges are the same change when their heads are one commit, or when every file's change is alike: the
- * +/- lines (diff.ts `contentHash`, with the file's path, kind and rename) and where each sits by name (the `@@` header, the
- * function git says the hunk is in), but not the commit ids or the line numbers a rebase moves. A lockfile is the one thing
- * let go: a modified lockfile on both sides is not compared, because a rebase regenerates it (what it resolves is not
- * looked at, and so two commits that only modify a lockfile are the same, for carry; landing, which closes a card, asks for no
- * fingerprint of such a commit, so it matches only by sha or pick); a lockfile added or removed on one side, and every other file, must match. A range that changes nothing, a
- * merge commit and a commit git cannot read are never the same as another (only as themselves).
- */
+/** `same-change-guard.test.ts` fails a second one; ADR-26 (The same change) says what counts. */
 import { commitOf, diffText, runGit } from '@once-upon-a-diff/adapters/git';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
 import { contentHash, parseUnifiedDiff } from './diff.ts';

@@ -1,9 +1,3 @@
-/*
- * Drift of a local story's refs. A ref points at line numbers, so a commit made after the story was told can leave it
- * pointing at other code. When a story is told, `anchors.json` (next to its chapters.json) records one line of text per
- * ref; when it is served, that text is looked up again in the live diff, and a ref whose line no longer has it is
- * marked `moved` ("may have moved": we do not look for where the text went, and do not rewrite the ref).
- */
 import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
@@ -67,11 +61,7 @@ function lineTextInHunk(hunk: DiffFile['hunks'][number], side: Side, line: numbe
   return null;
 }
 
-/**
- * The anchor of a ref: the first line within its first 8 that the diff shows and that has real text (a blank, `}` or
- * `});` matches by chance after almost any shift, and a hunk ref starts on a context line). Null for a ref with no lines
- * (a file cannot drift) or none to anchor on.
- */
+/** a blank, `}` or `});` matches by chance after any shift */
 export function anchorFor(ref: PlanRef, diff: Map<string, DiffFile>): Anchor | null {
   const made = refOf(ref);
   const place = placeOf(made);
@@ -117,10 +107,6 @@ function refAnchors(
 const overviewOf = (plan: Plan) =>
   canonical({ overview: plan.overview, summary: plan.summary, plan: plan.plan, refs: plan.refs });
 
-/**
- * The anchors of a plan just told, over the diff it was told for. `served` is the plan being replaced and `previous` its
- * anchors.
- */
 export function anchorsFor(
   plan: Plan,
   diff: Map<string, DiffFile>,
@@ -154,11 +140,6 @@ export function markMovedLines(chapter: Chapter, ref: ChapterRef): void {
   }
 }
 
-/**
- * Sets `moved` on the refs a story is served with whose anchored line the live diff no longer has there: its text
- * differs, or no hunk shows it. A ref with no anchor, or one for other lines than it has now, is unknown, not moved. It
- * also marks the file entries' `lines` made from the ref.
- */
 export function movedRefs(
   chapters: Chapter[],
   overviewRefs: ChapterRef[],

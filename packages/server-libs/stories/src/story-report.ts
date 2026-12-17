@@ -1,7 +1,3 @@
-/*
- * The quality findings (quality.ts) as lines a storyteller reads, for `story.mjs check`, the findings summary `story.mjs
- * build` and `once-upon local` print after they publish, and the local story's own folder. Pure but for reading the folder.
- */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseUnifiedDiff } from './diff.ts';
@@ -55,11 +51,7 @@ export function findingLine(finding: Finding): string {
   return `${finding.level} ${finding.check} ${where}: ${finding.message}${fix ? ` (fix: ${fix})` : ''}`;
 }
 
-/**
- * The findings of a story told so far. A chapter with no narrative is still being written (the skill publishes chapter by
- * chapter), so it is counted apart and the narrative rules (length, shape) skip it; `final` is the last check of a telling,
- * where an unwritten chapter is a fail like any other.
- */
+/** A chapter with no narrative is still being written: counted apart, narrative rules skip it; `final` makes it a fail. */
 function settleFindings(all: Finding[], final = false): { findings: Finding[]; writing: number } {
   if (final) {
     return { findings: all, writing: 0 };
@@ -97,11 +89,7 @@ export function hasFails(all: Finding[], final = false): boolean {
   return settleFindings(all, final).findings.some((finding) => finding.level === 'fail');
 }
 
-/**
- * The short form `build` and `local` print: the counts, then the fail lines. A chapter still being written is counted
- * apart, not failed, so a skeleton's publish does not list every chapter as a failure. It never throws: a plan the
- * rules cannot read gives one line saying so, because it runs after the publish and cannot change the exit status.
- */
+/** Never throws: it runs after the publish and cannot change the exit status; an unreadable plan gives one line. */
 export function findingsSummary(compute: () => Finding[]): string[] {
   try {
     const { findings, writing } = settleFindings(compute());

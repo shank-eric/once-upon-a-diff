@@ -22,11 +22,6 @@ export function relOfPath(name: string | null | undefined, rels: string[]): stri
   return hits.length === 1 ? hits[0] : null;
 }
 
-/**
- * A path as git writes it in a header: plain, or in C-style quotes (`"x\ty"`) when it holds a tab, a quote, a
- * backslash or a control character (and non-ASCII bytes, unless core.quotePath is off). Returns the path and what
- * follows the closing quote, or null when the text isn't a quoted path.
- */
 function quotedPath(text: string): { path: string; rest: string } | null {
   if (!text.startsWith('"')) {
     return null;
@@ -119,11 +114,7 @@ export function parseHunkHeader(line: string): Omit<DiffHunk, 'lines'> | null {
   };
 }
 
-/**
- * What a file's change says, with none of where it sits: its path, kind and rename, and only its added and removed
- * lines. Unlike `hash` (every raw line, headers and `@@` numbers included, for viewed marks) it is the same for a patch
- * re-applied onto a moved base, so "did this file change since" is not fooled by a rebase.
- */
+/** Same for a patch re-applied onto a moved base (unlike `hash`), so a rebase doesn't fool "did this file change since". */
 export function contentHash(file: DiffFile): string {
   const body = file.hunks.flatMap((hunk) => hunk.lines.filter((line) => /^[+-]/.test(line)));
   return createHash('sha1')

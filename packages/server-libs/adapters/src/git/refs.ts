@@ -5,10 +5,6 @@ import { runGit, runGitAsync } from './git-run.ts';
 export const revParse = (repo: string, ref: string): string =>
   runGit(repo, ['rev-parse', '--verify', '--quiet', '--end-of-options', `${ref}^{commit}`]).trim();
 
-/**
- * How many commits a branch has that no remote ref holds (the worktree scanner's "unpushed", run from any checkout of the repo), or null
- * when git cannot say (no such folder or branch).
- */
 export function unpushedCount(dir: string, branch: string): number | null {
   try {
     const count = Number.parseInt(
@@ -123,10 +119,6 @@ export function isMainCheckout(dir: string): boolean {
 export const topLevel = (repo: string): string =>
   runGit(repo, ['rev-parse', '--show-toplevel']).trim();
 
-/**
- * Makes origin/<branch> the branch's upstream, with no push (after a push of a sha, which sets none). Resolves to whether
- * git took it.
- */
 export async function setUpstream(repo: string, branch: string): Promise<boolean> {
   const set = await runGitAsync(repo, [
     'branch',
@@ -163,12 +155,7 @@ export function branchesContaining(repo: string, oid: string): string[] {
   }
 }
 
-/**
- * The branch a ref names in the checkout: the current branch for HEAD, the ref itself when it is a local branch
- * (`feat/x` or `refs/heads/feat/x`). Any other ref (a sha of any length, a tag, a remote branch) names the local branch
- * whose tip it resolves to: the only one, else the checkout's current branch when HEAD is that commit, else none, and
- * `ambiguous` lists the branches that tied. Null too for a commit no branch points at.
- */
+/** else the only local branch at its tip, else the current one when HEAD is that commit, else none (`ambiguous` ties) */
 export function branchOfRef(
   repo: string,
   ref: string,
@@ -203,10 +190,6 @@ export function branchName(repo: string): string | null {
   }
 }
 
-/**
- * A checkout's HEAD commit and its branch (null when HEAD is detached): what an author's finish reads to say what it made. Null when
- * git cannot say (not a checkout, gone, or slower than `timeoutMs`): the caller then goes on with what it was told.
- */
 export function worktreeFacts(
   dir: string,
   timeoutMs = 3000,

@@ -6,12 +6,7 @@ import { homeDir } from '@once-upon-a-diff/foundation/settings';
 
 const STORY_KINDS = ['github', 'local'];
 
-/**
- * A ref or branch a meta.json may name: what git allows in a ref name or a revision like `HEAD~1` (letters, digits and
- * `. _ / + - ~ ^ @`) and nothing a shell reads specially: no dollar, backtick, quote, backslash, `;`, `&`, `|`, `<`, `>`,
- * parentheses, braces, `*` or space. Not an
- * option (no leading `-`), no `..`, no `@{`, no `//`, and no empty, `.`-led or `.lock`-ended path part.
- */
+/** Nothing a shell reads specially, and never an option: the value comes from a branch's meta.json. */
 export const isSafeRef = (value: unknown): value is string =>
   typeof value === 'string' &&
   value.length > 0 &&
@@ -24,11 +19,9 @@ export const isSafeRef = (value: unknown): value is string =>
   !value.endsWith('.') &&
   value.split('/').every((part) => part !== '' && !part.startsWith('.') && !part.endsWith('.lock'));
 
-/** The meta.json as an object, or null when it is anything else. */
 const plainObject = (raw: Partial<StoryMeta> | null | undefined): Partial<StoryMeta> | null =>
   raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
 
-/** Why a story's `kind` is not one of STORY_KINDS, or null. */
 const kindProblem = (kind: unknown): string | null =>
   typeof kind === 'string' && STORY_KINDS.includes(kind)
     ? null
@@ -38,7 +31,6 @@ const OID_FIELDS = ['base_oid', 'head_oid', 'told_head_oid', 'told_base_oid'] as
 const OPTIONAL_REF_FIELDS = ['head_ref', 'branch'] as const;
 const REQUIRED_REF_FIELDS = ['base', 'head'] as const;
 
-/** Each oid the meta names that is not a full sha becomes null. */
 function dropBadOids(meta: StoryMeta): void {
   for (const field of OID_FIELDS) {
     if (
@@ -50,7 +42,6 @@ function dropBadOids(meta: StoryMeta): void {
   }
 }
 
-/** Each `head_ref` or `branch` the meta names that is not a safe ref becomes null. */
 function dropBadRefs(meta: StoryMeta): void {
   for (const field of OPTIONAL_REF_FIELDS) {
     if (meta[field] != null && !isSafeRef(meta[field])) {
@@ -59,7 +50,6 @@ function dropBadRefs(meta: StoryMeta): void {
   }
 }
 
-/** A `card` that is not a card id becomes null. */
 export const isCardId = (card: unknown): card is string =>
   typeof card === 'string' && BACKLOG_ID_RE.test(card);
 
@@ -81,10 +71,7 @@ function dropRequiredRef(
   return `${field} is not a ref`;
 }
 
-/**
- * Why a local story's `repo_path` is not to be trusted (it is dropped), or null: an absolute path, and for a folder in a checkout
- * (a story told before local stories moved into the home) the checkout that holds it. A folder in the home keeps any absolute path.
- */
+/** it must be absolute and, for a folder in a checkout, the checkout that holds it */
 function repoPathProblem(meta: StoryMeta, dir: string, home: string): string | null {
   if (typeof meta.repo_path !== 'string' || !path.isAbsolute(meta.repo_path)) {
     delete meta.repo_path;
@@ -107,16 +94,7 @@ function localProblems(meta: StoryMeta, dir: string, home: string): (string | nu
   ];
 }
 
-/**
- * What a meta.json may be trusted to say. A folder in a checkout's .once-upon/ can be overwritten by a branch that tracks
- * files there, so its meta.json is checked before any field reaches git: an oid must be a full sha and a ref or branch
- * must not be an option (either is dropped), `kind` must be one of STORY_KINDS, and a local story's `repo_path` must
- * be the checkout that holds its folder (<repo_path>/.once-upon/<id>; both compared by real path). A story in the
- * bridge's own folder (`home`: told by its path, see placement.ts inCheckout; no branch can write it) keeps whatever
- * checkout it names, as long as it is an absolute path.
- * `meta` is the cleaned copy (bad fields dropped, `repo_path` too when it is not the folder's checkout); `problem` says
- * why the story is not to be served or diffed, null when there is none.
- */
+/** A branch can overwrite a folder in a checkout's .once-upon/, so meta.json is checked before any field reaches git. */
 export function checkedMeta(
   dir: string,
   raw: Partial<StoryMeta> | null | undefined,

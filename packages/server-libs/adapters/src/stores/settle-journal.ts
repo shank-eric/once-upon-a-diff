@@ -1,7 +1,4 @@
-/*
- * <home>/card-settle.journal.json: what `once-upon card settle --write` closed, written before the first card is touched and updated per batch, so
- * `--undo` can put each one back. One run per write, newest last; `at` is the sweep's time, which is also the `dropped_at` of every card it dropped.
- */
+/* written before the first card is touched, so `--undo` can put each back */
 import path from 'node:path';
 import { readJson, writeJsonAtomic } from './fs/json-file.ts';
 

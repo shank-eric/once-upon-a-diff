@@ -1,8 +1,3 @@
-/*
- * The bridge's own answers: its status and listeners, errors, the inbox, page settings, build requests, story
- * statuses and the small acknowledgements. Types only: nothing here runs.
- */
-
 import type { StoryKind } from '../files/story-kinds.ts';
 import type { DiffView } from '../story/answer-types.ts';
 
@@ -60,10 +55,7 @@ export interface InboxStory {
   card?: string;
 }
 
-/**
- * What marked a story reviewed. `approved` is Approve on a local story's page. The last two are for local stories: its branch has a PR (`pr`) or its head is already in
- * the default branch (`delivered`).
- */
+/** `pr` and `delivered` are for local stories (a PR exists; the head is in the default branch) */
 export type ReviewedBy = 'manual' | 'review' | 'all viewed' | 'approved' | 'pr' | 'delivered';
 
 /** A Claude session waiting on the bridge's inbox. */

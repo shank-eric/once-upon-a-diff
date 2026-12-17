@@ -1,11 +1,4 @@
-/*
- * Hunk ids: every hunk of a diff has one, `h1`, `h2`, ... in diff order across all its files (binary files and files with
- * no hunks have none). `once-upon story brief` lists them, and a plan chapter says `"hunks": ["h7", "h8"]` instead of typing a
- * ref object for each: expandHunks turns the ids into refs on the hunk's own lines, which cover it (hunk-coverage.ts).
- *
- * Ids are against the story's diff (pr.diff, or a local story's local.diff), never the display variant (local-w.diff).
- * Once expanded the refs are plain data, so a later diff that shifts the ids cannot re-point them.
- */
+/* never the display variant; expandHunks turns ids into plain-data refs, so a later diff cannot re-point them */
 import type { DiffFile, DiffHunk } from '@once-upon-a-diff/contracts/types';
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
 import { sidesOf } from './hunk-coverage.ts';
@@ -87,13 +80,7 @@ function putHunkRef(
   }
 }
 
-/**
- * Turns each chapter's `hunks` ids into refs (id = the hunk id, so the text can link `ref:h7`), then drops `hunks`.
- * Changes the plan in place. A plan with no `hunks` is left as it is. Problems, one line each: an id not in the diff, a
- * hunk in a file the chapter does not list (placement stays the plan's call). A ref already named like the hunk is
- * replaced by the hunk's own, wherever the old one points. owners (commit-hunks.ts): a chapter with a `commit` gets, for
- * a hunk its commit made only in part, a ref narrowed to the lines that commit made.
- */
+/** A chapter with a `commit` gets, for a hunk its commit made only in part, a ref narrowed to those lines. */
 export function expandHunks(
   plan: Plan,
   diff: Map<string, DiffFile>,

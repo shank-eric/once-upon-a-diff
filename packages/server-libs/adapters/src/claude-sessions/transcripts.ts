@@ -1,7 +1,4 @@
-/**
- * Where a Claude Code session's transcript is: `<projects dir>/<cwd with every non-alphanumeric character as "-">/<session
- * id>.jsonl`. Blank sessions and session titles both read transcripts and look for them the same way.
- */
+/** `<projects dir>/<cwd with every non-alphanumeric character as "-">/<session id>.jsonl` */
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 

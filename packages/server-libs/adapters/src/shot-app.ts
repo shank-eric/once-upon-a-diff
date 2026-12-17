@@ -1,8 +1,3 @@
-/*
- * The processes behind `once-upon story shoot`: the repo's app (its recipe's `start` command, in the repo) and any command a shot
- * engine runs. Each is spawned in a process group of its own and killed when the run ends, or when this process exits or is
- * signalled. Nothing here loads a browser.
- */
 import { spawn, execSync, type ChildProcess, type StdioOptions } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
@@ -128,11 +123,6 @@ export function spawnGroup(
   return { child, stop };
 }
 
-/**
- * Brings the repo's app up for a shot: refuses when something already answers at `ready` (an older run's app) and `start` is set,
- * runs `setup`, starts `start`, and waits for `ready` to answer. With no `start` the app is somebody else's and only `setup` runs.
- * Throws, saying why, with nothing left running. `close` stops the app.
- */
 export async function serveApp(
   recipe: AppRecipe,
   repo: string,

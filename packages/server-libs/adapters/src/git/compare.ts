@@ -42,11 +42,6 @@ function missingFrom(lines: string[], other: string[]): number {
   return missing;
 }
 
-/**
- * What a change is beyond another: the files whose changed lines differ between `oldBase..oldHead` and `newBase..newHead`,
- * the lines the new change adds that the old lacks (`added`) and the old change's lines it dropped (`deleted`). Each change is
- * read over its own base, so what the base gained between them is not counted. Zeros when git can't say.
- */
 export function changeDelta(
   repo: string,
   old: { base: string; head: string },
@@ -98,11 +93,6 @@ export async function isAncestorAsync(
   return checked.code === 0;
 }
 
-/**
- * The patch-id (`git patch-id --stable`) of what a tip changes against the first of `bases` it shares history with: the diff
- * from their merge-base to the tip. Equal for a tip and a copy of it rebased onto a moved base, whatever the shas. Null when
- * no base resolves, the diff is empty (landed in its base) or git fails.
- */
 export async function branchPatchIdAsync(
   repo: string,
   tip: string,
@@ -138,12 +128,7 @@ export async function branchPatchIdAsync(
   return null;
 }
 
-/**
- * Whether a branch has moved past `told`: its tip `tip` is a commit on top of it, or the branch's own change (against
- * `bases`, the default branch's refs, the local one first so a lagging origin one cannot widen the diff) is not the one `told` made, as after an amend. The same change on a moved base (a
- * pure rebase) has not moved, and neither has the same tip. This is the meaning of `localFreshness`'s "new commit, an amend, a
- * rebase that changed a patch" without its diff compare. Null when git cannot say.
- */
+/** A pure rebase has not moved. */
 export async function branchMovedPastAsync(
   repo: string,
   told: string,
@@ -163,10 +148,6 @@ export async function branchMovedPastAsync(
   return was && now ? was !== now : null;
 }
 
-/**
- * origin's copy of a branch, asked of origin itself (no fetch): its sha, or null when origin has no such branch. `ok` is
- * false, with git's first line of complaint, when origin can't be reached.
- */
 export async function remoteBranchSha(
   repo: string,
   branch: string,

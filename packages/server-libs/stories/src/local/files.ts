@@ -59,11 +59,7 @@ function localFileOf(
   };
 }
 
-/**
- * Each file as the local page draws it. Hide whitespace changes what's drawn (hunks, stats) but not what a file
- * is: the file list and the hash that viewed marks are checked against always come from the full diff, so the
- * toggle never flips them.
- */
+/** The file list and the hash viewed marks check against come from the full diff, so Hide whitespace never flips them. */
 export function localFilesOf(
   rels: string[],
   diff: Map<string, DiffFile> | null,

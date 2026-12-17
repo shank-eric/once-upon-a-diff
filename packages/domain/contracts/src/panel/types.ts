@@ -1,8 +1,3 @@
-/*
- * The story panel's own state and what it reports: its saved UI, where the reader is, the pulse, freshness, rebuild
- * and read state, and the working marks. Types only: nothing here runs.
- */
-
 /** The panel's state, which the host saves (opts.onState) and passes back (opts.initial). */
 export interface PanelUi {
   /** the step: 0 is the Overview, 1..N the chapters */

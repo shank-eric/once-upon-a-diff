@@ -1,7 +1,3 @@
-/*
- * The field readers the area schemas share: a string cut to a length, a whole number from a number or a numeric string, a
- * flag, a session id, and lists the bridge caps. Server side only: it imports valibot.
- */
 import {
   array,
   boolean,

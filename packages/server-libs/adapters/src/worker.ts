@@ -1,7 +1,3 @@
-/**
- * Runs a file in a worker thread: the one place the engine starts one (an adapter, like a child process). The caller owns the
- * protocol: what it posts and what comes back. The thread is unref'd, so an idle worker never keeps the process alive; `hold(true)` keeps it alive while a reply is awaited.
- */
 import { parentPort, SHARE_ENV, Worker } from 'node:worker_threads';
 
 /** What comes back from the thread. */

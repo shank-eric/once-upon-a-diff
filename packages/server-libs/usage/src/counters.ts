@@ -1,9 +1,3 @@
-/*
- * What the bridge counts about use, apart from coverage: which routes were called (by which surface) and which UI-only
- * actions the pages reported, per ET day, in <home>/usage/actions.json. Names only, from closed lists: a route's key in
- * the contracts package's table (or `unmatched`), an action from terms/usage-actions.ts. Nothing a person typed can reach it.
- * Written within a few seconds of a count (a debounce), and at once on a flush (a signal, a shutdown).
- */
 import { DAY_MS } from '@once-upon-a-diff/terms/retention';
 import { isActionName, MAX_ACTION_COUNT } from '@once-upon-a-diff/terms/usage-actions';
 import { clearEpoch, readUsageJson, writeUsageJson } from './adapters/usage-file.ts';
@@ -87,10 +81,7 @@ export class UsageCounters {
     return this.enabled();
   }
 
-  /**
-   * `usage clear` ran since this file was loaded: what is held was cleared, so it starts again empty rather than writing
-   * the old days back. Looked at once a second while counting, and before every write.
-   */
+  /** `usage clear` ran since this file was loaded: what is held starts empty rather than writing the old days back. */
   private dropIfCleared(force = false): void {
     const nowMs = this.now().getTime();
     if (!force && nowMs - this.epochChecked < 1000 && nowMs >= this.epochChecked) {

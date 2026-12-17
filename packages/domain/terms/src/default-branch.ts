@@ -1,8 +1,3 @@
-/*
- * The default branch of a repo: the one place that knows the usual names and the order to try them. Pure: callers pass how to
- * tell whether a name exists in their repo (a local ref, a remote ref, a worktree lookup).
- */
-
 /** The names a default branch usually has, in the order to try them when the repo does not say. */
 export const USUAL_DEFAULT_BRANCHES = ['main', 'master'] as const;
 

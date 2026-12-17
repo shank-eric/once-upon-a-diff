@@ -1,10 +1,4 @@
-/*
- * The usage capture's closed lists. A page counts a UI action by naming one of ACTIONS, and nothing else can be sent or
- * stored (the bridge drops any other name), so a count can never carry story text, ids, paths or what someone typed.
- * Only actions that never reach the bridge are listed: whatever calls a bridge route is counted by the bridge itself,
- * under the route's name. Each action names the feature area it belongs to, the tool map's areas, so counts tie back to
- * code. Imports nothing, so pages and the extension load it.
- */
+/* a page counts only an action named in ACTIONS, so a count never carries story text, ids or paths */
 
 /** The feature areas of the static tool map (notes/research/2026-11-04-ou-tool-map.md, section 1). */
 export const AREAS = [

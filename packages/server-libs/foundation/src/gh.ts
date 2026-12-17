@@ -1,8 +1,3 @@
-/**
- * The code host as the logged-in gh user: config.json decides whether GITHUB_TOKEN is dropped from the environment
- * (ghEnv). The calls themselves, and the host's paths, queries and field names, are in adapters/github/, which only
- * this file imports; everything else calls `github` and gets our own types (adapters/host-types.ts).
- */
 import { githubHost } from '@once-upon-a-diff/adapters/github';
 import { ghEnv } from './settings.ts';
 

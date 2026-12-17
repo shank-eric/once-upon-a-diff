@@ -17,10 +17,7 @@ export interface RepoSettings {
   screens?: ScreensSettings;
 }
 
-/**
- * The recipe of `RepoSettings.screens`. The default engine (`playwright`) needs `start`; the `cypress` engine runs the repo's own
- * spec through `command` and needs that instead (`start` is then optional: a spec may visit an env that is already served).
- */
+/** `playwright` (the default) needs `start`; `cypress` runs the repo's spec through `command` and `start` is optional. */
 export interface ScreensSettings {
   engine?: 'playwright' | 'cypress';
   start?: string;
@@ -108,10 +105,6 @@ export const readRepos = (value: unknown): Record<string, RepoSettings> => {
 export const shipsByPr = (settings: RepoSettings): boolean =>
   !(settings.skips_review || settings.deploy === 'local');
 
-/**
- * One repo's settings from `readSettings(...).repos`: an owner/name entry first, then the bare name, in any case; `{}` when none.
- * A bare repo name (no owner, as `once-upon repo settings larmor` types it) also finds an owner/name entry by its name part.
- */
 export function repoSettings(
   settings: { repos: Record<string, RepoSettings> },
   repo: string | null | undefined,

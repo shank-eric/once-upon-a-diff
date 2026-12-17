@@ -1,8 +1,4 @@
-/*
- * An append-only JSONL log: one JSON value a line, appended and never rewritten, so the CLI (in-process) and the bridge
- * can both write without a lock. agents.jsonl and backlog.jsonl are built on it; what the lines mean, and how they fold,
- * is each store's service's.
- */
+/* An append-only JSONL log: a plain append takes no lock; only `replaceLog` (compact) rewrites it. */
 import {
   closeSync,
   existsSync,
@@ -21,7 +17,6 @@ import { ensureDir } from './files.ts';
 import { appendLine } from './lines.ts';
 import { withLock } from './lock.ts';
 
-/** The log's text, or '' when there is no file yet. */
 export function readLogText(file: string): string {
   return existsSync(file) ? readFileSync(file, 'utf8') : '';
 }
@@ -55,7 +50,6 @@ export function logState(file: string): { ino: number; size: number } | null {
   }
 }
 
-/** The first `count` bytes of the log (fewer when it is shorter). */
 export function readLogHead(file: string, count: number): Buffer {
   const handle = openSync(file, 'r');
   try {
@@ -106,17 +100,7 @@ function pruneBackups(file: string, keep: string): void {
   }
 }
 
-/**
- * Replaces a log with a rewrite of it, and keeps the old one. Under the file's lock it hands `rewrite` the log's whole lines
- * (a last line with no newline yet is carried over as it is), writes what `rewrite` returns beside the log, copies on any bytes
- * appended while it worked, links the old file as `<file>.<yyyymmdd>.bak` and renames the new one over it. Appends take no lock
- * (the file is append-only), so one that lands after the last size check goes into the old inode: after the rename the old
- * file is read again from what was copied and the rest is appended to the new log, until nothing new arrives (the old log is
- * kept all the same). A reader that tails the log sees a different file and starts over. `rewrite` returning null leaves the
- * log alone. `beforeSwap` runs just before the last size check (tests append there; a caller that keeps offsets into the log
- * moves them there), `beforeRename` between the link and the rename (a test's append that lands in the old file).
- * `keepBackups: 1` removes the older `.bak` copies of this log once the new one is linked, so the latest is the only one.
- */
+/** keeps the old one as `<file>.<yyyymmdd>.bak`; `rewrite` returning null leaves the log alone */
 export function replaceLog(
   file: string,
   rewrite: (whole: string) => string | null,

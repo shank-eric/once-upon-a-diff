@@ -1,12 +1,3 @@
-/**
- * Session titles: Claude Code writes a session's title into its transcript as an `ai-title` line (`{"type": "ai-title",
- * "aiTitle": "…"}`), again and again as the session goes, but it does not change it, so the board prefers fresher signs
- * (a rename, then your latest prompt; see titleIn). The board titles a card by it before the registry's derived name ("sideprojects-73"). A session that has only had messages from other sessions has
- * none, and keeps the registry's name.
- *
- * It stays cheap: only the transcript's tail is read, a little first and more only when that has none; the answer is
- * kept per session id and file size, and a session with no transcript is looked for at most every RESCAN_MS.
- */
 import { open } from 'node:fs/promises';
 import { forgetExcept, locateTranscript } from './transcripts.ts';
 
@@ -75,12 +66,6 @@ function readTitles(lines: string[]): Titles {
   return titles;
 }
 
-/**
- * The session's title from the transcript's tail, the freshest sign first. Claude Code writes its `ai-title` early and
- * repeats it unchanged, so it goes stale as the work moves on: a name you gave it (`/rename`, an `agent-name` line) wins,
- * then your latest real prompt (a `last-prompt` line that isn't a slash command or a short reply), then the ai-title.
- * A partial first line (cut by the read) is skipped.
- */
 async function titleIn(file: string, size: number): Promise<string | null> {
   const handle = await open(file, 'r');
   try {

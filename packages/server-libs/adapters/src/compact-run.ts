@@ -1,7 +1,3 @@
-/**
- * Runs `once-upon compact` as a child process of this program (the bridge's daily job), so the synchronous git calls it makes under
- * the logs' locks never hold the bridge's event loop. Never rejects.
- */
 import { execFile } from 'node:child_process';
 import { exitCodeOf, type RunResult } from './os.ts';
 

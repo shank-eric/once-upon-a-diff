@@ -1,8 +1,3 @@
-/*
- * Picking a default among sessions for the board's Start listening: the most recently active one when it is the obvious
- * choice. No DOM or Node dependencies.
- */
-
 /** A session that Start listening could use: how long ago it last changed state decides which is freshest. */
 export interface Candidate {
   id: string;
@@ -26,10 +21,6 @@ export function freshestFirst<T extends Candidate>(candidates: readonly T[]): T[
     .map((entry) => entry.candidate);
 }
 
-/**
- * The session to use without asking: the only candidate, or the freshest one when it is at least OBVIOUS_MS fresher than the
- * next. Null when there is none, or several close together (the page then asks).
- */
 export function obviousChoice<T extends Candidate>(candidates: readonly T[]): T | null {
   const ordered = freshestFirst(candidates);
   if (ordered.length <= 1) {

@@ -2,11 +2,7 @@ import { heavyLockPath, type HeavyLane } from './paths.ts';
 import { LOCK_RULES } from '../stores/fs/lock-rule.ts';
 import { take } from './take.ts';
 
-/**
- * Runs `work` while holding the heavy lock (the main one, or a lane's), for a caller that has work of its own to do under it
- * instead of a command to hand to `runHeavy`: takes its turn like any heavy run, and frees the lock when `work` ends or throws.
- * The lock is not re-entrant: a caller already inside `once-upon heavy` would wait on itself.
- */
+/** Not re-entrant: a caller inside `once-upon heavy` would wait on itself. */
 export async function withHeavyLock<T>(
   name: string,
   lane: HeavyLane | undefined,

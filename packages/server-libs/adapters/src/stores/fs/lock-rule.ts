@@ -1,11 +1,4 @@
-/*
- * The one rule the lock implementations share (the store lock in lock.ts, the usage lock in usage-file.ts, the heavy lock in
- * heavy-lock/take.ts): a lock folder older than its `staleMs` is a crashed holder's and is taken over, a younger one is
- * waited for, and a lock FILE (or, except for the heavy lock, a filled folder) from an earlier version is cleared once `leftoverMs` old. Each lock keeps its own
- * numbers, here in one table with the reason; the wait limit of every lock but usage's is above its stale limit, so a waiter
- * after a crash gets the lock instead of giving up. The heavy lock adds a rule of its own on top (a stale lock whose holder
- * still lives is waited for: queue.ts).
- */
+/* Every wait limit but usage's is above its stale limit. */
 
 /** How one lock judges and waits (milliseconds). */
 export interface LockRule {

@@ -1,19 +1,3 @@
-/**
- * Where the bridge keeps things, and its port and token.
- *
- *   ~/.once-upon/                   ONCE_UPON_HOME overrides it
- *     token                        the bridge token (and what every page key is derived from), mode 600: one line, never printed
- *     config.json                  {port, ...personal settings (readSettings)}, mode 600: safe to print, it holds no secret
- *     house-rules.md               optional: your own rules, which the skills read and follow
- *     prefs.json                   page settings that hold across stories and restarts: {hideWhitespace, diffView,
- *                                  layout}
- *     inbox.jsonl                  questions, notes and answers, one JSON object a line
- *     cursors/<consumer>.json      how far each reader (a Claude session, a hook) has read the inbox
- *     state/<story id>/            what the bridge records per story: ui.json, position.json, viewed.json, notes.json,
- *                                  fix-settings.json, working.json
- *     <owner>-<repo>-<N>/          a story once-upon published (chapters.json, file-map.json, meta.json)
- *     local-<repo>-<branch>/       a local-commits story made by `once-upon local`
- */
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import os from 'node:os';
@@ -86,12 +70,6 @@ function readConfigObject(home: string): Partial<Config> | null {
   return object;
 }
 
-/**
- * What the config says now, for a command that only reads: the port defaults to DEFAULT_PORT and the token is '' when there
- * is none. The token is the token file's, never config.json's.
- * A missing, unparseable or non-object config.json reads as empty. Writes, makes and changes the mode of nothing:
- * `loadConfig` is the writer, for the commands that hand out or use the token.
- */
 export function readConfig(home = homeDir()): Config {
   const saved = readConfigObject(home) ?? {};
   return {
@@ -107,10 +85,6 @@ export function readConfigValues(home = homeDir()): Record<string, unknown> {
   return { ...saved, port: saved.port || DEFAULT_PORT };
 }
 
-/**
- * Writes the token file, replacing what is there (`once-upon token --rotate`). The new token lands whole through a rename,
- * mode 600; config.json is not touched.
- */
 export function saveToken(token: string, home = homeDir()): void {
   ownerOnly(home);
   const file = tokenFile(home);
@@ -118,11 +92,7 @@ export function saveToken(token: string, home = homeDir()): void {
   restrictFile(file, 0o600);
 }
 
-/**
- * Makes the token file with this token when it is not there, and returns the token the file holds: the winner's when another
- * process made it first (two commands on a fresh home each mint a token, and only one may stand). An empty file counts as
- * missing and is replaced.
- */
+/** the winner's token when two commands race on a fresh home; an empty file counts as missing */
 function claimToken(token: string, home: string): string {
   const file = tokenFile(home);
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -173,11 +143,7 @@ function rewriteConfig(home: string): Partial<Config> {
   return readConfigObject(home) ?? {};
 }
 
-/**
- * Reads the config, making what is missing: the token file with a fresh random token the first time, and config.json with the
- * port. A token key in config.json is never read: it is taken out, and with no token file a new token is made (with a note on
- * stderr). The writer: a read-only command uses `readConfig`.
- */
+/** A token key in config.json is never read: it is removed, and a new token made when no file exists. */
 export function loadConfig(home = homeDir()): Config {
   ownerOnly(home);
   const file = path.join(home, 'config.json');

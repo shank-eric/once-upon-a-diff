@@ -1,20 +1,5 @@
-/*
- * The keys a thing is called by, one function for each: a repo, a PR, a branch, a story and the folder its state is kept in,
- * the board's work keys, an agent, a run and an implicit card. Every store, the board and the extension build and read these through here, so
- * a key has one spelling. Pure, so the engine, the board and the extension share it. Each function returns exactly what the
- * code that built the key inline returned, because the keys are on disk (builds.json, the state/ folders, stories.json,
- * the cursors and listeners files) and in the extension's storage: a change to one is a migration.
- *
- * What is NOT here: git remote parsing (foundation/repos.ts, it runs git), the lane keys (lane-key.ts, a lane may not be a
- * repo) and the minting of a fresh id (foundation/new-ids.ts, it needs random bytes).
- */
+/* The keys and ids here are on disk, so a change to one is a migration. */
 
-/**
- * Repo keys that are a typo of another repo, by lower-cased key, and the repo each reads as. Only the reading changes: a row
- * on disk keeps the spelling it was written with, and `once-upon doctor` still warns on it. The pairs are the `repo_aliases`
- * setting in config.json (an object of from to), which foundation's settings read and hand to `setRepoAliases`; with none
- * set, no repo is aliased.
- */
 let repoAliases = new Map<string, string>();
 
 /** Sets the aliases (from to), replacing the last ones: keys are lower-cased, and an entry that is not a string pair is dropped. */
@@ -38,10 +23,7 @@ export const repoAlias = (repo: string | null | undefined): string | null =>
 export const canonicalRepo = <T extends string | null | undefined>(repo: T): T =>
   (repoAlias(repo) as T | null) ?? repo;
 
-/**
- * A repo as a lookup key: lower-cased, since GitHub's owner and repo names compare without case, and a named typo reads as
- * the repo it is a typo of. Null reads as none ('').
- */
+/** lower-cased (GitHub compares names without case); a named typo reads as its repo */
 export const repoKey = (repo: string | null | undefined): string =>
   repoAlias(repo) ?? (repo ?? '').toLowerCase();
 
@@ -78,11 +60,7 @@ export const slug = (text: string): string =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 100);
 
-/**
- * The id `once-upon publish` gives a PR's story: the repo as GitHub's page URL spells it (the case is kept, so a PR's id is the
- * same on every rebuild), dashed, and the number. Callers look a story up by repo and number first and mint this only for a
- * PR with no story.
- */
+/** The repo's case is kept, so a rebuild gets the same id. */
 export const storyIdForPr = (repo: string, number: number | string): string =>
   slug(`${repo.replace('/', '-')}-${number}`);
 
@@ -113,10 +91,7 @@ export function parsePrRef(text: string): { repo: string; number: string } | nul
 /** An agent's id: the first 8 characters of its session id, a colon and the name it registered under. */
 export const agentId = (sid8: string, name: string): string => `${sid8}:${name}`;
 
-/**
- * A parent session's own run (`agent start --self`) is named `self-` and a fresh suffix, so every run of a session is its own
- * run: no restart carries the earlier card over, and a claim on the name is that run's. The prefix is what marks it.
- */
+/** A parent session's own run (`agent start --self`) is `self-` and a fresh suffix, so no restart carries the earlier card over. */
 export const SELF_PREFIX = 'self-';
 
 /** Whether a run name is a parent session's own (`agent start --self`). */
@@ -133,12 +108,6 @@ export const isImplicitCard = (id: string | null | undefined): boolean =>
 /** A run's id as `agent start` mints it: `r_` and 10 hex digits. A review draft's id is `r_` too, but longer. */
 export const RUN_ID_RE = /^r_[0-9a-f]{10}$/;
 
-/**
- * Why a repo someone typed is probably wrong, or null: it is on none of the `known` repos (the ones this machine already works
- * in), ignoring case. The note names the known repo with the same name under another owner, when there is one. Pure: the caller
- * builds `known` from its files, and a repo it did not type (the checkout's origin) is never asked about. Case is not judged:
- * every key compares by `repoKey`, and a known repo's spelling is not always known.
- */
 export function repoProblem(
   typed: string | null | undefined,
   known: Iterable<string>,

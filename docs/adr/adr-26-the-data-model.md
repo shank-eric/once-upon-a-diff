@@ -69,7 +69,7 @@ These are written by one or both apps and read by the bridge or the CLI, with no
 | `prefs.json` | JSON `{hideWhitespace, diffView, layout?}` | `writePrefs` (`packages/server-libs/foundation/src/prefs.ts` (`writePrefs`)): the bridge | The bridge, the pages | Atomic |
 | `bridge.json` | JSON `{pid, port, token fingerprint}` | `writeBridgeFile` (`packages/server-libs/adapters/src/stores/bridge-file.ts` (`writeBridgeFile`)), removed on close when it is the bridge's own | `once-upon local`, doctor | Atomic |
 | `extension-seen.json` | JSON `{at, origin}` | The bridge (`packages/server-libs/core/src/orchestration/bridge/bridge.ts` (`writeExtensionSeen`)) | Doctor | Atomic, overwritten |
-| `*.lock` | an empty folder beside `builds.json`, `fixes.json`, `handed.json`, `history`, `agents.jsonl` and `backlog.jsonl` | `withLock` (`packages/server-libs/adapters/src/stores/fs/lock.ts` (`withLock`)) | The next writer | Made with mkdir by the proper-lockfile package (`packages/server-libs/adapters/src/stores/fs/folder-lock.ts` (`lockFolder`)); nothing in it names a holder. A lock no one has touched for `LOCK_STALE_MS` (30 s) is taken over by the next waiter, whoever made it: a crash blocks waiters for up to 30 s, and a holder stalled past 30 s can lose its lock (its release then fails, which `withLock` swallows, or removes the new holder's lock). A wait past `LOCK_WAIT_MS` (35 s) throws an error naming the lock folder and does not take over. A lock FILE an earlier version left at the path (made with O_EXCL, holding `{pid, token, at}`, with a `.reap` guard) is removed once it is 2 s old (`packages/server-libs/adapters/src/stores/fs/folder-lock.ts` (`clearLeftover`)) |
+| `*.lock` | an empty folder beside `builds.json`, `fixes.json`, `handed.json`, `history`, `agents.jsonl` and `backlog.jsonl` | `withLock` (`packages/server-libs/adapters/src/stores/fs/lock.ts` (`withLock`)) | The next writer | Made with mkdir by the proper-lockfile package (`packages/server-libs/adapters/src/stores/fs/folder-lock.ts` (`lockFolder`)); nothing in it names a holder. A lock no one has touched for the store rule's `staleMs` (30 s) is taken over by the next waiter, whoever made it, and one whose `<lock>.who` names a dead pid is stale at 2 s: a crash blocks waiters for about 2 s, or up to 30 s with no usable `.who`; a holder stalled past 30 s can lose its lock (its release then fails, which `withLock` swallows, or removes the new holder's lock). A wait past `LOCK_WAIT_MS` (35 s) throws an error naming the lock folder and does not take over. A lock FILE an earlier version left at the path (made with O_EXCL, holding `{pid, token, at}`, with a `.reap` guard) is removed once it is 2 s old (`packages/server-libs/adapters/src/stores/fs/folder-lock.ts` (`clearLeftover`)) |
 
 ### 5. Files other tools write, and logs
 
@@ -152,6 +152,82 @@ Added 11/19 (card bl_mwno7att911d65). The board places a session by the card its
 
 `once-upon card status ID [--json]` prints a card's state and runs and the ADR-25 row that decided its column (`PHASE_ROWS`, `packages/server-libs/state/src/queues/backlog/phase/index.ts`; `packages/server/cli/src/commands/card.ts`). It reads the files only (ADR-15), so it cannot run `columnOf`, which needs the PR, the story review and the live sessions; it says so, and the board page has the final column.
 
+## Event shapes and leniency
+
+The shared files tolerate old and future writers (`packages/domain/contracts/src/files/schemas.ts` (`looseObject`)). Each schema accepts what older code wrote and later code may add:
+
+- an object keeps the fields it does not list (a `looseObject`); `RequestQueue`, which rewrites `builds.json` and `fixes.json` whole, writes a record back as it was on disk with only the fields a write changed, so a field the schema does not list or accept (a newer writer's kind, one bad note) survives a write
+- only what a reader cannot do without is required (the id, the op or type, the time); every other field is `lenient`: absent, null or of the wrong type reads as absent (null stays null)
+- an event or entry that fails (an unknown op or type, a missing id) is skipped by the readers, and `once-upon compact`, the only thing that rewrites the three logs, keeps it; a whole record of the two queues that fails is carried through a write untouched.
+
+`story-kinds.json` is described in `packages/domain/contracts/src/files/story-kinds.ts` (`StoryKind`). The shapes of each log line, as the schemas read them:
+
+### `backlog.jsonl` events (`BacklogEventSchema`)
+
+```
+  {op:'add',   id, title, note, repo, branch, source?, worktree?, pr?, story?, session?, by, at}   `source` is what made the card (ADR-29); no source reads as `backlog`
+  {op:'start', id, branch, repo, by, at}     work began on that branch
+  {op:'attach', id, repo, branch, by, at}   the card's recorded link to its work (ADR-25): the one join the board reads, never inferred
+  {op:'assign', id, session, branch, by, at} an Assign typed the item into a session
+  {op:'link',  id, repo?, branch?, worktree?, pr?, story?, session?, source?, merge_noticed_at?, by, at}   a fact learned about the card; `source` only as `backlog` (adopt)
+  {op:'done',  id, sha?, merged_at?, outcome?, by, at}
+  {op:'drop' | 'reopen', id, by, at}   a drop may carry `closed_at`: when GitHub closed the card's PR unmerged, which is its `dropped_at`
+  {op:'undrop', id, by, at}
+  {op:'unlink', id, worktree, by, at}
+  {op:'move',  id, before | edge, by, at}    `before` is another item's id; `edge` is 'top' or 'bottom'
+  {op:'edit',  id, title?, note?, repo?, story?, by, at}
+  {op:'claim', id, agent, sid?, session?, worktree?, by, at}   retired (ADR-29): nothing writes it
+  {op:'hold', id, on, reason?, by, at}
+  {op:'someday' | 'skip_critic' | 'research', id, on, by, at}
+  {op:'after', id, other?, by, at}
+What each means, and how they fold into items, is ADR-29 (How the backlog events fold).
+```
+
+### `agents.jsonl` events (`AgentEventSchema`)
+
+```
+  {op:'start',  v, id, sid8, session, claudePid, name, at, by, run, kind, role, standing, deploy_fix, conflict_fix, rebase, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes, slots}
+  {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes, result: {commit, branch} on a waiting hand-back}
+  {op:'beat',   ..., n, of, step, note}                 also the heartbeat: it counts as the agent's last sign of life
+  {op:'branch', ..., run, branch}                       the open run's branch moved (a rename): `backlog branch` writes it with the card's
+  {op:'card',   ..., run, card}                         a run, open or over, moved to another card (`backlog drop --into`)
+  {op:'left',   ..., run}                              a done critic's findings were left for the reader as 'Agent review:' comments (`agent left`): row 4 stops holding the card
+  {op:'ack',    ..., run}                               a failed run, open or over, was acknowledged (`agent ack`): the board stops counting it as failed
+  {op:'finish', ..., state: done|failed|stopped, outcome, result: {commit, pr, branch, card}, uncommitted (a done author with no commit whose worktree had changes: read once at the finish), findings, notes}
+A finish with `by` `auto-finish` (the SubagentStop hook, `agent auto-finish`) is replaced by the next finish of the run: the agent's own.
+`id` is `<sid8>:<name>`. An old row may carry a `lane` tag: nothing reads it, and the row loads with it. `kind` is as stored: an old line may still say `builder` or `reviewer`, and a kind nobody knows reads as none.
+```
+
+### `inbox.jsonl` entries (`InboxEntrySchema`)
+
+```
+One line of inbox.jsonl: `type`, `id`, `at` and, for a story's, `story`. A type nobody reads (the `position`,
+`build_request` and `build_done` lines older versions logged) is skipped.
+  question       asked in the panel's Ask box or by voice
+  answer         `once-upon answer`, to a question
+  note           a fix-before-push note added, updated or deleted
+  fix            a fix request sent, fixed or failed (the requests themselves are in fixes.json)
+  read           a chapter read
+  approved       Approve was clicked on a local story's page (or `once-upon approve` ran), or its branch was pushed (`via: 'push'`)
+  review_comment a comment posted to GitHub
+  comment        a drafted comment
+```
+
+## Review state words
+
+A local story's state is answered in one place (`packages/server-libs/stories/src/story-state.ts` (`approvalOf`)):
+
+- **reviewed**: a PR story is reviewed when it has a done mark. A local story is reviewed only when a check marked it (`pr`, `delivered`); a hand mark from an older version counts for nothing there (`isReviewedStory`). An approval that counts shows as a derived mark `approved`, which is never stored.
+- **approved**: it names the story's head (or, carried, the commit it was first given for), is under `APPROVED_DAYS` old and has not lapsed (`approvalOf`); `approvalAtTip` also asks where the ref is now.
+- **lapsed**: the background check saw the branch leave the approved commit. It counts for nothing, but a rebase, deploy fix or conflict fix may still carry it (`isCarriableByFixer`), while a rebase carries only one that has not lapsed (`isRebaseCarriable`).
+- **carried**: a rebase, a deploy fix or a conflict fix moved the approval (`carriedApproval`, `carriedFrom`).
+
+The board's `moved.carried` and `carriedKeys` in `phase/index.ts` are about agents, not approvals.
+
+## The same change
+
+"Is this the same change" has one rule (`packages/server-libs/stories/src/same-change.ts`), asked by carry (an approval follows a rebased commit), follow (a PR carries what a story was told over) and landing (a deploy holds a card's commit); `same-change-guard.test.ts` fails a second one. Two ranges are the same change when their heads are one commit, or every file's change is alike: the +/- lines (`contentHash`, with the file's path, kind and rename) and where each sits by name (the `@@` header's function), but not the commit ids or the line numbers a rebase moves. A modified lockfile on both sides is not compared, because a rebase regenerates it: two commits that only modify a lockfile are the same for carry, while landing, which closes a card, matches such a commit only by sha or pick. A lockfile added or removed on one side, and every other file, must match. A range that changes nothing, a merge commit and a commit git cannot read are never the same as another.
+
 ## What is checked at write
 
 Three of the five shared files are checked by `checkWrite` on the line before it is appended (`packages/server-libs/foundation/src/shared-files.ts` (`checkWrite`)): `agents.jsonl` (`packages/server-libs/state/src/records/agents/registry/index.ts` (`checkWrite`)), `backlog.jsonl` (`packages/server-libs/state/src/queues/backlog/store/index.ts` (`checkWrite`)) and `inbox.jsonl` (`packages/server-libs/state/src/queues/requests/inbox.ts` (`checkWrite`)). It refuses a line no reader would take (the lenient reader of `schemas.ts` returns null) and a line the strict check lists a problem with (`packages/domain/contracts/src/files/strict.ts` (`StrictAgentEvent`) and the others in that file). A refusal is the CLI's `once-upon: ...` line (exit 1), with nothing written; in the bridge it is a 400 on the backlog routes, which are wrapped in `asBadRequest` (`packages/server/server/src/routes/board-backlog.ts` (`asBadRequest`)), and a 500 on every other route, the board's Finish and Assign included.
@@ -189,7 +265,7 @@ A card's own repo is vouched for only by being on two or more cards (`packages/s
   Tests pin these (`packages/server/bridge/test/reads-never-write.test.ts` (`the board’s Listeners lane reads the history and writes nothing`), `packages/server/bridge/test/reads-never-write.test.ts` (`read-only commands leave a home’s files and mode alone`), `packages/server/bridge/test/reads-never-write.test.ts` (`a first write to a home that is not there yet`), `packages/server/bridge/test/reads-never-write.test.ts` (`agent sweep`)). The usage capture's command log (`<home>/usage/cli-runs.log`, dev instrumentation under ADR-18, on only while the capture runs) is not state and is not covered by the rule. That is all the rule says: not every read of the data is write-free. The known exceptions, not changed here:
   - a reader advances its own cursor, a local story's load notes its checkout in `checkouts.json` (`packages/server/server/src/routes/story.ts` (`seenCheckout`)), and a pulse writes a story's `seen.json` (`packages/server-libs/core/src/features/listeners/auto-stop.ts` (`SEEN_FILE`)).
 - **Ids come only from `ids.ts`.** The keys a thing is called by (a repo, a PR, a branch, a story, its state folder, the board's work keys, an agent, a run) are built and read in one file (`packages/domain/terms/src/ids.ts`), because they are on disk. Not in it: git remote parsing, lane keys, and minting a fresh id, which needs random bytes (`packages/server-libs/foundation/src/new-ids.ts` (`newId`)). `packages/server/bridge/test/id-one-home.test.ts` (`every key is built in terms/src/ids.ts`) reads every source file and fails on a line that builds one of those by hand; its patterns do not catch the three keys built in `wait/wait-start.ts`, `wait/wait-hand.ts` and `local/index.ts` (see How the stores join). One weakness is known and pinned: the dash form of a repo cannot tell `a-b/c` from `a/b-c`, so both are one state folder (`packages/domain/terms/test/ids.test.ts` (`a dash form cannot tell`)).
-- **Live files are never rewritten to migrate.** No version is read and none is migrated: a line of `agents.jsonl` carries `v: 1` (`packages/server-libs/state/src/records/agents/registry/index.ts` (`v: 1`)) and `github-answers.json` a version, and nothing branches on either to rewrite a file. A schema accepts what older code wrote and later code may add, a line it refuses is skipped by a reader, and the three logs are never rewritten, so skipping loses nothing (`packages/domain/contracts/src/files/schemas.ts` (`The three logs are never rewritten`)). The two queues keep what a check dropped across a write (`packages/server-libs/state/src/queues/requests/merge-write.ts` (`mergeWrite`)). A kind an old writer used is read through an alias (`packages/domain/contracts/src/files/agent-kinds.ts` (`KIND_ALIASES`)). A change to a key's spelling is a migration, so none is made (`packages/domain/terms/src/ids.ts` (`is a migration`)); a new rule applies to what is written next, and an old row is read by its old rules until the flip.
+- **Live files are never rewritten to migrate.** No version is read and none is migrated: a line of `agents.jsonl` carries `v: 1` (`packages/server-libs/state/src/records/agents/registry/index.ts` (`v: 1`)) and `github-answers.json` a version, and nothing branches on either to rewrite a file. A schema accepts what older code wrote and later code may add, a line it refuses is skipped by a reader and kept by `once-upon compact` (Event shapes and leniency, above). The two queues keep what a check dropped across a write (`packages/server-libs/state/src/queues/requests/merge-write.ts` (`mergeWrite`)). A kind an old writer used is read through an alias (`packages/domain/contracts/src/files/agent-kinds.ts` (`KIND_ALIASES`)). A change to a key's spelling is a migration, so none is made (`packages/domain/terms/src/ids.ts` (`is a migration`)); a new rule applies to what is written next, and an old row is read by its old rules until the flip.
 - **Joins are recorded, never inferred.** A join between two stores is written once, by one named writer, when the fact is first known, and read by id afterwards (the Kind column of How the stores join says which joins are). No time comparison, newest pick, branch lookup or name pattern picks one thing for another at read time. A lookup is allowed only in the writer, at the moment it writes. The board and the card keeper read a story's card from `meta.card` and the card's story slot; the timing guards that used to pick a story for a card (the newest local story per branch, the superseded-by-a-drop test, the landing checks against a story's built and approved times, the reopen and someday cut-off) are gone. A join still marked inferred in the table names the card that removes it. `packages/server-libs/board/test/joins-no-timing.test.ts` scans the board's stages for a story or run time compared with a card time and fails on one not in `configs/joins-timing.allow.json`, a list that only shrinks; it also names a run's or story's ended, created, published and merge-noticed times. `once-upon doctor` reports (never repairs) the joins that go wrong: "Story and card disagree" (a story names no card, stored or archived; a local story's open card holds neither it nor a story that names the card back; an open card's local story names another open card that does not name it back; a PR story's open card holds another PR or repo), "One card per PR" (also in the card keeper's report) and "PR cards have a branch", beside "One card per branch" and "One card per story" (`storyCardProblems`, `sharedPrProblems`, `prWithoutBranchProblems`, `packages/server-libs/state/src/queues/backlog/invariants.ts`). The PR number the board and `card status` read for a card is one rule: the one its latest work run typed, else its own `pr`, which a reset card does not use (`typedPrOf`).
 - **A known typo is named, not rewritten.** Eric, 11/6: "let's use the naveenvasou name for now". `shank-eric/larmor` is a typo of `naveenvasou/larmor`, and an entry in the `repo_aliases` setting of config.json says so (`packages/domain/terms/src/ids.ts` (`setRepoAliases`), set by foundation's settings reads; with none set, nothing is aliased). It is a read alias: `repoKey` and `sameRepo` read it as `naveenvasou/larmor`, every key built from a repo (a PR, a branch, a state folder, a listener, the parts file, the board's work keys) and every lane goes through `canonicalRepo`, and a listener's history under the old key is read as the repo's own, so a card, a run, a listener or a PR typed with it lands on the `naveenvasou/larmor` lane. The rows that name it stay as they are. `once-upon doctor` still warns on each one, saying it looks like `naveenvasou/larmor` (`packages/server-libs/core/src/orchestration/bridge/doctor-joins.ts` (`repoAlias`)), the two-owners INFO line for it is gone, and a typed `shank-eric/larmor` still warns at write with "did you mean naveenvasou/larmor" (`packages/domain/terms/src/ids.ts` (`repoProblem`)). The setting holds only what Eric has named.
 

@@ -84,10 +84,7 @@ function refreshLog(larmorDir: string, session: string, live: boolean): Promise<
   }
   const started = generation();
   const kept = logKept.get(key);
-  // The first call takes the newest lines. Later ones re-read from five minutes before the newest line the last good call
-  // saw (and no later than five minutes ago), so the window always overlaps what is already kept even after a long gap
-  // with no polls or failing calls: a spoken line keeps the time it was queued while its status changes, so asking only
-  // after the last time seen would miss those changes.
+  // The first call takes the newest lines; later ones re-read five minutes back: a line's status changes while its time stays the same.
   const since = kept?.entries.size
     ? Math.min(kept.newest - LOG_WINDOW_S, Date.now() / 1000 - LOG_WINDOW_S)
     : undefined;
@@ -112,11 +109,6 @@ function refreshLog(larmorDir: string, session: string, live: boolean): Promise<
   return call;
 }
 
-/**
- * With voice on, lines gone stale are refreshed before the build answers, for up to waits.freshWaitMs (a `voice_ctl log` takes
- * 70 to 90 ms), so a line just spoken shows on this poll, not the next. Slower than that, the build goes on with the kept
- * lines and the call, when it lands with news, tells the board (announceChange).
- */
 async function freshLines(
   larmorDir: string,
   session: string,
@@ -139,12 +131,7 @@ async function freshLines(
   return logKept.get(key)?.lines ?? keptLines;
 }
 
-/**
- * The voice session's last few lines, oldest first, from `voice_ctl log` (what it said, and what you said since it first
- * spoke). Like the status, a build does not wait for it once there are lines: it gets the last ones, and one refresh runs in
- * the background when they are over a poll old (after a failure, 10 s). With no lines yet a build waits a second at most
- * (the cold wait, as for voiceState). Never rejects; [] when voice_ctl cannot say.
- */
+/** Stale lines: with voice on a build waits up to `freshWaitMs` for the refresh, else it runs in the background. */
 export function voiceLines(
   larmorDir: string,
   session: string,
@@ -175,13 +162,7 @@ export function voiceLines(
   });
 }
 
-/**
- * The session's lines as of now, for the panel's own short poll: a `voice_ctl log` call (coalesced with one already running)
- * that the board is not told of, since the answer goes to the caller. A line just queued is there at once, with its status.
- * Null for a session that is not the pinned one (a panel still on the old session): its call would evict the pinned
- * session's kept lines. After a failure it waits out the back-off, as a build does; a forget while the call runs keeps what
- * the caller's last answer had.
- */
+/** Null for a session that is not the pinned one, since it would evict the pinned session's lines. */
 export async function voiceLinesNow(
   larmorDir: string,
   session: string,

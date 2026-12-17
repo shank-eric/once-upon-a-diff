@@ -39,12 +39,7 @@ function outerConfigs(): string[] {
   ];
 }
 
-/**
- * A checkout's `origin` URL read from its git config file, with no git process: the config of the checkout's own `.git`
- * folder, or, for a worktree (its `.git` is a file naming a folder with a `commondir`), the main one's. Null unless the
- * answer is sure to be what `git remote get-url origin` gives: no `insteadOf` rewrite in any config file (the user's and system's, with what they include), no include in the checkout's own config, no `config.worktree` or quoted
- * value anywhere in the config chain, and a plain `[remote "origin"]` url. Null sends the caller to git itself.
- */
+/** Null unless sure to match `git remote get-url origin` (no insteadOf, include or quoted value); else the caller uses git. */
 export function originUrlFromConfig(dir: string): string | null {
   if (Object.keys(process.env).some((key) => /^GIT_(CONFIG|DIR)/.test(key))) {
     return null;

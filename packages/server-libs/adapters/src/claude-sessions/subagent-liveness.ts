@@ -1,23 +1,4 @@
-/**
- * When a running subagent last wrote: Claude Code keeps each one's transcript at `<projects dir>/<proj>/<launching session
- * id>/subagents/agent-<id>.jsonl`, with `agent-<id>.meta.json` beside it holding the Agent tool's description (the house form
- * `<name>: <task>` names our run). A transcript that keeps changing is a subagent that is working, so the board reads a run's
- * liveness from the newest write of its transcripts (board/stages/dead-runs.ts).
- *
- * That layout is Claude Code's own, not a contract, so every miss is "no answer", never a guess: a run is left out of the
- * result when its session's folder is not found (the launching session was cleared or resumed under a new id, or the folder
- * is gone), when no transcript of the run's name was written since it started (a restarted name is not judged by its earlier
- * run's file), when a meta cannot be read or does not name the run (an uppercase letter or an underscore in the name, a
- * description without `name:`), or when a file cannot be read. Whoever asks then falls back to its own rule, never to "dead".
- *
- * It stays cheap: the session folder is found by prefix once (and looked for again at most every RESCAN_MS), its transcripts are
- * listed at most every LIST_MS per session, and a meta is read once; between listings it is one `stat` per matching transcript.
- *
- * The same folder also answers `subagentsOf`: every subagent of a session, registered or not, for the board's light rows. A
- * subagent is done when its meta says `finished: true`; one without that (a version that never writes it, or a subagent that
- * was killed) is running while its transcript was written within `quietMs`, so a done one of an older Claude Code shows as
- * running for up to `quietMs` after its last write.
- */
+/** That layout is Claude Code's own, so every miss is "no answer", never "dead". */
 import path from 'node:path';
 import { agentId } from '@once-upon-a-diff/terms/ids';
 import { heavyHolders } from '../heavy-lock/index.ts';
@@ -75,11 +56,7 @@ export class SubagentLiveness {
     { meta: SubagentMeta | null; atMtime: number; atMetaMtime: number }
   >();
 
-  /**
-   * The newest write (ms) of each run's transcripts, filed under `livenessKey`. A run with no transcript found has no entry;
-   * a run whose newest write cannot be told is left out too (never 0 or NaN). A run holding a heavy lock under its name is at
-   * work however quiet its transcript (it waits for the command in the background), so it counts as writing now.
-   */
+  /** A run holding a heavy lock counts as writing now. */
   async lastWrite(
     projectsDir: string,
     runs: LivenessQuery[],
@@ -139,10 +116,6 @@ export class SubagentLiveness {
     return newest;
   }
 
-  /**
-   * Every subagent of the session whose id starts with `sid` (first 8), newest first: the transcripts written within `keepMs`, each
-   * running (not marked finished, written within `quietMs`) or done. Nothing found, or a folder that cannot be read, is no rows.
-   */
   async subagentsOf(
     projectsDir: string,
     sid: string,

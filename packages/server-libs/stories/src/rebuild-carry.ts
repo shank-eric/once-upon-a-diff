@@ -69,11 +69,6 @@ const pointsAtLine =
       );
   };
 
-/**
- * Keeps the drafts of the re-told chapters (from `from` on) that the new chapters dropped. Changes `after` in place.
- * A general draft, or a line draft whose line is still in the diff, is `carried` to the chapter that tells it now;
- * a line draft whose file or line has left the diff is kept too, `unmapped`, for the reviewer to check.
- */
 export function carryDrafts(
   before: Plan,
   after: Plan,
@@ -120,11 +115,7 @@ function carryComment(
   return maps;
 }
 
-/**
- * Where each question asked on a re-told chapter shows now: {<question id>: step}, 0 for the Overview (which shows
- * every question). A question is read on the chapter its `chapter_key` names, else on its `step`. The chapter with the same key while it still lists the question's file, else the first re-told
- * one that does, else the one with the same key.
- */
+/** 0 for the Overview. Same key while the chapter still lists the question's file, else the first re-told one that does. */
 export function questionMoves(
   questions: {
     id: string;
@@ -177,10 +168,6 @@ function questionTarget(
   return (keep || file || sameKey || { step: 0 }).step;
 }
 
-/**
- * The read records to set aside: the keys of chapters the rebuild re-told with a different set of files. A chapter
- * kept as it was, or re-told over the same files, keeps its read.
- */
 export function readsToRetire(reads: Record<string, unknown>, before: Plan, after: Plan): string[] {
   const filesOf = (chapter: PlanChapter) =>
     (chapter.files || [])

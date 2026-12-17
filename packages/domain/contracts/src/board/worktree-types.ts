@@ -34,11 +34,7 @@ export interface BoardWorktree {
   size_kb: number | null;
   /** the branch's PR as far as GitHub last said */
   pr: { number: number | null; state: 'open' | 'merged' | 'none' | 'unknown' };
-  /**
-   * merged: the tip is in the default branch (or in the main checkout's branch when that is built on it). superseded: not
-   * there, but each commit has a copy (the same patch). pr_merged: its PR
-   * merged. pushed: a review checkout, the same as origin's branch with nothing local. new: no commits of its own yet.
-   */
+  /** merged: tip in the default branch; superseded: each commit has a copy; pushed: same as origin; new: no commits yet */
   verdict: 'merged' | 'superseded' | 'pr_merged' | 'pushed' | 'unmerged' | 'new' | 'unknown';
   /** live sessions and open registered agents whose folder is in it: by id, `label` is only for showing */
   in_use: { kind: 'session' | 'agent'; id: string; label: string }[];

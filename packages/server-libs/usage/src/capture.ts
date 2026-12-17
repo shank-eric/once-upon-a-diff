@@ -1,14 +1,3 @@
-/*
- * The capture: orchestrates what the entry shim started (instrumentation/usage-probe.ts). It reduces V8's coverage of this
- * checkout's own files to uncovered-line bitsets, merges them into <home>/usage/coverage-bridge.json (the bridge) or
- * coverage-cli.json (a CLI run), and flushes: every 5 minutes, at the end of the process, and on SIGTERM/SIGINT, which a
- * deploy sends. A report reads the last flush: the CLI never signals or calls the bridge.
- *
- * A deploy switches the checkout to the new code BEFORE it stops the old bridge, so the files on disk are already the new
- * version when the old bridge's last flush runs. So the first time a script shows up, its text and sha are snapshotted
- * (the first take is 3 s after start, before any deploy), every later take is mapped with the snapshot, and a script first
- * seen in a file that changed after this process started is skipped, never mapped onto text it did not run.
- */
 import path from 'node:path';
 import { onSignal } from '@once-upon-a-diff/adapters/os';
 import { readUsageJson, writeUsageJson, withUsageLock } from './adapters/usage-file.ts';
@@ -141,10 +130,7 @@ function endOnSignals(finish: () => void): void {
   onSignal('SIGINT', end);
 }
 
-/**
- * Installs the flush timers and handlers for this process, after bin/ started counting. Returns null when counting is
- * not on in this process (off, `usage ...`, a linked worktree).
- */
+/** Null when counting is not on (off, `usage ...`, a linked worktree). */
 export function installUsage(argv: string[]): Capture | null {
   if (installed) {
     return installed;

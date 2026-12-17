@@ -1,8 +1,3 @@
-/*
- * A story's calls, /api/stories/<id>/...: the panel's state, questions, drafts, notes, fixes, approval and shipping.
- * The read-only key reaches the ones the page-key.ts list names; the rest take the story's full key. Nothing here
- * runs valibot: a body's type comes from the schemas by `import type`, which is erased.
- */
 import { story, type In } from '../route-kit.ts';
 import type {
   BridgeStatus,

@@ -1,26 +1,3 @@
-/*
- * Every hunk of the diff should be told by some chapter, not only every file.
- *
- * A chapter covers a hunk when something in it points at a line inside that
- * hunk (its context lines count): a ref of the chapter with lines (`refs`),
- * or a drafted comment on that line, at the file's full path. Text covers
- * nothing: a `path:40-58` in a narrative is not a pointer. `L` refs and
- * comments are checked against the hunk's old side, the rest against its new
- * side. A ref counts only when the chapter's own text links it (`[text](ref:id)`): a ref nothing links shows the reader
- * nothing. A chapter with no narrative yet (the skeleton), a "Since you read it" chapter, and a chapter the story
- * keeps as it was published count all their refs.
- *
- * An entry that says `"whole": true` covers all the file's hunks, with or without refs (the author's call that one
- * chapter tells all of it; its refs are then just jump targets). Listing a file with no line refs covers all its
- * hunks when:
- *   - the file is small (at most SMALL_FILE_LINES changed lines, about a screen)
- *   - the file is deleted, or a lockfile, where pointing at lines says nothing
- *   - the chapter is a "Since you read it" one, which tells every file its commits touched
- * A file no chapter lists isn't reported here: file placement already says so.
- *
- * The once-upon skill's `build` refuses to publish with uncovered hunks, and
- * file-map.json carries any it was told to allow, for the panel's Overview.
- */
 import type {
   Chapter,
   DiffFile,
@@ -61,10 +38,6 @@ function hunkRef(rel: string, hunk: DiffHunk): string {
   return formatLineRef(rel, { side, start, end });
 }
 
-/**
- * The hunks no chapter covers: [{rel, hunks: [{side, start, end, ref}]}] in diff order. chapters are chapters.json's,
- * normalized (chaptersOf).
- */
 export function uncoveredHunks(
   chapters: Chapter[],
   diff: Map<string, DiffFile>,
@@ -107,12 +80,6 @@ export interface ThinPlace {
   covered?: number;
 }
 
-/**
- * Where the story is told thinly. A `"whole": true` entry on a file of more than WHOLE_WARN_LINES changed lines says one
- * chapter tells all of it. A hunk of BIG_HUNK_LINES or more that the counted pointers (linked refs, comments) cover under
- * a tenth of is told by a ref on a line or two. Two refs on one hunk count together; a file told whole is reported by the
- * first rule only, and a hunk nothing points at is uncovered, not thin.
- */
 export function thinHunks(
   chapters: Chapter[],
   diff: Map<string, DiffFile>,

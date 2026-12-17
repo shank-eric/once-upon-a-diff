@@ -1,8 +1,3 @@
-/*
- * Whether a story's pointers (a chapter's or the overview's refs, a drafted comment) land on lines the page shows: a hunk,
- * on the side the pointer names. One rule for the build gate (validate.ts chapterProblems) and the quality checks
- * (quality.ts pointerFindings), so the two cannot disagree. A pointer off every hunk draws nothing on the diff.
- */
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
 import { toSide } from '@once-upon-a-diff/terms/line-refs';
 import type { PlanRef } from './chapters.ts';
@@ -17,10 +12,6 @@ export function lineInDiff(file: DiffFile, line: number, side: string | undefine
   );
 }
 
-/**
- * Whether a ref's lines are on the page: its range overlaps a hunk's lines on the side it names, which is the rule hunk
- * coverage counts a pointer by. A ref with no lines (the whole file) always is.
- */
 export function refOnPage(ref: PlanRef, file: DiffFile): boolean {
   if (ref.start === undefined || ref.start === null || ref.start === '') {
     return true;
@@ -47,10 +38,6 @@ export function offPageRefs(refs: PlanRef[], diff: Map<string, DiffFile>): strin
   return out;
 }
 
-/**
- * The drafted comments that are on a line in no hunk, as `path:line`. A comment carried from an earlier telling, or one
- * with no place in the diff any more (unmapped), is skipped, as is one on a file the diff does not have (another check).
- */
 export function offPageComments(
   comments: {
     path?: string;

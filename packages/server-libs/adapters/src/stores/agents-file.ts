@@ -1,8 +1,4 @@
-/*
- * <home>/agents.jsonl: the registered agents' events. One JSON event a line, appended and never rewritten, so the CLI
- * (in-process) and the bridge (a board Finish) can both write without a lock. What the events mean, and how they fold
- * into agents, is the ledger service's (state/src/records/agents/events.ts, registry.ts).
- */
+/* Append-only, so a plain append takes no lock; only `replaceLog` (compact) rewrites it. Meaning: state/src/records/agents/events.ts. */
 import { appendLogLine } from './fs/jsonl.ts';
 
 /** Appends one event as a line (it carries its own time). The file is the user's alone (0600). */

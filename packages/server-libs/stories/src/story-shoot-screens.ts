@@ -7,10 +7,6 @@ import type { PlanChapter } from './chapters.ts';
 import { fitting, type Screen, type Todo } from './story-shoot-plan.ts';
 import { addShot, shotOf, shotsDir, SHOT_LIMITS } from './story-shots.ts';
 
-/**
- * Why a shot's page is refused: the response was an error status, or its alert text (role=alert and [data-error] elements, not the
- * whole page, so prose that mentions errors is fine) says it failed or found nothing. Null when the page is fine.
- */
 export function shotProblem(result: { status: number; alerts: string }): string | null {
   if (result.status >= 400) {
     return `the page answered ${result.status}`;

@@ -1,21 +1,3 @@
-/**
- * What Claude Code's hooks know and the registry doesn't: that a session is waiting on you, or finished. The hook script
- * (`extras/hooks/board-status.sh`) writes `<home>/status/<session id>.json` on each event:
- *
- *   {session_id, at (ms since the epoch), state: "working" | "waiting" | "done", detail (the question, or null), event}
- *
- * The registry stays the arbiter of busy and idle, so a file is trusted only while it agrees with it (there is no clock
- * expiry: a session can honestly wait for hours). The hook and Claude Code share this Mac's clock, so `at` and the
- * registry's `statusAt` compare directly, with a few seconds of margin for the two changing at the same moment:
- *
- * - a session that is not live: ignored.
- * - `working`: ignored (busy already shows as working; a working file under an idle registry is a crashed turn).
- * - `waiting`: shown unless the registry changed after the file was written (a new turn began, so the file is old).
- * - `done`: shown only while the registry is not busy and has not changed since (a turn with no prompt hook is busy).
- *
- * Reading changes nothing; a gone session's file is swept a day later (`sweepHookStatuses`, run by `agent start` and
- * `agent sweep`), and the hook's SessionEnd removes it at once.
- */
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import type { SourceStatus } from '../status-source.ts';

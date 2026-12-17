@@ -1,13 +1,3 @@
-/*
- * The parts of a repo, as its parts file names them (`.once-upon-parts.json` in a checkout's root, or
- * `<home>/parts/<owner>-<name>.json`), and which of them a story's chapters touch. Written once by hand, so the names stay
- * stable and nothing is generated per build. Pure rules: no imports (the domain sits below the wire types, so the types
- * the story carries are declared here and types.ts takes them from here).
- *
- * A part owns `paths`: a folder prefix (ends in "/") or one exact file. The longest match wins, so a part can carve a
- * subfolder out of another. A file no part owns falls in the implicit last part `other`.
- */
-
 /** One part in a parts file. */
 interface PartDef {
   id: string;
@@ -57,10 +47,6 @@ const MAX_PATH = 300;
 const isText = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 
-/**
- * A path as the matcher wants it: `\` becomes `/` and leading `./` goes, so a typo in a personal file still matches. An
- * absolute path (`/x`, `C:/x`) or one that normalizes to nothing is null.
- */
 function normalizePath(path: string): string | null {
   let out = path.replace(/\\/g, '/');
   while (out.startsWith('./')) {
@@ -101,10 +87,6 @@ function partFieldChecks(
   };
 }
 
-/**
- * A parts file read as JSON, checked: the file, or null when it isn't a valid version 1 file (a bad file shows no strip).
- * Paths are normalized (see normalizePath); an absolute path refuses the file, and `warn` hears why.
- */
 export function parsePartsFile(raw: unknown, warn?: (line: string) => void): PartsFile | null {
   const top = readTop(raw);
   if (!top) {
@@ -161,10 +143,6 @@ export function touchedParts(rels: string[], file: PartsFile): string[] {
   return found.has(OTHER_PART_ID) ? [...ordered, OTHER_PART_ID] : ordered;
 }
 
-/**
- * What the story draws: the parts, which each chapter touches (`chapterRels[i]` is chapter i's file paths) and how many of
- * the story's files (`allRels`) each part holds. `other` is listed only when a file lands in it.
- */
 export function storyPartsOf(
   file: PartsFile,
   chapterRels: string[][],

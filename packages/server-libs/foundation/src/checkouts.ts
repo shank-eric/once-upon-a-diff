@@ -38,11 +38,7 @@ export const recordedCheckout = (home: string, repo: string): string | null =>
 /** The repos the bridge has recorded a checkout of (the keys of checkouts.json, lowercase), whether or not the folder is still there. */
 export const seenCheckoutRepos = (home: string): string[] => Object.keys(readAll(home));
 
-/**
- * The repos this machine already works in: the checkouts the bridge has seen, the repos of the PRs it has built (builds.json),
- * the checkout's own origin when given, and any repo that two or more backlog cards (`cardRepos`, one entry a card) are on.
- * A repo on one card alone is not known by that card: a typo would pass itself.
- */
+/** a repo on two or more backlog cards counts (one card alone would let a typo pass itself) */
 function knownRepos(
   home: string,
   { cardRepos = [], origin = null }: { cardRepos?: (string | null)[]; origin?: string | null } = {},
@@ -66,12 +62,6 @@ function knownRepos(
   ].filter((repo): repo is string => typeof repo === 'string' && !!repo);
 }
 
-/**
- * The spelling of a typed repo this machine already uses, so a card's repo has one casing (GitHub's names compare without
- * case, but the board's lanes and menus show what the card says). The checkout's origin wins; else the typed spelling when a card already has it
- * exactly; else the most used spelling on the cards (the first met when tied); else the repo as typed. Only a spelling that differs in case counts: a named typo is
- * not rewritten here (`typedRepoNote` asks about it). Never asks the network.
- */
 export function canonicalCasing(
   typed: string | null | undefined,
   spellings: { origin?: string | null; cardRepos?: (string | null | undefined)[] } = {},
@@ -99,10 +89,7 @@ function mostUsedSpelling(repo: string, cardRepos: (string | null | undefined)[]
   return best;
 }
 
-/**
- * What to warn about a repo someone typed (a flag or a form), or null when it is on a known repo or nothing was typed. Only a
- * typed repo is asked about: one taken from a checkout's origin is the checkout's. Warns now; the flip (ADR-25) refuses.
- */
+/** A repo from a checkout's origin is never asked about. A warning only, and it stays one (ADR-25). */
 export function typedRepoNote(
   home: string,
   typed: string | null | undefined,

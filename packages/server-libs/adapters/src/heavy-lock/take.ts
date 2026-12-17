@@ -8,16 +8,14 @@ import { deployAhead, lockFsSparingLiveHolders, queuePosition } from './queue.ts
 
 export const wait = (millis: number) => new Promise((resolve) => setTimeout(resolve, millis));
 
-/** What a run that took the lock learned of its wait. */
 export interface Waited {
   waitedMs: number;
-  /** the queue position on arrival (see the header); 0 when it did not wait */
+  /** the waiters ahead on arrival plus itself (a deploy counts only deploys), the holder not counted; 0 when it did not wait */
   position: number;
   /** who it waited for, as it said ("" when it did not wait) */
   holder: string;
 }
 
-/** What `take` needs: the lock's path, who asks, and how it polls and tells. */
 export interface TakeOptions {
   lock: string;
   who: string;
@@ -47,6 +45,7 @@ async function attempt(options: TakeOptions, own: string): Promise<Attempt> {
       fs: lockFsSparingLiveHolders(lock),
       onCompromised: lost,
     });
+    // Beside the folder, which must stay empty: the package takes a stale one over with `rmdir`.
     writeFileSync(`${lock}.who`, `${who.replace(/\s+/g, ' ')}\npid ${process.pid}\n`);
     return {
       release: async () => {
@@ -77,7 +76,7 @@ interface Queueing {
   waiter: string;
 }
 
-/** Joins the queue on the first miss: the position on arrival, the waiter file (when the run has a name) and who it waits for. */
+/** Joins the queue on the first miss. A deploy's record is written only then, so another waiter can still win once. */
 function joinQueue(options: TakeOptions, own: string, queueing: Queueing, yielded: boolean): void {
   const { lock, deploy = false } = options;
   queueing.waited.position = queuePosition(lock, deploy);

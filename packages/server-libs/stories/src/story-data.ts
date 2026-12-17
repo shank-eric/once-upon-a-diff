@@ -1,8 +1,3 @@
-/*
- * A story as the panel takes it (the overlay's data): its chapters and
- * files, and for a local story the diff and the
- * bridge's state (viewed files, notes).
- */
 import { approvalAtTip, isLapsed, readApproval } from './story-state.ts';
 import path from 'node:path';
 import { pathSha } from './diff.ts';
@@ -75,10 +70,6 @@ function trustedMeta(
   return readMeta(dir);
 }
 
-/**
- * The plan's chapters and overview refs as the panel draws them. Each leaves its chapters' files out of `rels` when the diff has no such file any more, and adds to `rels`
- * the files the chapters name that it lacks.
- */
 function tellChapters({
   dir,
   meta,

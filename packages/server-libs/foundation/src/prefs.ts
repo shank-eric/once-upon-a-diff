@@ -26,10 +26,6 @@ function layoutOf(value: unknown): Layout | undefined {
   return Object.keys(layout).length ? layout : undefined;
 }
 
-/**
- * Page settings the bridge keeps for every story, read on each request so a change needs no restart.
- * Only known keys are kept: {hideWhitespace: boolean, diffView: 'unified' | 'split', layout?: {width?, chatHeight?}}.
- */
 const PREF_DEFAULTS: Readonly<Prefs> = Object.freeze({
   hideWhitespace: false,
   diffView: 'unified',

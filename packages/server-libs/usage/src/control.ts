@@ -1,7 +1,3 @@
-/*
- * What the `usage` command needs from the capture's adapters, through the services (the CLI never calls an adapter itself):
- * the checkout it measures, the mode, the stored files and their switches.
- */
 import { clearUsage, readUsageJson, usageFileSize, writeUsageJson } from './adapters/usage-file.ts';
 import { CHECKOUT, isLinkedWorktree, readMode, type UsageMode } from './adapters/session.ts';
 

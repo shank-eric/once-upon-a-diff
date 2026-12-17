@@ -1,20 +1,4 @@
-/*
- * A lock across processes for a JSON file that the bridge and CLI processes both rewrite (builds.json, fixes.json) or
- * that a check-then-append must not race on (backlog.jsonl, agents.jsonl): the folder `<file>.lock`, made and judged by the
- * proper-lockfile package (see folder-lock.ts). A read-modify-write under it can't lose another process's write. The work
- * inside is a few milliseconds of file I/O, so a waiter just waits (a waiter in the bridge blocks its HTTP server
- * meanwhile: a known limit).
- *
- * The package judges a lock stale by its age alone: a lock untouched for LOCK_STALE_MS is taken, whoever made it and whether
- * or not that process is alive. A crash (SIGKILL) therefore blocks waiters for up to LOCK_STALE_MS (about 2 s when the `<file>.lock.who` the holder wrote names a dead pid: folder-lock.ts), and a holder stalled past
- * it (a stopped process, a laptop asleep mid-write) can lose its lock to another process; the holder's own release then
- * fails, and withLock swallows that. The wait limit is above LOCK_STALE_MS, so a waiter after a crash gets the lock instead of the error.
- * A wait past the limit throws an error that names the lock, so a request or a command stops with a message instead of
- * freezing.
- *
- * `<file>.lock` was a file in earlier versions (made with O_EXCL, holding a pid): one left at the path is cleared away once
- * it is over two seconds old (an old holder holds for milliseconds; a younger one is waited for).
- */
+/* A waiter in the bridge blocks its HTTP server: about 2 s after a crash, or the store rule's `staleMs` when no `.who` names the dead holder. */
 import path from 'node:path';
 import { lockFolder } from './folder-lock.ts';
 import { LOCK_RULES } from './lock-rule.ts';
@@ -40,10 +24,7 @@ function busy(lock: string): Error {
   );
 }
 
-/**
- * Whether an error is only a lock race a caller may retry: the wait ran out, or the lock folder was released between the
- * package's check and its stat (ENOENT on a `.lock` path).
- */
+/** the folder was released between the package's check and its stat (ENOENT on a `.lock` path) */
 export function isLockRace(error: unknown): boolean {
   const { code, path: lockPath } = error as NodeJS.ErrnoException;
   return (
@@ -77,10 +58,6 @@ export function withLock<T>(file: string, work: () => T): T {
   }
 }
 
-/**
- * Reads the JSON file (the fallback when it's missing or bad), lets `change` change the value in place, and writes it
- * back when it changed, all under the file's lock. Returns what `change` returns. A throw in `change` writes nothing.
- */
 export function updateJson<T, R>(file: string, fallback: T, change: (value: T) => R): R {
   return withLock(file, () => {
     const value = readJson<T>(file, fallback) ?? fallback;

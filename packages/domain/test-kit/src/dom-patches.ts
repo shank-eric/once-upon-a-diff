@@ -28,11 +28,7 @@ const EVENT_PROPERTIES = [
 const LINK_NAMES = ['ownerDocument', 'parentNode', 'ownerElement'];
 const LINK_SYMBOL_NAMES = new Set(['next', 'prev', 'start', 'end']);
 
-/**
- * A failing assert.equal on a node makes node print the node's whole graph (parent, siblings, document: 100s of MB, then GBs),
- * and assert prints with custom inspect off. So the link properties are made non-enumerable (nodes already made, and every node made
- * after through a setter on the prototype), and a short form is given for console.log and util.inspect.
- */
+/** A failing assert.equal on a node prints its whole graph (GBs) */
 export function hideNodeLinks(prototype: object, document: Document) {
   const sample = Reflect.ownKeys(document.documentElement);
   const keys = [

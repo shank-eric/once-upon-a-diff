@@ -1,7 +1,3 @@
-/*
- * The bridge-wide calls (health, status, page settings, the story list, builds, usage counts), token only. Nothing
- * here runs valibot: a body's type comes from the schemas by `import type`, which is erased.
- */
 import { api, type In } from '../route-kit.ts';
 import type { UsageAnswer } from '@once-upon-a-diff/terms/usage-actions';
 import type {

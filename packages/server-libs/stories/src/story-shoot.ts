@@ -1,15 +1,4 @@
-/*
- * `once-upon story shoot`: shoots the screens a chapter shows into the story's shots/ folder, so the storyteller needs no second
- * agent for it. D/screens.json says what to shoot, `{ "<chapter key>": [{ id, caption, url, refs?, full? }] }`; the repo's
- * `screens` setting says how to serve the app (foundation/settings.ts). Limits are story-shots.ts's: three shots a chapter, twelve
- * a story (a fourth or thirteenth is a gap, not an error), 1.5 MB each, 1280 wide, the viewport's crop unless a screen asks for
- * `full`. A page that answers an error status or shows an error alert is not shot. A chapter that already has shots is shot again only when one of its
- * files changed since the shots' `at` commit (git trouble of any kind counts as changed); when nothing needs shooting, no app,
- * browser or lock is started. What could not be shot goes in D/screens-gaps.md and the verb still succeeds. The browser run takes
- * the browser lane of the heavy lock itself, so a caller must not wrap the verb in `once-upon heavy`. The recipe's `engine` picks
- * who takes the shots (adapters/browser.ts): Playwright shoots each screen as it is asked; a batch engine (`cypress`, the repo's own
- * browser-test command) is `prepare`d once with every screen that may be shot, and its output goes to D/screens-engine.log.
- */
+/* It takes the browser lane of the heavy lock itself: never wrap it in `once-upon heavy`. */
 import path from 'node:path';
 import {
   launchShooter,
@@ -57,10 +46,6 @@ function absolute(url: string, ready: string | undefined): string {
   }
 }
 
-/**
- * Launches the recipe's engine and, for a batch engine, runs it once over every screen that may be shot (the per-story limit is
- * counted later, so a screen it drops is shot and unused). A launch or run that fails is a gap for every planned screen; null then.
- */
 async function startShooter(
   recipe: ScreensSettings,
   repo: string,
@@ -90,10 +75,7 @@ async function startShooter(
   }
 }
 
-/**
- * Playwright reads screen URLs against `ready` and polls it. A cypress run reaches its own app and needs none, unless it has
- * `start`: the app is served first, and only `ready` says when it is up.
- */
+/** A cypress run reaches its own app and needs none unless it has `start`; then only `ready` says when it is up. */
 const lacksReady = (recipe: ScreensSettings): boolean =>
   !recipe.ready && (recipe.engine !== 'cypress' || Boolean(recipe.start));
 

@@ -1,9 +1,4 @@
-/*
- * The code a bridge error carries beside its message, so a caller decides what to do from the code and never from the
- * message's words. The bridge answers every non-2xx with `{error, code}`. Most codes follow the HTTP status
- * (`codeOfStatus`); the exception is `no_route`, a 404 for a path the bridge has no route for, which is how a panel finds
- * out the bridge is older than it. An older bridge sends no code, so `replyCode` falls back on the status.
- */
+/* `no_route` marks a bridge older than the panel. */
 
 export const ERROR_CODES = [
   'unauthorized',

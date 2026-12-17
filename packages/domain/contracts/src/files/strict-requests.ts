@@ -17,10 +17,6 @@ const StrictBuild = looseObject({
   story: maybe(story),
 });
 
-/**
- * The problems with a build request a writer is about to put in builds.json under `key`: `owner/repo#N` (lower case) for a
- * PR's, `story:<id>` for a local story's rebuild. A PR's repo is `owner/name`.
- */
 export function strictBuild(value: unknown, key: string): string[] {
   const found = problemsOf(StrictBuild, value);
   if (found.length || typeof value !== 'object' || value === null) {

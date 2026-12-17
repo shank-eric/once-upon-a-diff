@@ -1,8 +1,3 @@
-/*
- * `once-upon story build`: D/chapters.json -> D/file-map.json, the gate before a story is published, and the quality
- * findings the gate does not refuse. `check` is the findings alone. Publishing itself is the CLI's step between the two
- * halves of a build (publish lives above this package), so a build is `buildStory`, then the publish, then `buildFindings`.
- */
 import path from 'node:path';
 import { writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { finishedInOf } from '@once-upon-a-diff/terms/chapters';
@@ -18,12 +13,6 @@ import type { DiffFile } from '@once-upon-a-diff/contracts/types';
 import type { Plan } from './chapters.ts';
 import type { MapFile, StoryOpts, StoryRun } from './story-tool.ts';
 
-/**
- * Where each file is told and finished, by the panel's own rules: a chapter tells a file by listing it, and finishes it
- * when it's the last chapter to list it or the newest "Since you read it" chapter that lists it (finishedInOf). Pointing
- * at a file's lines is a ref (`refs`), which needs the file listed: it moves nothing. A chapter an older story kept
- * as it was is read as it is on the panel.
- */
 function buildMap(plan: Plan, diff: Map<string, DiffFile>, served?: Plan | null) {
   const rels = [...diff.keys()];
   const { chapters, kept, problems, uncovered } = gateCheck(plan, diff, served);
@@ -125,10 +114,6 @@ function sayFileMap(map: FileMap, plan: Plan, diff: Map<string, DiffFile>, run: 
   }
 }
 
-/**
- * The first half of a build: keys the chapters, expands hunk ids into refs, runs the gate and writes D/file-map.json, saying
- * each step on the run. It throws what the gate refuses.
- */
 export async function buildStory(opts: StoryOpts, run: StoryRun): Promise<Built> {
   const { dir } = opts;
   const { pr, diff } = load(dir);

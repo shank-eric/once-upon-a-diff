@@ -1,9 +1,3 @@
-/*
- * The story commands' shared ground (`once-upon story <verb>`: brief, build, check, publish, slice, merge): the options a
- * verb reads, the run it reports through, the shapes of the files gather.sh fills, and the reads over a story's scratch
- * folder. The CLI (cli/src/commands/story-verbs.ts) parses the command line, makes the run and calls a verb; nothing here
- * touches the process, so a verb can be run and read in a test.
- */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { revParse, diffText, commitDiffTexts } from '@once-upon-a-diff/adapters/git';
@@ -46,10 +40,6 @@ export interface StoryOpts {
   screens?: string;
 }
 
-/**
- * What a verb reports through: `say` is a line on stderr, `print` is text on stdout, `fail` is exit status 1 without a
- * throw (a check that found fails, a merge that refused a fragment), and `extra` is what the timings line of the run adds.
- */
 export interface StoryRun {
   say(line: string): void;
   print(text: string): void;
@@ -155,10 +145,6 @@ export function ownersOf(
   );
 }
 
-/**
- * The diff `slice` and `merge` read: `--diff <file>`, else a local story's range (`--repo <checkout> --base <ref> --head <ref>`,
- * made as the local flow makes its diff), else D/pr.diff, or local.diff for a published local story (which keeps its own).
- */
 export function diffOf(opts: StoryOpts): Map<string, DiffFile> {
   if (hasRange(opts)) {
     const repo = path.resolve(opts.repo);
@@ -179,10 +165,6 @@ export function diffOf(opts: StoryOpts): Map<string, DiffFile> {
   return parseUnifiedDiff(readFileSync(file, 'utf8'));
 }
 
-/**
- * The chapters.json the bridge already serves for the PR in `dir` (its pr.json), whose unchanged chapters a telling may
- * leave as they are; null for a story not published yet, a local story, or when `dir` is the served folder itself.
- */
 export function servedPlan(dir: string, given?: StoredPr): Plan | null {
   const pr = given || readStoredPr(dir);
   const repo = pr ? pr.repo : '';

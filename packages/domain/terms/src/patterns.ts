@@ -1,9 +1,3 @@
-/*
- * The domain: pure rules that both sides share. Nothing here reads a file, the DOM or the network, and nothing here
- * imports anything, not even the contracts package (which imports the domain, never the other way).
- * The shapes of the ids the pages and the bridge both check.
- */
-
 /** An `owner/name` GitHub repo, as the bridge and the pages name one. */
 export const REPO_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
 
@@ -13,10 +7,7 @@ export const STORY_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/;
 /** A Claude Code session id as the board and the panel send it. */
 export const SESSION_RE = /^[A-Za-z0-9._-]{1,100}$/;
 
-/**
- * A card's id: `bl_` for a stored card, `ic_` for an old run's card (minted before stored cards; `card backfill` stores it
- * under that id). One regex, because such a card keeps its `ic_` id.
- */
+/** one regex because an `ic_` card keeps its id */
 export const BACKLOG_ID_RE = /^(?:bl|ic)_[a-z0-9]{6,24}$/;
 
 /** A full commit id: SHA-1 (40 characters) or SHA-256 (64). A commit abbreviated to 7 or more is `SHA_RE` in text.ts. */

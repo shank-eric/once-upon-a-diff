@@ -1,9 +1,3 @@
-/*
- * Checks on the text and numbers a caller hands in (the backlog's and the agent registry's inputs): control
- * characters out, a length cap, an optional value matched to a pattern, a whole number. Each throws a plain Error
- * the CLI and the routes show as is.
- */
-
 /** The longest a free-text field is when its caller gives no other limit. */
 export const TEXT_MAX = 1000;
 

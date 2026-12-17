@@ -1,8 +1,3 @@
-/*
- * The agent board's cards (a backlog or PR card with its session, build, review, links and worktrees) and the columns
- * they sit in. Types only: nothing here runs.
- */
-
 import type { StoryRequest } from '../panel/types.ts';
 import type { BoardAgent, BoardStatus, BoardSubagents } from './agent-types.ts';
 import type {
@@ -57,12 +52,7 @@ export interface PrInfo {
   unresolved: number;
   /** the signed-in user's latest review, comment or push on it */
   viewer_at: string | null;
-  /**
-   * when someone else last asked something of you (people only: no bots, no AI-review comments).
-   * On your own PR: a standing changes-requested review, or an open review thread whose last comment is theirs.
-   * On someone else's: only an open review thread you are in whose last comment is theirs. New threads you aren't in,
-   * and other reviewers' changes requested, are not asked of you.
-   */
+  /** when a person (no bots) last asked something of you; on someone else's PR only an open thread you are in counts (`actionAt`) */
   others_at: string | null;
 }
 
@@ -82,10 +72,6 @@ export interface BoardSession {
   focus: boolean;
   /** how full its context window is (%), when its status line says (board/statusline.ts) */
   context?: number | null;
-  /**
-   * when it last went quiet (its turn ended), from Claude Code's registry; null while it is busy. The tab's own
-   * status can change on a glance, so the board splits Done (context still cached) from Idle by this.
-   */
   rested_at?: string | null;
   /** busy with no author or fixer run open under its id, and a card of its own (never one on a work card, or one a started item or a run rides on): it is thinking, not working on a card's run (Thinking) */
   thinking?: true;
@@ -95,11 +81,6 @@ export interface BoardSession {
   listed?: true;
 }
 
-/**
- * One card. kind `work` is a branch or PR with the sessions and agents working on it inside; `session` is a session
- * that is not on a branch of its own (the default branch, or no repo); `agent` is a registered agent that no card's repo,
- * branch, PR or card names, or whose session is gone.
- */
 export interface BoardCard {
   id: string;
   kind: 'work' | 'session' | 'agent' | 'backlog';
@@ -134,11 +115,7 @@ export interface BoardCard {
     /** a local story with a PR title and body to copy (absent: none) */
     pr_draft?: true;
   } | null;
-  /**
-   * a work card with an open PR whose local checkout has commits origin's branch lacks (a fix made after review), and
-   * the local story of that checkout (null when the branch has none: the count then comes from the checkout alone).
-   * `diverged`: origin's branch is not an ancestor of the head (rewritten history), so what is ahead needs a force-push by hand.
-   */
+  /** local checkout has commits origin lacks, with its local story; `diverged`: needs a force-push by hand */
   ahead?: { count: number; story: string | null; diverged?: true } | null;
   /** a session is building, rebuilding or fixing for it (a claimed request) */
   building: {
@@ -158,30 +135,15 @@ export interface BoardCard {
   listening: BoardListening | null;
   /** Build story, for a card with a session and a branch or PR but no story yet */
   build: BoardBuild | null;
-  /**
-   * The branch's checkout, for Review (a storyless review of its diff: POST /api/board/review) and for the path Build story
-   * names: a finished author's commit waiting on your review, or a work card's branch with no PR. Absent otherwise
-   */
   review?: BoardReview | null;
-  /**
-   * The branch moved past what was reviewed and no run accounts for its tip (a listener edited in place, or someone committed by
-   * hand): the card is Working, labelled "changed outside a run", and Record as fix (POST /api/board/record-fix) records the
-   * tip as a done fixer run on the card. Absent when a run covers the tip, or the branch has not moved
-   */
+  /** The branch moved past what was reviewed and no run accounts for its tip: Working, "changed outside a run". */
   outside?: BoardOutside | null;
-  /**
-   * A backlog card's latest critic findings still open: `left` for the reader (`agent left`) or `lapsed` (nobody handled them for
-   * STALE_MS). Absent while a fix is due, an agent works, the card is Done, or a fix run or a newer critic came after
-   */
   findings?: 'left' | 'lapsed';
   /** a backlog card's item (the Backlog column: src/board/backlog.ts) */
   backlog?: {
     id: string;
     added_by: string;
-    /**
-     * work was started on a branch but no card for it exists yet. `on` is always null now (the voice session's and a listening
-     * one's are in `links.sessions`); the field stays so the board's wire shape does not change
-     */
+    /** `on` is always null now (kept so the wire shape holds) */
     started: {
       branch: string | null;
       at: string | null;
@@ -191,28 +153,12 @@ export interface BoardCard {
     } | null;
     /** maybe someday: set only when true (an open, unworked card the Someday section lists, out of the main Backlog) */
     someday?: true;
-    /**
-     * the Hold / Release button: `on` while the item is on hold (a live run included, when `on_hold` is not set), `off` while
-     * `backlog hold` would take it; absent for a closed item
-     */
     hold?: 'on' | 'off';
     start_line: string;
-    /**
-     * an open item whose run is in the registry (no `start` needed): what is working it, and whether the agent
-     * only tried it (failed, stopped, or finished long ago) so the card is back in Backlog
-     */
     agent?: { links: BoardStartedLinks; tried: boolean } | null;
-    /**
-     * the open card this one waits for (`backlog after`): it shows "waits for <title>", and a built and checked one is On hold, never Waiting.
-     * `released`: that card is approved (its story at its head, Ready to ship, or an approving PR review), so this one is free to review and
-     * approve and the chip reads "ships after <title>": only shipping waits for it to land
-     */
+    /** `released`: that card is approved, so only shipping waits */
     waits_for?: { id: string; title: string; released?: true };
   } | null;
-  /**
-   * on hold by hand (`backlog hold`): a paused card the On hold column lists, with its reason and when. Set only when no run on the card is
-   * live (a held card with a live run stays in its column until the run ends). Its work, stories and runs still count.
-   */
   on_hold?: { reason: string | null; at: string | null };
   /** a card in On hold for the card it waits for (`backlog after`) whose story is parked for your review: the story is ready to read, the card cannot ship yet */
   story_ready?: true;

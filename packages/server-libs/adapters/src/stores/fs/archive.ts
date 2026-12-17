@@ -1,9 +1,4 @@
-/*
- * The archive of the compacted logs: `<home>/archive/<store>-YYYY-MM.jsonl`, one file a month of the rows `once-upon compact`
- * took out of agents.jsonl and backlog.jsonl. The board never reads it; `card status` does. A row is written here before the
- * log is swapped, so a crash in between duplicates rows and never loses one: a row already in the month's file is not written
- * again, and a reader takes each line once.
- */
+/* A row is written here before the log is swapped, so a crash duplicates and never loses. */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { appendText, ensureDir } from './files.ts';

@@ -1,15 +1,4 @@
-/*
- * The strict check a writer makes on what it is about to put in a shared file (the formats are schemas.ts). schemas.ts is what
- * a reader takes: lenient, a wrong-typed optional field reads as absent. This is what a writer may give: no `fallback`, so a
- * wrong-typed field is a problem, and the key patterns the writers already enforce on their inputs (a card id, a run id, an
- * `owner/name`, a branch, a sha, a story id) are written once more here, so a writer that builds a line wrongly is caught
- * rather than writing a line the readers then skip or misread.
- *
- * A strict check never reads a file and is never run on a read: it is for lines and records a writer is about to write. It
- * is only as strict as the writers already are on their inputs, so it refuses nothing a live flow can produce (the plan's
- * census, notes/research/2026-11-06-ou-write-checks-plan.md). A field it doesn't list is not checked (`looseObject`).
- * Each function returns the problems, empty when the value may be written.
- */
+/* What a writer may give, only as strict as the writers already are. A strict check never reads a file and is never run on a read. */
 import {
   boolean,
   check,

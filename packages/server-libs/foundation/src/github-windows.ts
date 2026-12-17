@@ -1,7 +1,3 @@
-/**
- * Every window the engine keeps GitHub's answers for, or waits between asks, in one table (milliseconds). Each site reads
- * its entry; the board's "unconfirmed" age is derived from the watcher's.
- */
 const MINUTE = 60 * 1000;
 
 export const GITHUB_WINDOWS = {

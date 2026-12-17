@@ -1,10 +1,3 @@
-/*
- * What the code host (GitHub today) answers, in our own words: the types of the domain calls in github/, with none of
- * the host's field names or enums in them. Types only, no import of the gh code, so state and core import this by name
- * and github/ stays the one folder only foundation/gh.ts imports. `CodeHost` is the set of calls a host offers: a second
- * host would be another implementation of it, picked per repo.
- */
-
 /** What changed in one file between two commits. */
 export interface ChangedFile {
   path: string;
@@ -59,11 +52,6 @@ export type MergeState =
 /** A review's verdict; `other` is a dismissed or pending review, or one the host gives no verdict for. */
 export type Verdict = 'approved' | 'changes_requested' | 'commented' | 'other';
 
-/**
- * A PR as the gather step stored it (pr.json): the facts the story brief and publish read. The host's words are ours
- * here, lowercased and not collapsed (`decision`, `mergeState` and a review's `verdict` keep every value the host gave,
- * so a caller can print them back as it got them); a field the file lacks is absent.
- */
 export interface StoredPr {
   number?: number;
   url?: string;
@@ -214,18 +202,10 @@ export interface BranchPr {
   merged_at: string | null;
   /** the PR's last commit on the branch: for a merged one, what a squash merge shipped, which no ancestor check can see */
   head_oid?: string;
-  /**
-   * The asked heads (a story's head, its approved head) that the merged PR contains. GitHub can add a commit after
-   * approval (Update branch, an applied suggestion), so a squash merge's last commit is then none of the story's heads
-   * while the approved one is still among the PR's commits.
-   */
+  /** GitHub can add a commit after approval, so a squash merge's last commit may be none of the approved heads. */
   shipped?: string[];
 }
-/**
- * `checkout` is the local checkout the branch is in, where a merged PR's head commit is looked for. `heads` are commits
- * the caller's stories are at (the head, the approved head): a merged PR whose last commit is one of them counts without
- * the local branch containing it, which a deleted branch (`gh pr merge --delete-branch`) can't.
- */
+/** a merged PR whose last commit is one of them counts, though a deleted branch can't contain it */
 export type BranchCheck = (
   repo: string,
   branch: string,

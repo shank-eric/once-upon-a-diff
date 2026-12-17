@@ -1,7 +1,3 @@
-/*
- * V8's coverage as lines, kept small: for each file, a bitset with one bit per line, set when the line was NOT run (a
- * count-0 range covers every non-blank character on it). Pure: the source text is handed in.
- */
 import { createHash } from 'node:crypto';
 import type { CoverageFunction } from './adapters/session.ts';
 
@@ -52,10 +48,7 @@ export function andBits(left: Uint8Array, right: Uint8Array): Uint8Array {
   return out;
 }
 
-/**
- * The lines of `text` that V8 says did not run. Ranges are painted outermost first (by start, longest first), so an inner
- * range's count wins over the function around it. A line with only whitespace is never uncovered.
- */
+/** Ranges are painted outermost first, so an inner range's count wins over the function around it. */
 export function uncoveredLines(text: string, functions: CoverageFunction[]): Uint8Array {
   const lines = lineCount(text);
   const zero = new Uint8Array(text.length);

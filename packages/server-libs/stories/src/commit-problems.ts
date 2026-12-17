@@ -11,13 +11,7 @@ import { commitOfChapter, isCommitOf, type HunkOwners } from './commit-owner.ts'
 
 const sameSide = (ref: { side?: unknown }, side: Side) => toSide(ref.side as string) === side;
 
-/**
- * The commit chapters' problems, one line each, in two lists. `wrong`: a ref or hunk of a chapter sits on a hunk its
- * commit did not make ("chapter 3: src/a.ts:7-9 is made by commit 4, not commit 3"). `missing`: a part of a hunk its
- * commit made that the chapter has no pointer on ("chapter 2: no ref on src/a.ts:5-5, which commit 2 made"). A chapter
- * with no `commit` is left alone, and a file the chapter tells whole (listed with `whole`, or small, deleted or a
- * lockfile and listed with no line refs) needs no pointer.
- */
+/** `wrong`: a ref or hunk sits on a hunk its commit did not make. `missing`: a part its commit made has no pointer. */
 export function commitProblems(
   plan: { chapters?: { commit?: unknown }[] },
   chapters: Chapter[],

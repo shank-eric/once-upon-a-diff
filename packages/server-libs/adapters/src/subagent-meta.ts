@@ -1,9 +1,3 @@
-/**
- * The file Claude Code writes next to a subagent's transcript: `<projects>/<proj>/<session>/subagents/agent-<id>.jsonl` has
- * `agent-<id>.meta.json` beside it, with the Agent tool's `description` (the house form is `<name>: <task>`), `agentType` and,
- * on newer versions, the tool's `name`. Read to tell which registered run a subagent is: by `agent auto-finish` for a stopped one
- * and by the board's liveness check (claude-sessions/subagent-liveness.ts) for a running one.
- */
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { AGENT_NAME_RE } from '@once-upon-a-diff/terms/patterns';

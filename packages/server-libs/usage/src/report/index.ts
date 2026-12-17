@@ -1,9 +1,3 @@
-/*
- * `once-upon usage report`: merges the stored coverage, route counts, UI action counts and the CLI command log into one
- * view per feature area. It works on partial data and says how much it has (the window, each source's last flush, a banner
- * under a week), takes a window (`since`), and says what changed since the last report from a small counts-only snapshot
- * (last-report.json). Reads the checkout's files to size them; writes only that snapshot.
- */
 import { DAY_MS, WEEK_MS } from '@once-upon-a-diff/terms/retention';
 import { readUsageJson, readUsageText } from '../adapters/usage-file.ts';
 import { CLI_LOG } from '../cli-log.ts';

@@ -13,10 +13,6 @@ export type Check =
   | 'shape'
   | 'links';
 
-/**
- * What a length or shape finding is, for the fix that suits it (story-report.ts): one rule covers findings that need
- * different fixes, so the rule alone does not say what to do.
- */
 export type Kind =
   | 'unwritten'
   | 'too-long'

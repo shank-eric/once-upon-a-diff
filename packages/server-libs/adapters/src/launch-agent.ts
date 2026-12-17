@@ -1,8 +1,3 @@
-/*
- * The bridge's LaunchAgent on this Mac: the plist file in ~/Library/LaunchAgents and the `launchctl` calls that load, unload and
- * read it. Every side effect of the feature is here; core/features/launch-agent holds the plist's text and the install steps.
- * Each call takes a Runner, so a test passes its own and never touches launchd.
- */
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { ensureDir, removeFile, writeText } from './stores/fs/files.ts';

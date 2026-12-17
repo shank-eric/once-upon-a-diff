@@ -1,8 +1,3 @@
-/*
- * Claude Code's own session registry (~/.claude/sessions, one <pid>.json per running session): which sessions are live, in
- * which folder, busy or idle, and on which tty. A session counts as live when its pid is running and (when ps can say) it
- * started when the file says it did.
- */
 import { collapse } from '@once-upon-a-diff/terms/text';
 import { pidAlive, run } from '../os.ts';
 import { asyncReads, type AsyncReads } from '../stores/fs/files.ts';
@@ -137,11 +132,7 @@ const psListing: ListProcesses = (pids) =>
     LC_ALL: 'C',
   });
 
-/**
- * The live sessions with what the reader could and could not use of the registry. `unknown` counts the files it could not use
- * (unreadable, half-written even on the second read, or of a shape it does not know) whose pid runs: a session may be live
- * there that is not in `sessions`, so a caller must not treat a session missing from the list as gone while it is above 0.
- */
+/** While `unknown` is above 0 a session missing from the list may still be live. */
 export async function liveRegistry(
   dir: string,
   fs: AsyncReads = asyncReads,

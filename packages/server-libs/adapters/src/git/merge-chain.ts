@@ -21,11 +21,7 @@ function ancestryOf(repo: string, ancestor: string, descendant: string): boolean
 /** `tip` is `approved` plus only merges of the default branch: `plain`; anything else `not`; git trouble `unknown`. */
 export type MergeChain = 'plain' | 'not' | 'unknown';
 
-/**
- * Every commit from `approved` to `tip` along first parents must be a two-parent merge whose second parent is in one of
- * `bases` (the default branch, local or origin's) and whose tree is exactly what `git merge-tree --write-tree` gives for its
- * parents with no conflict. An octopus merge, a conflict, a git without `--write-tree` or a commit of its own is `not`.
- */
+/** Every first-parent commit from `approved` to `tip` is a two-parent merge from `bases` whose tree `git merge-tree` gives conflict-free; else `not`. */
 export function mergeChainOf(
   repo: string,
   approved: string,

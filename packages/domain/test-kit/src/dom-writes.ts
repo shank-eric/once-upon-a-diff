@@ -1,8 +1,3 @@
-/*
- * What the "no string DOM" pins of the panel and of ui share: the pattern for every way code can write into a node by hand, a
- * count of those writes in a source, and the list of a folder's .ts files. A pin is a table of file: count in the test of the
- * package it guards, and a count can only fall.
- */
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 

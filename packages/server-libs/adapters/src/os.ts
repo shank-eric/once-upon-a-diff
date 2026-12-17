@@ -1,7 +1,3 @@
-/*
- * This Mac: running programs, process ids, ports, host names and the browser. The services reach it through these, so
- * a lint rule can keep `child_process` and the network out of them (configs/eslint.side-effects.mjs).
- */
 import { execFile, execFileSync } from 'node:child_process';
 import { lookup } from 'node:dns/promises';
 import net from 'node:net';
@@ -103,10 +99,6 @@ export function listenerPid(port: number): { pid: string; command: string } | nu
   }
 }
 
-/**
- * The addresses something listens on for the port that reach past this machine (`*`, 0.0.0.0, [::], a LAN address), as
- * `lsof` names them; empty when the listener is loopback only, or nothing listens, or lsof can't say.
- */
 export function openListeners(port: number): string[] {
   try {
     const out = execFileSync('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fn'], {

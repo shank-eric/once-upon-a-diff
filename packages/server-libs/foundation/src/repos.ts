@@ -1,11 +1,3 @@
-/**
- * Which GitHub repo a story, a checkout or a listener is about, and where the
- * bridge has seen a checkout of each repo. Listeners are scoped per repo
- * (`once-upon wait --repo owner/name`), and the listen prompt
- * says which checkout to work from.
- *
- *   <home>/checkouts.json   {"owner/name": "/path/to/checkout"}, lowercased keys
- */
 import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -56,13 +48,7 @@ export function repoOfCheckout(dir: string | null | undefined): string | null {
 const missingAt = new Map<string, number>();
 const MISSING_RECHECK_MS = 5 * 60 * 1000;
 
-/**
- * What `repoOfCheckout` finds for a checkout without a git process: its answer if it has one, else its origin read from
- * the git config file when that is a sure answer (see `originUrlFromConfig`), else null with a look off the loop
- * (`repoOfCheckoutAsync`) that fills the answer for later calls. Only a found repo, or the config's sure answer, is kept
- * for good: a failed or timed-out look is never kept here (the async look keeps it for its TTL), and a folder that is
- * missing is remembered as such for a few minutes. For a board build, which must not spawn git on the loop.
- */
+/** A failed look is not kept; a missing folder is remembered for a few minutes. */
 export function repoOfCheckoutKnown(dir: string | null | undefined): string | null {
   if (!dir) {
     return null;
@@ -97,11 +83,7 @@ export function repoOfCheckoutKnown(dir: string | null | undefined): string | nu
 /** How many checkouts `warmRepos` looks at at once. */
 const WARM_AT_ONCE = 4;
 
-/**
- * Fills the per-process answer of `repoOfCheckout` for these checkouts without blocking: run once at start, so the first
- * board build after a restart does not spend a `git remote get-url` per checkout on the loop (the build stands still for
- * it, about 1.5 s for a hundred stories). A checkout already answered, or whose look fails, is left to `repoOfCheckout`.
- */
+/** so the first board build after a restart runs no `git remote get-url` per checkout (about 1.5 s per hundred stories) */
 export async function warmRepos(dirs: (string | null | undefined)[]): Promise<void> {
   const todo = [...new Set(dirs)].filter((dir): dir is string => !!dir && !byDir.has(dir));
   const next = async (): Promise<void> => {
@@ -129,11 +111,6 @@ const lookups = new Map<string, Promise<string | null>>();
 export const lastKnownRepo = (dir: string | null | undefined): string | null | undefined =>
   dir ? asyncByDir.get(dir)?.repo : null;
 
-/**
- * Like `repoOfCheckout`, without blocking the process: git runs with a timeout and no shell, and the answer (a failure
- * too) is kept per checkout for `ttlMs`, so a fixed remote is picked up later. Callers asking while a look is running
- * share it. `run` and `now` are for tests.
- */
 export function repoOfCheckoutAsync(
   dir: string | null | undefined,
   {
@@ -183,11 +160,6 @@ export function forgetRepoLookups(): void {
   lookups.clear();
 }
 
-/**
- * Where to work on a repo: the checkout the bridge has seen, else <dir>/<name> for each of config.json's
- * checkout_dirs (default ~/Development) when its origin is that repo, else null. ONCE_UPON_DEV_DIR overrides them.
- * dev: a checkout folder to look in instead.
- */
 export function checkoutFor(
   home: string,
   repo: string | null | undefined,

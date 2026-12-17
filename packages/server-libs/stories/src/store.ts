@@ -1,15 +1,3 @@
-/**
- * Finding and loading stories.
- *
- * A story is a folder holding chapters.json (once-upon's format) and a
- * meta.json saying what it is a story of. The bridge only reads story
- * folders. What it records (viewed files, notes, position, the panel's step)
- * goes under <home>/state/<story id>/.
- *
- * A story lives in one place (placement.ts), and stories.json says where: it is
- * the only map from a story id to its folder, so a folder the index does not name
- * is not served (`doctor --fix` indexes a home folder it finds).
- */
 import path from 'node:path';
 import { readJsonCached, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { readIndex } from './placement.ts';

@@ -1,15 +1,3 @@
-/*
- * A story's parts: the repo's parts file (terms/src/parts.ts), found and read, and what the story's chapters touch
- * of it. Worked out when the story is loaded, never stored: nothing on disk changes, an older story gains its strip the day
- * its repo gets a file, and a renamed part is renamed everywhere.
- *
- * Where the file is, first found wins:
- *   <home>/parts/<owner>-<name>.json    the reviewer's own (the one for a repo that is not theirs to commit to)
- *   <checkout>/.once-upon-parts.json    the repo's: a local story's worktree, a PR story's main checkout (its working tree, not the PR's head)
- * No file, or one that doesn't check out (parsePartsFile), shows no strip, and is never an error. A reviewer's own file that
- * is too big (over MAX_PARTS_BYTES) or doesn't check out is ignored with a warning on stderr, and the repo's file is used instead.
- * Files are cached by path and mtime: an edit is picked up on the next fetch, with no restart, and a bad file warns once.
- */
 import { partsFileName } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
 import { statSync } from 'node:fs';
@@ -82,10 +70,7 @@ export function partsFileOf(
   return checkout ? readParts(path.join(checkout, PARTS_FILE), warn) : null;
 }
 
-/**
- * What the story draws, or undefined when its repo has no (valid) parts file. Call it last: `chapterRels` and `allRels` must be
- * the story's final ones (after a local diff has dropped the files that left it, and the "Not in a chapter yet" chapter is added).
- */
+/** Call it last: `chapterRels` and `allRels` must be the story's final ones. */
 export function storyParts(
   home: string,
   meta: StoryMeta,

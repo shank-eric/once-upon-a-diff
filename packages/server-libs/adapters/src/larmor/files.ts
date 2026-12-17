@@ -29,11 +29,7 @@ function todaysSession(state: CtlResult, now: number): string | null {
   return last.session;
 }
 
-/**
- * The voice session once voice has started in it: while voice mode is on (voice_ctl names it), and after it ends, for the
- * rest of that local day (the last session that took voice mode), as `on: false`. Null before any voice today, and when
- * voice_ctl gave no answer (`state` null): voice is then unknown, which the board shows as off.
- */
+/** while voice is on, and after it ends for the rest of that local day as `on: false` */
 export function readVoice(state: CtlResult | null, now: number = Date.now()): VoiceFiles | null {
   if (!state) {
     return null;

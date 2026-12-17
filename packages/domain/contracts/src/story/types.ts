@@ -1,8 +1,3 @@
-/*
- * The story and its diff: chapters, files and hunks, a local story (commits, notes), the pull request and push views,
- * and what a story page is sent (StoryData). Types only: nothing here runs.
- */
-
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
 
 /** Lines on one side of a file's diff. */
@@ -19,11 +14,6 @@ export interface ChapterLines extends LineSpan {
   moved?: boolean;
 }
 
-/**
- * A place in a story's diff that its text can link to: a chapter's `refs` entry. The narrative links to it as
- * `[text](ref:<id>)`. `id` is the author's, unique in the chapter that holds it. With `start` it is a line range on
- * `side` (R, the new lines, by default); without, it is the file.
- */
 export interface ChapterRef {
   id: string;
   path: string;
@@ -69,10 +59,7 @@ export interface SinceRange {
   commits: number | null;
 }
 
-/**
- * A screenshot a local story's chapter shows beside its text (`Chapter.shots`): a PNG kept in the story's folder, shots/<file>.
- * `source` says what the screen ran on, so a reader never takes mocked data for a live stack.
- */
+/** `source` says what the screen ran on, so mocked data is never taken for a live stack */
 export interface ChapterShot {
   id: string;
   /** the PNG's name in the story folder's shots/ (stories/src/story-shots.ts `SHOT_NAME`) */

@@ -1,7 +1,3 @@
-/*
- * A story's request bodies: the panel's saved state, position, rebuild, listen, questions, drafts, reads, notes,
- * fixes, approval and shipping. Server side only: it imports valibot, so the bridge never serves this file to a page.
- */
 import {
   boolean,
   check,

@@ -1,8 +1,3 @@
-/*
- * Small text helpers shared by the panel, the content scripts, the pages and the bridge.
- * No DOM or Node dependencies, and no imports: the domain sits below the wire types.
- */
-
 /** What gateText reads of a board agent (a BoardAgent fits): its name and the gate it is at, if any. */
 interface GatedAgent {
   name: string;

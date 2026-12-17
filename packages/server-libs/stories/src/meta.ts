@@ -1,8 +1,3 @@
-/*
- * What a story folder is: whether it is one (chapters.json and meta.json),
- * what it's a story of (readMeta), and its version, which the pages poll to
- * redraw when a file changes.
- */
 import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -32,11 +27,7 @@ export const isStoryDir = (dir: string): boolean =>
 export { checkedMeta, isCardId, isSafeRef } from './meta-check.ts';
 import { checkedMeta } from './meta-check.ts';
 
-/**
- * Why a story is not to be served, or null. Its meta.json is checked (checkedMeta), and for a folder in a checkout its
- * `kind` must be the one recorded when the story was made (placement.ts recordKind): a story made before the record is
- * taken as it is the first time it is seen, and that is the kind recorded.
- */
+/** in a checkout its `kind` must match the one recorded when it was made (placement.ts recordKind); an old story is recorded on first sight */
 export function refusalOf(home: string, id: string, dir: string): string | null {
   if (!inCheckout(dir, home)) {
     return null; // the bridge's own folder (<home>/<id>, told by its path, not its name): no branch writes there
@@ -89,11 +80,6 @@ export function storyVersion(dir: string): string {
   return String(Math.max(...files.map((name) => modifiedAt(path.join(dir, name)))));
 }
 
-/**
- * A local story's version also says whether whitespace is hidden and which diff view is on, so a page
- * that polls it redraws when a setting changes in another tab, and where a pinned story's branch has moved to,
- * so the page draws its "branch moved" notice.
- */
 export const localVersion = (
   dir: string,
   prefs: Prefs | null,
@@ -104,11 +90,6 @@ export const localVersion = (
   (prefs && prefs.diffView === 'split' ? '-s' : '') +
   (moved ? `-m${shortSha(moved.head_oid)}${shortSha(moved.base_oid)}` : '');
 
-/**
- * The login of a PR story's author: from its meta.json (`pr_author`, written when it was published), else from the
- * pr.json beside the story or in the once-upon folder it was published from (a story made before meta.json kept it).
- * Null when none says.
- */
 export function prAuthorOf(dir: string, meta: StoryMeta): string | null {
   if (meta.pr_author) {
     return meta.pr_author;
@@ -128,11 +109,7 @@ export function prAuthorOf(dir: string, meta: StoryMeta): string | null {
 export const readStoredMeta = (dir: string): StoryMeta =>
   readJsonCached<StoryMeta>(path.join(dir, 'meta.json'), {} as StoryMeta) as StoryMeta;
 
-/**
- * A story's repo: a PR story's own, or a local story's checkout's origin (asked of git when the config can't say).
- * `known` is for a board build: it never runs git on the loop, and a checkout git hasn't answered for yet is null until
- * the look off the loop lands. `repoOf` is the caller's own answer for a checkout (a build's, sent from the main thread).
- */
+/** `known` is for a board build: never runs git on the loop, so an unanswered checkout is null until the look lands. */
 export function storyRepo(
   meta: StoryMeta | null | undefined,
   {
