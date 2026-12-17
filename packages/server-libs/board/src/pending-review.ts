@@ -6,6 +6,8 @@ import type { BranchPr } from '@once-upon-a-diff/core/features/review/github-che
 import { readyColumn, readyFactsOf } from '@once-upon-a-diff/state/queues/backlog/ready';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { treeShipState } from '@once-upon-a-diff/terms/shipped';
+import { movedTip } from './stages/moved.ts';
+import type { Lookups } from './stages/types.ts';
 
 /**
  * A finished author's commit that waits on you: whether its branch is on origin yet and whether it has a PR (the `why` says
@@ -34,9 +36,7 @@ export function pendingColumn(pending: PendingReview): 'pr_open' | 'ship' | 'rea
 }
 
 /** What pendingReview asks of the board to tell a branch that moved past the author's commit from one that did not. */
-export interface MovedLookup {
-  /** the Lookups.movedPast answer for the worktree's tip (null: not known yet) */
-  past: (tree: WorktreeFacts, commit: string, tip: string) => boolean | null;
+export interface MovedLookup extends Pick<Lookups, 'tipOf' | 'movedPast'> {
   /** whether another run's own commit is that tip, so its card carries it (this one is then not the card to go Working) */
   carried: (repo: string, branch: string, tip: string) => boolean;
 }
@@ -87,6 +87,32 @@ function openTree(trees: WorktreeFacts[], repo: string, branch: string) {
   return { tree, tip };
 }
 
+function tipState(
+  open: { tree: WorktreeFacts; tip: string },
+  found: { repo: string; branch: string; commit: string },
+  moved: MovedLookup | undefined,
+): { tip: string; working: boolean } | null {
+  if (open.tip.startsWith(found.commit)) {
+    return { tip: open.tip, working: false };
+  }
+  if (!moved) {
+    return null;
+  }
+  const looks = {
+    tipOf: moved.tipOf,
+    movedPast: (...args: Parameters<Lookups['movedPast']>) =>
+      moved.carried(found.repo, found.branch, args[2]) ? null : moved.movedPast(...args),
+  };
+  const looked = movedTip(looks, open.tree, found.commit);
+  if (!looked) {
+    return null;
+  }
+  if (looked.tip.startsWith(found.commit)) {
+    return { tip: looked.tip, working: false };
+  }
+  return looked.past ? { tip: looked.tip, working: true } : null;
+}
+
 function readyStateOf(
   options: PendingReviewOptions,
   found: { repo: string; branch: string },
@@ -123,18 +149,14 @@ export function pendingReview(options: PendingReviewOptions): PendingReview | nu
   if (!found || !open) {
     return null;
   }
-  const { repo, branch, commit } = found;
-  const { tree, tip } = open;
-  const working =
-    !tip.startsWith(commit) &&
-    !!moved &&
-    !moved.carried(repo, branch, tip) &&
-    moved.past(tree, commit, tip) === true;
-  if (!tip.startsWith(commit) && !working) {
+  const { branch } = found;
+  const { tree } = open;
+  const state = tipState(open, found, moved);
+  if (!state) {
     return null;
   }
   const facts = readyStateOf(options, found, tree);
   return facts.pr === 'unknown'
     ? null
-    : { pushed: facts.pushed === true, pr: facts.pr, branch, path: tree.path, working, tip };
+    : { pushed: facts.pushed === true, pr: facts.pr, branch, path: tree.path, ...state };
 }

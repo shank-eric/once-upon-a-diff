@@ -8,8 +8,12 @@ export class TipLooks {
   /** where each story's ref was last seen, looked up in the background (tipOf) */
   readonly kept = new Map<string, { at: number; tip: string | null; asking: boolean }>();
 
+  private readonly waiting = new Map<string, { repo: string; ref: string }>();
+
   /** a tip changed since the snapshot was last dropped */
   private tipsMoved = false;
+
+  private closed = false;
 
   private env: LookEnv;
 
@@ -19,7 +23,7 @@ export class TipLooks {
 
   /**
    * Where a story's ref is, as the last background look saw it (Lookups.tipOf). The build never waits on git: the look
-   * (git rev-parse) runs a few at a time, at most every TIP_MS for a checkout and ref, and a tip that moved drops the kept
+   * (git rev-parse) runs a few at a time (a refused ask waits its turn), at most every TIP_MS for a checkout and ref, and a tip that moved drops the kept
    * snapshot once the lookups in flight are in, so an approval the branch has left lapses on the next poll.
    */
   tipOf(repo: string, ref: string): string | null {
@@ -27,11 +31,39 @@ export class TipLooks {
     const kept = this.kept.get(key);
     const now = Date.now();
     const due = !kept || !tipFresh(kept, now);
-    if (due && [...this.kept.values()].filter((one) => one.asking).length < TIPS_AT_ONCE) {
-      this.kept.set(key, { at: now, tip: kept?.tip ?? null, asking: true });
-      this.askTip(key, repo, ref);
+    if (due && this.slotFree()) {
+      this.startTip(key, repo, ref);
+    } else if (due) {
+      this.waiting.set(key, { repo, ref });
     }
     return kept?.tip ?? null;
+  }
+
+  private slotFree(): boolean {
+    return [...this.kept.values()].filter((one) => one.asking).length < TIPS_AT_ONCE;
+  }
+
+  private startTip(key: string, repo: string, ref: string): void {
+    this.waiting.delete(key);
+    this.kept.set(key, { at: Date.now(), tip: this.kept.get(key)?.tip ?? null, asking: true });
+    this.askTip(key, repo, ref);
+  }
+
+  close(): void {
+    this.closed = true;
+    this.waiting.clear();
+  }
+
+  private startWaiting(): void {
+    if (this.closed) {
+      return;
+    }
+    for (const [key, { repo, ref }] of this.waiting) {
+      if (!this.slotFree()) {
+        return;
+      }
+      this.startTip(key, repo, ref);
+    }
   }
 
   private askTip(key: string, repo: string, ref: string): void {
@@ -43,6 +75,7 @@ export class TipLooks {
         const tip = answer.killed ? (last?.tip ?? null) : answer.tip;
         this.kept.set(key, { at: Date.now(), tip, asking: false });
         this.env.saveLooks();
+        this.startWaiting();
         if (tip !== (last?.tip ?? null)) {
           this.tipsMoved = true;
         }

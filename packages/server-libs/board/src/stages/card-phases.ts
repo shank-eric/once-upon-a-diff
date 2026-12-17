@@ -78,7 +78,11 @@ export function readyOfCard(
       repo: item.repo ?? null,
       branch: item.branch,
       typedPr: typedPrOf(item, runs),
-      reviewed: { commit: latestWork?.result?.commit, movedPast: ctx.facts.looks.movedPast },
+      reviewed: {
+        commit: latestWork?.result?.commit,
+        tipOf: ctx.facts.looks.tipOf,
+        movedPast: ctx.facts.looks.movedPast,
+      },
     },
     trees,
     ctx.nowMs,

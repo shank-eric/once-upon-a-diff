@@ -3,18 +3,11 @@ import { type RunResult, type Runner, runCommand } from '@once-upon-a-diff/adapt
 import { gitVia, parseWorktreeEntries } from '@once-upon-a-diff/adapters/git';
 import { real } from './worktree-parse.ts';
 import type { WorktreeFacts } from './worktree-facts.ts';
-import {
-  DISCOVER_MS,
-  REFRESH_MS,
-  SHORT_MS,
-  SIZE_MS,
-  SIZE_TTL_MS,
-  STATUS_TTL_MS,
-  pool,
-} from './scan-util.ts';
+import { DISCOVER_MS, REFRESH_MS, SHORT_MS, STATUS_TTL_MS, pool } from './scan-util.ts';
 import { RepoTargets } from './scan-targets.ts';
 import { WorktreeReader } from './scan-facts.ts';
 import { discoverMains } from './scan-discover.ts';
+import { carrySize, measureSizes } from './scan-sizes.ts';
 import { listRepos } from './scan-list.ts';
 import { loadSavedItems, saveItems } from './scan-store.ts';
 import type { MainInfo, Scan, ScannerOptions } from './scan-types.ts';
@@ -34,6 +27,7 @@ export class WorktreeScanner {
   private seeds: string[] = [];
   private finishedAt: number | null = null;
   private running: Promise<void> | null = null;
+  private sizing: Promise<void> | null = null;
   private lastStart = 0;
   private lastLength = 0;
   private targets: RepoTargets;
@@ -119,13 +113,14 @@ export class WorktreeScanner {
         this.finishedAt = this.now();
         this.save();
         this.onChange();
+        this.startSizing();
       });
   }
 
-  /** Resolves when the scan in flight is done (tests). */
+  /** Resolves when the scan in flight and the size run behind it are done (tests). */
   async idle(): Promise<void> {
-    while (this.running) {
-      await this.running;
+    while (this.running ?? this.sizing) {
+      await (this.running ?? this.sizing);
     }
   }
 
@@ -168,13 +163,17 @@ export class WorktreeScanner {
     }
     this.targets.trim();
     this.reader.trim();
+    // a du that ended meanwhile wrote to the item being replaced
+    for (const [path, item] of next) {
+      carrySize(this.items.get(path), item);
+    }
     this.items = next;
     this.prunable = prunable;
     this.onChange();
     await this.slowFacts();
   }
 
-  /** Stage 2: clean or dirty, for those not looked at lately (or whose HEAD moved); stage 3: size, one at a time. */
+  /** Stage 2: clean or dirty, for those not looked at lately (or whose HEAD moved). */
   private async slowFacts(): Promise<void> {
     const now = this.now();
     const due = [...this.items.values()].filter(
@@ -187,17 +186,19 @@ export class WorktreeScanner {
       await this.reader.status(item);
     });
     this.onChange();
-    const sized = [...this.items.values()].filter(
-      (item) => item.sizeAt === null || now - item.sizeAt > SIZE_TTL_MS,
-    );
-    await pool(sized, 1, async (item) => {
-      const out = await this.run('du', ['-sk', item.path], SIZE_MS);
-      const kilobytes = out.code === 0 ? Number.parseInt(out.stdout) : NaN;
-      if (Number.isFinite(kilobytes)) {
-        item.sizeKb = kilobytes;
-        item.sizeAt = this.now();
-      }
-    });
+  }
+
+  private startSizing(): void {
+    if (this.sizing) {
+      return;
+    }
+    this.sizing = measureSizes(() => this.items, this.run, this.now)
+      .catch(() => undefined)
+      .finally(() => {
+        this.sizing = null;
+        this.save();
+        this.onChange();
+      });
   }
 
   /**
@@ -236,6 +237,7 @@ export class WorktreeScanner {
     fresh.untracked = null;
     fresh.statusAt = null;
     await this.reader.status(fresh);
+    carrySize(this.items.get(fresh.path), fresh);
     this.items.set(fresh.path, fresh);
     this.onChange();
     return fresh;

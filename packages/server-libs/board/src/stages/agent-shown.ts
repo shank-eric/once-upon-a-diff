@@ -71,8 +71,9 @@ export function pendingReviews(
           return ctx.facts.review.info(repo, number);
         },
         moved: {
-          past: (tree, commit, tip) =>
-            ctx.facts.looks.movedPast(tree.path, commit, tip, tree.defaultBranch),
+          tipOf: (repo, ref) => ctx.facts.looks.tipOf(repo, ref),
+          movedPast: (path, commit, tip, base) =>
+            ctx.facts.looks.movedPast(path, commit, tip, base),
           carried: (repo, branch, tip) =>
             agents.some((other) => isAuthorOn(other, repo, branch) && isTipOf(other, tip)),
         },

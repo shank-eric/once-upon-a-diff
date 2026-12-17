@@ -28,6 +28,9 @@ const tree = {
   defaultBranch: 'main',
 } as WorktreeFacts;
 
+const headsOf = (trees: WorktreeFacts[]) => (checkout: string, ref: string) =>
+  trees.find((one) => one.path === checkout && `refs/heads/${one.branch}` === ref)?.head ?? null;
+
 interface CardSpec {
   key: string;
   branch: string;
@@ -147,6 +150,7 @@ for (const row of rows) {
         cards: [card],
         toldHeads: new Map([['s1', TOLD]]),
         trees: [tree],
+        tipOf: headsOf([tree]),
         movedPast: () => true,
         agents: runRegistry(home).agents(),
         homes: cardHomes(works, [card], new Map()),
@@ -222,6 +226,7 @@ test('a card attached to the branch is judged the same before and after the keep
       cards: [card],
       toldHeads: new Map([['s1', TOLD]]),
       trees: [tree],
+      tipOf: headsOf([tree]),
       movedPast: () => true,
       agents: runRegistry(home).agents(),
       homes: cardHomes(works, [card], new Map()),

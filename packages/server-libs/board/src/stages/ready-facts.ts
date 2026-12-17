@@ -15,13 +15,14 @@ import {
   type ReadyFacts,
 } from '@once-upon-a-diff/state/queues/backlog/ready';
 import type { PrWatcher } from './pr-watcher.ts';
+import { movedTip } from './moved.ts';
 import type { Lookups } from './types.ts';
 
 export interface ReadyBranch {
   repo: string | null;
   branch: string | null;
   typedPr?: number | null;
-  reviewed?: { commit: string | null | undefined; movedPast: Lookups['movedPast'] };
+  reviewed?: { commit: string | null | undefined } & Pick<Lookups, 'tipOf' | 'movedPast'>;
 }
 
 const lowerOf = (text: string | null | undefined): string | undefined => text?.toLowerCase();
@@ -32,15 +33,13 @@ function withMovedPast(
   reviewed: ReadyBranch['reviewed'],
 ): ReadyFacts {
   const commit = lowerOf(reviewed?.commit);
-  const tip = lowerOf(tree?.head);
-  if (!reviewed || !tree || !commit || !tip) {
+  if (!reviewed || !tree || !commit || facts.pr === 'open') {
     return facts;
   }
-  const movedPast =
-    facts.pr !== 'open' &&
-    !tip.startsWith(commit) &&
-    reviewed.movedPast(tree.path, commit, tip, tree.defaultBranch);
-  return movedPast ? { ...facts, working: true, moved: { tip, path: tree.path } } : facts;
+  const found = movedTip(reviewed, tree, commit);
+  return found?.past
+    ? { ...facts, working: true, moved: { tip: found.tip, path: tree.path } }
+    : facts;
 }
 
 export function readyFactsFor(

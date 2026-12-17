@@ -41,7 +41,11 @@ function reviewColumn(ctx: BuildContext, agent: LedgerAgent, trees: WorktreeFact
         repo: agent.repo ?? null,
         branch: agent.result?.branch ?? agent.branch ?? null,
         typedPr: agent.result?.pr,
-        reviewed: { commit: agent.result?.commit, movedPast: ctx.facts.looks.movedPast },
+        reviewed: {
+          commit: agent.result?.commit,
+          tipOf: ctx.facts.looks.tipOf,
+          movedPast: ctx.facts.looks.movedPast,
+        },
       },
       trees,
       ctx.nowMs,

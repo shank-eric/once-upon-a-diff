@@ -9,9 +9,10 @@
  * with the tip as its commit says the fix is recorded and the story only needs retelling; one still going is the plain move.
  * The same label is on the finished-author and built-backlog rules (agent-home.ts `pendingReview`, ready-facts.ts).
  *
- * The tip is the worktree scanner's fact for the repo and branch (memory only), so a branch the scanner does not list (checked
- * out in the main checkout, a repo it has not found yet, the scanner off) never moves. The git look is Lookups.movedPast: in the
- * background, null until it answers, which leaves the card where it was.
+ * The worktree is the scanner's fact for the repo and branch (memory only), so a branch the scanner does not list (checked
+ * out in the main checkout, a repo it has not found yet, the scanner off) never moves. A scanner head equal to the commit means
+ * it has not moved; any other head may be stale (a slow scan leaves it older than the commit), so the branch's current tip is
+ * asked (Lookups.tipOf), then Lookups.movedPast: both in the background, null until they answer, which leaves the card where it was.
  */
 import { coveringRun, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -29,11 +30,12 @@ export interface Moved {
   covering: LedgerAgent | null;
 }
 
-/** What `movedCards` reads: the cards, the heads their stories were told at, and the scanner's worktrees and lookup. */
+/** What `movedCards` reads: the cards, the heads their stories were told at, and the scanner's worktrees and lookups. */
 export interface MovedCardsOptions {
   cards: BoardCard[];
   toldHeads: Map<string, string>;
   trees: WorktreeFacts[];
+  tipOf: Lookups['tipOf'];
   movedPast: Lookups['movedPast'];
   agents?: LedgerAgent[];
   /** where each stored card is shown: a card's runs are those of the stored card it is the home of */
@@ -54,24 +56,45 @@ function runsOfCard(
   return id ? runsOf({ id }, agents) : [];
 }
 
+/**
+ * The one rule for "moved": the branch's current tip and whether it is a later commit or an amend of `told`, or null when
+ * the scanner's head is `told` (not moved, no lookup), the branch has no ref or the tip is not known yet.
+ */
+export function movedTip(
+  looks: Pick<Lookups, 'tipOf' | 'movedPast'>,
+  tree: WorktreeFacts,
+  told: string,
+): { tip: string; past: boolean } | null {
+  if (!tree.branch || !tree.head || tree.head.toLowerCase().startsWith(told)) {
+    return null;
+  }
+  const tip = looks.tipOf(tree.path, `refs/heads/${tree.branch}`)?.toLowerCase();
+  if (!tip) {
+    return null;
+  }
+  return {
+    tip,
+    past:
+      !tip.startsWith(told) && looks.movedPast(tree.path, told, tip, tree.defaultBranch) === true,
+  };
+}
+
 function movedTipOf(
   { story, repo, branch }: { story: { id: string }; repo: string; branch: string },
   toldHeads: Map<string, string>,
-  { trees, movedPast }: Pick<MovedCardsOptions, 'trees' | 'movedPast'>,
+  looks: Pick<MovedCardsOptions, 'trees' | 'tipOf' | 'movedPast'>,
 ): { tip: string; path: string } | null {
   const told = toldHeads.get(story.id)?.toLowerCase();
-  const tree = findTree(trees, repo, branch);
-  const tip = tree?.head?.toLowerCase();
-  if (!tree || !told || !tip || told === tip) {
-    return null;
-  }
-  return movedPast(tree.path, told, tip, tree.defaultBranch) ? { tip, path: tree.path } : null;
+  const tree = findTree(looks.trees, repo, branch);
+  const found = tree && told ? movedTip(looks, tree, told) : null;
+  return tree && found?.past ? { tip: found.tip, path: tree.path } : null;
 }
 
 export function movedCards({
   cards,
   toldHeads,
   trees,
+  tipOf,
   movedPast,
   agents = [],
   homes = NO_HOMES,
@@ -84,7 +107,7 @@ export function movedCards({
     if (!couldBeReady(card)) {
       continue;
     }
-    const found = movedTipOf(card, toldHeads, { trees, movedPast });
+    const found = movedTipOf(card, toldHeads, { trees, tipOf, movedPast });
     if (found) {
       const covering = coveringRun(
         runsOfCard(homes, card, agents, { items, cards }),

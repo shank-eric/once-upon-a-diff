@@ -711,6 +711,7 @@ const placeWith = (
     info: () => info,
   } as unknown as PrWatcher;
   const lookups = {
+    tipOf: () => (tree && 'head' in tree ? (tree.head ?? null) : TIP),
     movedPast: (_checkout: string, told: string, tip: string) => {
       options.looks?.push([told, tip]);
       return options.moved ?? null;

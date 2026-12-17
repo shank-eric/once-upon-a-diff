@@ -96,6 +96,7 @@ export function decideColumns(
     cards,
     toldHeads: collected.toldHeads,
     trees: inputs.trees,
+    tipOf: ctx.facts.looks.tipOf,
     movedPast: ctx.facts.looks.movedPast,
     agents,
     homes,

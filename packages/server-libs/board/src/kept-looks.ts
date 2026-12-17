@@ -144,6 +144,7 @@ export class KeptLooks {
 
   /** Waits for the looks file's writes in flight (an armed, not yet started save is left alone, as it always was). */
   close(): Promise<void> {
+    this.tipLooks.close();
     return this.writer.close();
   }
 

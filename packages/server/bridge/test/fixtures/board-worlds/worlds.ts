@@ -2286,12 +2286,16 @@ async function record(
       return look;
     },
   });
+  backfillCards(board.home);
+  recordStoryCards(board.home);
+  attachWorkRuns(board.home);
   await board.snapshot();
   await (board as any).scanner.idle();
   board.refresh();
-  // the first build with the scan asks git, a few looks at a time; each next build asks the rest, and the answers are in the one after
-  for (let round = 0; round < 3; round++) {
+  // each build asks git (a branch's tip, then whether it moved past, a few looks at a time) for what the one before learned, and idle() waits for the answers
+  for (let round = 0; round < 4; round++) {
     await board.snapshot();
+    await board.idle();
     await Promise.all(looks);
     board.refresh();
   }
