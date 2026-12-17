@@ -30,8 +30,14 @@ test('editor start without --slots is refused, with slots it registers kind edit
   assert.equal(one.kind, 'editor');
   assert.equal(one.slots, 2);
   assert.equal(one.session, SESSION);
-  const bad = await editor(home, 'start', 'editor-two', '--slots', '0');
-  assert.notEqual(bad.code, 0);
+  for (const slots of ['-1', '100']) {
+    const out = await editor(home, 'start', 'editor-two', '--slots', slots);
+    assert.notEqual(out.code, 0);
+    assert.match(out.stderr, /0 to 99/);
+  }
+  const blank = await editor(home, 'start', 'editor-three', '--slots', '  ');
+  assert.notEqual(blank.code, 0);
+  assert.match(blank.stderr, /needs --slots/);
 });
 
 test('agent start --kind editor is refused and names editor start', async () => {
@@ -96,4 +102,14 @@ test('a restart of an editor under its name keeps its slots, not the default', a
   // and an editor restarted through editor start with new slots takes the new ones
   assert.equal((await editor(home, 'start', 'editor-x', '--slots', '5')).code, 0);
   assert.equal(JSON.parse((await editor(home, 'slots', 'editor-x', '--json')).stdout).slots, 5);
+});
+
+test('an editor with 0 slots registers, reports 0 free and keeps 0 on a restart', async () => {
+  const home = tmp('editor-cli-zero');
+  assert.equal((await editor(home, 'start', 'editor-z', '--slots', '0')).code, 0);
+  const zero = JSON.parse((await editor(home, 'slots', 'editor-z', '--json')).stdout);
+  assert.equal(zero.slots, 0);
+  assert.equal(zero.free, 0);
+  assert.equal((await agent(home, 'start', 'editor-z', '--task', 'again')).code, 0);
+  assert.equal(JSON.parse((await editor(home, 'slots', 'editor-z', '--json')).stdout).slots, 0);
 });

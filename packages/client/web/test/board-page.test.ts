@@ -1968,6 +1968,15 @@ test('no overall builder count in the header; the editors strip shows each edito
   assert.equal(all('[data-editor]').length, 0, 'no editor, no strip');
 });
 
+test('an editor with 0 slots reads no new builds, with the authors still working', async () => {
+  answer = () => board({ editors: [{ ...EDITOR, slots: 0, in_use: 1 }] });
+  await pollNow();
+  const text = $('[data-editor-slots]')?.textContent ?? '';
+  assert.ok(text.startsWith('no new builds · 1 working · '), text);
+  answer = () => board();
+  await pollNow();
+});
+
 test('an author’s row says which editor controls it', async () => {
   const withEditor = (editor: BoardAgent['editor'], kind: BoardCard['kind'] = 'work') =>
     board({

@@ -7,6 +7,13 @@ import { agentMark, stateNote } from '/assets/board/columns/agent.ts';
 import { since } from '/assets/terms/time.ts';
 import { SubagentList } from '/assets/ui-kit/components/subagents.ts';
 
+function slotsText({ slots, in_use }: BoardEditor): string {
+  if (slots !== 0) {
+    return `${in_use} of ${slots} slots`;
+  }
+  return in_use ? `no new builds · ${in_use} working` : 'no new builds';
+}
+
 export function Editors(props: { editors: BoardEditor[]; now: number; api: Api }) {
   const { editors, now, api } = props;
   if (!editors.length) {
@@ -16,7 +23,7 @@ export function Editors(props: { editors: BoardEditor[]; now: number; api: Api }
     (editor) =>
       html`<li key=${editor.session} class="ou-board-editor" data-editor=${editor.name}>
         <strong>${editor.label}</strong> <span class="ou-board-voice-status">Editor</span>
-        <span class="ou-local-muted" data-editor-slots>${editor.in_use} of ${editor.slots} slots · ${plural(editor.authors.length, 'author')} · <${SessionLink} bridge=${api.bridge} session=${editor.session} canFocus=${editor.can_focus} name="Open in iTerm" title="Bring the editor's iTerm tab to the front" />${editor.since && ` · since ${since(editor.since, now)}`}</span>
+        <span class="ou-local-muted" data-editor-slots>${slotsText(editor)} · ${plural(editor.authors.length, 'author')} · <${SessionLink} bridge=${api.bridge} session=${editor.session} canFocus=${editor.can_focus} name="Open in iTerm" title="Bring the editor's iTerm tab to the front" />${editor.since && ` · since ${since(editor.since, now)}`}</span>
         ${
           editor.authors.length > 0 &&
           html`<ul class="ou-board-editor-authors">${editor.authors.map(

@@ -29,8 +29,10 @@ interface EditorCall {
 }
 
 function editorStart({ home, opts, registry, session, sid, given }: EditorCall) {
-  if (!text(opts.slots)) {
-    throw new Error('an editor needs --slots N (how many authors it runs at once, 1 to 99)');
+  if (!text(opts.slots)?.trim()) {
+    throw new Error(
+      'an editor needs --slots N (how many authors it runs at once, 0 to 99; 0 starts no new cards)',
+    );
   }
   if (!sid) {
     throw new Error('a session id is needed (--sid SID8, or run it from a Claude session)');
@@ -133,7 +135,7 @@ export const editorCommands: Command[] = [
     name: 'editor',
     subs: ['start', 'slots'],
     usage: [
-      "  once-upon editor start [NAME] --slots N [--task TEXT]   register this session as an editor, the one that runs a repo's build queue (--slots is required; prints its id and run)",
+      "  once-upon editor start [NAME] --slots N [--task TEXT]   register this session as an editor, the one that runs a repo's build queue (--slots is required, 0 to 99; prints its id and run)",
       "  once-upon editor slots [NAME] [--json]                   how many of its slots its authors hold (running, plan check or fixing), the board's count",
     ],
     run: editor,

@@ -52,7 +52,7 @@ export interface StartInput extends Target {
   /** a typed `--lane`: nothing reads a lane tag (a run's lane is its repo's), so it is refused beside a card and otherwise warned about */
   lane?: string | null;
   notes?: string | null;
-  /** an editor's build slots (1..99, default 3); only an editor has them */
+  /** an editor's build slots (0..99, default 3; 0 starts no new cards); only an editor has them */
   slots?: number | string | null;
 }
 

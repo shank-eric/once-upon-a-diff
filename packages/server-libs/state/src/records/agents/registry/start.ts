@@ -153,9 +153,14 @@ function startTask(input: StartInput, earlier: LedgerAgent | undefined): string 
 }
 
 function startSlots(input: StartInput, kind: AgentKind): number | null {
-  const slots = count(input.slots, 'the slots', 99);
-  if (slots !== null && (kind !== 'editor' || slots < 1)) {
-    throw new Error('--slots is for an editor (once-upon editor start --slots N), 1 to 99');
+  let slots: number | null;
+  try {
+    slots = count(input.slots, 'the slots', 99);
+  } catch {
+    throw new Error('the slots must be a whole number from 0 to 99');
+  }
+  if (slots !== null && kind !== 'editor') {
+    throw new Error('--slots is for an editor (once-upon editor start --slots N), 0 to 99');
   }
   return slots;
 }

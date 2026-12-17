@@ -194,12 +194,14 @@ test('an editor is shown only while its registered session is live and its run i
   assert.equal(viewsOf(data).get('ou-a')?.editor, null);
 });
 
-test('an editor with no --slots has three; slots are for an editor only, 1 to 99', () => {
+test('an editor with no --slots has three; slots are for an editor only, 0 to 99', () => {
   const { registry } = world();
   registry.start({ ...EDITOR, at: ago(5) });
   assert.equal(registry.agents().find((one) => one.name === 'editor-widgets')?.slots, 3);
-  assert.throws(() => registry.start({ ...EDITOR, name: 'e0', slots: 0 }), /slots/);
-  assert.throws(() => registry.start({ ...EDITOR, name: 'e100', slots: 100 }), /slots/);
+  registry.start({ ...EDITOR, name: 'e0', slots: 0 });
+  assert.equal(registry.agents().find((one) => one.name === 'e0')?.slots, 0);
+  assert.throws(() => registry.start({ ...EDITOR, name: 'em', slots: -1 }), /0 to 99/);
+  assert.throws(() => registry.start({ ...EDITOR, name: 'e100', slots: 100 }), /0 to 99/);
   assert.throws(() => registry.start({ ...build('ou-a'), slots: 3 }), /slots/);
 });
 
