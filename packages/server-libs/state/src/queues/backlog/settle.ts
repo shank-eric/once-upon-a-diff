@@ -3,7 +3,8 @@ import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { isAcked, type LedgerAgent } from '../../records/agents/ledger.ts';
 import { runIsOpen } from '../../records/agents/events.ts';
 import { endedBefore, workBeganAt } from './landing/merged.ts';
-import { isAttached, isClosed, isListed, isOnHold, isSomeday } from './cards/state.ts';
+import { holdsWork, isRecordRun } from './cards/record.ts';
+import { isClosed, isListed, isOnHold, isSomeday } from './cards/state.ts';
 import type { BacklogItem } from './types.ts';
 
 import {
@@ -60,9 +61,6 @@ function keptBecause(item: BacklogItem, facts: SettleFacts): string | null {
   const idle = facts.nowMs - lastActivityMs(item, facts.runs);
   return Number.isFinite(idle) && idle >= facts.coolOffMs ? null : 'inside the cool-off';
 }
-
-const holdsWork = (item: BacklogItem): boolean =>
-  isFeatureBranch(item.branch) || !!item.pr || !!item.story || isAttached(item);
 
 const close = (
   rule: SettleRule,
@@ -147,8 +145,6 @@ function closesSettledBranch(item: BacklogItem, facts: SettleFacts): RuleAnswer 
     : close('C3', 'drop', branch.why, lastEnd(facts.runs));
 }
 
-const RECORD_KINDS = ['helper', 'research'];
-
 function closesFinishedRecord(item: BacklogItem, facts: SettleFacts): RuleAnswer {
   if (item.source !== 'agent' || !facts.runs.length) {
     return null;
@@ -156,7 +152,7 @@ function closesFinishedRecord(item: BacklogItem, facts: SettleFacts): RuleAnswer
   if (!facts.runs.every(finishedDone)) {
     return 'a run did not finish done';
   }
-  if (!facts.runs.every((run) => RECORD_KINDS.includes(run.kind ?? ''))) {
+  if (!facts.runs.every(isRecordRun)) {
     return 'a run is not a helper or research run';
   }
   return holdsWork(item)

@@ -1,5 +1,11 @@
+import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { planBacklogLines } from '@once-upon-a-diff/state/queues/backlog/compact';
+import {
+  isRecordRun,
+  isUnclaimed,
+  runsNaming,
+} from '@once-upon-a-diff/state/queues/backlog/cards/record';
 import { closedAtMs, isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { compactInboxText } from '@once-upon-a-diff/state/queues/requests/inbox-compact';
@@ -25,12 +31,21 @@ export interface Retention {
 const refused = (run: CompactRun, name: string) =>
   run.report.push(`${name} left alone: its runs or cards would not read the same after compacting`);
 
+const isOnlyRecord = (item: BacklogItem, runs: LedgerAgent[] = []): boolean =>
+  item.source === 'agent' &&
+  isUnclaimed(item) &&
+  runs.length > 0 &&
+  runs.every((run) => !isOpenRunState(run.state) && isRecordRun(run));
+
 function cardStates(home: string, cutoff: number): Map<string, 'closed' | 'open'> {
+  const { agents, editors } = readAgents(home);
+  const naming = runsNaming([...agents, ...editors]);
   return new Map(
     new BacklogStore(home).items().map((item) => {
       const closedAt = closedAtMs(item);
       // a card closed after the cutoff keeps its runs, as an open card does
-      return [item.id, isClosed(item) && closedAt <= cutoff ? 'closed' : 'open'] as const;
+      const closed = isClosed(item) ? closedAt <= cutoff : isOnlyRecord(item, naming.get(item.id));
+      return [item.id, closed ? 'closed' : 'open'] as const;
     }),
   );
 }

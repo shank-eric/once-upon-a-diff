@@ -2,7 +2,7 @@
 import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
 import { foldBacklogEvents } from './index.ts';
 import type { BacklogItem } from './types.ts';
-import { closedAtMs, isClosed, isListed } from './cards/state.ts';
+import { closedAtMs, isClosed, isListed, isOnHold, isSomeday } from './cards/state.ts';
 import type { BacklogEvent } from './types.ts';
 
 const parse = (line: string): BacklogEvent | null => {
@@ -75,7 +75,8 @@ function listedGoes(
 
 function isIdleAgentCard(item: BacklogItem, idle: boolean, running: boolean): boolean {
   const byAgentOrSession = item.source === 'agent' || item.source === 'session';
-  return byAgentOrSession && !item.pr && !item.story && idle && !running;
+  const claimed = isOnHold(item) || isSomeday(item);
+  return byAgentOrSession && !claimed && !item.pr && !item.story && idle && !running;
 }
 
 function cardGoes(item: BacklogItem, facts: EventFacts, options: CompactOptions): boolean {
@@ -103,6 +104,11 @@ export function planBacklogLines(
   const events = lines.map(parse);
   const items = foldBacklogEvents(events.flatMap((event) => event ?? []));
   const facts = eventFacts(events);
+  for (const item of items) {
+    if (item.waits_for && !isClosed(item)) {
+      facts.target.add(item.waits_for);
+    }
+  }
   const goes = new Set<string>();
   for (const item of items) {
     if (cardGoes(item, facts, options)) {

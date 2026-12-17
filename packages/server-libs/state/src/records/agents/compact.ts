@@ -20,6 +20,7 @@ interface Run {
   acked: boolean;
   /** a later start of its id came: the board shows only an id's latest run, so a failure here is no longer shown */
   replaced: boolean;
+  before: Run | null;
   lastBeat: number;
   events: number[];
 }
@@ -55,6 +56,7 @@ function startRun(runs: Runs, event: AgentEvent, index: number, when: number): v
     hooked: false,
     acked: false,
     replaced: false,
+    before: current ?? null,
     lastBeat: -1,
     events: [index],
   };
@@ -179,6 +181,11 @@ export function planAgentLines(
         [run.card, ...run.named].every((card) => !card || cardState(card) === 'closed'),
     ),
   );
+  for (const run of runs.all) {
+    if (run.before && !gone.has(run.before)) {
+      gone.delete(run);
+    }
+  }
   // a finished run that ended after the fold cutoff keeps its beats
   const recent = (run: Run) => !run.open && (run.endedAt ?? -Infinity) >= foldCutoff;
   const plan: AgentPlan = { kept: [], archived: [] };

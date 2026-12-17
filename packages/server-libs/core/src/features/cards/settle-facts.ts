@@ -8,21 +8,10 @@ import {
   isLanded,
 } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BranchFact, PrEnd } from '@once-upon-a-diff/state/queues/backlog/settle';
-import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { BranchVerdict } from './branch-settled.ts';
 
-export const runsNaming = (agents: LedgerAgent[]): Map<string, LedgerAgent[]> => {
-  const byCard = new Map<string, LedgerAgent[]>();
-  for (const run of agents.flatMap((one) => [...(one.earlier ?? []), one])) {
-    for (const card of new Set([run.card, run.result?.card])) {
-      if (card) {
-        byCard.set(card, [...(byCard.get(card) ?? []), run]);
-      }
-    }
-  }
-  return byCard;
-};
+export { runsNaming } from '@once-upon-a-diff/state/queues/backlog/cards/record';
 
 function endOfPr(pr: { state: 'open' | 'merged' | 'closed'; merged_at?: string | null }): PrEnd {
   if (pr.state === 'merged') {
