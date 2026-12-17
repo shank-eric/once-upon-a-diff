@@ -91,11 +91,12 @@ const BIN = fileURLToPath(new URL('../bin/once-upon.mjs', import.meta.url));
  * What a test's CLI spawn gets so it starts and waits faster, neither changing what the CLI prints: Node's compile cache (a
  * folder in the OS temp dir, shared by the spawns of every test file and kept between runs: the TypeScript load is most of a
  * spawn's 0.3 s CPU), and a 0.2 s inbox poll for `wait`, which polls every 2 s in production, so a `--timeout 1` wait ends
- * at its second. A test of the production poll passes its own `ONCE_UPON_WAIT_POLL`.
+ * at its second. A test of the production poll passes its own `ONCE_UPON_WAIT_POLL`. The usage capture is off, as in a linked worktree, so a spawn writes nothing into the home but its own work; a usage test passes `force`.
  */
 export const FAST_CLI_ENV = {
   NODE_COMPILE_CACHE: path.join(OS_TMPDIR, 'once-upon-test-compile-cache'),
   ONCE_UPON_WAIT_POLL: '0.2',
+  ONCE_UPON_USAGE: '0',
 };
 
 export const TOKEN = 'test-token-0123456789abcdef';

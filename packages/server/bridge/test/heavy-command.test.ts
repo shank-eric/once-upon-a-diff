@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runCli, tmp, writeJson } from './helpers.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
@@ -124,11 +124,17 @@ test('ONCE_UPON_PATH, when set, is the PATH the command gets and is not passed o
   });
   assert.equal(set.stdout, '/usr/bin:/bin|unset');
   // the program itself is found on that PATH too
-  const found = await runCli(home(), ['heavy', 'x', 'sh', '-c', 'command -v ls'], {
+  const bin = tmp('heavy-bin');
+  const tool = path.join(bin, 'on-that-path');
+  writeFileSync(tool, '#!/bin/sh\n');
+  chmodSync(tool, 0o755);
+  const found = await runCli(home(), ['heavy', 'x', 'on-that-path'], {
     ...lockEnv(lock),
-    ONCE_UPON_PATH: '/usr/bin:/bin',
+    ONCE_UPON_PATH: `${bin}:/usr/bin:/bin`,
   });
-  assert.equal(found.stdout.trim(), '/bin/ls');
+  assert.equal(found.code, 0);
+  const missing = await runCli(home(), ['heavy', 'x', 'on-that-path'], lockEnv(lock));
+  assert.notEqual(missing.code, 0);
   for (const value of ['', undefined]) {
     const env: Record<string, string> = lockEnv(lock);
     if (value !== undefined) {

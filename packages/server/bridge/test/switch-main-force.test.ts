@@ -41,7 +41,7 @@ function conflictedEdit(): { repo: string; target: string } {
   const target = git(repo, 'rev-parse', 'HEAD');
   git(repo, 'switch', '-q', 'main');
   write('main\n', 'main');
-  spawnSync('git', ['-C', repo, 'merge', 'side'], { encoding: 'utf8' }); // conflicts on the edit
+  assert.throws(() => git(repo, 'merge', 'side')); // conflicts on the edit
   git(repo, 'merge', '--quit'); // leaves status UU with no merge in progress, like a conflicted stash pop
   assert.match(git(repo, 'status', '--porcelain'), /^UU /);
   assert.notEqual(base, target);

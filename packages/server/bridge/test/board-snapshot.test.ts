@@ -30,6 +30,14 @@ const worker: typeof import('./fixtures/board-worlds/worlds.ts') = await import(
 after(finish);
 after(worker.finish);
 
+const firstDifference = (got: string, want: string): string => {
+  const gotLines = got.split('\n');
+  const wantLines = want.split('\n');
+  const found = gotLines.findIndex((line, index) => line !== wantLines[index]);
+  const first = found === -1 ? gotLines.length : found;
+  return `line ${first + 1}: got ${gotLines[first] ?? '<end>'}, want ${wantLines[first] ?? '<end>'}`;
+};
+
 const modes = [
   ['', snapshots],
   [' in the worker', worker.snapshots],
@@ -57,7 +65,11 @@ for (const [label, set] of modes) {
         writeFileSync(file, text);
         return;
       }
-      assert.equal(text, readFileSync(file, 'utf8'), `${name}${label} differs from ${file}`);
+      const want = readFileSync(file, 'utf8');
+      assert.ok(
+        text === want,
+        `${name}${label} differs from ${file}: ${firstDifference(text, want)}`,
+      );
     });
   }
 }
