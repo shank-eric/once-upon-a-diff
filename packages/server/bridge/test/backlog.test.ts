@@ -773,20 +773,21 @@ test('the board key holds a card with a reason and releases it, refused where th
     (await bridge.call<BoardData>('GET', '/api/board', undefined, withKey(board))).body.lanes
       .flatMap((lane) => lane.cards)
       .find((one) => one.backlog?.id === added.body.id);
-  assert.equal((await mine())?.backlog?.hold, 'off', 'holdable');
+  const holdState = async () => (await mine())?.backlog?.hold;
+  assert.equal(await holdState(), 'off', 'holdable');
   assert.equal(
     (await hold({ id: added.body.id, on: true, reason: 'waiting on a vendor' })).status,
     200,
   );
   assert.equal((await mine())?.on_hold?.reason, 'waiting on a vendor');
-  assert.equal((await mine())?.backlog?.hold, 'on');
+  assert.equal(await holdState(), 'on');
   assert.match(
     readFileSync(path.join(home, 'backlog.jsonl'), 'utf8'),
     /"op":"hold".*"reason":"waiting on a vendor".*"by":"board"/,
   );
   assert.equal((await hold({ id: added.body.id, on: false })).status, 200);
   assert.equal((await mine())?.on_hold, undefined, 'released');
-  assert.equal((await mine())?.backlog?.hold, 'off');
+  assert.equal(await holdState(), 'off');
   for (const body of [
     {},
     { id: added.body.id },

@@ -19,7 +19,7 @@ import { readShot } from '@once-upon-a-diff/stories/story-shots';
 import type { LocalStory, StoryData } from '@once-upon-a-diff/contracts/types';
 import { FileLinesRefusal, fileLinesAt, refreshLocal } from '@once-upon-a-diff/stories/local-diff';
 import type { LocalMeta, ServedStory } from '@once-upon-a-diff/stories/types';
-import type { Call, StoryRoute } from '../types.ts';
+import type { App, Call, StoryRoute } from '../types.ts';
 import { localOnly } from './story-guards.ts';
 
 function viewed({ app, body: raw, send }: Call, story: ServedStory) {
@@ -78,25 +78,16 @@ function shot({ send }: Call, story: ServedStory) {
   return send(200, found);
 }
 
-function approve({ app, body: raw, send }: Call, story: ServedStory) {
-  localOnly(story, 'a PR story is approved on GitHub');
-  const body = parseBody('approve', raw);
-  // the head as it is now: a commit since the page drew moves it
-  const meta = refreshLocal(story.dir, story.meta as LocalMeta);
-  const answer = () => {
-    const found = approvalAtTip(app.stories, story.id, meta);
-    return {
-      approved: found
-        ? { at: found.at, head_oid: found.head_oid, ...(found.via && { via: found.via }) }
-        : null,
-    };
+function approvalAnswer(app: App, storyId: string, meta: LocalMeta) {
+  const found = approvalAtTip(app.stories, storyId, meta);
+  return {
+    approved: found
+      ? { at: found.at, head_oid: found.head_oid, ...(found.via && { via: found.via }) }
+      : null,
   };
-  if (body.approved === false) {
-    clearApproval(app.stories, story.id);
-    rememberOrigin(app, story.id);
-    app.board.refresh(); // a click: the page's next poll waits for the build with its card out of Ready to ship
-    return send(200, answer());
-  }
+}
+
+function approvableHead(story: ServedStory, meta: LocalMeta, shownSha: unknown): string {
   if (unwrittenCount(story.dir) > 0) {
     throw new HttpError(409, 'some chapters are still being written: approve once they are done');
   }
@@ -104,12 +95,45 @@ function approve({ app, body: raw, send }: Call, story: ServedStory) {
   if (!headOid) {
     throw new HttpError(409, 'the story has no head yet: reload the page');
   }
-  if (body.head_sha !== headOid) {
+  if (shownSha !== headOid) {
     throw new HttpError(
       409,
       'the branch has moved since this page showed it: reload before approving',
     );
   }
+  return headOid;
+}
+
+function approvalOf(
+  story: ServedStory,
+  meta: LocalMeta,
+  heads: { headOid: string; moved: Exclude<ReturnType<typeof approvableTip>, 'stale'> },
+) {
+  const { headOid, moved } = heads;
+  return {
+    id: story.id,
+    ref: story.ref,
+    branch: meta.branch || null,
+    checkout: meta.repo_path || null,
+    base: meta.base || null,
+    headOid: moved?.tip ?? headOid,
+    baseOid: moved?.base ?? (meta.base_oid || null),
+    ...(moved && { rebasedFrom: headOid }),
+  };
+}
+
+function approve({ app, body: raw, send }: Call, story: ServedStory) {
+  localOnly(story, 'a PR story is approved on GitHub');
+  const body = parseBody('approve', raw);
+  // the head as it is now: a commit since the page drew moves it
+  const meta = refreshLocal(story.dir, story.meta as LocalMeta);
+  if (body.approved === false) {
+    clearApproval(app.stories, story.id);
+    rememberOrigin(app, story.id);
+    app.board.refresh(); // a click: the page's next poll waits for the build with its card out of Ready to ship
+    return send(200, approvalAnswer(app, story.id, meta));
+  }
+  const headOid = approvableHead(story, meta, body.head_sha);
   // a story pinned to a branch that has moved: a rebase of its commits is approved at the tip, any other move is refused
   const moved = approvableTip(meta);
   if (moved === 'stale') {
@@ -118,26 +142,17 @@ function approve({ app, body: raw, send }: Call, story: ServedStory) {
       'the branch has moved on since this story was told: rebuild the story before approving',
     );
   }
-  const approvedOid = moved?.tip ?? headOid;
-  const added = approveStory(app.stories, app.inbox, {
-    id: story.id,
-    ref: story.ref,
-    branch: meta.branch || null,
-    checkout: meta.repo_path || null,
-    base: meta.base || null,
-    headOid: approvedOid,
-    baseOid: moved?.base ?? (meta.base_oid || null),
-    ...(moved && { rebasedFrom: headOid }),
-  });
+  const approval = approvalOf(story, meta, { headOid, moved });
+  const added = approveStory(app.stories, app.inbox, approval);
   if (added) {
     finishStoryRuns(
       app.home,
       { repo: storyRepo(meta), branch: meta.branch || null, id: story.id },
-      approvedOid,
+      approval.headOid,
     );
   }
   app.board.refresh(); // a click: the page's next poll waits for the build with its card in Ready to ship
-  return send(200, answer());
+  return send(200, approvalAnswer(app, story.id, meta));
 }
 
 export const localStoryRoutes: StoryRoute[] = [

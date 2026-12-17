@@ -7,7 +7,7 @@ export type AreaOrNone = Area | 'Unassigned';
 /** Path prefixes, first match wins (more specific ones first). Paths are relative to the checkout. */
 const PATHS: [string, Area][] = [
   ['packages/server-libs/stories/src/', 'Story pipeline'],
-  ['packages/server/cli/src/commands/stories.ts', 'Story pipeline'],
+  ['packages/server/cli/src/commands/stories', 'Story pipeline'],
   ['packages/server/cli/src/commands/story-verbs.ts', 'Story pipeline'],
   ['packages/server/server/src/routes/story', 'Story pipeline'],
   ['packages/server/server/src/routes/reads.ts', 'Story pipeline'],
@@ -32,7 +32,7 @@ const PATHS: [string, Area][] = [
   ['packages/server-libs/board/src/sessions/', 'Listeners and sessions'],
   ['packages/server-libs/board/src/listeners/', 'Listeners and sessions'],
   ['packages/server-libs/board/src/', 'Board backend'],
-  ['packages/server/server/src/routes/board.ts', 'Board backend'],
+  ['packages/server/server/src/routes/board', 'Board backend'],
   ['packages/server-libs/core/src/features/review/', 'Review'],
   ['packages/server/server/src/routes/github.ts', 'Review'],
   ['packages/server/server/src/routes/push.ts', 'Review'],
@@ -55,7 +55,7 @@ const PATHS: [string, Area][] = [
   ['packages/server-libs/adapters/src/status-source.ts', 'Listeners and sessions'],
   ['packages/server-libs/adapters/src/claude-sessions/', 'Listeners and sessions'],
   ['packages/server-libs/state/src/queues/backlog/', 'Backlog'],
-  ['packages/server/cli/src/commands/backlog.ts', 'Backlog'],
+  ['packages/server/cli/src/commands/backlog', 'Backlog'],
   ['packages/server-libs/state/src/records/agents/', 'Ledger and agent registry'],
   ['packages/server/cli/src/commands/agent', 'Ledger and agent registry'],
   ['packages/server/cli/src/commands/beat.ts', 'Ledger and agent registry'],

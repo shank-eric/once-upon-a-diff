@@ -7,57 +7,27 @@
  * `cardPhase` reads (state/src/queues/backlog/phase.ts, ADR-25), with the card's own facts and its runs. The board's columns.ts
  * may move the card further by its PR, its story review and its sessions; the page has the final column.
  */
-import { formatTime } from '@once-upon-a-diff/foundation/settings';
 import { prHeadBranch } from '@once-upon-a-diff/foundation/gh';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
-import { archivedAgents } from '@once-upon-a-diff/state/records/agents/archive';
-import {
-  COLUMN_LABELS,
-  PHASE_ROWS,
-  cardPhase,
-  runsOf,
-} from '@once-upon-a-diff/state/queues/backlog/phase';
-import {
-  readyFactsFromFiles,
-  type FileReadyFacts,
-} from '@once-upon-a-diff/core/features/cards/ready-facts';
 import {
   attachLines,
   backfillAttach,
   backfillCards,
   backfillLine,
   BACKFILL_DAYS,
-  liveWrites,
-  runRegistry,
-  trustedLiveness,
 } from '@once-upon-a-diff/core/features/runs/service';
-import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import { stateWord } from '@once-upon-a-diff/state/records/agents/ledger';
-import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import { out } from '../output.ts';
 import { settle } from './card-settle.ts';
+import { statusOf, statusJson } from './card-status.ts';
+import { statusText } from './card-status-text.ts';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
-import {
-  displayStateOf,
-  isOnHold,
-  isSomeday,
-} from '@once-upon-a-diff/state/queues/backlog/card-state';
-import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { localStories } from '@once-upon-a-diff/core/features/review/story-lists';
-import type { InboxLocalStory } from '@once-upon-a-diff/contracts/types';
-import { isStoryOfCard } from '@once-upon-a-diff/core/features/cards/released';
-import { fileColumnOf, fileSettingsOf } from '@once-upon-a-diff/core/features/cards/card-column';
 
 const USAGE =
   'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card backfill [--dry-run] [--days N] [--cardless | --attach [--write]] | once-upon card settle [--rule R,...] [--write | --undo]';
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
-
-const TIME_NOTE =
-  'Not read here, so the page may still differ: a PR asking something of you (Back to you), your sessions, an Error from a session, and a branch that moved past the reviewed commit (Working).';
 
 /** `--pr N`: a PR number, or none. */
 function typedPrNumber(opts: CliOpts): number | null {
@@ -94,6 +64,35 @@ async function headOfPr(item: BacklogItem, pr: number, typedBranch: string | nul
   return head;
 }
 
+function assertBranchFits(item: BacklogItem, typedBranch: string | null) {
+  // a card's branch moves with its runs: backlog branch does both, so link never rewrites one
+  if (typedBranch && item.branch && typedBranch !== item.branch) {
+    throw new Error(
+      `${item.id} is on ${item.branch}: once-upon backlog branch ${item.id} ${typedBranch} moves it, and its runs`,
+    );
+  }
+}
+
+function branchToLink(
+  item: BacklogItem,
+  typedBranch: string | null,
+  pr: number | null,
+  head: string | null,
+) {
+  if (pr === null) {
+    return typedBranch;
+  }
+  return item.branch ? null : head;
+}
+
+const linkedFacts = (linked: BacklogItem) =>
+  [
+    linked.pr && `pr #${linked.pr}`,
+    linked.story && `story ${linked.story}`,
+    linked.branch && `branch ${linked.branch}`,
+    linked.worktree && `worktree ${linked.worktree}`,
+  ].filter(Boolean);
+
 /** `card link`: the facts typed are written onto the stored card, once. A PR is checked: GitHub's head branch for it must be the card's branch (or give the card one). */
 async function link(home: string, id: string, opts: CliOpts) {
   const store = new BacklogStore(home);
@@ -103,32 +102,17 @@ async function link(home: string, id: string, opts: CliOpts) {
   }
   const pr = typedPrNumber(opts);
   const typedBranch = text(opts.branch);
-  // a card's branch moves with its runs: backlog branch does both, so link never rewrites one
-  if (typedBranch && item.branch && typedBranch !== item.branch) {
-    throw new Error(
-      `${id} is on ${item.branch}: once-upon backlog branch ${id} ${typedBranch} moves it, and its runs`,
-    );
-  }
+  assertBranchFits(item, typedBranch);
   // a PR gives the card its head branch, unless the card has one already
   const head = pr === null ? null : await headOfPr(item, pr, typedBranch);
-  let branch = typedBranch;
-  if (pr !== null) {
-    branch = item.branch ? null : head;
-  }
   const linked = store.link(id, {
     pr,
     story: text(opts.story),
-    branch,
+    branch: branchToLink(item, typedBranch, pr, head),
     worktree: text(opts.worktree),
     by: text(opts.by),
   });
-  const facts = [
-    linked.pr && `pr #${linked.pr}`,
-    linked.story && `story ${linked.story}`,
-    linked.branch && `branch ${linked.branch}`,
-    linked.worktree && `worktree ${linked.worktree}`,
-  ].filter(Boolean);
-  return out(`${id} linked: ${facts.join(', ') || 'nothing to link'}`);
+  return out(`${id} linked: ${linkedFacts(linked).join(', ') || 'nothing to link'}`);
 }
 
 /** `card backfill`: the counts of what was (or, with --dry-run, would be) written. */
@@ -144,265 +128,6 @@ function backfill(home: string, opts: CliOpts) {
   }
   const counts = backfillCards(home, { dryRun, cardless: opts.cardless === true, days });
   return out(backfillLine(counts, dryRun));
-}
-
-type Phase = ReturnType<typeof cardPhase>;
-
-/** What `card status` reports on: the stored card, its runs and the run-decided phase. */
-async function statusOf(home: string, id: string) {
-  // a run whose session is gone is closed first, so the column below is the stored one (the board shows the same)
-  const registry = runRegistry(home);
-  registry.sweep({
-    ...(await trustedLiveness(home)),
-    lastWrite: await liveWrites(home, registry.agents()),
-  });
-  const agents = registry.agents();
-  const store = new BacklogStore(home);
-  // the stored record (ADR-29): a card an agent made is stored under its id, hidden from the lists until adopted
-  const stored = store.items().find((one) => one.id === id);
-  // a card or runs that `once-upon compact` moved to the archive: the board never has them, status says so
-  const archivedItem = stored ? undefined : archivedCards(home).find((one) => one.id === id);
-  const item = stored ?? archivedItem;
-  if (!item) {
-    throw new Error(`no card ${id}`);
-  }
-  const runs = runsOf(item, agents);
-  const archivedRuns = runsOf(item, archivedAgents(home));
-  if (archivedItem) {
-    return {
-      item,
-      stored,
-      runs,
-      archivedRuns,
-      archivedCard: true,
-      approvedVia: null,
-      phase: undefined,
-      shipsAfter: undefined,
-      ready: undefined,
-      board: undefined,
-    };
-  }
-  const items = store.items();
-  const stories = localStories(new StoryStore({ home }));
-  const nowMs = Date.now();
-  const ready = readyFactsFromFiles(home, item, runs);
-  const { phase, board, waitsFor, held } = fileColumnOf({
-    settings: fileSettingsOf(home),
-    item,
-    items,
-    runs,
-    agents,
-    stories,
-    ready,
-    nowMs,
-  });
-  return {
-    item,
-    stored,
-    runs,
-    archivedRuns,
-    archivedCard: false,
-    approvedVia: approvedViaOf(stories, item),
-    shipsAfter: waitsFor && !held ? waitsFor.title : undefined,
-    phase,
-    ready,
-    board,
-  };
-}
-
-type Status = Awaited<ReturnType<typeof statusOf>>;
-
-function runJson(run: LedgerAgent) {
-  return {
-    id: agentKey(run),
-    run: run.run,
-    kind: run.kind,
-    state: run.state,
-    started: run.started?.toISOString() ?? null,
-    ended: run.ended?.toISOString() ?? null,
-  };
-}
-
-/** `push` when the card's approved local story was approved by a push, else null. */
-const approvedViaOf = (stories: InboxLocalStory[], item: BacklogItem): 'push' | null =>
-  stories.find((story) => story.approved_at && isStoryOfCard(story, item))?.approved_via ?? null;
-
-function statusJson({
-  item,
-  stored,
-  runs,
-  archivedRuns,
-  archivedCard,
-  approvedVia,
-  phase,
-  shipsAfter,
-  ready,
-  board,
-}: Status): string {
-  return JSON.stringify(
-    {
-      id: item.id,
-      title: item.title,
-      state: item.state,
-      repo: item.repo,
-      branch: item.branch,
-      hold: isOnHold(item),
-      hold_reason: item.hold_reason ?? null,
-      someday: isSomeday(item),
-      source: stored?.source ?? null,
-      worktree: stored?.worktree ?? null,
-      pr: stored?.pr ?? null,
-      story: stored?.story ?? null,
-      session: stored?.session ?? null,
-      column: phase?.column ?? null,
-      board_column: board?.column ?? null,
-      column_label: board ? COLUMN_LABELS[board.column] : null,
-      board_detail: board?.detail ?? null,
-      approved_via: approvedVia,
-      ready: ready
-        ? {
-            pr: ready.facts.pr,
-            pr_number: ready.prNumber,
-            pushed: ready.facts.pushed,
-            unpushed: ready.unpushed,
-            answered_at: ready.answeredAt ? new Date(ready.answeredAt).toISOString() : null,
-          }
-        : null,
-      row: phase?.row ?? null,
-      rule: phase ? PHASE_ROWS[phase.row] : null,
-      tried: phase?.tried ?? false,
-      findings: phase?.findings ?? null,
-      ships_after: shipsAfter ?? null,
-      archivedCard,
-      runs: runs.map(runJson),
-      archivedRuns: archivedRuns.map(runJson),
-    },
-    null,
-    2,
-  );
-}
-
-function stateLine(item: BacklogItem): string {
-  const where = [item.repo, item.branch].filter(Boolean).join(' ');
-  const marks = [isOnHold(item) && 'on hold', isSomeday(item) && 'someday'].filter(Boolean);
-  const state = displayStateOf(item);
-  const why = isOnHold(item) && item.hold_reason ? `: ${item.hold_reason}` : '';
-  return `state: ${state}${marks.length ? ` (${marks.join(', ')}${why})` : ''}${where ? `  ${where}` : ''}`;
-}
-
-/** The stored record's own facts, none when the card is only its runs. */
-function recordLines(stored: BacklogItem | undefined): string[] {
-  if (!stored) {
-    return [];
-  }
-  const facts = [
-    stored.worktree && `worktree ${stored.worktree}`,
-    stored.pr && `pr #${stored.pr}`,
-    stored.story && `story ${stored.story}`,
-    stored.session && `session ${stored.session}`,
-  ]
-    .filter(Boolean)
-    .map((fact) => `, ${fact}`);
-  return [`record: source ${stored.source}${facts.join('')}`];
-}
-
-/** What the files say of the card's PR and push, with how old GitHub's answer is: the facts the Ready columns turn on. */
-function readyLines(ready: FileReadyFacts | undefined): string[] {
-  if (!ready) {
-    return [];
-  }
-  const { facts, prNumber, answeredAt, unpushed, merged } = ready;
-  const pr = {
-    open: `PR #${prNumber ?? '?'} is open`,
-    none: 'GitHub said no PR',
-    unknown: 'no PR answer from GitHub yet (unknown)',
-  }[facts.pr];
-  const prText = merged ? `PR #${prNumber ?? '?'} is merged` : pr;
-  let push = 'unpushed commits not known';
-  if (unpushed !== null) {
-    push = unpushed === 0 ? 'pushed' : `${unpushed} unpushed`;
-  }
-  const age = answeredAt ? `, GitHub answered ${formatAge(answeredAt)} ago` : '';
-  return [
-    `facts: ${prText}${age}; ${push} (github-answers.json and git, as of the bridge's last answer)`,
-  ];
-}
-
-const formatAge = (answered: number): string => {
-  const minutes = Math.max(0, Math.round((Date.now() - answered) / 60000));
-  return minutes < 90 ? `${minutes} min` : `${Math.round(minutes / 60)} h`;
-};
-
-/** The column the board shows, the rule row that decided the runs' part, and the reason for a hold or a wait. */
-function columnLines(phase: Phase, board: Status['board'], item: BacklogItem): string[] {
-  if (phase === undefined && !board) {
-    return [
-      'column: not known from the files (no run decides it: a dropped card is on no column, and a started one is shown on the work card it rides on)',
-    ];
-  }
-  if (phase === null || !board) {
-    return ['column: off the board (past its Done hour)'];
-  }
-  const label = COLUMN_LABELS[board.column];
-  const why = [
-    board.detail,
-    board.column === 'hold' &&
-      isOnHold(item) &&
-      `held${item.hold_reason ? `: ${item.hold_reason}` : ''}`,
-  ].filter(Boolean);
-  const lines = [
-    `column: ${label} (the board's)${why.length ? `: ${why.join('; ')}` : ''}${phase?.tried ? ' (tried: sent back by a failed or stopped run)' : ''}`,
-  ];
-  if (!phase) {
-    return [...lines, 'rule: no run decides it: the card keeps its own state'];
-  }
-  if (phase.column !== board.column) {
-    lines.push(`runs say: ${COLUMN_LABELS[phase.column]}`);
-  }
-  if (phase.findings) {
-    lines.push(`findings: ${phase.findings}`);
-  }
-  return [
-    ...lines,
-    `rule: ${phase.row} ${PHASE_ROWS[phase.row]} (state/src/queues/backlog/phase.ts, ADR-25)`,
-  ];
-}
-
-function runLine(home: string, run: LedgerAgent): string {
-  const ended = run.ended ? `\tended ${formatTime(run.ended.toISOString(), home)}` : '';
-  return `  ${agentKey(run)}\t${run.kind}\t${stateWord(run)}${ended}`;
-}
-
-function statusText(
-  home: string,
-  { item, stored, runs, archivedRuns, archivedCard, phase, shipsAfter, ready, board }: Status,
-): string {
-  return [
-    `${item.id}  ${item.title}`,
-    stateLine(item),
-    ...(archivedCard
-      ? ['archived: the card left backlog.jsonl (once-upon compact); the board does not show it']
-      : recordLines(stored)),
-    runs.length ? 'runs, oldest first:' : 'runs: none',
-    ...runs.map((run) => runLine(home, run)),
-    ...(archivedRuns.length
-      ? ['archived runs (once-upon compact moved them out of agents.jsonl):']
-      : []),
-    ...archivedRuns.map((run) => runLine(home, run)),
-    ...(archivedCard ? [] : columnLines(phase, board, item)),
-    ...readyLines(ready),
-    ...(phase?.row === '5a'
-      ? [
-          'held for its base: an approving PR review on the base is not read here (the board shows it)',
-        ]
-      : []),
-    ...(shipsAfter
-      ? [
-          `released for review: ships after "${shipsAfter}" lands (its base is approved; only shipping waits)`,
-        ]
-      : []),
-    TIME_NOTE,
-  ].join('\n');
 }
 
 async function status(home: string, id: string, opts: CliOpts) {

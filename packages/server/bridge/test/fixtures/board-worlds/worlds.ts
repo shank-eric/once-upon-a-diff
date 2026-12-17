@@ -273,8 +273,8 @@ interface Run {
   beat?: { n: number; of: number; step: string; note: string; at: Date };
 }
 
-function registerRun(registry: AgentRegistry, run: Run) {
-  const { sid, name, now } = run;
+function startRun(registry: AgentRegistry, run: Run) {
+  const { sid, name } = run;
   registry.start({
     sid,
     name,
@@ -285,17 +285,25 @@ function registerRun(registry: AgentRegistry, run: Run) {
     lane: run.lane ?? null,
     at: run.started,
   });
-  if (run.beat) {
-    registry.beat(name, { ...run.beat, sid });
-  }
-  if (!now) {
-    return;
-  }
+}
+
+function settleRun(registry: AgentRegistry, run: Run, now: NonNullable<Run['now']>) {
+  const { sid, name } = run;
   const { state, at, outcome = null, notes = null } = now;
   if (state === 'done' || state === 'failed' || state === 'stopped') {
     registry.finish(name, { sid, state, outcome, notes, at });
   } else {
     registry.state(name, { sid, state, outcome, notes, at });
+  }
+}
+
+function registerRun(registry: AgentRegistry, run: Run) {
+  startRun(registry, run);
+  if (run.beat) {
+    registry.beat(run.name, { ...run.beat, sid: run.sid });
+  }
+  if (run.now) {
+    settleRun(registry, run, run.now);
   }
 }
 
@@ -4736,6 +4744,91 @@ async function readWorldLive(board: any, home: string) {
   return { deps, settings, ctx, inputs, live };
 }
 
+function cardCarries(card: any, id: string): boolean {
+  return (
+    card.backlog?.id === id ||
+    (card.from_backlog ?? []).some((one: any) => one.id === id) ||
+    (card.agents ?? []).some((one: any) => one.card === id)
+  );
+}
+
+function setAsideSessions(built: any, cards: any[]): Set<string> {
+  return new Set<string>([
+    ...built.editors.map((one: any) => one.session),
+    ...built.listeners.flatMap((one: any) => (one.active?.session ? [one.active.session] : [])),
+    ...cards.flatMap((card: any) => (card.listening?.session ? [card.listening.session] : [])),
+    ...(built.voice ? [built.voice.session] : []),
+    ...built.blank.flatMap((lane: any) => lane.sessions.map((one: any) => one.id)),
+  ]);
+}
+
+async function readWorldCards(
+  world: { name: string; board: any; home: string },
+  mods: Record<string, any>,
+): Promise<StoredCardReads> {
+  const { name, board, home } = world;
+  const built = await board.rebuild();
+  const cards = built.lanes.flatMap((lane: any) => lane.cards);
+  const { deps, ctx, inputs, live } = await readWorldLive(board, home);
+  const backlogItems = deps.backlog.items().filter(mods.isListed);
+  const { phases, waits } = mods.cardPhasesReleased({
+    ctx,
+    backlogItems,
+    homeCard: (item: any) => mods.cardRiddenOn(item, cards),
+    agents: live.agents.filter((agent: any) => !mods.isStandingHelper(agent)),
+    trees: inputs.trees,
+  });
+  const out: StoredCardColumn[] = [];
+  const expected = new Map<string, string>();
+  for (const [id, phase] of phases) {
+    // the column the runs give, taken through the hold mark and the wait as the board's work cards (and `card status`) take it
+    const item = backlogItems.find((one: any) => one.id === id);
+    const marked =
+      !!item && mods.isOnHold(item) && !mods.runsOf(item, live.agents).some(mods.keepsColumn);
+    const placed = phase
+      ? mods.placedColumn({ column: phase.column, held: marked, waits: waits.get(id), phase })
+          .column
+      : 'off';
+    if (placed !== 'off') {
+      expected.set(id, placed);
+    }
+    for (const card of cards.filter((one: any) => cardCarries(one, id))) {
+      out.push({
+        world: name,
+        card: id,
+        on: card.id,
+        own: card.id === `backlog:${id}`,
+        column: card.column,
+        phase: placed,
+        row: phase?.row ?? '-',
+      });
+    }
+  }
+  const { invariants } = mods;
+  const allItems = deps.backlog.items();
+  const runs = invariants.invariantRunsOf(live.agents);
+  const offBoard = new Set<string>(
+    [...phases].filter(([, phase]) => phase === null).map(([id]) => id),
+  );
+  const problems = [
+    ...invariants.cardsOnceProblems({ cards, items: allItems, offBoard }),
+    ...invariants.heldProblems({ cards, items: allItems, runs }),
+    ...invariants.columnAgreementProblems({
+      cards,
+      expected,
+      allowed: mods.isAllowedColumnDisagreement,
+    }),
+    ...invariants.runsShowProblems({ cards, items: allItems, runs }),
+    ...invariants.sessionsOnceProblems({
+      cards,
+      live: live.live.map((one: any) => one.session),
+      setAside: setAsideSessions(built, cards),
+    }),
+    ...(board.columnProblemsOf(built) ?? ['the build kept no column check']),
+  ].map((line) => `${name}: ${line}`);
+  return { pairs: out, problems };
+}
+
 async function readStoredCardColumns(): Promise<StoredCardReads> {
   const { cardPhasesReleased } = await src('board', 'stages/backlog.ts');
   const { isStandingHelper } = await src('board', 'stages/helpers.ts');
@@ -4745,82 +4838,24 @@ async function readStoredCardColumns(): Promise<StoredCardReads> {
   const { cardRiddenOn } = await src('state', 'queues/backlog/index.ts');
   const { isAllowedColumnDisagreement } = await src('board', 'columns.ts');
   const invariants = await src('state', 'queues/backlog/board-invariants.ts');
-  const out: StoredCardColumn[] = [];
+  const mods = {
+    cardPhasesReleased,
+    isStandingHelper,
+    isListed,
+    isOnHold,
+    placedColumn,
+    keepsColumn,
+    runsOf,
+    cardRiddenOn,
+    isAllowedColumnDisagreement,
+    invariants,
+  };
+  const pairs: StoredCardColumn[] = [];
   const problems: string[] = [];
-  for (const { name, board, home } of worldBoards) {
-    const built = await board.rebuild();
-    const cards = built.lanes.flatMap((lane: any) => lane.cards);
-    const { deps, ctx, inputs, live } = await readWorldLive(board, home);
-    const backlogItems = deps.backlog.items().filter(isListed);
-    const { phases, waits } = cardPhasesReleased({
-      ctx,
-      backlogItems,
-      homeCard: (item: any) => cardRiddenOn(item, cards),
-      agents: live.agents.filter((agent: any) => !isStandingHelper(agent)),
-      trees: inputs.trees,
-    });
-    const expected = new Map<string, string>();
-    for (const [id, phase] of phases) {
-      // the column the runs give, taken through the hold mark and the wait as the board's work cards (and `card status`) take it
-      const item = backlogItems.find((one: any) => one.id === id);
-      const marked = !!item && isOnHold(item) && !runsOf(item, live.agents).some(keepsColumn);
-      const placed = phase
-        ? placedColumn({ column: phase.column, held: marked, waits: waits.get(id), phase }).column
-        : 'off';
-      if (placed !== 'off') {
-        expected.set(id, placed);
-      }
-      for (const card of cards) {
-        const carries =
-          card.backlog?.id === id ||
-          (card.from_backlog ?? []).some((one: any) => one.id === id) ||
-          (card.agents ?? []).some((one: any) => one.card === id);
-        if (carries) {
-          out.push({
-            world: name,
-            card: id,
-            on: card.id,
-            own: card.id === `backlog:${id}`,
-            column: card.column,
-            phase: placed,
-            row: phase?.row ?? '-',
-          });
-        }
-      }
-    }
-    const allItems = deps.backlog.items();
-    const runs = invariants.invariantRunsOf(live.agents);
-    const offBoard = new Set<string>(
-      [...phases].filter(([, phase]) => phase === null).map(([id]) => id),
-    );
-    problems.push(
-      ...[
-        ...invariants.cardsOnceProblems({ cards, items: allItems, offBoard }),
-        ...invariants.heldProblems({ cards, items: allItems, runs }),
-        ...invariants.columnAgreementProblems({
-          cards,
-          expected,
-          allowed: isAllowedColumnDisagreement,
-        }),
-        ...invariants.runsShowProblems({ cards, items: allItems, runs }),
-        ...invariants.sessionsOnceProblems({
-          cards,
-          live: live.live.map((one: any) => one.session),
-          setAside: new Set<string>([
-            ...built.editors.map((one: any) => one.session),
-            ...built.listeners.flatMap((one: any) =>
-              one.active?.session ? [one.active.session] : [],
-            ),
-            ...cards.flatMap((card: any) =>
-              card.listening?.session ? [card.listening.session] : [],
-            ),
-            ...(built.voice ? [built.voice.session] : []),
-            ...built.blank.flatMap((lane: any) => lane.sessions.map((one: any) => one.id)),
-          ]),
-        }),
-        ...(board.columnProblemsOf(built) ?? ['the build kept no column check']),
-      ].map((line) => `${name}: ${line}`),
-    );
+  for (const world of worldBoards) {
+    const read = await readWorldCards(world, mods);
+    pairs.push(...read.pairs);
+    problems.push(...read.problems);
   }
-  return { pairs: out, problems };
+  return { pairs, problems };
 }

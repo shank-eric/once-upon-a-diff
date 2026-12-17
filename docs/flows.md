@@ -114,7 +114,7 @@ The click names its card (`card` in the body), so a session that builds for seve
 |---|---|---|---|
 | R1 | `app` | the card's Review button | `packages/client/web/public/board/columns/actions.ts` (`reviewCard`) |
 | R2 | `contracts` | `POST /api/board/review {card}`, the board's key | `packages/domain/contracts/src/board/routes.ts` (`boardReview`) |
-| R3 | `app` | the route finds the card in the board's own snapshot. The branch and folder are the card's, never the body's | `packages/server/server/src/routes/board.ts` (`review`) |
+| R3 | `app` | the route finds the card in the board's own snapshot. The branch and folder are the card's, never the body's | `packages/server/server/src/routes/board-cards.ts` (`review`) |
 | R4 | `service` | the base is the merge-base with origin's default branch, the head the branch's name | `packages/server-libs/stories/src/local-story.ts` (`reviewBranch`) |
 | R5 | `service` | **writes the story** in the checkout's `.once-upon/`, as `once-upon local` with no chapters does | `packages/server-libs/stories/src/local-story.ts` (`createLocalStory`) |
 | R6 | `app` | Create pull request on a storyless review pushes the head the diff was drawn at, with no Approve, and refuses a branch that has moved past it | `packages/server/server/src/routes/pull-request.ts` (`isStoryless`) |
@@ -185,7 +185,7 @@ flowchart LR
 | 4 | `contracts` | the route: `GET /api/board`, the token or the board's key | `packages/domain/contracts/src/board/routes.ts` (`board`) |
 | 5 | `app` | the page's transport sends its key (the `#key=` fragment, or the cookie on a proxy name) | `packages/client/web/public/board.ts` (`transport`) |
 | 6 | `app` | the bridge recognizes the board's key (`packages/server/server/src/api-call.ts` (`sameToken`)), and lets it reach only the routes whose table entry allows it; any other route is a 403 | `packages/server/server/src/api-call.ts` (`boardKeyMay`) |
-| 7 | `app` | the route | `packages/server/server/src/routes/board.ts` (`app.board.snapshot(`) |
+| 7 | `app` | the route | `packages/server/server/src/routes/board.ts` (`app.board.poll(`) |
 | 8 | `service` | a 2 s cache, one build in flight for every caller, and a generation so a stale build can't refill it | `packages/server-libs/board/src/index.ts` (`async snapshot(`) |
 | 9 | `service` | the build gathers its context and runs the stages | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
 | 10 | `service` | the stages, in order | `packages/server-libs/board/src/stages/index.ts` (`buildBoard`) |
@@ -276,7 +276,7 @@ flowchart LR
 | 5 | `app` | the editor launches an agent with `once-upon dispatch <card> --role author …`, which makes hops 1 to 4 for it and prints the Agent call and its brief | `packages/server/cli/src/commands/dispatch.ts` (`dispatchRun(`) |
 | 6 | `service` | `dispatchRun` writes nothing else for an author (a second open author is the registry's refusal at hop 2); a fixer's start links the worktree it verified to the card | `packages/server-libs/core/src/features/runs/dispatch.ts` (`store.link(`) |
 | 7 | `adapter` | **appends a `link` event to `backlog.jsonl`** (a fixer only) | `packages/server-libs/adapters/src/stores/backlog-file.ts` (`appendBacklogEvent`) |
-| 8 | `app` | `once-upon backlog start <id> --branch <b>` starts a card on a branch (the retired `backlog claim --branch` did the same) | `packages/server/cli/src/commands/backlog.ts` (`store.start(`) |
+| 8 | `app` | `once-upon backlog start <id> --branch <b>` starts a card on a branch (the retired `backlog claim --branch` did the same) | `packages/server/cli/src/commands/backlog-card.ts` (`store.start(`) |
 
 **Work and beats**
 
@@ -296,11 +296,11 @@ flowchart LR
 | 15 | `service` | **appends a `finish` event** with the commit as its result (an author finishing `done` in a checkout on its branch gets git's HEAD, not a typed sha it did not make) | `packages/server-libs/state/src/records/agents/registry/index.ts` (`finish`) |
 | 16 | `outside` | the main session deploys: `scripts/deploy-local.sh --yes <branch>` fast-forwards main and restarts the bridge |  |
 | 17 | `app` | after the deploy, the script runs `backlog land` over the range that went live | `scripts/deploy-local.sh` (`backlog land`) |
-| 18 | `app` | `land` reads the commit each agent's finish recorded | `packages/server/cli/src/commands/backlog.ts` (`recordedTips`) |
+| 18 | `app` | `land` reads the commit each agent's finish recorded | `packages/server/cli/src/commands/backlog-mark.ts` (`recordedTips`) |
 | 19 | `service` | the last recorded commit per card | `packages/server-libs/state/src/queues/backlog/recorded-tips.ts` (`recordedTips`) |
 | 20 | `service` | which cards' commits went live: the recorded tip itself is in the range; or a commit with its patch id is (a rebase or a clean pick); or, for a batch deploy's picked sha whose patch changed, the commit with the tip's author stamp (`packages/server-libs/state/src/queues/backlog/landing.ts` (`pickOf`)) | `packages/server-libs/state/src/queues/backlog/landing.ts` (`landItems`) |
 | 21 | `adapter` | `git rev-list` over the range | `packages/server-libs/adapters/src/git-history.ts` (`commitsInRange`) |
-| 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog.ts` (`store.done(`) |
+| 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog-mark.ts` (`store.done(`) |
 | 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/store.ts` (`done(id: string`) |
 
 A card the script couldn't match is printed, to close by hand with `once-upon backlog done <id> --sha <sha>`. A card on hold (`backlog hold`) is paused, not exempt: a deploy that lands its commit closes it like any other (a done or a drop clears the hold).

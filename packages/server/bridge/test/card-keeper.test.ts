@@ -227,6 +227,33 @@ function holdLock(file: string) {
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
 
+type StoredCard = ReturnType<ReturnType<typeof world>['stored']>[number];
+
+function expectPrCard(card: StoredCard | undefined, want: { session: string; worktree: string }) {
+  assert.equal(card?.source, 'pr');
+  assert.equal(card?.pr, 7);
+  assert.equal(card?.story, 'acme-widgets-7');
+  assert.equal(card?.session, want.session);
+  assert.equal(card?.repo, REPO);
+  assert.equal(card?.worktree, want.worktree);
+  assert.equal(card?.title, 'PR 7');
+}
+
+function expectLocalCard(card: StoredCard | undefined) {
+  assert.equal(card?.source, 'story');
+  assert.equal(card?.story, 'local-one');
+  assert.equal(card?.pr, null);
+}
+
+function expectSessionCard(
+  card: StoredCard | undefined,
+  want: { session: string; worktree: string },
+) {
+  assert.equal(card?.source, 'session');
+  assert.equal(card?.session, want.session);
+  assert.equal(card?.worktree, want.worktree);
+}
+
 test('one build stores a card for each piece of work, and none for a PR with no work, an editor or a blank session', async () => {
   const scene = world();
   const { fixture, says, home } = scene;
@@ -293,22 +320,9 @@ test('one build stores a card for each piece of work, and none for a PR with no 
     ['feat/building', 'feat/local', 'feat/new', 'feat/pr', 'feat/sess', 'feat/two'],
     'one card for each piece of work: not the old PR, the review request, the editor or the blank session',
   );
-  const pr = byBranch.get('feat/pr');
-  assert.equal(pr?.source, 'pr');
-  assert.equal(pr?.pr, 7);
-  assert.equal(pr?.story, 'acme-widgets-7');
-  assert.equal(pr?.session, prSession);
-  assert.equal(pr?.repo, REPO);
-  assert.equal(pr?.worktree, prTree);
-  assert.equal(pr?.title, 'PR 7');
-  const local = byBranch.get('feat/local');
-  assert.equal(local?.source, 'story');
-  assert.equal(local?.story, 'local-one');
-  assert.equal(local?.pr, null);
-  const alone = byBranch.get('feat/sess');
-  assert.equal(alone?.source, 'session');
-  assert.equal(alone?.session, sess);
-  assert.equal(alone?.worktree, sessTree);
+  expectPrCard(byBranch.get('feat/pr'), { session: prSession, worktree: prTree });
+  expectLocalCard(byBranch.get('feat/local'));
+  expectSessionCard(byBranch.get('feat/sess'), { session: sess, worktree: sessTree });
   assert.equal(
     byBranch.get('feat/two')?.session,
     first,

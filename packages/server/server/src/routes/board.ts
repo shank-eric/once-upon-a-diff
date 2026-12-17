@@ -49,14 +49,18 @@ import { BoardError } from '@once-upon-a-diff/foundation/errors';
 import { HttpError } from '../request.ts';
 import { parseBody } from '../validate.ts';
 import { isListedLocalStory } from '@once-upon-a-diff/core/features/review/story-lists';
-import { reviewBranch } from '@once-upon-a-diff/stories/local-story';
 import { PR_DRAFT_FILE } from '@once-upon-a-diff/stories/pr-draft';
-import { recordFix } from '@once-upon-a-diff/core/features/runs/service';
-import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
-import { cardForTold, recordStoryCard } from '@once-upon-a-diff/core/features/cards/story-card';
-import type { MoveTo } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { PrDraft } from '@once-upon-a-diff/contracts/types';
 import type { ApiRoute, Call } from '../types.ts';
+import {
+  addBacklog,
+  dropBacklog,
+  editBacklog,
+  holdBacklog,
+  moveBacklog,
+  somedayBacklog,
+} from './board-backlog.ts';
+import { recordFixOf, review } from './board-cards.ts';
 
 /**
  * The snapshot, with how long its build took, the machine's load and (only when it answered from the last build while a new one runs)
@@ -148,133 +152,6 @@ function prDraft({ app, url, send }: Call) {
     throw new HttpError(404, 'no local story with that id');
   }
   return send(200, { draft: app.stories.readState<PrDraft | null>(id, PR_DRAFT_FILE, null) });
-}
-
-/** POST {card}: Review, a storyless review of the card's branch, and its page link. The card shows no story, so the new one takes its slot. */
-async function review({ app, body, send }: Call) {
-  const id = parseBody('boardReview', body).card;
-  const card = (await app.board.snapshot()).lanes
-    .flatMap((lane) => lane.cards)
-    .find((one) => one.id === id);
-  if (!card) {
-    throw new HttpError(404, 'no card with that id');
-  }
-  if (!card.review) {
-    throw new HttpError(409, 'that card has no branch to review without a story');
-  }
-  let made: { id: string };
-  try {
-    made = reviewBranch({ home: app.home, ...card.review });
-    const told = {
-      id: made.id,
-      title: card.title,
-      repo: card.repo ?? null,
-      branch: card.review.branch,
-    };
-    const named = cardForTold(app.home, told, {});
-    if (named) {
-      recordStoryCard(app.home, { story: made.id, card: named, takeSlot: true });
-    }
-  } catch (err) {
-    throw new HttpError(409, (err as Error).message);
-  }
-  app.board.refresh(); // a click: the page's next poll waits for the build with the card's story
-  return send(200, { url: app.links.story(made.id), story: made.id });
-}
-
-/** The session id a fix recorded from the board is filed under: the board is no Claude session. */
-const BOARD_SID = '00000000';
-
-/** POST {card}: Record as fix, the tip of a branch that moved outside every run as a done fixer run on its card. */
-async function recordFixOf({ app, body, send }: Call) {
-  const id = parseBody('boardRecordFix', body).card;
-  const card = (await app.board.snapshot()).lanes
-    .flatMap((lane) => lane.cards)
-    .find((one) => one.id === id);
-  if (!card) {
-    throw new HttpError(404, 'no card with that id');
-  }
-  if (!card.outside) {
-    throw new HttpError(409, 'that card has no change outside a run to record');
-  }
-  const { sha, branch, repo, path: checkout } = card.outside;
-  let found: Awaited<ReturnType<typeof recordFix>>;
-  try {
-    found = await recordFix(app.home, {
-      repo,
-      branch,
-      sha,
-      checkout,
-      task: `recorded from the board: ${branch} changed outside a run`,
-      sid: BOARD_SID,
-      by: 'board',
-    });
-  } catch (err) {
-    throw new HttpError(409, (err as Error).message);
-  }
-  if (found.finished) {
-    carryApproval(app.home, found.finished);
-  }
-  app.board.refresh(); // a click: the page's next poll waits for the build without "changed outside a run"
-  return send(200, { ok: true, run: found.run, covered: found.covered });
-}
-
-/** An error from the backlog's checks (a bad repo, a missing title, an unknown item) is the caller's: 400. */
-function asBadRequest<T>(run: () => T): T {
-  try {
-    return run();
-  } catch (err) {
-    throw new HttpError(400, (err as Error).message);
-  }
-}
-
-/** POST {title, note?, repo?}: a new backlog item, by "board". */
-function addBacklog({ app, body: raw, send }: Call) {
-  const { title, note, repo } = parseBody('boardBacklogAdd', raw);
-  const item = asBadRequest(() =>
-    app.board.addBacklog({ title, note: note || null, repo: repo || null, by: 'board' }),
-  );
-  return send(200, { ok: true, id: item.id });
-}
-
-/** POST {id, before | edge}: put a backlog item before another, or at the top or bottom. */
-function moveBacklog({ app, body: raw, send }: Call) {
-  const { id, before, edge } = parseBody('boardBacklogMove', raw);
-  const where: MoveTo = before ? { before } : { edge: edge === 'top' ? 'top' : 'bottom' };
-  asBadRequest(() => app.board.moveBacklog(id, where, 'board'));
-  return send(200, { ok: true });
-}
-
-/** POST {id, title?, note?, repo?}: change an open backlog item's title, note or repo (only what is sent changes). */
-function editBacklog({ app, body: raw, send }: Call) {
-  const { id, title, note, repo } = parseBody('boardBacklogEdit', raw);
-  // a repo typed in the form is saved, and the page is told when it looks wrong (asked before the edit: the edit would make it a card's)
-  const warning = repo ? app.board.typedRepoNote(repo) : null;
-  asBadRequest(() =>
-    app.board.editBacklog(id, { title, note: note ?? undefined, repo: repo ?? undefined }, 'board'),
-  );
-  return send(200, { ok: true, ...(warning ? { warnings: [warning] } : {}) });
-}
-
-/** POST {id, on, reason?}: a card on hold (or released). The store refuses a closed card, as `backlog hold` does. */
-function holdBacklog({ app, body: raw, send }: Call) {
-  const { id, on, reason } = parseBody('boardBacklogHold', raw);
-  asBadRequest(() => app.board.holdBacklog(id, on, reason || null, 'board'));
-  return send(200, { ok: true });
-}
-
-/** POST {id, on}: a card to the Someday section (or back). The ledger says whether an agent is working it (the store refuses then). */
-function somedayBacklog({ app, body: raw, send }: Call) {
-  const { id, on } = parseBody('boardBacklogSomeday', raw);
-  asBadRequest(() => app.board.somedayBacklog(id, on, 'board'));
-  return send(200, { ok: true });
-}
-
-/** POST {id}: drop a backlog item. The line stays in the file. */
-function dropBacklog({ app, body, send }: Call) {
-  const { id } = parseBody('boardBacklogDrop', body);
-  asBadRequest(() => app.board.dropBacklog(id, 'board'));
-  return send(200, { ok: true });
 }
 
 /** POST {paused}: pause (true) or resume (false) voice. */

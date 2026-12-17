@@ -26,48 +26,7 @@
     "packages/server-libs/core/src/features/review/github-watcher/branch-prs.ts": {
       "max-params": 1
     },
-    "packages/server/bridge/test/backlog.test.ts": {
-      "complexity": 1
-    },
-    "packages/server/bridge/test/card-keeper.test.ts": {
-      "complexity": 1
-    },
-    "packages/server/bridge/test/fixtures/board-worlds/worlds.ts": {
-      "complexity": 2,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server/cli/src/args.ts": {
-      "complexity": 1
-    },
-    "packages/server/cli/src/commands/approve.ts": {
-      "complexity": 1
-    },
-    "packages/server/cli/src/commands/backlog.ts": {
-      "complexity": 2,
-      "max-lines": 1
-    },
-    "packages/server/cli/src/commands/card.ts": {
-      "complexity": 3,
-      "max-lines": 1
-    },
-    "packages/server/cli/src/commands/stories.ts": {
-      "complexity": 2,
-      "max-lines": 1,
-      "max-lines-per-function": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
     "packages/server/cli/test/card-runs.test.ts": {
-      "complexity": 1
-    },
-    "packages/server/server/src/index.ts": {
-      "complexity": 1,
-      "max-lines": 1,
-      "max-lines-per-function": 1
-    },
-    "packages/server/server/src/routes/board.ts": {
-      "max-lines": 1
-    },
-    "packages/server/server/src/routes/local-story.ts": {
       "complexity": 1
     }
   }

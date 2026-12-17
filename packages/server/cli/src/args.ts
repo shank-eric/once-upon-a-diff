@@ -40,6 +40,10 @@ const BOOLEAN_FLAGS = new Set([
   'no-rewrite-paths',
 ]);
 
+function takesValue(key: string, next: string | undefined): next is string {
+  return !BOOLEAN_FLAGS.has(key) && next !== undefined && !next.startsWith('--');
+}
+
 export function parseArgs(argv: string[]): { command: string | undefined; opts: CliOpts } {
   const [command, ...rest] = argv;
   const opts: CliOpts = {};
@@ -59,12 +63,12 @@ export function parseArgs(argv: string[]): { command: string | undefined; opts: 
     }
     const key = arg.slice(2);
     const next = rest[i + 1];
-    let value: string | true = true;
-    if (!BOOLEAN_FLAGS.has(key) && next !== undefined && !next.startsWith('--')) {
-      value = next;
+    if (takesValue(key, next)) {
+      opts[key] = next;
       i++;
+    } else {
+      opts[key] = true;
     }
-    opts[key] = value;
   }
   return { command, opts };
 }
