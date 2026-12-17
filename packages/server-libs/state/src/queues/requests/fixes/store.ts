@@ -27,11 +27,7 @@ export const failure = (status: number, message: string) =>
   Object.assign(new Error(message), { status });
 
 export const fixesFile = (home: string) => path.join(home, 'fixes.json');
-/**
- * fixes.json as a queue: a wait's claim on a fix request lasts until it's reported on or taken back, or until the claimant
- * goes quiet for SESSION_QUIET_MS (terms/liveness). `refreshed_at` is the last sign of life: `once-upon working` and the
- * claimant's own waits (`refreshFixClaims`) write it, so a long fix of a live session stays its own.
- */
+/** A claim lasts until reported or taken back, or the claimant is quiet for SESSION_QUIET_MS; `refreshed_at` is its last sign of life. */
 export const fixesQueue = (home: string) =>
   new RequestQueue<FixRequest>(fixesFile(home), {
     claimFreshMs: SESSION_QUIET_MS,
@@ -48,11 +44,7 @@ export const isFixClaimed = (request: FixRequest, now = Date.now()): boolean =>
 const heldBy = (request: FixRequest, consumer: string) =>
   request.status === 'pending' && request.claimed_by === consumer;
 
-/**
- * Says `consumer` is still at its fix requests: their claims count from now (`refreshed_at`; `claimed_at` stays the first
- * time, which `fixed` reads as the fixer run's start). A claim stored before `refreshed_at` existed never expires, so it is
- * left alone here too.
- */
+/** Moves only `refreshed_at`: `fixed` reads `claimed_at` as the run's start. A claim stored before `refreshed_at` existed never expires, so it is left alone. */
 export function refreshFixClaims(home: string, consumer: string): void {
   const stale = (request: FixRequest) =>
     heldBy(request, consumer) &&
@@ -129,11 +121,6 @@ function applyRequest(note: LocalNote, request: FixRequest, now: string): void {
   }
 }
 
-/**
- * Brings a story's notes in line with its fix requests (the record), in place: each note takes the marks of the latest
- * request that carries it, and a note sent to a request fixes.json doesn't have goes back to the drafts. True when a note
- * changed.
- */
 function alignNotes(notes: LocalNote[], requests: FixRequest[], now: string): boolean {
   const latest = new Map<string, FixRequest>();
   const oldestFirst = [...requests].sort((first, second) =>

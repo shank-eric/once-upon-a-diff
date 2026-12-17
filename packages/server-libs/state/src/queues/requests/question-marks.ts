@@ -1,13 +1,4 @@
-/**
- * The reviewer's marks on a story's questions (<home>/state/<story id>/questions.json): which ones were dismissed or
- * collapsed, where a rebuild moved them, and which answers were read.
- *
- *   {dismissed: {<question id>: at}, collapsed: {<question id>: true},
- *    moved: {<question id>: step}, moved_key: {<question id>: chapter key}, read: {<question id>: when its answer was last read}}
- *
- * `moved` is where a rebuild put a question asked on a chapter it re-told (0: the Overview), so it shows with the
- * chapter that tells its file now (stories/src/rebuild.ts).
- */
+/** `moved` is where a rebuild put a question asked on a chapter it re-told (0: the Overview). */
 import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
@@ -147,11 +138,7 @@ export interface MarkRequest extends ReadOptions {
   ids: string[];
 }
 
-/**
- * Applies one of QA_ACTIONS to the question ids, and returns the marks. A read keeps the newest answer the client says
- * it saw (never the time of the request, so an answer that arrived in between stays unread) and never moves a mark
- * back. An unread holds the question unread until an explicit read.
- */
+/** A read keeps the newest answer the client saw, never the request time, so an answer that arrived in between stays unread. */
 export function applyMarks(
   home: string,
   story: string,
@@ -191,10 +178,6 @@ interface Judged {
   answers: { at: string }[];
 }
 
-/**
- * Whether the question has an answer the reviewer hasn't read: one newer than the question's read mark, or, with no
- * mark, one under UNREAD_DAYS old. A dismissed question has nothing unread.
- */
 export function isUnread(question: Judged, marks: QaMarks, now = Date.now()): boolean {
   if (!question.answers.length || marks.dismissed[question.id]) {
     return false;

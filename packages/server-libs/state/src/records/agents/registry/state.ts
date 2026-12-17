@@ -73,11 +73,7 @@ export function beat(
   });
 }
 
-/**
- * `beat`, except that a beat with no open run to land on (the agent was never registered, or its run is over) still goes to
- * the progress file: the line is what the subagent panel shows, and a beat must not be lost for a missing registration.
- * Returns whether the beat landed on a run; the reason it did not is passed to `warn`. A beat that is not a beat still throws.
- */
+/** A beat with no open run still goes to the progress file, which is what the subagent panel shows; returns whether it landed. */
 export function beatOrLog(
   registry: RegistryCore,
   name: string,
@@ -114,11 +110,7 @@ export function beatOrLog(
   }
 }
 
-/**
- * A line in the progress file only, for `name` (a heavy command's own note): no event, so the run's step and its sign of
- * life are untouched and a name with no open run (a deploy) warns of nothing. N/M is the open run's latest beat, else 1/1.
- * Nothing without a progress file; the caller swallows a failure.
- */
+/** A line in the progress file only: no event, so the run's step and sign of life are untouched; the caller swallows a failure. */
 export function progressNote(
   registry: RegistryCore,
   name: string,

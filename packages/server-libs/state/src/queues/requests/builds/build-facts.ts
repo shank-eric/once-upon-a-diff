@@ -99,11 +99,6 @@ export const rebuildFields = (build: Build) => ({
   ...(build.local ? { local: build.local } : {}),
 });
 
-/**
- * Does a story for the PR, told from `head`, finish this request? It does unless the request is an update and the
- * story is still the one told from the commit it was asked to update from. A rebuild is finished only by publishing
- * the story again (`published`), not by the story being there.
- */
 export const storyFinishes = (
   build: Build | null,
   head: string | null | undefined,
@@ -136,10 +131,6 @@ export interface HandScope {
 /** A request is a story's own when it is a rebuild, or an update of a local story. */
 const isStoryRequest = (build: Build): boolean => isRebuild(build) || build.kind === 'local';
 
-/**
- * Should a wait with this scope take the request? A story wait takes that story's own requests and nothing else. A repo or
- * catch-all wait leaves a story's request to the story's own listener while one is live.
- */
 export function handsTo(build: Build, { repo, story, storyTakers }: HandScope): boolean {
   if (story) {
     // a story's own listener takes its rebuilds and, for a local story, its updates (a PR's update is the repo's)

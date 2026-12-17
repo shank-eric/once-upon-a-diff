@@ -1,7 +1,3 @@
-/**
- * The board's agents: the registered ones (agents.jsonl, events.ts), with the editors read apart. The ledger and
- * progress files the registry mirrors into are logs for people and scripts, never read here.
- */
 import path from 'node:path';
 import { agentEventsIn } from './events-file.ts';
 import { foldAgentEvents } from './events.ts';

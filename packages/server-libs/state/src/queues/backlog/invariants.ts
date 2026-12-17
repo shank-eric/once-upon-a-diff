@@ -1,11 +1,4 @@
-/**
- * Facts that hold between records, one named predicate each (the files' shapes are checked on read; these are the joins nothing
- * else checks). `once-upon doctor` and the card keeper report what they find and never change a file.
- * (a) one open card per repo and feature branch, (b) one open card per story, (c) no open card whose work is already in the
- * default branch, (d) no open run on a closed card, (e) a story and its card name each other (an empty slot is not judged), (f) an open card with a PR has a branch
- * (a reset card is not judged),
- * (g) one open card per repo and PR.
- */
+/** The joins between records that nothing else checks: `once-upon doctor` and the card keeper report them and never change a file. */
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { branchKey, prKey, sameRepo } from '@once-upon-a-diff/terms/ids';
 import { runIsOpen } from '../../records/agents/events.ts';
@@ -45,10 +38,7 @@ export const sharedStoryProblems = (items: Card[]): string[] =>
     (cards) => `${idsOf(cards)} are open for story ${cards[0]!.story}`,
   );
 
-/**
- * (c) An open card whose work is already in the default branch (landed, never closed). `tipsOf` gives the shas that stand for the
- * card's work and `inDefault` says whether the default branch has one: the reads that need git, left to the caller so this stays pure.
- */
+/** The reads that need git are the caller's (`tipsOf`, `inDefault`), so this stays pure. */
 export function landedOpenProblems(
   items: Card[],
   tipsOf: (card: Card) => string[],

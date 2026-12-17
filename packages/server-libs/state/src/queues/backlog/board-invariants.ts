@@ -1,9 +1,4 @@
-/**
- * Facts that hold between the stored cards and the board's cards, one named predicate each, pure over structural types: the board-world
- * tests run them over every world, and the bridge reports them in its health reply for the board it last built (`once-upon doctor` reads that).
- * Each returns the problems it finds, one line apiece, and changes nothing. A research card is not asked for a link (it has no branch):
- * it shows by its research run.
- */
+/** A research card is not asked for a link: it has no branch and shows by its research run. */
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { attachedTo, isClosed, isOnHold, isListed, joinsWork } from './cards/state.ts';
 import { runIsOpen } from '../../records/agents/events.ts';
@@ -37,10 +32,7 @@ export interface InvariantRun {
   open: boolean;
 }
 
-/**
- * The runs the predicates read: each run of the ledger with the card it names, its key as the board shows it, and whether it is open and
- * not superseded (an open run on a card that has a later run is left behind, as the board leaves it: nothing asks it to show).
- */
+/** An open run on a card that has a later run is left behind, as the board leaves it. */
 export function invariantRunsOf(agents: LedgerAgent[]): InvariantRun[] {
   const runs = agents.flatMap((agent) => [...(agent.earlier ?? []), agent]);
   const latest = new Map<string, number>();
@@ -82,10 +74,6 @@ function onAttachBranch(item: Item, cards: InvariantCard[]): InvariantCard[] {
     : [];
 }
 
-/**
- * The work cards on the repo and branch a card is attached to that carry no stored card at all while no card on that branch carries
- * this one: its work shown loose, beside the card.
- */
 function looseOnAttach(item: Item, cards: InvariantCard[]): InvariantCard[] {
   if (!joinsWork(item)) {
     return [];
@@ -96,11 +84,7 @@ function looseOnAttach(item: Item, cards: InvariantCard[]): InvariantCard[] {
     : onBranch.filter((card) => card.kind === 'work' && !carriedBy(card).length);
 }
 
-/**
- * (a) Each listed, open or started card appears on exactly one board card: none twice, none missing unless `offBoard` has it (its
- * phase takes it off the board), and its work not shown loose beside it: the work card for the repo and branch its `attach` names
- * carries it. A card with no carrier at all is only a problem when `requireShown` says the caller knows what shows.
- */
+/** A card with no carrier is a problem only when `requireShown` says the caller knows what shows. */
 export function cardsOnceProblems(input: {
   cards: InvariantCard[];
   items: Item[];
@@ -127,10 +111,6 @@ export function cardsOnceProblems(input: {
   });
 }
 
-/**
- * (b) A card on hold is in the On hold column, and so is the work card its `attach` names, unless a run of its own keeps that card in
- * its column (`keepsColumn`).
- */
 export function heldProblems(input: {
   cards: InvariantCard[];
   items: Item[];
@@ -152,10 +132,6 @@ function keepsItsColumn(card: InvariantCard, id: string, runs: InvariantRun[]): 
   return (card.agents ?? []).some((agent) => named.has(agent.key) && keepsColumn(agent));
 }
 
-/**
- * (c) A card's column on the board is the column its own record gives (`expected`, by id: what `card status` shows), or the pair
- * is one `allowed` says the board may add. A card with no expected column is not compared.
- */
 export function columnAgreementProblems(input: {
   cards: InvariantCard[];
   expected: ReadonlyMap<string, string>;
@@ -188,10 +164,6 @@ export function runsShowProblems(input: {
     .map((run) => `run ${run.key} names ${run.card}, and no card carrying it shows the run`);
 }
 
-/**
- * (e) Every live session that is not set aside (an editor's, a listener, the voice session or a blank one: `setAside`) is on exactly
- * one board card, whichever claim, branch or card placed it. A session on no card is gone from the board.
- */
 export function sessionsOnceProblems(input: {
   cards: InvariantCard[];
   live: string[];
@@ -212,11 +184,6 @@ export function sessionsOnceProblems(input: {
     });
 }
 
-/**
- * Every board invariant that needs only the cards, the stored cards and the runs, as one list: (a) a card shown twice or its work
- * shown loose beside it (what shows at all is the board's to say, a phase can take a card off it), (b) a held card in On hold,
- * (d) every open run shown. What the bridge's health reply carries (ADR-26).
- */
 export const boardProblems = (input: {
   cards: InvariantCard[];
   items: Item[];

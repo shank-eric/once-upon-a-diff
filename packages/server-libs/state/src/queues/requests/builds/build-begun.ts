@@ -11,10 +11,7 @@ export interface BegunStory {
   head_oid?: string | null;
 }
 
-/**
- * What a started build asks of its story: an update when the PR's head moved past the story's, else a rebuild of it (an
- * update at the same head would never be finished by a republish, and a rebuild is finished by any publish).
- */
+/** An update at the same head would never be finished by a republish; a rebuild is finished by any publish. */
 function askedOf(story: BegunStory | null, head: string | null): Partial<Build> {
   if (!story) {
     return {};

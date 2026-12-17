@@ -53,12 +53,7 @@ export class BuildStore {
     return this.queue.pending();
   }
 
-  /**
-   * A pending request is "queued" until a listener claims it, then "building" while the claim is fresh.
-   * `once-upon wait` claims each request it hands over. On a long build, `once-upon builds --start <id>`
-   * refreshes the claim. A claim with no refresh for SESSION_QUIET_MS goes back to queued, and the next wait
-   * hands it out again.
-   */
+  /** A claim with no refresh for SESSION_QUIET_MS goes back to queued. */
   stateOf(build: Build | null, now = Date.now()): BuildState {
     if (!build) {
       return 'none';
@@ -77,14 +72,7 @@ export class BuildStore {
     return this.queue.claim(idOrKey, consumer);
   }
 
-  /**
-   * The build requests a wait should hand over: queued ones (never claimed, or a claim gone stale) for its repo,
-   * or every repo when it has no --repo, oldest first. They come from builds.json, so ones asked before the
-   * consumer started waiting aren't missed. Each is claimed for the consumer in the same locked write, so another
-   * listener doesn't get it too.
-   * A story wait (`story`) takes that story's rebuilds and nothing else. A repo or catch-all wait leaves a rebuild
-   * to the story's own listener while one that takes build requests is live (`live`: listeners()).
-   */
+  /** Each is claimed in the same locked write, so another listener does not get it too. */
   toHand(
     consumer: string,
     {

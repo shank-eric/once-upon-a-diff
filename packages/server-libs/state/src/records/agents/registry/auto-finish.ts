@@ -6,11 +6,7 @@ import type { LedgerAgent } from '../ledger.ts';
 import { finish } from './finish.ts';
 import type { RegistryCore } from './types.ts';
 
-/**
- * The commit an author's branch holds above its start tip and main, for a run the sweep stops or fails (finish records one itself
- * only for a `done` author): the card keeps its work built, so an ack or a stop never sends it back to Backlog. Nothing for any
- * other kind.
- */
+/** Finish records a commit only for a `done` author, so a run the sweep stops or fails records it here and an ack never sends the card back to Backlog. */
 export function keptCommit(agent: LedgerAgent): { result?: AgentResult } {
   const made = agent.kind === 'author' ? madeAboveBase(agent) : null;
   return made ? { result: made } : {};
@@ -23,14 +19,7 @@ export function endedByQuiet(agent: LedgerAgent) {
   return { ...end, ...kept };
 }
 
-/**
- * Ends the run of `sid:name` whose subagent has stopped without finishing it (the SubagentStop hook, `agent auto-finish`):
- * `finish --by auto-finish`: an author's or a critic's run (work that owes a commit or findings) is `failed`, outcome
- * "stopped without agent finish", so its card shows a failure and not a Done it never reported; any other kind (a helper,
- * researcher, storyteller) is `done`, outcome `auto-finished`. Only a run still `running` or `fixing`: never one parked on a
- * person (plan, waiting, review), one already over, a standing helper, an editor or a parent session's own run (`--self`),
- * which idle between requests by design. A later finish by the agent replaces this one (events.ts). Returns the run it ended, or null when it ended none.
- */
+/** A later finish by the agent replaces this one (events.ts). */
 export function autoFinish(registry: RegistryCore, sid: string, name: string): LedgerAgent | null {
   const agent = registry.agents().find((one) => one.sid === sid && one.name === name);
   if (!agent?.run || !canAutoEnd(agent)) {

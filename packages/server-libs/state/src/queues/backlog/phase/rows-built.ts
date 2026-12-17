@@ -20,10 +20,6 @@ import {
   hasOpenPr,
 } from './phase-facts.ts';
 
-/**
- * Whether the work after a critic's findings was never finished: a done work run since the critic ended would have been the
- * fix. A failed or stopped fix round is not, so the findings are still due.
- */
 export const fixesStillDue = ({ latestCritic, runs }: PhaseFacts): boolean =>
   latestCritic?.state === 'done' &&
   (latestCritic.findings ?? 0) > 0 &&
@@ -69,11 +65,7 @@ export function rowFailed(facts: PhaseFacts): PhaseVerdict {
   return phaseOf('backlog', '3', msOf(latestWork.ended), true);
 }
 
-/**
- * What the latest critic's findings stand as: `fresh` (owed a fix: row 4), `left` (`agent left` marked them for the reader) or
- * `lapsed` (silent past STALE_MS, never handled). Left and lapsed stand until a done work run or a later critic comes after;
- * a failed or stopped fix round does not clear them: it leaves the tag (rows 5a/6), not row 4.
- */
+/** Left and lapsed stand until a done work run or a later critic; a failed or stopped fix round does not clear them. */
 export function openFindings(facts: PhaseFacts): 'fresh' | 'left' | 'lapsed' | undefined {
   const { latestCritic: critic, when, nowMs } = facts;
   if (!hasFindings(critic)) {

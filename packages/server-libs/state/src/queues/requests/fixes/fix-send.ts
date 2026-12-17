@@ -29,10 +29,6 @@ function whereOf(id: string, meta: StoryMeta): { branch: string | null; checkout
   return { branch: meta.head_ref || null, checkout: null };
 }
 
-/**
- * Hands the story's draft notes (all of them, or the ids given) to a session as one fix request.
- * story: {id, meta, ref}. Returns the request.
- */
 export function sendNotes(
   home: string,
   store: StoryStore,

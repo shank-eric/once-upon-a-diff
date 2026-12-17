@@ -10,12 +10,7 @@ import { isClosed } from '../cards/state.ts';
 import type { BacklogItem } from '../types.ts';
 import { isWorktreesFolder } from '../worktree-check.ts';
 
-/**
- * A landed card's `<branch>.notes.md` and the plan check's `check-<branch>.notes.md` move into `<worktrees>/notes-archive/` (the
- * worktrees folder is the one its worktree link sits in, else the one next to its repo's known checkout; a link to a main
- * checkout archives nothing), under a dated or numbered name when that name is taken. A file an open card names, or one an
- * open run still uses, stays. No worktrees folder, no notes file or a move that fails leaves the landing as it is.
- */
+/** A file an open card names, or one an open run still uses, stays; no worktrees folder or a failed move leaves the landing as it is. */
 export function archiveNotes(home: string, item: BacklogItem, items: BacklogItem[]): void {
   if (!item.branch) {
     return;
@@ -70,10 +65,7 @@ function notesInUse(
     openRuns.some((run) => run.branch === branch || path.basename(run.notes ?? '') === file);
 }
 
-/**
- * A landed card's runs still parked in review (a storyteller's, say) are over: finished "landed at <sha>" with the ledger line
- * `agent finish` writes, so the card is never in Ready to review. One run that will not finish is logged and skipped: the card is landed.
- */
+/** One run that will not finish is logged and skipped: the card is landed. */
 export function finishParkedRuns(home: string, id: string, sha: string | null): void {
   const { board } = readSettings(home);
   const registry = new AgentRegistry(home, {

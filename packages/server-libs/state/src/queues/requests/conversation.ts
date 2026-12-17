@@ -1,17 +1,3 @@
-/**
- * The panel's conversation around the inbox's questions: which session each was handed to, what it says it is doing,
- * and which listener a question goes to. The reviewer's marks on them (dismissed, collapsed, moved, read) are
- * question-marks.ts, re-exported here.
- *
- *   <home>/handed.json                       {<question id>: {consumer, at}}, written by `once-upon wait`
- *   <home>/asking.json                       {<question id>: {note, at, by}}, written by `once-upon asking` while a session
- *                                            works on a question, cleared by `once-upon answer`
- *
- * Routing: a question goes to a live listener for its story (`wait --story`)
- * when there is one. A repo-wide or catch-all wait leaves it alone while that
- * story listener is live, and takes it once the story listener is gone. A
- * question already handed to one session, or dismissed, isn't handed to another.
- */
 import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
@@ -120,13 +106,7 @@ const whatOf = (handed: Handed[string] | undefined, asking: Asking[string] | und
   note_at: asking?.at || null,
 });
 
-/**
- * A question's status from what the wait handed over and the session said since. It is working while a listener's beat
- * says it is handling this question (`handling`), or while the handover or the session's last note is under QUESTION_STALL_MS
- * old. A session that took it and went back to waiting, or went away, without answering is stalled once it has been
- * quiet that long. A listener back in `wait` is no sign of work on it. A relayed question is `relaying` until the agent
- * says something (`once-upon asking`), and stalls after QUESTION_RELAY_STALL_MS instead. One no session took is queued.
- */
+/** Until the agent says something a relayed question is `relaying` and stalls after QUESTION_RELAY_STALL_MS; after that, QUESTION_STALL_MS as any other. */
 function statusOf(
   handed: Handed[string] | undefined,
   asking: Asking[string] | undefined,
@@ -156,11 +136,6 @@ export function questionStatus(
   return statusOf(handed, asking, handling, now);
 }
 
-/**
- * The story's questions as the panel shows them: each marked dismissed or collapsed, who it went to, whether its answer
- * is unread, and for one with no answer yet its status. A question a rebuild moved shows on its new step, with the step
- * it was asked on as `asked_on`.
- */
 export function withMarks<
   Q extends {
     id: string;
@@ -208,12 +183,7 @@ export function withMarks<
   }));
 }
 
-/**
- * Which of these questions `consumer` (waiting with `scope`, {repo} or {story} or neither, and `live`: listeners()) should take now:
- * {take, defer}. Deferred ones belong to a live story listener for now, and the wait looks at them again.
- * Dismissed questions, and ones handed to another session, are dropped. The ones taken are noted handed to `consumer`
- * in the same locked write as the check, so two waits can't both take one.
- */
+/** The ones taken are noted handed in the same locked write as the check, so two waits cannot both take one. */
 export function routeQuestions<Q extends { id: string; story: string }>(
   home: string,
   consumer: string,

@@ -1,19 +1,4 @@
-/**
- * The background agents the board shows inside their parent session's card: the agents registered through
- * `once-upon agent start|state|beat|finish`, folded from <home>/agents.jsonl (events.ts, registry.ts). Nothing here is
- * parsed from text. The ledger and progress files (the settings board_ledger_file and board_progress_file) are logs the
- * CLI writes for people and scripts (registry.ts mirrors each event there); the board never reads them.
- *
- * States: running; waiting (finished, but its result needs a decision; `review` set when it is parked on your story
- * review instead of a question); plan and fixing (the launching session, not you, is the next actor: a plan to check,
- * a critic's findings being fixed); done, failed and stopped. A running critic (kind `critic`) or storyteller (kind `storyteller`) is a gate too.
- *
- * A finished agent with no card to sit in is a card of its own, in the column finishedColumn (board/agent-home.ts) picks
- * from its fields, for board_finished_wait_minutes (30; an author in Waiting stays board_done_hours, 1 hour) after its
- * latest event (an author whose commit is on a branch that is not merged waits in Ready for your review, Ready to ship or PR open
- * with no timer instead: see pendingColumn). The board's Finish on that card finishes a still-waiting agent through the registry, and otherwise just
- * records the click (adapters/stores/finished-agents.ts).
- */
+/** The ledger and progress files are logs the CLI writes for people and scripts; the board never reads them. */
 import type { RunState } from '@once-upon-a-diff/terms/run-states';
 import type { BoardBeat, BoardGate } from '@once-upon-a-diff/contracts/types';
 import type { AgentKind, AgentResult, AgentRole } from './agent-types.ts';
@@ -35,10 +20,7 @@ export interface LedgerAgent {
   outcome: string | null;
   /** the notes file its latest event names, when one does */
   notes?: string | null;
-  /**
-   * the runs before this one, oldest first: a `start` of the same sid and name (a SendMessage follow-up, a fix round)
-   * starts a new run, and the earlier one is kept here as it stood
-   */
+  /** the runs before this one, oldest first, as they stood */
   earlier?: LedgerAgent[];
   run?: string | null;
   /** the launching session's full id, when the agent was registered from a Claude session */

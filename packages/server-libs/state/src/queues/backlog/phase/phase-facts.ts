@@ -63,10 +63,6 @@ export const onlyPlans = (runs: LedgerAgent[]): boolean => {
   return work.length > 0 && work.every(isPlanRun);
 };
 
-/**
- * Whether the card is built: started on a branch, or an open card on a branch whose author finished done with a commit.
- * A dispatch has no `backlog start` (ADR-25), so the finished work stands for it, whoever made the card.
- */
 export function isBuilt(
   item: Pick<BacklogItem, 'state' | 'branch' | 'research'>,
   runs: LedgerAgent[],

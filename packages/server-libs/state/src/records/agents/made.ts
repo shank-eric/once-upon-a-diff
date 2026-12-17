@@ -1,13 +1,4 @@
-/**
- * What a registered author made, from git, for one that finishes without saying (`agent finish` with no --commit,
- * --pr, --branch or --card). The registered branch's tip is recorded when the agent starts (the start event's `tip`);
- * at finish the branch counts as made when it still exists and its tip is no longer that one, including after a
- * fast-forward into main. With no recorded start tip (the branch did not exist yet, or the start predates the field)
- * there is no automatic result: the author passes `--commit`. The branch, not the registered cwd: that is the main
- * checkout, and a branch's ref is the same from any checkout. A cwd that is not a checkout of the agent's registered
- * repo is nothing to look at. Every git failure, a slow one included (GIT_TIMEOUT_MS: this runs inside the board's
- * Finish request), is "made nothing here", so registering and finishing never fail because of it.
- */
+/** Every git failure, a slow one included (this runs in the board's Finish request), means made nothing; with no start tip the author passes `--commit`. */
 import { remoteNamed } from '@once-upon-a-diff/foundation/repos';
 import { defaultBranchOf, runGit } from '@once-upon-a-diff/adapters/git';
 import type { AgentResult } from './agent-types.ts';
@@ -61,11 +52,7 @@ export function madeOnBranch(agent: Registered): AgentResult | null {
   return tip && tip !== agent.tip ? { commit: tip, branch: agent.branch } : null;
 }
 
-/**
- * A run's own commit: its branch tip when that moved since the run started and is not the default branch's tip (a branch
- * reset to main made nothing). Unlike madeOnBranch, a branch fast-forwarded into main does not count: a hand-back holds
- * what the run built, not what a deploy landed (madeOnBranch keeps a deployed branch's commit for a finish after the deploy).
- */
+/** Unlike madeOnBranch, a branch fast-forwarded into main does not count: a hand-back holds what the run built, not what a deploy landed. */
 export function madeAboveBase(agent: Registered): AgentResult | null {
   if (!agent.cwd || !agent.branch) {
     return null;
@@ -75,11 +62,7 @@ export function madeAboveBase(agent: Registered): AgentResult | null {
   return tip && tip !== agent.tip && tip !== base ? { commit: tip, branch: agent.branch } : null;
 }
 
-/**
- * Whether an author's worktree has changes no commit holds (modified, staged or untracked files), read once at its finish: the
- * worktree is the checkout of the agent's branch, found from the registered checkout's `git worktree list`. Null when there is
- * no such worktree or git fails or is slow: nothing to say, never an error.
- */
+/** Null when there is no such worktree or git fails or is slow: nothing to say, never an error. */
 export function uncommittedWorktree(agent: Pick<LedgerAgent, 'cwd' | 'branch'>): string | null {
   if (!agent.cwd || !agent.branch) {
     return null;

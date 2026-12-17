@@ -49,10 +49,7 @@ const newNote = (fields: Omit<NoteFields, 'inbox'>): LocalNote => ({
   ...(fields.chapter == null ? {} : { chapter: fields.chapter }),
 });
 
-/**
- * A new note on the story; it's sent at once when the story's Auto-send is on, unless it came from a drafted
- * comment. Returns {note, request}.
- */
+/** Sent at once when the story's Auto-send is on, unless it came from a drafted comment. */
 export function addNote(
   home: string,
   store: StoryStore,

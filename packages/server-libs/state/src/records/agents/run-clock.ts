@@ -13,23 +13,11 @@ import { lastActivity, type LedgerAgent } from './ledger.ts';
 
 export { STALE_MS, QUIET_MS, STORYTELLER_STALE_MS };
 
-/**
- * How long a run may stay silent before it is read as dead: an hour for a working storyteller, STALE_MS for the rest. A run
- * parked on a question, plan or story review waits on a person, not the agent, so it keeps STALE_MS whatever its kind.
- */
+/** A run parked on a question, plan or story review waits on a person, so it keeps STALE_MS whatever its kind. */
 export const staleAfterMs = (agent: { kind?: string | null; state?: string | null }): number =>
   agent.kind === 'storyteller' && isSweptRunState(agent.state) ? STORYTELLER_STALE_MS : STALE_MS;
 
-/**
- * The run clocks: one owner for "is this run live". Three windows, each with its own question:
- * - `staleAfterMs` (here): silent this long and an open run is left behind, so it holds no slot, covers no tip and takes no
- *   unnamed event. An hour for a working storyteller, STALE_MS (24 h) for every other kind and for any parked run. `runIsStale` / `runIsLive` /
- *   `runIsWorkingLive` read it; every "live run" rule calls them (registry, slots, implicit, landing, phase, the board).
- * - `QUIET_MS`: the sweep and the board's dead-runs stage judge a running or fixing run with a transcript by it, not by this.
- * - flat STALE_MS, by name, where the question is an age and not liveness: `forgotten()` (a parked run waits on a person, not
- *   the agent), a critic's findings lapsing after it ended (phase/rows-built.ts rowFixesDue), and the sweep's no-transcript rule.
- * A run with no sign of life at all counts as "now": live.
- */
+/** One owner for "is this run live": `staleAfterMs` (an hour for a working storyteller, else STALE_MS); QUIET_MS is the sweep's and the dead-runs stage's (ADR-26). */
 
 /** Whether a run has been silent past its limit (staleAfterMs, by kind and state): pair it with runIsOpen / runIsWorking. */
 export const runIsStale = (
@@ -71,10 +59,6 @@ export const runIsOpenOffReview = (agent: Pick<LedgerAgent, 'state' | 'review'>)
 export const runIsWorking = (agent: Pick<LedgerAgent, 'state'>): boolean =>
   isWorkingRunState(agent.state);
 
-/**
- * Whether a run takes an event for it: the run is open (or its auto-finish is being replaced), and the event names no
- * other run (one with no run, or either side unnamed, is for this one).
- */
 export function takesEvent(
   agent: Pick<LedgerAgent, 'state' | 'run'>,
   eventRun: string | null | undefined,

@@ -1,15 +1,4 @@
-/**
- * What a started backlog item is being worked by, found from three places (the `start` event only says a branch and
- * who started it, `by`):
- *
- *   worktrees   any git worktree on that branch, in the checkouts the board knows for the item's repo
- *   sessions    any live session on that branch, or working inside such a worktree
- *   agent       the registered agent whose run names the item (phase/index.ts), with its latest
- *               progress beat. Never guessed from `by`, a worktree folder's name or the agent's task text
- *
- * and whether the branch's work has merged. An open item with a run is linked by the agent alone (`agentLinks`). The
- * one place for those rules. Pure: board.ts gathers the facts.
- */
+/** Never guessed from `by`, a worktree folder's name or the agent's task text; pure: board.ts gathers the facts. */
 import { repoKey } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
@@ -47,10 +36,7 @@ export interface LinkFacts {
   worktrees: Map<string, Worktree[]>;
   sessions: LinkSession[];
   agents: LedgerAgent[];
-  /**
-   * whether the repo's branch has merged (a merged PR the board knows of, or its commits are in the main checkout's
-   * branch): null when not, else when it did (ms; null inside when that isn't known)
-   */
+  /** null when not merged, else when it did (ms; null inside when that is not known) */
   merged: (repo: string | null, branch: string) => { at: number | null } | null;
 }
 

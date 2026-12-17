@@ -18,13 +18,7 @@ function finishOf(event: AgentEvent, sha: string, named: string | null | undefin
   };
 }
 
-/**
- * Each card's tip from the raw finish events (the folded registry keeps only a run's last result, and a rerun hides the
- * runs before it): a finish names its card, else it is the card of its own run's `start`. A run moved to another card (a
- * `card` event, `backlog drop --into`) takes its commit along, by the fold's rule: its start card is re-pointed, and a
- * finish that named the old card now names the new one. The newest done commit wins (a stopped or failed one only when the card has none), and a finish with no commit does not clear
- * an earlier one. The shas are as recorded (often short).
- */
+/** Read from the raw finish events: the fold keeps only a run's last result and a rerun hides earlier runs; the newest done commit wins. */
 export function recordedTips(events: AgentEvent[]): Map<string, string> {
   const runCard = new Map<string, string>();
   const finishes: Finish[] = [];

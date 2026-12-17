@@ -1,9 +1,4 @@
-/**
- * Which repos have had a listener lately, for the board's Listeners lane: <home>/listener-history.json,
- * {<owner/name lowercased>: {repo, consumer, started_at, last_seen}}. a repo-wide listener's heartbeat (listeners.ts `beat`, and
- * `touchHandling` while a session works on what it handed over) notes its repo. `started_at` is when the repo went
- * from no listener to one, so the lane can say how long it has been listening. The board only reads this file. Entries older than HISTORY_DAYS are dropped.
- */
+/** The board only reads this file; entries older than HISTORY_DAYS are dropped. */
 import { repoKey } from '@once-upon-a-diff/terms/ids';
 import path from 'node:path';
 import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
@@ -34,12 +29,7 @@ export function readHistory(home: string, now = Date.now()): History {
   return kept;
 }
 
-/**
- * A listener for the repo is live now. `gapMs` is how long without a note still counts as the same stretch, so `started_at`
- * only moves when the repo really had no listener: a heartbeat passes more than a handover can take (listeners.ts), since
- * nothing notes the repo while a session works on what its wait handed it. The read, change and write are under the file's
- * lock, so two listeners noting at once lose nothing.
- */
+/** `gapMs` is more than a handover can take, since nothing notes the repo while a session works on what its wait handed it. */
 export function noteListener(
   home: string,
   repo: string,

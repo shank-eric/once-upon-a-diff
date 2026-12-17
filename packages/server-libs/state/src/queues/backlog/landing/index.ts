@@ -1,12 +1,4 @@
-/**
- * Which backlog cards a deploy landed: by the commit each card's agent recorded, never by a branch name. The agent
- * registry's finish events carry `result.commit` (and `result.card`); the card's tip is the newest such commit. A card has
- * landed when its tip is in the deployed range, as the commit itself (a fast-forward), as a picked sha (a batch deploy's
- * cherry-picks), or as the same change (stories/src/same-change.ts: a rebase, or a pick whose sha changed). A card whose recorded tip did not land is tried again
- * at its branch's tip as git has it at deploy (an amend after `handback --commit`). A card whose tip matched nothing stays open and
- * is reported, so a person closes it by id (`backlog done ID`). A card on hold lands like any other (a deploy closes it, and
- * `backlog reopen` is the way back), but is not reported while its tip is not in the range: it is paused.
- */
+/** Landing is by the commit each card's agent recorded, never a branch name; a card whose tip matched nothing stays open and is reported. */
 import { authorStamp, commitOf, commitsInRange, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { changeFingerprint, commitRange } from '@once-upon-a-diff/stories/same-change';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
@@ -22,10 +14,7 @@ export { recordedTips } from '../recorded-tips.ts';
 export { blockedShips } from '../ship-blocks.ts';
 export type { ShipBlock, ShipStep } from '../ship-blocks.ts';
 
-/**
- * Whether a work run of the card is still going: an open run (a fix round included) that is not stale (no event for STALE_MS,
- * the rule the registry and the board use), so a crashed agent does not hold its card forever.
- */
+/** Not stale (STALE_MS), so a crashed agent does not hold its card forever. */
 function workInProgress(item: BacklogItem, agents: LedgerAgent[], nowMs: number): boolean {
   return runsOf(item, agents)
     .filter(isWorkRun)
@@ -58,11 +47,6 @@ export interface LandResult {
   open: { item: BacklogItem; why: string }[];
 }
 
-/**
- * What a deploy range lands, as a lookup from a card's tip to the commit that went live (null when the tip is not in the range):
- * the tip itself (a fast-forward), the same change (a rebase, or a pick whose sha changed) or a picked sha (a batch deploy's
- * cherry-picks).
- */
 function shaLandedBy(repo: string, range: LandRange): (tip: string) => string | null {
   const reachable = new Set(commitsInRange(repo, range.from, range.to));
   const changes = new Map<string, string>();
@@ -109,10 +93,7 @@ function shaLandedBy(repo: string, range: LandRange): (tip: string) => string | 
 const ofThisRepo = (item: BacklogItem, repoName: string | null): boolean =>
   !item.repo || !repoName || sameRepo(item.repo, repoName);
 
-/**
- * Whether a card that did not land is still work to report: a card a person listed (an agent's card that did not land is not
- * reported), of this repo (one with no repo counts), not on hold, and named by a run or started.
- */
+/** An agent's card that did not land is not reported. */
 function holdsWork(item: BacklogItem, repoName: string | null, agents: LedgerAgent[]): boolean {
   if (!isListed(item)) {
     return false;
@@ -135,11 +116,7 @@ export interface LandItemsOptions {
   nowMs?: number;
 }
 
-/**
- * A card whose recorded tip is a commit of this repo and whose branch was amended since: what went live for the branch's tip
- * as git has it now (this repo's, local first). A branch that went back to an ancestor of the tip, or sits on another open
- * card's tip, is not an amend.
- */
+/** A branch that went back to an ancestor of the tip, or sits on another open card's tip, is not an amend. */
 function amendedLandedBy({
   repo,
   repoName,
@@ -167,11 +144,7 @@ function amendedLandedBy({
   };
 }
 
-/**
- * The cards this deploy landed, in the checkout `repo` (every stored card, an agent's included: a finished commit in the range closes it). Pure of writes: the caller marks each landed card done. Only a
- * card of this repo is reported as open (a card with no repo counts); a card's tip that is not a commit of this repo is
- * skipped for landing.
- */
+/** Pure of writes: the caller marks each landed card done. */
 export function landItems({
   repo,
   repoName,
@@ -203,10 +176,6 @@ export function landItems({
   return result;
 }
 
-/**
- * The commits of a batch (in order) that cannot ship yet, matching each commit to its cards with `landItems` (the match `backlog land`
- * makes: the recorded tip as the commit, a picked sha, or the same change), taking each commit alone as a one-commit deploy (the range `sha^..sha`, so the same-change and author-stamp paths work).
- */
 export function shipBlockedBy(
   options: Omit<LandItemsOptions, 'range'> & { shas: string[]; base: string },
 ): ShipBlock[] {

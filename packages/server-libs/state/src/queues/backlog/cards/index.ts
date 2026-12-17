@@ -34,11 +34,7 @@ export function mergeIntoWork(
   }
 }
 
-/**
- * The work or session card an attached item sits on: the work card of the card's own PR when it has one (a PR that is closed or
- * not on the board sits on nothing: never on whatever else is on its branch), else the card for the repo and branch its `attach`
- * recorded. A card with no attach sits on none: no state, time or name says what it is attached to.
- */
+/** A closed or off-board PR sits on nothing, never on whatever else is on its branch; a card with no attach sits on none. */
 export function cardRiddenOn(
   item: Pick<BacklogItem, 'attached' | 'pr'>,
   cards: BoardCard[],
@@ -116,21 +112,7 @@ export interface BacklogCardsOptions {
   doneHours?: number;
 }
 
-/**
- * The cards the Backlog item column shows, and the work cards' "from backlog" marks. Open items are cards in Backlog,
- * except one a work run names (`agent start --card`), which goes where its runs put it (`cardPhase`, phase/index.ts). A started item is one piece of work, shown once:
- *
- *   on a card    it rides (it is attached: `isAttached`) on the work or session card for its repo and branch, with its runs' views in that card's
- *                `agents`; that card's column carries on
- *   no card      it is a card of its own: in Backlog ("started, no session yet" until `links` (backlog/links.ts) finds a
- *                worktree, session or agent) while no run, session or landing says more, in Done once its work merged or
- *                landed (`once-upon backlog done`), and gone `board_done_hours` after that. Its runs decide the rest (`cardPhase`):
- *                finished with a branch, it is Ready; failed or stopped, it is back in Backlog
- *
- * A card is one card: the agents whose runs name it have no card of their own (stages/agents.ts holds them out) and show on
- * this one, in `agents` (`views`, by item id).
- * Dropped items are not shown.
- */
+/** A started item is shown once: on its work card, else as a card of its own placed by its runs (`cardPhase`). */
 export function backlogCards(
   items: BacklogItem[],
   cards: BoardCard[],

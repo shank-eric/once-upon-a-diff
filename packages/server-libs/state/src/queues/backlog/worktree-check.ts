@@ -1,8 +1,3 @@
-/**
- * Whether a path is the worktree of a card's work: git lists it (`git worktree list`), it is the root of one, on the card's
- * branch, and a checkout of the card's repo. `dispatch` checks a fixer's worktree with it (the one it verified becomes the
- * card's, ADR-29), and `once-upon doctor` checks the worktree an open run's card is linked to.
- */
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { parseWorktreeEntries, worktreeList } from '@once-upon-a-diff/adapters/git';

@@ -1,10 +1,4 @@
-/*
- * What `once-upon compact` keeps of inbox.jsonl: the chapter reads and positions older versions logged (and the
- * build_request and build_done lines before them) go, whatever their age: nothing writes them any more (reads are in a story's
- * read.json). Questions, answers, notes, fixes, approvals and comments are the conversation (the panel's Ask box reads an
- * answered question) and stay. A consumer's cursor is a byte offset into this file, so the plan also
- * says where an old offset lands in the new file. Pure: doctor reads, writes and moves the cursors (adapters' `replaceLog`).
- */
+/* A consumer's cursor is a byte offset into this file, so the plan says where an old offset lands in the new file. */
 
 const DROPPED = new Set(['read', 'position', 'build_request', 'build_done']);
 
@@ -18,11 +12,6 @@ function expired(line: string): boolean {
   }
 }
 
-/**
- * The whole lines of the file's text with the expired ones left out, and `remap`: a byte offset in the old text (a cursor,
- * always at the start of a line) to the same place in the new one. An offset past the text, where lines were appended while it
- * was being rewritten, keeps its distance from the end.
- */
 export function compactInboxText(whole: string): {
   text: string;
   removed: number;
@@ -47,6 +36,7 @@ export function compactInboxText(whole: string): {
     }
     old += size;
   }
+  // an offset past the text (lines appended during the rewrite) keeps its distance from the end
   const remap = (offset: number): number => {
     if (offset >= old) {
       return fresh + (offset - old);

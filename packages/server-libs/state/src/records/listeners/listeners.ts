@@ -1,17 +1,4 @@
-/**
- * Is everything connected? Listener heartbeats, and the status the panel's light
- * shows.
- *
- * Heartbeats: `once-upon wait` writes <home>/listeners/<consumer>.json every
- * ≈5s while it waits ({state: 'waiting'}), and once more when it hands a
- * question over ({state: 'handling'}), because the Claude session is busy
- * answering until it starts the next wait. A listener counts as live when a
- * waiting beat is under 15s old and its process is alive, or a handling beat
- * is under 10 minutes old. A beat also says what the wait covers: {repo} for
- * `wait --repo`, {story} for `wait --story`, neither for a wait that takes everything, and {fixes: true} when
- * it takes fix requests (../inbox/fixes.ts).
- * A story's own listener answers its questions ahead of a repo's (answeringOf).
- */
+/** A listener is live while a waiting beat is under 15s old and its process is alive, or a handling beat is under 10 minutes old. */
 import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { sameRepo, checkoutFor } from '@once-upon-a-diff/foundation/repos';
@@ -73,10 +60,6 @@ export function wasStopped(home: string, consumer: string): boolean {
   return !!readJson<Beat>(path.join(home, 'listeners', `${safe}.json`))?.stopped;
 }
 
-/**
- * A session still at work on what its wait handed it (`once-upon working`) keeps its handling beat fresh, so its
- * listener stays live past LISTENER_HANDLING_MS. A waiting beat is left alone: that wait writes its own.
- */
 export function touchHandling(home: string, consumer: string): void {
   const safe = String(consumer || 'default').replace(/[^A-Za-z0-9._-]/g, '_');
   const file = path.join(home, 'listeners', `${safe}.json`);
@@ -135,10 +118,6 @@ function listenerOf(beat: Beat, now: number): Listener {
   };
 }
 
-/**
- * Who answers a story's questions now: a live listener for that story, else one for its repo, else a wait that
- * takes everything. {consumer, scope: 'story'|'repo'|'all'} or null. once-upon wait routes them the same way.
- */
 export function answeringOf(
   live: Pick<Listener, 'consumer' | 'repo' | 'story'>[],
   { repo = null, story = null }: { repo?: string | null; story?: string | null } = {},
@@ -155,11 +134,7 @@ export function answeringOf(
   return forAll ? { consumer: forAll.consumer, scope: 'all' } : null;
 }
 
-/**
- * answeringOf, plus the agent when the answering listener relays the story's questions to it: a live wait that runs in
- * the session that owns the story's agent (its beat says which) relays, whatever it covers (the story, the repo or
- * everything). A listener for the story that isn't in that session answers it itself, and so keeps it.
- */
+/** A listener for the story that is not in the owning session answers it itself, and so keeps it. */
 function answeringWithAgent(
   live: Pick<Listener, 'consumer' | 'repo' | 'story' | 'session' | 'no_relay'>[],
   binding: Pick<Binding, 'agent' | 'session'> | null,
@@ -175,10 +150,6 @@ function answeringWithAgent(
     : answering;
 }
 
-/**
- * Is a Claude session listening for this page, and the prompt that starts one. A wait with no --repo or --story
- * covers everything, a --repo wait covers that repo's stories and PRs, and a --story wait that story.
- */
 export function listeningOf(
   home: string,
   { repo = null, story = null }: { repo?: string | null; story?: string | null } = {},

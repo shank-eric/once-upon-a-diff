@@ -35,11 +35,6 @@ function localUpdateText(build: Build, pr: string, reader: string): string {
   return `Update the story for ${pr} (told over ${base}): ${chapter} ${lists}, keep the other chapters${kept}, then \`once-upon local --chapters\``;
 }
 
-/**
- * What a request asks for, in a line for the inbox and `wait`. An update is an addendum by default: one new
- * "Since you read it" chapter for since_sha..the PR's head, first, with the other chapters kept. retell asks for a
- * whole new story (a rebase, or a big rework).
- */
 export function buildText(build: Build, reader = "the reviewer's"): string {
   const pr = build.number ? `${build.repo}#${build.number}` : subjectOf(build);
   if (isRebuild(build)) {

@@ -4,11 +4,6 @@ import { optional } from '@once-upon-a-diff/foundation/input';
 import { isCritic, type LedgerAgent } from '../ledger.ts';
 import type { Target, RegistryCore } from './types.ts';
 
-/**
- * Moves the open run to another branch (its author renamed or switched it): the run's own `branch` is what the agent
- * registered, and the card's is what the board reads (ADR-25), so `backlog branch` calls this for each open run of the card.
- * The same branch writes nothing. A run that is over is refused, like any event.
- */
 export function setBranch(
   registry: RegistryCore,
   name: string,
@@ -30,10 +25,7 @@ export function setBranch(
   });
 }
 
-/**
- * Moves one run, open or over, to another card (`backlog drop --into`): the card a run names is what the board reads (ADR-25), and
- * an event cannot be changed, so a move is its own event. A run with no run id cannot be named, so it is refused.
- */
+/** An event cannot be changed, so a move is its own event; a run with no run id cannot be named, so it is refused. */
 export function setCard(
   registry: RegistryCore,
   run: LedgerAgent,
@@ -52,11 +44,6 @@ export function setCard(
   });
 }
 
-/**
- * Acknowledges a failed run (`agent ack`): the board stops counting it as failed, and nothing else about it changes. The latest
- * run of `sid:name` (several sessions with a failed run of the name need the sid). Only a failed run can be acked; an acked one is
- * left as it is. Returns the run, and whether this call acked it.
- */
 export function ack(
   registry: RegistryCore,
   name: string,
@@ -84,11 +71,6 @@ export function ack(
   return { run: runAfter(registry, run), acked: true };
 }
 
-/**
- * Marks a done critic's findings as left for the reader (`agent left`): the editor put them on the story as 'Agent review:'
- * comments instead of fixing them, so the card stops waiting in Agent checks. The latest run of `sid:name` (several sessions
- * need the sid). Only a done critic with findings can be marked; a marked one is left as it is.
- */
 export function left(
   registry: RegistryCore,
   name: string,

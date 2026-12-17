@@ -1,24 +1,4 @@
-/**
- * Registered agents: the events `once-upon agent start|state|beat|finish` append to <home>/agents.jsonl, and how they
- * fold into the board's agents (LedgerAgent). Nothing here is parsed from prose: a kind, a state, a time and a result
- * are fields. The format (AgentEvent) is the contracts package's: contracts/src/files/schemas.ts.
- * ledgerLine and beatLine write each event as a log line for people and scripts (registry.ts).
- *
- *   {op:'start',  v, id, sid8, session, name, at, by, run, kind, role, standing, task, model, effort, repo, branch, tip, pr, cwd, card, replaces, notes}
- *   {op:'state',  ..., state: running|waiting|review|plan|fixing, outcome, findings, notes, result: {commit, branch} on a waiting hand-back}
- *   {op:'beat',   ..., n, of, step, note}                 also the heartbeat: it counts as the agent's last sign of life
- *   {op:'branch', ..., run, branch}                       the open run's branch moved (a rename)
- *   {op:'card',   ..., run, card}                         a run, open or over, moved to another card (`backlog drop --into`)
- *   {op:'left',   ..., run}                              a done critic's findings were left for the reader as 'Agent review:' comments (`agent left`): row 4 stops holding the card
- *   {op:'ack',    ..., run}                               a failed run, open or over, was acknowledged (`agent ack`): the board stops counting it as failed
- *   {op:'finish', ..., state: done|failed|stopped, outcome, result: {commit, pr, branch, card}, findings, notes}
- *
- * A finish by `auto-finish` (the SubagentStop hook) is the run's end until the agent's own finish: that one replaces it (autoFinished).
- * `id` is `<sid8>:<name>`: the launching session's first 8 characters and the agent's name (agentKey). A `start` begins a
- * run; the other events belong to the latest run of the id. A `start` after a run began a new run, and the earlier
- * run is kept in `earlier` as it stood. Fields the fold does not know are ignored, so later cards can add them.
- * Pure: the store (registry.ts) reads and writes.
- */
+/** A `start` begins a run and the earlier one is kept in `earlier`; an `auto-finish` end stands until the agent's own finish replaces it. */
 import { jsonLines } from '@once-upon-a-diff/adapters/stores/fs/jsonl';
 import {
   KIND_ALIASES,
@@ -99,11 +79,7 @@ function fixingOutcome(event: AgentEvent, state: string): string | null | undefi
   return outcome;
 }
 
-/**
- * The ledger line for what an event did to its run, so the ledger file stays a readable log. Scripts outside this repo
- * (the subagent status line, the iTerm status hook) read these lines with their own patterns: keep the format.
- * `agent` is the run after the event.
- */
+/** Scripts outside this repo (the subagent status line, the iTerm status hook) read these lines with their own patterns: keep the format. */
 export function ledgerLine(event: AgentEvent, agent: LedgerAgent): string {
   const head = `sid:${event.sid8} ${event.name}`;
   const time = ledgerTime(new Date(event.at));

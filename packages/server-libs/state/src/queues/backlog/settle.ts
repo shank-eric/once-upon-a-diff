@@ -1,16 +1,4 @@
-/**
- * What closes a stored card an agent, session, PR or story made (`once-upon card settle`, ADR-29). Five rules, tried in order; each card
- * is closed by the first that fits, and nothing closes a card of the Backlog list (a card someone added). The facts a rule needs are
- * passed in as functions, so git, GitHub and the story folders are only asked about a card a rule could close.
- *   C4 its recorded PR ended after the card's work began: merged is `done` at GitHub's merge time, closed unmerged is a drop
- *   C5 a story card that duplicates a card of the same repo, branch and story that landed before it was made
- *   C3 its branch is settled (gone, or merged), every run finished done and its story is gone or approved
- *   C1 an agent card whose runs all finished done as helper or research runs: it holds no branch, PR, story or attach
- *   C2 an agent card no run names and that holds no branch, PR, story or attach
- * A card with a PR that is open, or whose end GitHub has not said, is only offered, whichever rules are named; C3 also offers a card with a linked
- * worktree on disk. A card closes only when it is not on hold or someday, no run of it is open, its launching session is not live, its last run (or its
- * making) is older than the cool-off, and no failed run of it is unacknowledged. A card a guard holds back is kept; one no rule closes is offered.
- */
+/** Rules C4, C5, C3, C1, C2 are tried in order and the first that fits closes the card (ADR-29); nothing closes a card someone added. */
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { isAcked, type LedgerAgent } from '../../records/agents/ledger.ts';
 import { runIsOpen } from '../../records/agents/events.ts';

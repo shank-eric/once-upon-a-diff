@@ -48,11 +48,7 @@ export function placeByRuns(
   };
 }
 
-/**
- * The place of a started item: Done (for `board_done_hours`) once its work landed or merged, else the place its runs gave it;
- * null when it is gone. Landed (`done`, a local deploy) is Done at that time, merged at its merge time, and a merge with no
- * time at the time we noticed it (`shippedAt`).
- */
+/** Landed is Done at that time, merged at its merge time, and a merge with no time at the time we noticed it (`shippedAt`). */
 export function placeStarted(
   item: BacklogItem,
   link: BoardStartedLinks | undefined,

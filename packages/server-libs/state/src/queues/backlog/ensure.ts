@@ -1,9 +1,4 @@
-/**
- * The one place a card is found or made (ADR-29). Whatever first learns of some work (an agent starting, a session, a PR, a story)
- * asks here: a card already on that work gets what it lacked (`link`), and none means one `add`. The find and the write are one
- * step under the backlog file's lock, so two writers racing (a CLI start and the bridge) make one card. Gh and git answers are the
- * caller's to ask and pass in: this reads only the stored cards.
- */
+/** The find and the write are one step under the backlog file's lock, so a CLI start and the bridge racing make one card. */
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
@@ -13,10 +8,7 @@ import { attachedTo, isClosed, isDropped, isLanded, isListed } from './cards/sta
 
 export interface EnsureInput extends AddInput {
   source: CardSource;
-  /**
-   * With an `id` that no card has: an open card already on this repo and branch is the card (`joined`), and the id is unused.
-   * Work and its card are one card, so an agent starting on a branch whose card is still open joins it.
-   */
+  /** An open card already on this repo and branch is the card (`joined`): work and its card are one card. */
   joinBranch?: boolean;
   /** the card keeper's: a worktree is never written onto a listed card, decided here under the lock (the keeper's own read may be stale) */
   keepListedClear?: boolean;
@@ -99,14 +91,7 @@ function foundCard(store: BacklogStore, input: EnsureInput) {
   };
 }
 
-/**
- * The stored card a piece of work is on (ADR-29), from recorded facts only: the card its PR story recorded (`recorded`, which decides over
- * every lookup below; a landed one only while no open card holds the PR), then its PR number (an open card, else a landed one: a newer open card on a reused branch is not a landed PR's),
- * then on open cards its story, its session and the repo and branch its own `attach` recorded, then its story on a landed card. No other branch name decides it (a reused name is a new card): the card keeper
- * links a card to its PR, story and session once, where it first learns the work. A session step takes only an open card of the
- * repo with no other PR whose branch is empty or the work's (a session that moved on keeps its id on its earlier card); a dropped
- * card never is the work's.
- */
+/** Recorded facts only, never a branch name alone (a reused name is a new card); a dropped card is never the work's. */
 export function findWorkCard(
   items: BacklogItem[],
   work: {
@@ -210,10 +195,7 @@ export function landedCardOn(
     : undefined;
 }
 
-/**
- * The card for this work: the one found (given the facts it lacked) or a new one. `made` says which. A branch that is not a
- * feature branch is not stored on a new card either (it would join every card on main).
- */
+/** A branch that is not a feature branch is not stored on a new card (it would join every card on main). */
 export function ensureCard(
   store: BacklogStore,
   { keepListedClear, ...input }: EnsureInput,

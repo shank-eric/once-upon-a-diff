@@ -8,10 +8,7 @@ import { isDropped } from './state.ts';
 export const isWorkRun = (run: Pick<LedgerAgent, 'kind'>): boolean =>
   !run.kind || run.kind === 'author';
 
-/**
- * A failed run holds its card in Error unless it is a work run that a later work run replaced (the newest author or fixer run by
- * start time): a failed critic or storyteller always does. `agents` are the runs as shown (an acknowledged one reads as stopped).
- */
+/** A failed run holds its card in Error unless a later work run replaced it; a failed critic or storyteller always does. */
 export function holdsError<T extends { state: string; kind?: LedgerAgent['kind'] }>(
   agents: T[],
   agent: T,
@@ -62,20 +59,11 @@ function runIndex(agents: LedgerAgent[]): Map<string, LedgerAgent[]> {
   return byCard;
 }
 
-/**
- * Every run on the card, oldest first: the latest run of each agent and the runs before it, whose registered `card` is the
- * item's id. A run is as it stood when it ended, so a fix round's run is its own entry.
- */
 export function runsOf(item: Pick<BacklogItem, 'id'>, agents: LedgerAgent[]): LedgerAgent[] {
   return [...(runIndex(agents).get(item.id) ?? [])];
 }
 
-/**
- * The work run that accounts for a branch tip: one still going (running, at a plan or fixing, with a sign of life inside its
- * stale time; a parked or waiting one does not), or one that finished done with a commit that is the tip (a short sha counts
- * either way round). Null means the branch moved outside every run. The board's three "moved" rules and `recordFix` ask this
- * one question.
- */
+/** Null means the branch moved outside every run; a short sha counts either way round. */
 export function coveringRun(runs: LedgerAgent[], tip: string, nowMs: number): LedgerAgent | null {
   const head = tip.toLowerCase();
   const covers = (run: LedgerAgent): boolean => {
@@ -92,12 +80,7 @@ export function coveringRun(runs: LedgerAgent[], tip: string, nowMs: number): Le
   return [...runs].reverse().find((run) => isWorkRun(run) && covers(run)) ?? null;
 }
 
-/**
- * Why dropping the card would leave a live run on no card, or null when it would not: a run of the card (the latest of an agent
- * or one before it) that is still open is stranded, so the drop says to move it first (`backlog drop ID --into CARD`). Runs
- * that are all over strand nothing live (the board hides them with the dropped card), so such a card, an implicit one too,
- * drops bare.
- */
+/** Null when no live run would be stranded: runs that are over strand nothing, so such a card drops bare. */
 export function dropRunsProblem(
   item: Pick<BacklogItem, 'id'>,
   agents: LedgerAgent[],
@@ -119,13 +102,7 @@ export function agentsOnCard(item: Pick<BacklogItem, 'id'>, agents: LedgerAgent[
   return [...latest.values()];
 }
 
-/**
- * Whether a run is a question its card has moved past: it waits (a question, not your story review) but a later run of the same
- * kind on the card finished `done`, so the card is not waiting on it (a critic's question is outlived by a later critic, an
- * author's by a later author: a later helper says nothing about an author's question). The run stays open in the ledger; only
- * the column ignores it. `runs` must be every run on the card (`runsOf`), not `agentsOnCard`'s latest per agent: the run that
- * outlived it is usually another agent's.
- */
+/** `runs` must be every run on the card, not each agent's latest: the run that outlived the question is usually another agent's. */
 export function isSupersededRun(run: LedgerAgent, runs: LedgerAgent[]): boolean {
   if (run.state !== 'waiting' || run.review) {
     return false;
@@ -141,10 +118,7 @@ export function isSupersededRun(run: LedgerAgent, runs: LedgerAgent[]): boolean 
   );
 }
 
-/**
- * Whether a work run names the card: then the card is read by its runs (`cardPhase`). A card no work run names is a started
- * or pending card, not a phase: a critic, a helper or a researcher alone does not say where the card is.
- */
+/** A critic, a helper or a researcher alone does not say where the card is. */
 export const namedByRuns = (item: Pick<BacklogItem, 'id'>, agents: LedgerAgent[]): boolean =>
   runsOf(item, agents).some(isWorkRun);
 

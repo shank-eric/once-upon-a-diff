@@ -54,11 +54,6 @@ function checkPending(found: FixRequest): void {
   }
 }
 
-/**
- * What a report on `found` must pass: the request still pending, a sha unless it failed, and note ids that are in it. Returns the
- * ids it fixes. `reportFix` runs it under the lock; `once-upon fixed` runs it first, so it records no run for a report that will
- * be refused.
- */
 export function checkFixReport(
   found: FixRequest,
   { sha = null, fixed = null, failed = false }: Pick<FixReport, 'sha' | 'fixed' | 'failed'>,
@@ -103,10 +98,6 @@ const reportedEntry = (request: FixRequest, report: FixReport) => ({
   by: orNull(report.by),
 });
 
-/**
- * The session reports on a request (`once-upon fixed`): the notes it fixed in `sha` (all of them unless `fixed`
- * names some), or `failed` with why. Notes it didn't fix go back to the drafts with why.
- */
 export function reportFix(
   home: string,
   store: StoryStore,

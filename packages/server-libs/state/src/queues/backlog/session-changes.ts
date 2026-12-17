@@ -13,12 +13,7 @@ function withoutSession(card: ComparedCard, session: string): Record<string, unk
     : { ...rest, sessions: [] };
 }
 
-/**
- * A session changes nothing about any card but its own row or card: the board built with the session and the board built with the
- * session removed have the same cards, and each card that is not the session's own (the card of the session alone) is the same in
- * every field, its column, line and since included. The click target and Build story are compared only while another session is on
- * the card. `withSession` and `without` are the two boards' cards.
- */
+/** Compares the boards built with and without the session: only the session's own card may differ. */
 export function sessionChangesNothingProblems(input: {
   withSession: ComparedCard[];
   without: ComparedCard[];

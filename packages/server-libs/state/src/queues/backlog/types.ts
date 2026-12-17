@@ -28,18 +28,12 @@ export interface BacklogItem {
   story: string | null;
   /** the full id of the Claude session that made a `session` or `agent` card */
   session: string | null;
-  /**
-   * the card's recorded link to its work (ADR-25): the repo and branch an `attach` event (dispatch, `agent start --card`, `backlog branch`)
-   * or a `start` named. The one join the board reads; null until one is recorded, and after a reopen
-   */
+  /** the card's recorded link to its work (ADR-25): null until one is recorded, and after a reopen */
   attached?: { repo: string | null; branch: string; at: string } | null;
   started_at: string | null;
   started_by: string | null;
   dropped_at: string | null;
-  /**
-   * when the card's slate was last wiped: the latest someday on or reopen (the card's runs before it no longer place it: phase/index.ts).
-   * Turning someday off clears it. An on hold card keeps its work, so a hold never sets it
-   */
+  /** when the card's slate was last wiped (someday on, or reopen); a hold never sets it */
   reset_at?: string | null;
   /** when a `done` event recorded the work as landed (started items only), and the sha it landed as, when given */
   landed_at: string | null;

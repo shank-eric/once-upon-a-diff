@@ -12,11 +12,7 @@ import type { LedgerAgent } from '../ledger.ts';
 import { cardFacts } from './start-card.ts';
 import type { RegistryCore } from './types.ts';
 
-/**
- * Git is the truth for what an author made (ADR-29): its worktree's HEAD and branch, when the card's worktree (else the run's
- * checkout) is a checkout on a branch. A typed commit that is HEAD or behind it stands; one that is not is replaced, with a
- * warning. Anything git cannot say (no checkout, gone, detached, slow) goes on with what was typed, as before.
- */
+/** A typed commit that is HEAD or behind it stands; any other is replaced, with a warning (ADR-29). */
 export function checkAgainstGit(
   registry: RegistryCore,
   agent: LedgerAgent,

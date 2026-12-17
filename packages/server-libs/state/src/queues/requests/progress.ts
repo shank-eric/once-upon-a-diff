@@ -1,8 +1,3 @@
-/**
- * What a session is doing for a story or PR right now: a build, update or rebuild request (builds/index.ts) or a fix request
- * (fixes/index.ts) that a listener has taken ("building") or not yet ("queued"). The panel's pulse says it, so Update gives
- * way to an in-progress line, and the agent board puts the PR's card in Working.
- */
 import { storyBuildKey } from '@once-upon-a-diff/terms/ids';
 import { isFixClaimed, readFixes, type FixRequest } from './fixes/index.ts';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
@@ -78,10 +73,6 @@ function ofFix(fix: FixRequest, now: number): StoryRequest {
   };
 }
 
-/**
- * The unfinished request for a PR (by repo and number) and/or a story (by id), building ones first. A build request is
- * one per PR; a fix request belongs to a story.
- */
 export function requestFor(
   home: string,
   builds: Builds,

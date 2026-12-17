@@ -78,19 +78,11 @@ export function rowOpenCritic({ critics, runs, alive }: PhaseFacts): PhaseVerdic
     : NEXT_ROW;
 }
 
-/**
- * Whether a run parked at `waiting` is a question for you, the one thing that holds its card in Waiting (the rows and the
- * board both ask this): a work run's (row 1) or a storyteller's (row 3b). Not one parked on your story review (`review`:
- * Ready, row 1), and not a critic's or a helper's, whose question reads Agent checks (rows 2 and 5: the next actor is a
- * session). Whether the run is live or has been outlived is for the caller (`isSupersededRun`, `alive`).
- */
+/** Only a work run's (row 1) or a storyteller's (row 3b) question holds a card in Waiting, not a story-review park, a critic's or a helper's. */
 export const holdsWaiting = (run: Pick<LedgerAgent, 'kind' | 'state' | 'review'>): boolean =>
   run.state === 'waiting' && !run.review && (isWorkRun(run) || isStoryteller(run));
 
-/**
- * Whether a storyteller's question is over because its session is dead: it waits, but has been silent past STALE_MS, so
- * nobody is there to answer. The card ignores it, as it does a superseded question (the run stays open in the ledger).
- */
+/** A storyteller silent past STALE_MS is dead: its question holds nothing. */
 export const isDeadQuestion = (run: LedgerAgent, nowMs: number): boolean =>
   isStoryteller(run) && holdsWaiting(run) && runIsStale(run, nowMs);
 

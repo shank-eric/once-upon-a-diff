@@ -6,14 +6,7 @@ import type { BacklogItem } from './types.ts';
 import { isClosed, isDropped, isListed, isSomeday } from './cards/state.ts';
 import { runsOf, workAgent } from './cards/runs.ts';
 
-/**
- * The joins between runs and cards that do not hold, one line each, for `once-upon doctor` (read only: nothing is fixed here):
- * a run naming a card that is not there or was dropped, a run whose typed repo or branch is not its card's (the card's is
- * the one the board reads), a finish naming another card than its start, a run still open with no sign of life for STALE_MS,
- * and a card with two open author runs at once (a restart of one agent is a fix round, not a second). `known` is the ids of every
- * stored card (`items` are the listed ones, which the other checks are about): a run on a stored card an agent, a session, a PR or a
- * story made is on a card, and is checked no further, as a run on an implicit card is.
- */
+/** `known` is every stored card, `items` the listed ones; a run on a stored agent, session, PR or story card is checked no further. */
 export function cardRunProblems(
   items: BacklogItem[],
   agents: LedgerAgent[],
@@ -96,23 +89,13 @@ function twoAuthorProblems(item: BacklogItem, agents: LedgerAgent[]): string[] {
     : [];
 }
 
-/**
- * The cards being worked that carry no branch, one line each, for `once-upon doctor`: the board joins a card to its worktree,
- * PR and story by the card's branch, so a card with none is joined to nothing. A dispatch always names a branch, so this is an
- * old row, or a run started on a branchless card with no `--branch`. A dropped, someday or landed card is exempt.
- */
 export function cardBranchProblems(items: BacklogItem[], agents: LedgerAgent[] = []): string[] {
   return items
     .filter((item) => !isClosed(item) && !isSomeday(item) && !item.branch && isWorked(item, agents))
     .map((item) => `${item.id} has no branch (worked): backlog branch ${item.id} <branch>`);
 }
 
-/**
- * The duplicates a join at write time would have prevented, one per pair, for `once-upon doctor`: a backlog card with a branch and
- * no run and no drop, and a stored agent card (an `ic_` one, or any a run made) with a run on its repo and branch that was live when the backlog card was
- * added (a run open, or the card added no later than the last run's activity). A card added after that work ended, on a branch
- * name it reused, is its own. Each carries the `backlog drop ID --into CARD` that merges the pair; nothing is merged here.
- */
+/** A backlog card added after the agent card's work ended, on a reused branch name, is its own; nothing is merged here. */
 export function duplicateCardProblems(
   items: BacklogItem[],
   agents: LedgerAgent[],

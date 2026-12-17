@@ -35,7 +35,7 @@ export interface CardPhase {
   uncheckedFix?: true;
 }
 
-/** The rows of the table `cardPhase` reads, one line each: the doc comment on `cardPhase` in phase/index.ts and `once-upon card status` both say it from here. */
+/** The rows of the table `cardPhase` reads, one line each; `once-upon card status` prints them. */
 export const PHASE_ROWS = {
   '1': 'a work run is open: waiting (a question, unless a later work run finished done) is Waiting, parked on your story review is Ready, plan is Agent checks, running or fixing is Working',
   '1r': "a card marked research (no code) has a research run open: running is Working, waiting (a question) is Waiting, whatever branch the card has; the run's done hand-back lands it (row 7), failed or stopped leaves it as it was",

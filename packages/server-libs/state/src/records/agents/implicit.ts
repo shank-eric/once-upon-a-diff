@@ -1,11 +1,4 @@
-/**
- * Implicit cards (ADR-27): work that did not start in the backlog is its own card, and the card is the run. `agent start` with
- * no `--card` mints an `ic_` id on its start row (registry.ts), and every later run that names the id is on that card. There
- * is no row for the card anywhere: it is read here, from the runs, so a start is one row in one file. The first run's start row is
- * the card: its task is the title, its repo the card's, its session the one that started it. A later run may fill a branch
- * the card has none of. `backlog adopt` writes the card into backlog.jsonl under the same id, after which the backlog's is the
- * card and this one drops out (queues/backlog/implicit.ts). Pure.
- */
+/** No row stores an implicit card: it is read from the runs, and `backlog adopt` writes it into backlog.jsonl under the same id. */
 import { isImplicitCard } from '@once-upon-a-diff/terms/ids';
 import type { LedgerAgent } from './ledger.ts';
 

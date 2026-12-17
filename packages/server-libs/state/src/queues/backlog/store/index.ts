@@ -68,18 +68,11 @@ export class BacklogStore implements BacklogStorage {
     return this.find(event.id);
   }
 
-  /**
-   * Writes facts learned about a card onto it (ADR-29), only the ones that differ from what it has (nothing is appended when
-   * none does). A card that is dropped or landed takes none: the item comes back as it was.
-   */
+  /** Only fields that differ are appended; a dropped or landed card takes none. */
   link(id: string, input: LinkInput): BacklogItem {
     return this.write(id, linkEvent(this.find(id), input));
   }
 
-  /**
-   * Lists a stored card an agent made (`backlog adopt`): its source becomes `backlog`, with the title and note typed when given.
-   * One step under the file's lock.
-   */
   adopt(
     id: string,
     input: { title?: string | null; note?: string | null; by?: string | null } = {},
@@ -97,10 +90,7 @@ export class BacklogStore implements BacklogStorage {
     });
   }
 
-  /**
-   * Changes an open card's title, note or repo, appending only what differs from now (nothing appended when nothing does).
-   * A started, done or dropped item is refused, except that a started card that has not landed takes its story (a repair).
-   */
+  /** A started, done or dropped item is refused, except that a started card that has not landed takes its story (a repair). */
   edit(id: string, input: EditInput, who?: string | null): BacklogItem {
     return this.write(id, editEvent(this.find(id), input, who));
   }
@@ -129,10 +119,6 @@ export class BacklogStore implements BacklogStorage {
     return this.write(id, afterEvent(this.find(id), other, this.items(), who));
   }
 
-  /**
-   * Puts an open card in the Someday section (or back in the main list, in its old place). Refused for a started, done or
-   * dropped card, and for one whose run is open (the card's runs say it is worked): `agents` is the registry's.
-   */
   someday(
     id: string,
     aside: boolean,
@@ -159,10 +145,6 @@ export class BacklogStore implements BacklogStorage {
     return this.write(id, startEvent(this.find(id), input));
   }
 
-  /**
-   * Records the card's link to its work (ADR-25): the repo and branch its runs work on. One append under the lock, none when the card
-   * already has exactly this one. A dropped card takes none.
-   */
   attach(id: string, input: { repo: string; branch: string; by?: string | null }): BacklogItem {
     return withLock(this.file, () => this.write(id, attachEvent(this.find(id), input)));
   }

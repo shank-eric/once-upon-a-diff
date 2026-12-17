@@ -1,21 +1,4 @@
-/**
- * The inbox: one JSONL file every reader can tail. The bridge appends
- * questions and fix-before-push notes from the panel, and the
- * `answer` command appends answers. Each line is a whole JSON object with an
- * `id`, `at` (ISO time), `type` and `story`. The format of each entry is the contracts package's
- * (contracts/src/files/schemas.ts); a line that isn't one of the types below is skipped.
- *
- *   {"type":"question","id":"q_…","story":"octo-org-web-app-42","step":2,"chapter":"Chapter 2: …","chapter_key":"loader","file":"…","text":"…","url":"…"}
- *   {"type":"answer","id":"a_…","question":"q_…","story":"…","text":"markdown","by":"<the consumer that answered>"}
- *   {"type":"note","story":"…","note":{"id":"n_…","path":"…","side":"R","line":12,"body":"…"}}
- *   {"type":"read",…}  (older versions logged a chapter read; it is in state/<key>/read.json now, and a line already here is still read)
- *   {"type":"approved","story":"…","branch":"…","checkout":"…","base":"…","head_sha":"…","via":"push"?}  (Approve on a local story's page; `via` when a push approved it)
- *   {"type":"fix","action":"sent|fixed|failed","story":"…","request":"f_…","notes":["n_…"],"sha":"…"}  (the requests themselves are in fixes.json)
- *
- * Readers keep a cursor (a byte offset) under <home>/cursors/<consumer>.json,
- * so `once-upon inbox --unread` and `once-upon wait` only hand over what a
- * reader hasn't seen. A later MCP server or hook reads the same file the same way.
- */
+/** A cursor under <home>/cursors/<consumer>.json is a byte offset; a line that is not a known type is skipped. */
 import { tailLog } from '@once-upon-a-diff/adapters/stores/fs/tail-log';
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import { existsSync, readdirSync, openSync, readSync, closeSync, statSync } from 'node:fs';
@@ -107,10 +90,6 @@ export class Inbox {
     return full;
   }
 
-  /**
-   * Checks what `append` of this entry would write, and writes nothing: a route that acts and then logs it (a read noted, a
-   * comment added to GitHub) asks first, so it refuses before it has done anything.
-   */
   check(entry: { type: string; id?: string; [field: string]: unknown }): void {
     this.prepare(entry);
   }
@@ -193,11 +172,7 @@ export class Inbox {
     }
   }
 
-  /**
-   * What `consumer` hasn't read yet. `advance` moves its cursor past it, under the inbox's lock: `doctor --fix` moves the
-   * cursors and swaps the file under that lock, and a read-and-advance across the two would leave an offset into the old file
-   * (past the new end, it reads as a truncation and hands over the whole inbox). Appends take no lock.
-   */
+  /** `advance` runs under the inbox's lock: `doctor --fix` swaps the file under it, and an offset into the old file would read as a truncation. */
   unread(consumer: string | null | undefined, { advance = false } = {}): InboxEntry[] {
     const read = () => {
       const { entries, offset } = this.readFrom(this.getCursor(consumer));

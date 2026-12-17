@@ -1,13 +1,4 @@
-/**
- * "Being changed": a Claude session tells the bridge which of a story's files it's changing (`once-upon working`),
- * and the panel dims them, and the chapters that tell them, until it's done.
- *
- *   <home>/state/<story id>/working.json  {marks: {<consumer>: {consumer, files: [{path, ranges: [[start, end]]}],
- *                                          request, started_at, at}}, done: [{consumer, sha, files, at}]}
- *
- * A mark lasts until its session clears it (`working --done`, or `fixed`), and expires when the session goes quiet:
- * no `working` call for SESSION_QUIET_MS, or its listener (the wait of the same consumer) stopped beating.
- */
+/** A mark lasts until its session clears it, and expires after SESSION_QUIET_MS of silence or when its listener stops beating. */
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { listeners } from '../../records/listeners/listeners.ts';
@@ -46,10 +37,6 @@ function saveWorking(home: string, story: string, working: Working): void {
   writeJsonAtomic(stateFileToWrite(home, story, WORKING), working);
 }
 
-/**
- * `a.js,b.js:10-40,b.js:90` as [{path, ranges}]: files split on commas, each with an optional line or range after a
- * colon. A file named twice keeps every range.
- */
 export function parseFiles(spec: unknown): StoredMark['files'] {
   const byPath = new Map<string, StoredMark['files'][number]>();
   for (const part of String(spec || '').split(',')) {
@@ -70,11 +57,7 @@ export function parseFiles(spec: unknown): StoredMark['files'] {
   return [...byPath.values()].slice(0, MAX_FILES);
 }
 
-/**
- * Is this mark still standing? Not when it's older than SESSION_QUIET_MS, nor when its session's listener has gone: it
- * beat after the mark was made and isn't live now. A listener of the same name that went quiet before the mark
- * (an old wait) doesn't count.
- */
+/** A listener of the same name that went quiet before the mark does not count. */
 function markLive(
   mark: Pick<WorkingMark, 'consumer' | 'at' | 'started_at'>,
   beats: Pick<Listener, 'consumer' | 'live' | 'at'>[],
@@ -106,10 +89,6 @@ function markOf(
   };
 }
 
-/**
- * Says `consumer` is changing these files of the story (replacing what it said before), or, with no files, that
- * it's still at it (a heartbeat). Returns the mark.
- */
 export function setMark(
   home: string,
   story: string,
@@ -128,10 +107,6 @@ export function setMark(
   return working.marks[consumer];
 }
 
-/**
- * Clears `consumer`'s mark, with the commit it ended in. With no mark of its own and exactly one on the story, that
- * one is cleared. Returns the cleared mark, or null when there was none.
- */
 export function clearMark(
   home: string,
   story: string,

@@ -35,10 +35,7 @@ export interface StartContext {
   given: StartGiven;
 }
 
-/**
- * Whether a start with no card to carry over makes one (ADR-27, ADR-29): a critic, a storyteller and an editor work on cards that
- * exist, a fixer too, and a standing agent is no work. The one rule: startRun stores a card by it, and the caller that stores the card first asks it.
- */
+/** A critic, a storyteller, an editor and a fixer work on cards that exist, and a standing agent is no work. */
 export const mintsCard = (run: {
   cardId: string | null;
   standing: boolean;
@@ -50,11 +47,6 @@ export const mintsCard = (run: {
   !['critic', 'storyteller', 'editor'].includes(run.kind) &&
   !['critic', 'fixer', 'storyteller'].includes(run.role ?? '');
 
-/**
- * The flags typed beside a card that the card already answers (ADR-25, the flip): its repo, its branch, a PR when it has a
- * branch, and any lane (a lane tag is read by nothing). A card with no repo or branch yet keeps the typed one, which the stamp
- * and the commit check need. The CLI adds `--kind`, which only it can tell from a role.
- */
 export function flagsBesideCard(
   card: Pick<RunCardFacts, 'repo' | 'branch'>,
   typed: { repo?: string | null; branch?: string | null; pr?: unknown; lane?: string | null },
@@ -73,18 +65,11 @@ export const flagsBesideCardError = (flags: string[]): Error =>
     `${flags.join(', ')} ${flags.length > 1 ? 'are' : 'is'} not taken with --card: the card gives the run its repo and branch, and --role says what it does. Drop ${flags.length > 1 ? 'them' : 'it'} (--role author|fixer|critic|storyteller|helper|research; once-upon backlog branch <id> <name> changes the card's branch)`,
   );
 
-/**
- * The card an id names, as a run on it needs it: the stored card with that id (any id; it can be dropped or landed, and then
- * takes no runs). Null when none stores it, so a made-up or not yet backfilled `ic_` id is refused.
- */
+/** Null when none stores it, so a made-up or not yet backfilled `ic_` id is refused. */
 export function cardFacts(registry: RegistryCore, id: string): RunCardFacts | null {
   return registry.cards?.(id) ?? null;
 }
 
-/**
- * The card a start names or carries over, and whether it makes one: a restart of the same sid:name (a fix round) stays on the
- * earlier run's card, as the kind does, while that card is open.
- */
 export function cardFor(
   registry: RegistryCore,
   input: StartInput,
@@ -103,10 +88,6 @@ export function cardFor(
   return { cardId, standing, mints: mintsCard({ cardId, standing, kind, role: input.role }) };
 }
 
-/**
- * The card the run starts on, and the repo, branch and PR it takes from it. A card the run joins has the last word on repo
- * and branch; a run that mints its own card is checked for the shape that needs one.
- */
 export function startCard(context: StartContext) {
   const { registry, input, who, given } = context;
   const { name, sid, earlier, kind } = who;

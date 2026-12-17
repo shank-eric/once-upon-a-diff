@@ -1,9 +1,4 @@
-/**
- * A request queue in one JSON file: build requests (builds.json) and fix requests (fixes.json). Each request is pending
- * until something finishes it, and a pending one is queued until a wait claims it for its session. Every write is a
- * locked read-modify-write (adapters/stores/fs/lock.ts), so the bridge and CLI processes can't lose each other's writes,
- * and a check and the write it decides (is it still pending? is it still queued?) happen in one step.
- */
+/** Every write is a locked read-modify-write, so a check and the write it decides are one step. */
 import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { updateJson, withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
@@ -29,18 +24,7 @@ export class RequestQueue<R extends Queued> {
   declare refreshable: boolean;
   declare check: ((value: unknown) => R | null) | null;
   declare strict: ((value: unknown, key: string) => string[]) | null;
-  /**
-   * `claimFreshMs`: how long a claim lasts with no refresh before the request is queued again; null, for good.
-   * `refreshable`: claims are stamped with `refreshed_at` and expire on it, not on `claimed_at` (which stays the claim's first
-   * time); a claim with no `refreshed_at` (one stored before it existed) never expires.
-   * `check`: one of the contracts package's readers for the file's record (contracts/src/files/schemas.ts). A record it
-   * refuses is invisible to this queue (never listed, claimed or finished) and is carried through every write untouched,
-   * since a write rewrites the whole file. With no `check` every record is taken as it is.
-   * `strict`: one of the contracts package's strict checks (files/strict.ts). It is run, on the value as it is written, on
-   * each record a write creates or replaces with another object, and a problem refuses the whole write (nothing is written
-   * and the lock is let go). A stamp on a record already in the file (a claim, a status, `done_at`) is not checked, and neither
-   * is a record the write did not touch, so a record that fails it can never stop `take`, `claim` or `finish` of the others.
-   */
+  /** A record `check` refuses is invisible to the queue and carried through every write untouched. */
   constructor(
     file: string,
     {
@@ -154,10 +138,7 @@ export class RequestQueue<R extends Queued> {
     return !(since && now - since < (this.claimFreshMs as number));
   }
 
-  /**
-   * The queued requests `mine` accepts, oldest first, claimed for `consumer` in one write. A wait asks every few seconds,
-   * so it looks without the lock first and takes it only when something is queued.
-   */
+  /** A wait asks every few seconds, so it looks without the lock first and takes it only when something is queued. */
   take(consumer: string, mine: (request: R) => boolean): R[] {
     if (!this.pending().some((request) => this.queued(request) && mine(request))) {
       return [];
@@ -196,11 +177,6 @@ export class RequestQueue<R extends Queued> {
     });
   }
 
-  /**
-   * Finishes a request by id or key: `ending` gives its new status and fields, or null to leave it as it is (it says
-   * whether the request, read under the lock, should end). Stamps done_at. Returns the request either way, or null when
-   * there's none.
-   */
   finish(idOrKey: string, ending: (request: R) => Partial<R> | null): R | null {
     return this.update((all) => {
       const key = this.keyOf(all, idOrKey);

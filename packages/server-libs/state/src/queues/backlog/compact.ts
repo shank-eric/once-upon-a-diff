@@ -1,26 +1,4 @@
-/*
- * What `once-upon compact` keeps of backlog.jsonl. The log only grows, and ADR-29 makes the stored cards of agents, sessions, PRs
- * and stories (`source` other than `backlog`) its bulk, so a card nobody can still be on goes, with every event it has (found by the
- * event's `id`). It plans from the lines and returns lines, never new ones: the fold and the format are untouched, and the cards
- * that stay fold as they did, in the same order (a listed card's moves name listed cards or edges, and a card another card's `move`
- * names stays).
- *
- * A card goes when ALL hold:
- *   - its final `source` is not `backlog` (a card someone added, or adopted, stays whole);
- *   - no run in the retained agents.jsonl names it (`named`), and no `move` names it as `before`;
- *   - it is closed (dropped or landed) at or before the cutoff, or it is an `agent` or `session` card with no PR and no story
- *     whose latest event of any kind (the latest `at` of its lines, not the last line: a backfilled `add` is older than the lines
- *     around it) is before the cutoff, and (for a `session` card) its session is not live: the keeper writes nothing onto a card
- *     that has every fact, so a session on one branch for weeks has an old card. A card with a PR or a story goes only by closing:
- *     an open long-lived PR's card never does.
- * A card someone added (`source` backlog) goes too, with all its rows, only when `listed` is given and ALL hold: it is closed at or
- * before `listed.cutoffMs` (the archive-done setting, 14 days), `listed.openRun` says no open run names it, no `move` names it, and
- * `listed.settled` says its branch is gone or merged (or it has none) and its story is approved or landed (or it never had one).
- * `once-upon backlog reopen` brings such a card back from the archive.
- * A line that is not an event, and a line of an id no `add` made, stays as it is.
- *
- * Pure: the caller reads the runs, the clock, and writes (adapters' `replaceLog`).
- */
+/* Pure: plans from the lines and returns lines; the rules for what goes are in ADR-26 (Compaction). */
 import { readBacklogEvent } from '@once-upon-a-diff/contracts/files/schemas';
 import { foldBacklogEvents } from './index.ts';
 import type { BacklogItem } from './types.ts';

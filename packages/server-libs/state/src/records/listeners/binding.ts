@@ -1,18 +1,4 @@
-/**
- * A story built by a named subagent is bound to it: the agent has the context, so the story's questions go to it.
- *
- *   <home>/state/<story id>/agent.json   {agent, session, at}
- *
- * `session` is the Claude Code session that owns the agent ($CLAUDE_CODE_SESSION_ID, which a subagent shares with its
- * parent). Only that session can `SendMessage` the agent, so only a `wait --story` run from it relays. A subagent can't
- * wait itself (its background tasks end when it hands back). The relay prints the message to send, and the agent
- * answers with `once-upon answer` (in-process on the inbox file).
- *
- * A binding that can no longer be used is ignored, so it never swallows a question: older than BINDING_FRESH_MS, or its
- * session isn't running any more (Claude Code's session registry has no live process for it). The story's questions then
- * go to the repo's listener as for any story. A session that relays keeps its binding fresh (touchBinding), so a long
- * session's binding doesn't expire under it.
- */
+/** Only the session that owns the agent can `SendMessage` it, so only a wait running in that session relays, whatever it covers. */
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { readSettings, stateFile, stateFileToWrite } from '@once-upon-a-diff/foundation/settings';
 import { STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
@@ -83,11 +69,7 @@ const found = new Map<string, { at: number; live: boolean }>();
 /** Forgets what was found about sessions (a session that just started, or a test). */
 export const forgetSessions = (): void => found.clear();
 
-/**
- * Is a Claude Code process running for this session id, by the session registry? Like the board's liveSessions, a file
- * counts only while its pid is alive and is the process that wrote it (a crashed session leaves its file, and its pid
- * can be reused).
- */
+/** A file counts only while its pid is alive and is the process that wrote it (a pid can be reused). */
 export function sessionLive(home: string, session: string, now = Date.now()): boolean {
   const key = `${readSettings(home).board.sessionsDir}\0${session}`;
   const cached = found.get(key);
@@ -99,10 +81,6 @@ export function sessionLive(home: string, session: string, now = Date.now()): bo
   return live;
 }
 
-/**
- * The story's binding while it can still be used: fresh, with a session that is still running. Null otherwise
- * (no binding, a stale one, one whose session is gone, or one that never knew its session).
- */
 export function activeBinding(
   home: string,
   story: string | null | undefined,
@@ -132,10 +110,6 @@ export function touchBinding(home: string, story: string, now = Date.now()): voi
 /** The session this process runs under (a subagent has its parent's), or null. */
 export const ownSession = (): string | null => process.env.CLAUDE_CODE_SESSION_ID || null;
 
-/**
- * The binding a `wait --story` run from `session` relays: an active one owned by that very session, since only it can
- * message the agent. Null for any other session, which handles the story's questions itself.
- */
 export function relayBinding(
   home: string,
   story: string,

@@ -1,28 +1,4 @@
-/**
- * Fix before push: the reviewer's notes on a story, collected as drafts, and the fix requests that hand a batch of
- * them to a Claude session to change the code.
- *
- *   <home>/state/<story id>/notes.json         [{id, at, path, side, line, body, done, draft?, chapter?,
- *                                                sent?: {request, to, at}, fixed?: {request, sha, by, at},
- *                                                returned?: {request, sha, why, at}}]
- *   <home>/state/<story id>/fix-settings.json  {auto_send}
- *   <home>/fixes.json                           {<request id>: {id, story, repo, kind, title, url, branch, checkout,
- *                                                notes: [{id, path, side, line, body, chapter, from_draft}], to, requested_at,
- *                                                status, claimed_by, claimed_at, done_at, sha, fixed, why, by, run}}
- *
- * A note is a draft until it's sent: it can be edited or removed. Sent, it's locked until the session reports back
- * (`once-upon fixed`): fixed in <sha>, or returned to the drafts with why. The reviewer can take back a request
- * nobody has reported on, which returns its notes too.
- *
- * fixes.json is the record, and a note's sent, fixed and returned marks follow from it (alignNotes): each change writes
- * the request first, then brings the story's notes in line, so a crash between the two leaves notes a step behind, and
- * the next look mends them. Both files are written under fixes.json's lock (adapters/stores/fs/lock.ts), so the bridge and
- * the CLI can't lose each other's writes.
- *
- * Routing is the questions' rule (conversation.ts), among the waits that take fix requests: a live story listener
- * gets its story's requests, and a repo or catch-all wait leaves them alone while it's live. A wait claims each
- * request it hands over, so no request goes to two sessions.
- */
+/** fixes.json is the record: each change writes the request first, then aligns the notes (alignNotes), so a crash leaves notes a step behind and the next look mends them. */
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import type { Listener } from '../../../records/listeners/listeners.ts';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -68,10 +44,6 @@ const handOverEntry = (request: FixRequest) => ({
   notes: request.notes,
 });
 
-/**
- * The pending, unclaimed requests `consumer` (waiting with `scope`: {repo}, {story} or neither) should take now,
- * claimed for it, for a story `inReview`. A repo or catch-all wait leaves a story's requests to that story's live listener.
- */
 export function fixesToHand(
   home: string,
   consumer: string,

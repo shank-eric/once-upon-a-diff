@@ -1,8 +1,4 @@
-/**
- * What a card says about itself: the one home of the state questions a card answers (listed, dropped, landed, closed, on hold,
- * someday, where it stands, whether it is attached to work). Callers read the card through these, never `state === 'dropped'` or `landed_at`
- * written out; only the fold in backlog.ts, which writes those fields, reads them raw (test/card-state-guard.test.ts).
- */
+/** Callers read a card through these, never `state === 'dropped'`; only the fold reads fields raw (test/card-state-guard.test.ts). */
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { shippedAtMs, shippedPast, shippedWithin } from '@once-upon-a-diff/terms/shipped';
 import type { BacklogItem } from '../types.ts';
@@ -10,11 +6,7 @@ import type { BacklogItem } from '../types.ts';
 /** Where a card stands on its own record: dropped beats landed beats on hold beats someday beats started beats open. */
 export type CardStanding = 'open' | 'started' | 'onhold' | 'someday' | 'landed' | 'dropped';
 
-/**
- * Whether the Backlog column, the lists and the checks that decide what a card IS see it: a card someone added (or an agent's,
- * once adopted). The cards the first fact about some work made (`source` agent, session, pr, story) are stored and found by id,
- * and shown by nothing until the board reads them (ADR-29).
- */
+/** A card of source agent, session, pr or story is stored and found by id, and shown by nothing until the board reads it (ADR-29). */
 export const isListed = (item: Pick<BacklogItem, 'source'>): boolean =>
   (item.source ?? 'backlog') === 'backlog';
 
@@ -79,10 +71,7 @@ export const attachedTo = (
 /** Whether the card is linked to work: the one join of a card to its work card (`cardRiddenOn` on `attachedTo`). A hold or someday mark does not end it. */
 export const isAttached = (item: Pick<BacklogItem, 'attached'>): boolean => !!attachedTo(item);
 
-/**
- * Whether the card rides on its work card: attached, and not set aside for someday (a someday card stays in Someday while it is
- * attached, and rides again when it leaves someday). A hold does not stop it.
- */
+/** A someday card stays in Someday while attached and rides again when it leaves someday; a hold does not stop it. */
 export const joinsWork = (
   item: Pick<BacklogItem, 'attached' | 'state' | 'landed_at' | 'hold'> & { someday?: boolean },
 ): boolean => isAttached(item) && standingOf({ ...item, someday: !!item.someday }) !== 'someday';
@@ -98,11 +87,7 @@ export function waitsOn<T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at'
   return other && !isClosed(other) ? other : null;
 }
 
-/**
- * The ids of the open cards that are released for review: each one's own sign (`signaled`: the board's or `card status`'s reading of an
- * approval at its head, Ready to ship, or an approving PR review) counts only when the card itself is not held for a base of its own
- * that is still unreleased, so a stack frees one step at a time. Landed and dropped cards are no part of it (`waitsOn` sees them).
- */
+/** A card's own sign counts only when it is not itself held for an unreleased base, so a stack frees one step at a time. */
 export function releasedBases<
   T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at' | 'waits_for'>,
 >(items: T[], signaled: ReadonlySet<string>): Set<string> {
@@ -122,10 +107,6 @@ export function releasedBases<
   return released;
 }
 
-/**
- * The card this one is held for (`backlog after`): `waitsOn`, unless that card is released for review (`releasedBases`), which frees this
- * one to be reviewed and approved while it still cannot ship until that card lands.
- */
 export function holdsFor<T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at'>>(
   item: Pick<BacklogItem, 'waits_for'>,
   items: T[],
@@ -139,16 +120,9 @@ export function holdsFor<T extends Pick<BacklogItem, 'id' | 'state' | 'landed_at
 export const closedAtMs = (item: Pick<BacklogItem, 'dropped_at' | 'landed_at'>): number =>
   Date.parse(item.dropped_at ?? item.landed_at ?? '');
 
-/**
- * How many hours shipped work stays on the board: the `board_done_hours` setting (1 by default). One window for a finished agent,
- * a Done card and a merged PR's work. A caller that has the settings already passes `hours` itself; this reads them for the rest.
- */
 export const shippedHours = (): number => readSettings().board.doneHours;
 
-/**
- * When a card's work shipped, in ms: its landing time, else (the work merged, as the links found) the merge time, and with none
- * the time we first noticed it (the card's `merge_noticed_at`, else `noticedMs`, the build's now: the keeper stores it after the first build). Null while the work has not shipped.
- */
+/** With no landing or merge time, the time we first noticed the merge (`merge_noticed_at`, else `noticedMs`); null while the work has not shipped. */
 export function shippedAt(
   item: Partial<Pick<BacklogItem, 'landed_at' | 'merge_noticed_at'>>,
   links: { merged: boolean; merged_at: string | null } | undefined,

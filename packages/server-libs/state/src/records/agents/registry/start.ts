@@ -28,10 +28,7 @@ function startGiven(input: StartInput, name: string): StartGiven {
   return { pr, repo, branch, typedLane, replaces, cwd };
 }
 
-/**
- * Whether `start(input)` would make a card for this run (and so the caller stores it first). False for an input the start
- * would refuse: nothing is made for it.
- */
+/** False for an input the start would refuse: nothing is made for it. */
 export function wouldMint(registry: RegistryCore, input: StartInput): boolean {
   try {
     const name = optional(input.name, 'the name', AGENT_NAME_RE);

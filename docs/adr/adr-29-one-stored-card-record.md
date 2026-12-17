@@ -153,6 +153,23 @@ Stories, `state/` folders, inbox and builds are keyed as they are; the registry'
 - A wrong first write (a branch typed into a card by mistake) is read by everything; `card link` and `backlog branch` are the repair, and `doctor` lists the stored ids and runs that have no card.
 
 
+## How the backlog events fold
+
+The format of each event is `packages/domain/contracts/src/files/backlog-events.ts`; this is what each means once folded (`packages/server-libs/state/src/queues/backlog/`). Events are appended, and only `once-upon compact` rewrites the file (ADR-26). A plain append takes no lock; a find-then-write (`ensureCard`, `attach`, `adopt`) does. Writes go through `BacklogStore`, except compaction and the archive's restore.
+
+- Order: an `add` goes to the bottom; a `move` names a place relative to another item (`before` an id, or an `edge`), never an index, so it folds the same whatever was added or dropped between, and the page shows the order within each repo lane.
+- `link`: as in New events above. Its `source` is only ever `backlog` (`backlog adopt` lists a card an agent made), and it keeps the first `merge_noticed_at`.
+- `done` lands the card; `merged_at` makes `landed_at` that time (a later `done` can only move it earlier) (a local deploy, or the bridge seeing the card's PR merge: `landing/merged.ts`). An open item can land too.
+- `reopen` opens a dropped item again (a new `start` after a drop is still ignored). `undrop` puts back what its latest drop changed (state, hold with its reason and time, someday and the old `dropped_at`); a reopen instead clears the card's attach, story, start, landing, hold and someday.
+- `unlink` clears the stored `worktree` when it is still that path (Clean up removed the folder), on a card that is not dropped or landed.
+- `edit` carries only the fields that changed; an empty note, repo or story clears it. An open item only; a started one takes the story alone.
+- `claim`: retired ("The claim goes", above).
+- `hold` pauses a card: out of the board's columns (the On hold column) while its work still counts, and no author starts on it. `on:false` releases it; a done, a drop or a reopen clears it too.
+- `research`: see the operating rules below.
+- `skip_critic` skips the card's critic by hand: a built card with no passing critic is not held for one (phase row 5). `on:false` clears it; a reopen clears it too.
+- `after` makes the card wait for card `other` to land: the board shows it in Agent checks, or On hold once checked, until that card lands, is dropped or is released for review (then only shipping waits, ADR-25). It is read at the time and never written away (`cards/state.ts` `waitsOn`); no `other` clears it.
+- `someday` takes an open card nobody is working out of the main list into the Someday section, keeping its place in the order (`on:false` puts it back there). A start, a done, a drop or a reopen clears it: work on the card brings it back.
+
 ## Operating rules moved from AGENTS.md (11/30)
 
 These describe what the CLI and the bridge do with cards. AGENTS.md keeps only what an agent decides.

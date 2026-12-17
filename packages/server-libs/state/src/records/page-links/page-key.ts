@@ -1,13 +1,4 @@
-/**
- * The local page's key: a token for one story, made from the bridge's token, so the page never holds the bridge's
- * own. It rides in the page link's #fragment (`once-upon local` and `once-upon page` print it), which the browser
- * never sends to the bridge, so GET /local/<id>/ hands out nothing. The bridge takes it only on that story's
- * /api/stories/<id>/... routes, and only for a local story (index.ts).
- *
- * A story has two keys, and links only step down in power. `pageKey` is the full one: it reads, asks, takes notes and
- * can push the branch for Create pull request and an approved commit to the default branch for Push. `viewKey` is the read-only one: the same story under its own label, so
- * it can't be turned into the full key, and the PR routes refuse it. Nothing hands out the read-only one at the moment.
- */
+/** The key rides in the link's #fragment, which the browser never sends, so GET /local/<id>/ hands out nothing (ADR-02). */
 import { createHmac } from 'node:crypto';
 
 /** What every page key starts with, so the bridge can tell a wrong key from a wrong token. */
@@ -17,30 +8,10 @@ export const PAGE_KEY_PREFIX = 'page.';
 export const pageKey = (token: string, story: string): string =>
   PAGE_KEY_PREFIX + createHmac('sha256', token).update(`local-page:${story}`).digest('base64url');
 
-/**
- * The read-only key for one story: reads, Ask, viewed marks, Fix before push notes (Send too) and Rebuild, and nothing else
- * (`viewKeyMay`), so nothing that writes to GitHub or the branch's remote. Made under its own label, so the full key
- * can't be got from it.
- */
 export const viewKey = (token: string, story: string): string =>
   PAGE_KEY_PREFIX + createHmac('sha256', token).update(`local-view:${story}`).digest('base64url');
 
-/**
- * What the read-only key may reach on its story, by the route's `what` ('' is the story itself) and the methods allowed.
- * A list of what is allowed, so a route added later is refused to read-only links until someone adds it here:
- *  - reading the story and its page state: the story, version, pulse, freshness, status, working, prefs, ui, seen,
- *    position, read marks and the drafted comments with their marks and Add to fix before push
- *  - since: GET only, what changed in the branch's own commits since the reader read (git, read-only)
- *  - Ask: questions
- *  - Viewed marks: viewed
- *  - Expand: lines (the text of a file of the diff at its head, so the page can show the unchanged lines around a hunk)
- *  - Screens: shots (GET only, a chapter's screenshot from the story's own folder)
- *  - Fix before push: notes, and fixes (the notes' state, Auto-send, Send, Take back)
- *  - Rebuild: asking the listening session to re-tell the story, which writes only the story (drafts are kept)
- *  - Update: asking for a local story's "Since you read it" chapter, a request like Rebuild
- *  - where the branch's PR stands: GET pr, never the POST that pushes
- * Refused: everything else (approve, pr writes, push, and any route not listed).
- */
+/** A list of what is allowed, so a route added later is refused to read-only links until someone adds it here. */
 const VIEW_KEY_MAY: Record<string, readonly string[]> = {
   '': ['GET'],
   version: ['GET'],
@@ -71,10 +42,6 @@ const VIEW_KEY_MAY: Record<string, readonly string[]> = {
 export const viewKeyMay = (what: string, method: string): boolean =>
   Object.hasOwn(VIEW_KEY_MAY, what) && VIEW_KEY_MAY[what].includes(method);
 
-/**
- * The agent board page's key: a token for the board page, which reaches the board routes (routes/board.ts) that allow
- * it and nothing else. Made under its own label, so no story's key can stand in for it.
- */
 export const boardKey = (token: string): string =>
   PAGE_KEY_PREFIX + createHmac('sha256', token).update('board-page').digest('base64url');
 

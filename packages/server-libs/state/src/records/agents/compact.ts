@@ -1,19 +1,4 @@
-/*
- * What `once-upon compact` keeps of agents.jsonl. The log only grows, so a run that is over for good goes (to the archive), and a run that
- * stays keeps one beat. It plans from the lines and returns lines, never new ones: the format and the fold are untouched,
- * and what the fold tells about every run that stays is what it told before.
- *
- * A run goes, with every event it has (its start, state, branch, card and finish lines, found by the `run` they name, and by
- * its place after the id's latest start for a line that names none), when it is over, it ended before the cutoff (the end of its latest finish: the agent's own replaces the SubagentStop hook's), it did not
- * fail,
- * or its failure was acknowledged (`agent ack`) or a later start of its id replaced it (an unacked failed run that is its id's latest stays: it is what the board shows as failed), and its card is done, dropped or none (and so is every card its finishes
- * named): a run on an open or started card, or on a card the backlog does not know (an implicit `ic_` card: it never lands, and
- * its runs are all there is of it), is the card's history, and a deploy matches a card to the commit its finish recorded. A run that stays keeps
- * only the last `beat` the fold applied (a beat is the only event that overwrites the one before it, and a beat after the run
- * ended, or one for a run a newer start replaced, changes nothing). A line that is not an event stays as it is.
- *
- * Pure: the caller reads the cards and the clock, and writes (adapters' `replaceLog`).
- */
+/* Pure: plans from the lines and returns lines; the rules for what goes are in ADR-26 (Compaction). */
 import { OPEN_STATES } from '@once-upon-a-diff/contracts/files/agent-states';
 import { readAgentEvent, type AgentEvent } from '@once-upon-a-diff/contracts/files/schemas';
 
@@ -158,12 +143,6 @@ export interface AgentPlan {
   archived: string[];
 }
 
-/**
- * Plans the lines. `cardState` tells what a card is (`open` for one that is open or started, or closed too recently; `closed` for
- * one done or dropped before the archive cutoff; undefined for one the backlog does not know, which stays like an open one). A run
- * ended before `cutoff` (ms) whose cards are all closed (or none), and did not fail, goes whole, to `archived`. Of the runs that
- * stay, every one keeps only its last beat, except a finished run that ended after `foldCutoff` (ms), which keeps all of them.
- */
 export function planAgentLines(
   lines: string[],
   cutoff: number,

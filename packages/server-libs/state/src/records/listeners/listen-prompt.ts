@@ -16,11 +16,6 @@ export function cliCommand(found: boolean = cliCache ?? (cliCache = onPath('once
   return found ? 'once-upon' : `${shq(process.execPath)} ${shq(BIN)}`;
 }
 
-/**
- * The listen prompt: one line for the once-upon-listen skill (skills/once-upon-listen), naming the repo
- * (or the one story), plus the long form for a session without the skill. A story's wait takes its questions and
- * its Rebuild requests.
- */
 export function listenPrompt(
   {
     repo = null,

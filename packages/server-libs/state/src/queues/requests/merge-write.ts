@@ -20,11 +20,7 @@ function mergeField(
   record[field] = nested ? merged(record[field], was[field], now[field]) : now[field];
 }
 
-/**
- * A record as it is on disk with only the fields `change` altered applied to it: a field the check dropped or reshaped (a
- * newer writer's kind, one bad entry of a list) is written back as it was, unless this write meant to change it. An object
- * changed in place is merged the same way, against the object on disk, so a nested field the check dropped survives too.
- */
+/** A field the check dropped or reshaped is written back as it was, unless this write meant to change it. */
 function merged(onDisk: unknown, was: unknown, now: unknown): unknown {
   if (!isRecord(was) || !isRecord(now)) {
     return now;
@@ -71,11 +67,6 @@ function settle(
   return { value, made: replaced, changed: true };
 }
 
-/**
- * The file's records after a change: each raw record as it was, unless `change` altered its accepted form (then the merge of
- * what the check dropped with the change), removed it, or added one. `made` is the records the write made or replaced, the only
- * ones the strict check is for.
- */
 export function mergeWrite(writing: Writing): {
   written: Record<string, unknown>;
   made: string[];

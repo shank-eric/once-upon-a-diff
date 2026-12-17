@@ -14,11 +14,7 @@ export interface ShipBlock {
   base: BacklogItem;
 }
 
-/**
- * The commits of a batch that must not ship: one whose card waits for an open base (`waitsOn`: not landed, not dropped) that no earlier
- * commit of the batch carries. A base later in the batch does not count, and a commit no card matches is allowed. Pure: the caller matches
- * commits to cards (`shipBlockedBy`).
- */
+/** A base later in the batch does not count, and a commit no card matches is allowed. */
 export function blockedShips(items: BacklogItem[], steps: ShipStep[]): ShipBlock[] {
   const shipping = new Set<string>();
   const blocked: ShipBlock[] = [];
