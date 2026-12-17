@@ -118,14 +118,13 @@ export default defineConfig(
     rules: { 'n/hashbang': 'off' },
   },
   {
-    // readability measures, warnings only for now (a measuring pass, not a gate yet)
     plugins: { sonarjs, guards },
     rules: {
-      'guards/long-guard': ['warn', { max: 4 }],
-      'sonarjs/cognitive-complexity': ['warn', 15],
-      complexity: ['warn', 10],
-      'max-depth': ['warn', 4],
-      'no-negated-condition': 'warn',
+      'guards/long-guard': ['error', { max: 4 }],
+      'sonarjs/cognitive-complexity': ['error', 15],
+      complexity: ['error', 10],
+      'max-depth': ['error', 4],
+      'no-negated-condition': 'error',
     },
   },
   {
@@ -137,14 +136,14 @@ export default defineConfig(
     rules: { 'max-lines': 'off' },
   },
   {
-    // function size and parameter count, warnings only, src and the board and local page sources (tests, fixtures and stories are long by nature)
+    // function size (an error) and parameter count (a ratcheted warning), src and the board and local page sources (tests, fixtures and stories are long by nature)
     files: [
       'packages/*/*/src/**/*.{ts,js,mjs,tsx}',
       'packages/client/web/public/**/*.{ts,js,mjs,tsx}',
     ],
     rules: {
       'max-lines-per-function': [
-        'warn',
+        'error',
         { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
       ],
       'max-params': ['warn', 4],

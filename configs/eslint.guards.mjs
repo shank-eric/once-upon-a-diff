@@ -1,5 +1,5 @@
 /*
- * Long guard chains (a readability measure, a warning like the sonarjs ones in eslint.config.mjs): an `if` whose test chains
+ * Long guard chains (a readability measure, an error like the sonarjs ones in eslint.config.mjs): an `if` whose test chains
  * more than `max` operands with `||` / `&&` (an early exit like `if (!a || !b || !c || !d || !e) continue;`) hides what the
  * guard asks. Name the positive check (`const eligible = ...`, or a predicate function) and exit on `!eligible`.
  * Mixed chains count every leaf operand, parenthesized groups included. Operands that are not a `!x` or `!==` count as plain.

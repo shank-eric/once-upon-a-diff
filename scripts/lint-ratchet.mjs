@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// The lint ratchet (card bl_mxhqapj30a94d3): the readability rules are warnings in eslint.config.mjs, and this holds them. One
+// The lint ratchet (card bl_mxhqapj30a94d3): max-lines and max-params are warnings in eslint.config.mjs, and this holds them. One
 // eslint pass (JSON, warnings kept) over the tracked files; it fails on any eslint error, on a file with more warnings of a
 // ratcheted rule than configs/lint-ratchet.allow.json allows (a file not listed allows zero), on an allowance raised against the
-// base, on a stale allowance for a file this branch touched, and on a new eslint-disable of a ratcheted rule. Usage:
+// base, on a stale allowance for a file this branch touched, and on a new eslint-disable of a readability rule. Usage:
 //   node scripts/lint-ratchet.mjs [--cache-location DIR] [--update | --init] [files...]
 // No files = the whole repo. The base for renames, the raise guard and the touched files is $RATCHET_BASE or the merge-base with main.
 // --update lowers the allowance to today's counts (never raises: a count above its entry is refused); --init writes the file once.
@@ -158,7 +158,7 @@ function main() {
       ? new Set(opts.files.map((file) => path.relative(ROOT, path.resolve(file))))
       : null;
   if (opts.init) {
-    return writeAllow(actual);
+    return writeAllow(countByFile(results, ROOT, tracked, RATCHET_RULES));
   }
   const written = readAllow(readFileSync(path.join(ROOT, ALLOW), 'utf8'));
   const allowed = carryRenames(written, renames);
@@ -176,7 +176,7 @@ function main() {
     ...over(overCounts(actual, written, scope)),
     ...(baseProblem ? [baseProblem] : []),
     ...(baseAllowed ? over(raises(baseAllowed, written)) : []),
-    ...bannedDisables(diff).map((hit) => `new eslint-disable of a ratcheted rule: ${hit}`),
+    ...bannedDisables(diff).map((hit) => `new eslint-disable of a readability rule: ${hit}`),
   ];
   const stale = staleEntries(actual, written, staleScope(scope, touched));
   if (problems.length + stale.length > 0) {

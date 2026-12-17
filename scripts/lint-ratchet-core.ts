@@ -1,7 +1,6 @@
 // The pure rules of the lint ratchet (scripts/lint-ratchet.mjs runs git and eslint and calls these; configs/lint-ratchet.allow.json
 // is the data). A "counts" object is { "<repo-relative file>": { "<rule id>": <number of eslint messages> } }; absent means zero.
 
-/** The rules the ratchet holds (all `warn` in eslint.config.mjs; the allow file lists the same ids under "rules"). */
 export type Counts = Record<string, Record<string, number>>;
 export type Row = { file: string; rule: string; count: number; limit: number };
 type LintResult = {
@@ -15,7 +14,11 @@ type LintResult = {
   }[];
 };
 
-export const RATCHET_RULES = [
+/** The rules the ratchet counts (`warn` in eslint.config.mjs; the allow file lists the same ids under "rules"). */
+export const RATCHET_RULES = ['max-lines', 'max-params'];
+
+/** Every readability rule, the ratcheted ones and the ones that are errors: a new eslint-disable of any of them fails. */
+export const READABILITY_RULES = [
   'complexity',
   'guards/long-guard',
   'max-depth',
@@ -26,12 +29,14 @@ export const RATCHET_RULES = [
   'sonarjs/cognitive-complexity',
 ];
 
-/** Counts of the ratcheted rules per file, from eslint's JSON results, for the files in `tracked` (a Set of repo-relative paths). */
+const isWarn = (message: { severity: number }) => message.severity !== 2;
+
+/** Counts of the readability rules at warn per file (errors are errorLines'), from eslint's JSON results, for the files in `tracked` (a Set of repo-relative paths). */
 export function countByFile(
   results: LintResult[],
   root: string,
   tracked: Set<string>,
-  rules: string[] = RATCHET_RULES,
+  rules: string[] = READABILITY_RULES,
 ): Counts {
   const counts: Counts = {};
   for (const result of results) {
@@ -41,7 +46,7 @@ export function countByFile(
     if (!tracked.has(file)) {
       continue;
     }
-    for (const message of result.messages) {
+    for (const message of result.messages.filter(isWarn)) {
       if (message.ruleId && rules.includes(message.ruleId)) {
         counts[file] ??= {};
         counts[file][message.ruleId] = (counts[file][message.ruleId] ?? 0) + 1;
@@ -180,13 +185,13 @@ export function parseNameStatus(text: string): {
 }
 
 const CODE_FILE = /\.(?:ts|tsx|js|mjs)$/;
-const INLINE_CONFIG = /\/\*\s*eslint\s+([\w/-]+)\s*:/;
+const INLINE_CONFIG = /\/\*\s*eslint\s+([^*]*)/;
 const DISABLE = /eslint-disable(?:-next-line|-line)?\b([^\n]*)/;
 
-/** Whether a source line has an eslint-disable comment that names a ratcheted rule (or no rule at all, which disables every one). */
-function disablesRatcheted(line: string, rules: string[]): boolean {
+/** Whether a source line has an eslint-disable comment that names a readability rule (or no rule at all, which disables every one). */
+function disablesReadability(line: string, rules: string[]): boolean {
   const config = INLINE_CONFIG.exec(line);
-  if (config && rules.includes(config[1])) {
+  if (config && config[1].split(',').some((entry) => rules.includes(entry.split(':')[0].trim()))) {
     return true;
   }
   const found = DISABLE.exec(line);
@@ -199,16 +204,16 @@ function disablesRatcheted(line: string, rules: string[]): boolean {
 }
 
 /**
- * Lines a diff adds that disable a ratcheted rule (or every rule) with an eslint-disable comment: a new bypass of the ratchet.
+ * Lines a diff adds that disable a readability rule (or every rule) with an eslint-disable comment: a new bypass of the rules.
  * `diff` is `git diff -U0` text; a ` -- reason` after the rule list is not read.
  */
-export function bannedDisables(diff: string, rules: string[] = RATCHET_RULES): string[] {
+export function bannedDisables(diff: string, rules: string[] = READABILITY_RULES): string[] {
   const out: string[] = [];
   let file = '';
   for (const line of diff.split('\n')) {
     if (line.startsWith('+++ ')) {
       file = line.slice(4).replace(/^b\//, '');
-    } else if (line.startsWith('+') && CODE_FILE.test(file) && disablesRatcheted(line, rules)) {
+    } else if (line.startsWith('+') && CODE_FILE.test(file) && disablesReadability(line, rules)) {
       out.push(`${file}: ${line.slice(1).trim()}`);
     }
   }

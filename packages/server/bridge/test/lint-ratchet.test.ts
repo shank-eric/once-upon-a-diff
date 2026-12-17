@@ -1,7 +1,7 @@
 /**
  * The lint ratchet's rules (scripts/lint-ratchet-core.ts, pure: no eslint run, no git) and its allow file
  * (configs/lint-ratchet.allow.json). A file over its count fails, a new file allows zero, --update only lowers, a rename keeps its
- * counts, a stale entry fails only for a touched file, and a new eslint-disable of a ratcheted rule fails.
+ * counts, a stale entry fails only for a touched file, and a new eslint-disable of a readability rule fails.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   RATCHET_RULES,
+  READABILITY_RULES,
   bannedDisables,
   carryRenames,
   countByFile,
@@ -33,17 +34,38 @@ const msg = (ruleId: string, severity = 1) => ({
   message: 'm',
 });
 
-test('countByFile counts only ratcheted rules in tracked files', () => {
+test('countByFile counts readability rules at warn in tracked files, and leaves errors to errorLines', () => {
   const results = [
     {
       filePath: '/r/a.ts',
-      messages: [msg('complexity'), msg('complexity'), msg('max-params'), msg('quotes')],
+      messages: [
+        msg('max-lines'),
+        msg('max-lines'),
+        msg('max-params'),
+        msg('complexity', 2),
+        msg('no-negated-condition'),
+        msg('quotes'),
+      ],
     },
-    { filePath: '/r/ignored.ts', messages: [msg('complexity')] },
+    { filePath: '/r/ignored.ts', messages: [msg('max-lines')] },
   ];
-  assert.deepEqual(countByFile(results, '/r', new Set(['a.ts'])), {
-    'a.ts': { complexity: 2, 'max-params': 1 },
+  const counts = countByFile(results, '/r', new Set(['a.ts']));
+  assert.deepEqual(counts, {
+    'a.ts': { 'max-lines': 2, 'max-params': 1, 'no-negated-condition': 1 },
   });
+  assert.deepEqual(
+    overCounts(counts, { 'a.ts': { 'max-lines': 2, 'max-params': 1 } }).map((row) => row.rule),
+    ['no-negated-condition'],
+  );
+  assert.deepEqual(countByFile(results, '/r', new Set(['a.ts']), RATCHET_RULES), {
+    'a.ts': { 'max-lines': 2, 'max-params': 1 },
+  });
+});
+
+test('an inline config naming a readability rule after another rule is banned', () => {
+  const inline = '/* ' + 'eslint quotes: off, no-negated-condition: warn */';
+  const diff = ['+++ b/packages/x/src/a.ts', `+${inline}`].join('\n');
+  assert.equal(bannedDisables(diff).length, 1);
 });
 
 test('a file over its count fails, one at or under passes, a new file or rule allows zero', () => {
@@ -125,6 +147,14 @@ test('a new eslint-disable of a ratcheted rule fails, one for another rule or in
     bannedDisables(diff).map((hit) => hit.split(': ')[1]),
     [`// ${dis}-next-line complexity`, `/* ${dis} max-params, id-length */`, `// ${dis}-next-line`],
   );
+});
+
+test('a new eslint-disable of a readability rule that is an error fails too, so the ratchet list is not the ban list', () => {
+  const dis = 'eslint-' + 'disable';
+  const diff = ['+++ b/packages/x/src/a.ts', `+  // ${dis}-next-line max-depth`].join('\n');
+  assert.ok(!RATCHET_RULES.includes('max-depth'));
+  assert.ok(RATCHET_RULES.every((rule) => READABILITY_RULES.includes(rule)));
+  assert.equal(bannedDisables(diff).length, 1);
 });
 
 test('the allow file is sorted, positive, lists its rules, and names tracked files only', () => {

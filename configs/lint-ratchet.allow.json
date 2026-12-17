@@ -1,13 +1,7 @@
 {
   "rules": [
-    "complexity",
-    "guards/long-guard",
-    "max-depth",
     "max-lines",
-    "max-lines-per-function",
-    "max-params",
-    "no-negated-condition",
-    "sonarjs/cognitive-complexity"
+    "max-params"
   ],
   "files": {
     "packages/server-libs/board/src/facts.ts": {
@@ -25,9 +19,6 @@
     },
     "packages/server-libs/core/src/features/review/github-watcher/branch-prs.ts": {
       "max-params": 1
-    },
-    "packages/server/cli/test/card-runs.test.ts": {
-      "complexity": 1
     }
   }
 }
