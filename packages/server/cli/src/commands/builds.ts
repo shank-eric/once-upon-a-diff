@@ -1,7 +1,3 @@
-/*
- * Build requests from the terminal: list the pending ones and claim one as
- * it's built (builds), and finish one (done).
- */
 import { formatTime, readerOf } from '@once-upon-a-diff/foundation/settings';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { buildText, updateOf } from '@once-upon-a-diff/state/queues/requests/builds/text';

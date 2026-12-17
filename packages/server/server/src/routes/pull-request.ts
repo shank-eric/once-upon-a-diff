@@ -1,13 +1,4 @@
-/*
- * Create pull request on a local story's page (core/src/features/publishing/pull-request.ts): GET .../pr says where the branch
- * stands, and POST .../pr {action: 'push', head_sha} pushes it, only from the reviewer's click in the confirm box (Create pull request, or Push for a branch whose open PR is behind it).
- * The page opens the PR itself on GitHub's compare page. On a storyless review the click is the approval, so it pushes only the head
- * the page showed, by its sha (`<sha>:refs/heads/<branch>`), and then tracks origin's branch. A branch that has moved past
- * it is refused until Review on its card re-pins the review to the new tip, and a commit made after that check still
- * can't go out. The reviewer opens the PR on GitHub, so the bridge learns its number from gh: whenever a view of the
- * story's branch shows an open PR opened after the story's bound storyteller parked, that run finishes ("PR #N opened",
- * core's approve-runs.ts); a fork's PR of the same branch name is not the branch's PR (adapters' openPulls).
- */
+// A push comes only from the reviewer's click in the confirm box; the PR itself is opened on GitHub.
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { HttpError } from '../request.ts';
 import { localOnly, oncePerStory } from './story-guards.ts';

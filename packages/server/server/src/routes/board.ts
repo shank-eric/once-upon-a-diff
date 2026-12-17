@@ -1,45 +1,3 @@
-/*
- * The agent board (board/src/index.ts): the live Claude Code sessions and the registered background agents.
- *
- *   GET /api/board              the lanes and their cards; the Server-Timing header gives the last build's ms and the load
- *   GET /api/board/link         the board page's link, with the board's key. Only the bridge's token (the extension, the CLI) gets it
- *   POST /api/board/type        {kind: build|listen, session, repo? | story?}: type Build story's or Start listening's line (a
- *                               story's own listener with story) into the session's iTerm tab, when the session is at its prompt
- *   GET /api/board/listen-sessions?repo= | ?story=  the idle sessions Start listening may type into for that repo (or the
- *                               story's repo): the panel's Start listening button asks this, then POSTs /type
- *   GET  /api/board/voice/lines?session=ID: the voice session's lines as of now (id, status), for the panel's 1 s poll; no board build
- *   POST /api/board/voice/start {session?}: Start voice: Larmor's voice_ctl types /larmor into that session's tab (the last voice
- *                               session when none is given) and waits for voice to come on. 409 with Larmor's reason when it
- *                               refuses (voice already on, engine not ready, the session busy or gone). Takes up to about 30 s
- *   POST /api/board/voice/stop  Stop voice, through voice_ctl (the menu bar's Stop voice). Takes up to about 3 s
- *   POST /api/board/voice/pause {paused: boolean}: pause or resume voice through voice_ctl, as Larmor's
- *                               menu bar does (the page only asks). 409 with Larmor's reason to pause when voice is off
- *   POST /api/board/stop-listening  {repo}: end the repo's listener
- *   POST /api/board/focus       {session}: bring that session's iTerm tab to the front (the tab is found server-side)
- *   POST /api/board/open-story  {story}: a local story's page link (a card's Open story), with that story's full key
- *   GET /api/board/pr-draft?story=  {draft}: a local story's saved PR title and body (null when none), for a card's PR text
- *   POST /api/board/review      {card}: Review on a card with a branch and no story: a storyless review (a by-folder local
- *                               story over the branch's own commits) made in the branch's checkout, and its page link with
- *                               its full key. The branch and folder are the card's as the bridge built it, never the body's
- *   POST /api/board/record-fix  {card}: Record as fix on a card labelled "changed outside a run" (its `outside`): the tip as a done
- *                               fixer run on the branch's card, carrying an approval where it can. The tip, branch and checkout are
- *                               the card's as the bridge built it, never the body's. 409 for a card that is not outside any run
- *   POST /api/board/backlog     {title, note?, repo?}: add a backlog item (the Backlog column's Add)
- *   POST /api/board/backlog/move {id, before | edge}: reorder (before another item's id, or edge top or bottom)
- *   POST /api/board/backlog/edit {id, title?, note?, repo?}: change an open item (a field left out stays; '' clears a note or repo)
- *   POST /api/board/backlog/hold {id, on, reason?}: put an open or started card on hold (with a reason), or release it
- *   POST /api/board/backlog/someday {id, on}: put an open card in the Someday section, or back in the main list in its old place
- *   POST /api/board/backlog/drop {id}: drop one. Start is the CLI's (`once-upon backlog start`), not the page's
- *   POST /api/board/agent/finish {sid, name}: Finish on a finished agent's card in Waiting: the card leaves the board now and
- *                               returns only if the agent does something more. The agent is looked up in the registry; a
- *                               waiting one is finished there (and gets its `[done]` ledger line). 409 for one still working or parked on your story review
- *   POST /api/board/worktree/clean {path, ack?, ignored?}: Clean up a worktree (board/src/worktrees/worktree-clean.ts): `git worktree remove` without
- *                               --force, and `git branch -d` for a branch merged into the default branch (never an everfi-frontend one).
- *                               The bridge re-checks the worktree itself and refuses (409) anything dirty, in use, locked, new,
- *                               a detached HEAD no branch reaches, ignored files not confirmed, or unpushed commits not in the main line; ack "superseded" and "ignored-files" (with ignored, the names) are the page saying its confirm named those
- *
- * The board page's key reaches the board (it types into sessions). Only the bridge's token is handed the board's key.
- */
 import path from 'node:path';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
@@ -62,10 +20,6 @@ import {
 } from './board-backlog.ts';
 import { recordFixOf, review } from './board-cards.ts';
 
-/**
- * The snapshot, with how long its build took, the machine's load and (only when it answered from the last build while a new one runs)
- * how old it is, in a Server-Timing header (the board page's timing line reads it), and `refresh;desc="failed"` when that build failed.
- */
 async function data({ app, send }: Call) {
   const { data: snapshot, staleForMs: age, refreshError } = await app.board.poll();
   const timing = app.board.buildTiming();
@@ -85,10 +39,7 @@ function originOf({ app, req }: Call): string | undefined {
   return readSettings(app.home).allowedHosts.includes(host) ? `https://${host}` : undefined;
 }
 
-/**
- * The board page's link. A page asks on the address it is on (originOf); the extension, which calls the bridge on
- * 127.0.0.1, asks for `?public=1` and gets the proxy's address when that name reaches this machine.
- */
+/** The extension calls on 127.0.0.1, so it asks `?public=1` for the proxy's address when that name reaches this machine. */
 async function boardLink(call: Call) {
   const origin = call.url.searchParams.get('public')
     ? await publicOriginOf(call.app.home)

@@ -17,11 +17,7 @@ import type { CliOpts } from '../types.ts';
 import { type Rebuilt, pendingRebuild } from '@once-upon-a-diff/core/features/publishing/publish';
 import { agentOf, bindStory, checkCardFlag, noteCard } from './stories-bind.ts';
 
-/**
- * The link to print. What a command prints lands in a session's report and transcript, so the key stays out of it: the link
- * prints without its #key, and the page has remembered the key from the keyed link the command opened. The keyed link prints
- * on a terminal or with --with-key (to open elsewhere, or in a browser profile that has not opened one yet).
- */
+/** The link prints without its #key (a session's report is copied), except on a terminal or with --with-key. */
 export function printedLink(url: string, opts: CliOpts): string {
   return process.stdout.isTTY || opts['with-key'] ? url : url.split('#')[0];
 }

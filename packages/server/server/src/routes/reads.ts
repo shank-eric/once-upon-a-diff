@@ -1,7 +1,3 @@
-/*
- * What the reviewer has read, per chapter, with the commit current at the
- * time (POST), and what changed after they read each chapter (GET).
- */
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import {

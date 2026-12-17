@@ -1,13 +1,3 @@
-/*
- * The files the bridge serves without a token: the pages' scripts, CSS and icon (the web package,
- * @once-upon-a-diff/web), the panel's modules and stylesheets (@once-upon-a-diff/panel), the GitHub host
- * adapter (@once-upon-a-diff/github-page), the typed client and the poll from the bridge-client package, the shared UI_DIR pieces
- * (@once-upon-a-diff/ui-kit), the route table from the contracts package and the pure rules from the terms package.
- * TypeScript modules go out as JavaScript, their types stripped the way Node strips the bridge's own,
- * so the browser runs the same lines with no build step. The panel, the host adapter and the terms package name
- * the packages they use by package, as Node and the extension's bundler resolve them, so a served module
- * has those specifiers rewritten to the /assets/ URLs the browser can load (see forBrowser).
- */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import path from 'node:path';
@@ -52,11 +42,7 @@ const GITHUB_PAGE_MODULE = /^\/assets\/github-page\/([a-z0-9-]+\.ts)$/;
 const BRIDGE_CLIENT_MODULE = /^\/assets\/bridge-client\/(client|poll|use-poll|usage)\.ts$/;
 /** The ui-kit package's modules (its components/ folder too) and its stylesheet (css/ui.css), which a page may load (the panel reaches the modules by package, which forBrowser spells as these URLs). */
 const UI_MODULE = /^\/assets\/ui-kit\/([a-z0-9-]+(?:\/[a-z0-9-]+)*\.(?:ts|css))$/;
-/**
- * The contracts package's modules a page may load: the route table (routes.ts, the route-kit.ts it builds with and each area's
- * routes.ts). Not the schemas (schemas.ts, schema-kit.ts and each area's schemas.ts import valibot: the bridge checks
- * bodies, the pages don't) and not the types, which a page only imports as types, erased.
- */
+/** Not the schemas: they import valibot, and the bridge checks bodies, the pages don't. */
 const CONTRACTS_MODULE = /^\/assets\/contracts\/(routes|route-kit|[a-z0-9-]+\/routes)\.ts$/;
 /** The terms package's modules, all of them (pure rules that import nothing), which a page may load. */
 const TERMS_MODULE = /^\/assets\/terms\/([a-z0-9-]+)\.ts$/;
@@ -104,10 +90,7 @@ export const forBrowser = (code: string): string =>
       `${lead}${quote}/assets/${module}.ts${quote}`,
   );
 
-/**
- * A TypeScript module as the browser runs it. node:module's stripTypeScriptTypes is the stripping Node runs the
- * bridge with, but as an API it's still marked experimental, so its one warning is kept out of the bridge's log.
- */
+/** stripTypeScriptTypes is still experimental: its one warning is kept out of the bridge's log. */
 function strippedModule(file: string): string {
   const mtime = statSync(file).mtimeMs;
   const cached = stripped.get(file);

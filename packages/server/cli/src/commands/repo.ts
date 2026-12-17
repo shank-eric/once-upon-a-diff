@@ -1,8 +1,3 @@
-/*
- * `once-upon repo settings [REPO] [--json]`: what config.json's `repos` block says about a repo (skips_review, stories, deploy,
- * keep_branches). The board reads the same values through `repoSettings`; the editor runs this to learn them. It reads the
- * file only (ADR-15). With no REPO it is the repo of the current checkout.
- */
 import { repoOfCheckout } from '@once-upon-a-diff/foundation/repos';
 import { readSettings, repoSettings, shipsByPr } from '@once-upon-a-diff/foundation/settings';
 import { out } from '../output.ts';

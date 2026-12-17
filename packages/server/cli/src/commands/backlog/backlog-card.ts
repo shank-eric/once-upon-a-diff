@@ -136,11 +136,7 @@ export function branch({ home, words, who, found }: Call) {
   );
 }
 
-/**
- * `claim` is retired (ADR-29): a card's runs say who works it, so `dispatch` and `agent start --card` need no claim first. The
- * verb stays so an editor that still calls it keeps working: it writes nothing, and `--branch` starts the card, as it always did.
- * Remove it once no editor session still runs the old skill.
- */
+/** Retired (ADR-29): writes nothing, kept for editors still on the old skill; `--branch` still starts the card. */
 export function claim({ home, opts, store, who, found }: Call) {
   const item = found();
   const branch = text(opts.branch);

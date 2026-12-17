@@ -1,7 +1,3 @@
-/*
- * `once-upon install-launch-agent [--uninstall]`: start the bridge at login through a LaunchAgent (macOS), or take it away.
- * The steps are core's (features/launch-agent/install.ts); this passes the home, the port and this script's own path.
- */
 import {
   installLaunchAgent,
   uninstallLaunchAgent,

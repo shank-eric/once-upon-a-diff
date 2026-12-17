@@ -1,7 +1,4 @@
-/*
- * Turning a drafted comment into a fix-before-push note (the drafts route's `fix` action and the notes route's
- * add-from-a-draft), and finding the draft a request names. Shared by drafts.ts and fixes.ts so neither imports the other.
- */
+// Shared by drafts.ts and fixes.ts so neither imports the other.
 import {
   addNote,
   MAX_NOTE_BODY,
@@ -14,10 +11,6 @@ import type { DraftComment, StoryData } from '@once-upon-a-diff/contracts/types'
 import type { ServedStory } from '@once-upon-a-diff/stories/types';
 import type { App } from '../types.ts';
 
-/**
- * The drafted comment a request names by chapter (1-based) and index, else 404. A request that carries the draft's `key`
- * (what the panel was showing) gets a 409 when the story on disk has another draft there now.
- */
 export function draftOf(
   chapters: StoryData['chapters'],
   where: { chapter: number | null; index: number | null; key?: string | null },

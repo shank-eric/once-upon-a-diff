@@ -1,11 +1,4 @@
-/*
- * The inbox from the terminal: read it (inbox), wait for the next question or
- * build request (wait, the listener a Claude session runs as a background
- * task), and answer a question (answer).
- *
- * `wait` itself is core's listening service (core/src/features/listeners/wait/index.ts): it returns what it took or why it stopped,
- * and this prints it, line for line what the once-upon-listen skill acts on.
- */
+// `wait` prints line for line what the once-upon-listen skill acts on.
 import {
   Inbox,
   filterEntries,

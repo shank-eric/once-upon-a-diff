@@ -1,10 +1,4 @@
-/*
- * Agents from the terminal: `once-upon agent start|state|beat|finish|list`. The launching session (or the agent itself)
- * registers an agent and reports on it; each call is an event in <home>/agents.jsonl (state/src/records/agents/events.ts), in-process,
- * and the board reads it from there. When the settings name a ledger or a progress file, each event also appends its
- * log line to it, so those files stay logs written by this command, for people and scripts (the board never reads them).
- * `--no-mirror` skips those lines, for a caller that writes the progress line itself, so one beat is one line. It goes after the words: a flag takes the next word.
- */
+// `--no-mirror` skips the log lines, for a caller that writes the progress line itself; it goes after the words (a flag takes the next word).
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { sweepStatusLines } from '@once-upon-a-diff/core/features/sessions/status-lines';
@@ -124,10 +118,7 @@ function finish({ home, opts, mirror, warn, name, sid, run, prefer, who }: Call)
 /** The verbs on one run, by its name. */
 const NAMED: Record<string, Verb> = { ack, left, start, state, beat, finish };
 
-/**
- * --self: a parent session's own run. `start` mints its name (a NAME typed beside it is the refusal's to name); the others find
- * the session's newest open run of its own, so the first word is the next argument's, not a name.
- */
+/** --self: a parent session's own run; the first word is then the next argument's, not a name. */
 function ownRun(call: Call, first: string | undefined, rest: string[]): Call {
   const mine = ownSession()?.slice(0, 8);
   if (!mine) {

@@ -1,7 +1,3 @@
-/*
- * The HTTP app's request plumbing the routes share: what every route gets (`App`, the stores and settings), one call, and
- * a route's shape. Types only.
- */
 import type { IncomingMessage } from 'node:http';
 import type { AnyRoute } from '@once-upon-a-diff/contracts/routes';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';

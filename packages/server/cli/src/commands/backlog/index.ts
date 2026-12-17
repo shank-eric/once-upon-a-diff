@@ -1,7 +1,3 @@
-/*
- * The backlog from the terminal: `once-upon backlog add|list|show|dump|edit|start|done|land|hold|unhold|skip-critic|someday|drop|reopen`. It reads and writes the backlog file
- * (state/src/queues/backlog/index.ts) in-process, so nothing goes over HTTP; the board shows the items as its Backlog column.
- */
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../../types.ts';
 import { callOf, type Verb } from './call.ts';

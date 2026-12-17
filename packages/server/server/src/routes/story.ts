@@ -1,11 +1,3 @@
-/*
- * One story: its data (GET /api/stories/<id>), its version (the pages poll it
- * to redraw when chapters.json changes), its pulse (version plus what else the
- * panel polls for), the panel's saved state (ui), where the reviewer is
- * (position), whether the story is up to date (freshness), and its Rebuild
- * (rebuild: ask for one), and Start listening on the local page (listen: GET the sessions that
- * may be typed into, POST to type into one), since a story's key does not reach the board's routes.
- */
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -65,13 +57,7 @@ function seen({ app, body, send }: Call, story: ServedStory) {
 const revOf = (value: unknown) =>
   createHash('sha1').update(JSON.stringify(value)).digest('hex').slice(0, 12);
 
-/**
- * One cheap call the panel can poll in place of version, questions, status and drafts:
- * when a field changes, it fetches that one. questions_rev covers answers, dismissals,
- * collapses, handovers, what's unread and what a session says it is doing. drafts_rev covers the drafts and the
- * reviewer's marks, not what gh finds on GitHub, which the panel still checks on its own. fixes_rev covers
- * fix before push, and working_rev the "being changed" marks.
- */
+/** drafts_rev leaves out what gh finds on GitHub: the panel still checks that on its own. */
 async function pulse({ app, send }: Call, story: ServedStory) {
   new Listening(app.home).seen(app.stories, story.id); // a panel shows the story (for a story listener's natural end)
   const questionList = questionsOf(app, story);
@@ -132,10 +118,6 @@ function rebuildView(app: App, story: ServedStory): (RebuildView & { id: string 
   };
 }
 
-/**
- * POST {mode: 'rebuild'|'rebuild_from', from_step, guidance}: the panel's Rebuild story or Rebuild
- * from here, a build request a listener hands to a Claude session. A request already being built comes back as it is.
- */
 function rebuild({ app, body: raw, send }: Call, story: ServedStory) {
   const body = parseBody('rebuild', raw);
   const chapters = ((app.stories.load(story.id) as StoryData).chapters || []).filter(
@@ -158,10 +140,6 @@ function rebuild({ app, body: raw, send }: Call, story: ServedStory) {
   return send(200, { rebuild: rebuildView(app, story) });
 }
 
-/**
- * POST {}: the panel's Update on a local story, a build request for a "Since you read it" chapter from where the reviewer's
- * reading stopped (else from the commits the story was told over). Re-tell is the rebuild route.
- */
 function update({ app, body: raw, send }: Call, story: ServedStory) {
   const body = parseBody('update', raw);
   const data = app.stories.load(story.id) as StoryData; // follows the branch, so the meta below is as it is now

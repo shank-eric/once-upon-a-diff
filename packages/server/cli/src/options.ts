@@ -6,10 +6,6 @@ import type { CliOpts } from './types.ts';
 export const given = (value: unknown): string | null =>
   value && value !== true ? String(value) : null;
 
-/**
- * A body from `--body-file F` (`-` reads stdin) or `--body TEXT`, the file first, or null when neither was given.
- * `readFile` is for tests: it gets the path, or 0 for stdin.
- */
 export function bodyText(
   opts: CliOpts,
   readFile: (file: string | 0) => string = readText,
@@ -21,12 +17,7 @@ export function bodyText(
   return given(opts.body);
 }
 
-/**
- * The free-text flags that may be long: each also takes `--<flag>-file PATH`, and `--<flag> -` reads stdin. Short values
- * stay inline. Long text must not go through argv: an outside watchdog (the machine's endpoint security) SIGKILLs the
- * node process (exit 137) when a single argument passes about 1,000 bytes, before any of this code runs.
- * (`--body` has its own pair, `--body-file`, in bodyText.)
- */
+// Long text must not go through argv: the machine's watchdog SIGKILLs node (exit 137) on one argument over about 1,000 bytes.
 const LONG_TEXT_FLAGS = ['note', 'outcome', 'task', 'title', 'text', 'check', 'reason'] as const;
 
 function longTextSource(opts: CliOpts, flag: string): string | null {
@@ -63,11 +54,6 @@ function readLongText(from: string, flag: string, readFile: (file: string | 0) =
   return text.replace(/\r\n/g, '\n').replace(/\n$/, '');
 }
 
-/**
- * The opts with each long-text flag settled: `--note-file F` (or `--note -`, stdin) replaces `--note`'s value with the
- * file's text (CRLF read as LF), minus one trailing newline, and the `-file` key is gone. Both forms at once, a bare
- * `--note-file`, empty stdin and stdin asked for twice are errors. `readFile` is for tests: it gets the path, or 0 for stdin.
- */
 export function resolveLongText(
   opts: CliOpts,
   readFile: (file: string | 0) => string = readText,

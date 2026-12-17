@@ -1,13 +1,4 @@
-/*
- * `once-upon story <verb> --dir D`: the commands the once-upon skill runs over its scratch folder (bin/gather.sh fills it):
- * brief, build, check, publish, slice and merge. Their logic is the stories package's (story-brief.ts, story-build.ts,
- * story-fragments.ts); this is the command line around it: the options, the run that reports to stdout and stderr, the
- * `error:` line and the timings line every verb leaves in D/timings.jsonl. A build is the stories package's gate, then the
- * publish (here, since publishing lives above the stories package), then the findings. Makes no network calls.
- *
- * It reports its own errors (`error: <message>`, exit 1) so the skill's text is the same wherever the verb runs;
- * skills/once-upon/bin/story.mjs is a shim that runs this command.
- */
+// Reports its own errors (`error: <message>`, exit 1) so the skill's text is the same wherever the verb runs.
 import path from 'node:path';
 import { briefStory } from '@once-upon-a-diff/stories/story-brief';
 import { buildFindings, buildStory, checkStory } from '@once-upon-a-diff/stories/story-build';
@@ -55,14 +46,7 @@ function storyOptsOf(opts: CliOpts): StoryOpts | null {
   };
 }
 
-/**
- * Hands the folder to the publish `once-upon publish` runs, which copies chapters.json and file-map.json, with a meta.json
- * naming the PR and the commits it was told from, to where the bridge serves it (the repo's checkout when it knows one, else
- * ONCE_UPON_HOME). The extension then shows the panel on the PR page by itself, and picks up each rebuild within a few
- * seconds. It also says the story id, and the line that makes this session the story's own listener. While the panel's
- * Rebuild is pending for the story, publish refuses chapters that change the ones it keeps or leave a file or hunk untold,
- * and keeps the drafts the new chapters dropped (stories/src/rebuild.ts). Prints nothing on stdout.
- */
+/** While the panel's Rebuild is pending, publish refuses chapters that change the kept ones or leave a file or hunk untold. */
 function publishStory(home: string, opts: StoryOpts, run: StoryRun): void {
   const dest = publishFolder(home, {
     dir: path.resolve(opts.dir),

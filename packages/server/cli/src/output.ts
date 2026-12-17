@@ -1,7 +1,3 @@
-/*
- * What the CLI prints: a line to stdout, and inbox entries as `inbox` and
- * `wait` show them.
- */
 import { formatTime, readerOf } from '@once-upon-a-diff/foundation/settings';
 import { updateOf } from '@once-upon-a-diff/state/queues/requests/builds/text';
 import { plural, shortSha } from '@once-upon-a-diff/terms/text';

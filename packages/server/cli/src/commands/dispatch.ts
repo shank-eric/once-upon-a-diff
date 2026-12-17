@@ -1,8 +1,3 @@
-/*
- * `once-upon dispatch CARD --role ...`: launches an agent for a card in one call (core's features/runs/dispatch/index.ts): it registers
- * the run, which is what takes the card, and prints the Agent call's arguments and the brief to use as its prompt.
- * `once-upon handback NAME` is the agent's way back.
- */
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { sweepStatusLines } from '@once-upon-a-diff/core/features/sessions/status-lines';
 import {

@@ -31,10 +31,6 @@ function recordedSaid(home: string, request: FixRequest, found: RecordedFix, sha
   );
 }
 
-/**
- * Every fix request ends as a run on the branch's card: the fix `--sha` is recorded as a done fixer run, unless a run already
- * accounts for it (core/features/runs/record-fix.ts). Returns what to say about it, and the run's id for the request.
- */
 export async function recordedRun({
   home,
   request,

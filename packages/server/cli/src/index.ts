@@ -1,8 +1,3 @@
-/*
- * The once-upon CLI: one table of commands, each with its usage lines, so
- * the help text and the commands can't drift apart. bin/once-upon.ts runs
- * main().
- */
 import { homeDir, loadConfig, readConfig } from '@once-upon-a-diff/foundation/settings';
 import { parseArgs } from './args.ts';
 import { err } from './output.ts';

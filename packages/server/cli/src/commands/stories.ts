@@ -1,7 +1,3 @@
-/*
- * Stories: list what the bridge can serve, make a local story over commits
- * (local), and publish a once-upon folder where the bridge finds it.
- */
 import path from 'node:path';
 import { openTarget } from '@once-upon-a-diff/foundation/settings';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -48,11 +44,7 @@ function page(home: string, cfg: Config, opts: CliOpts) {
   }
 }
 
-/**
- * Publishes a once-upon folder where the bridge serves it and binds it to `--agent`, saying what it did on stderr; returns
- * where it went. Reads only `dir`, `id`, `allow-uncovered`, `agent`, `card` and `session` (the card the story is recorded on). It prints nothing on stdout: `publish` prints the
- * place, `story build` and `story publish` say it in their own words.
- */
+/** Prints nothing on stdout: callers print the place in their own words. */
 export function publishFolder(home: string, opts: CliOpts): string {
   checkCardFlag(home, opts);
   const agent = agentOf(opts);

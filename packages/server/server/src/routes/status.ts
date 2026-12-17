@@ -1,8 +1,3 @@
-/*
- * /api/health, /api/status (the panel's status light and the PR pages'
- * listener check) and /api/prefs (settings kept across stories, such as Hide
- * whitespace).
- */
 import { readPrefs, writePrefs } from '@once-upon-a-diff/foundation/settings';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
@@ -47,10 +42,6 @@ const prefs = ({ app, req, body, send }: Call) =>
     ? send(200, readPrefs(app.home))
     : send(200, writePrefs(parseBody('prefs', body), app.home));
 
-/**
- * The same status light and page settings under a story's own path, for the local page, whose key reaches only
- * its story's routes: GET .../status and GET or POST .../prefs.
- */
 export const storyStatusRoutes: StoryRoute[] = [
   {
     route: ROUTES.storyStatus,

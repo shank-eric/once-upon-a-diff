@@ -1,10 +1,4 @@
-/*
- * What only a local story keeps on the bridge: Viewed per file (GitHub keeps it for PR stories), and Approve (POST
- * .../approve {head_sha, approved?}: ready to ship at that head, which a session hears as an `approved` event; the full
- * page key only, as it is not on the read-only key's list in ../page-key.ts), and POST .../lines {path, head_oid}: the text of
- * a file of the diff at the story's head, for the page's Expand controls, and GET .../shots/:name, a chapter's screenshot. Fix-before-push notes are in ./fixes.ts,
- * for PR and local stories alike.
- */
+// Approve takes the full page key only: it is not on the read-only key's list (page-key.ts).
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { HttpError } from '../request.ts';
 import { parseBody } from '../validate.ts';

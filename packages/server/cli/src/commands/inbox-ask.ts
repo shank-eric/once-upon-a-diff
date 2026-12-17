@@ -19,11 +19,6 @@ function stepOf(opts: CliOpts): number | null {
   return Number.isInteger(step) && step >= 0 ? step : null;
 }
 
-/**
- * `once-upon ask --story ID --text T [--voice] [--step N]`: files a question on a story as the panel's Ask box does, so
- * it shows in the panel and routes like one (to the story's agent through its relay, else a listener). The voice session
- * runs it for a question the reviewer said aloud.
- */
 export function ask(home: string, cfg: Config, opts: CliOpts) {
   const text = typeof opts.text === 'string' ? opts.text.trim() : '';
   if (!opts.story || opts.story === true || !text) {

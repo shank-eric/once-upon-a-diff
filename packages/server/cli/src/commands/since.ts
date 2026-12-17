@@ -1,8 +1,3 @@
-/*
- * A local story that moved: `since` says what changed since the reviewer read it (what a "Since you read it" chapter is
- * told from), and `update` asks for that chapter, as the panel's Update does, or for a whole new story with --retell.
- * Both read and write the shared files in-process, never the bridge.
- */
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { localUpdateStart, sinceReport } from '@once-upon-a-diff/core/features/review/since';

@@ -23,12 +23,7 @@ export function agentOf(opts: CliOpts): string | null {
   return opts.agent;
 }
 
-/**
- * Binds the story to its agent, owned by this session (the parent's, for a subagent), and says so, and whether that
- * session is running. A story built without --agent drops an older binding, so a rebuild by someone else doesn't send
- * its questions to the agent that built it before. A story re-told by another agent finishes the previous agent's
- * storyteller run, if it is still parked in review or waiting (superseded).
- */
+/** No --agent drops an older binding, so another builder's rebuild doesn't send questions to the earlier agent. */
 export function bindStory(home: string, id: string, agent: string | null): void {
   if (!agent) {
     const before = new Listening(home).binding(id);

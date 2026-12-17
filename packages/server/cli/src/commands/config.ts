@@ -1,7 +1,3 @@
-/*
- * `once-upon config get KEY`: one setting from config.json, so a session never has to print the file. The token is not a
- * setting and is never printed here.
- */
 import { readConfigValues } from '@once-upon-a-diff/foundation/settings';
 
 import { out } from '../output.ts';

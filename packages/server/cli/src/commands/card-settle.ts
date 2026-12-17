@@ -1,8 +1,3 @@
-/*
- * `once-upon card settle [--rule C4,C5,C3,C1,C2,worktree] [--write | --undo]`: closes the stored cards an agent, session, PR or story made that nothing else
- * will (core/src/features/cards/settle-sweep.ts, rules in state/src/queues/backlog/settle.ts). A dry run unless --write, which needs the rules
- * named and journals first; --undo puts back every card the journal says was dropped. It asks origin and GitHub (read only) for the cards it needs.
- */
 import {
   originBranchNames,
   planSettle,

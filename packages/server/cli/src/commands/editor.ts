@@ -1,9 +1,3 @@
-/*
- * Editors from the terminal: `once-upon editor start --slots N` registers the session that runs a repo's build queue as an
- * editor (the board's strip above the columns), and `once-upon editor slots [--json]` says how many of its slots its authors
- * hold, with the function the board uses (state/src/queues/backlog/slots.ts). An editor's kind is `editor`, which
- * `agent start` no longer takes: it is not an agent and holds no card, so it has its own door and its slots are required.
- */
 import path from 'node:path';
 import { repoOfCheckout } from '@once-upon-a-diff/foundation/repos';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';

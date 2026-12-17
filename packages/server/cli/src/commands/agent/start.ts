@@ -12,10 +12,6 @@ import { cwdOf } from '../../run-context.ts';
 import { text, type Call } from './call.ts';
 import type { CliOpts } from '../../types.ts';
 
-/**
- * A no-card start whose session has recent no-card runs of its own: they are likely one piece of work with two cards, and
- * `backlog drop --into` makes it one (moves this run onto the earlier card, nothing retyped).
- */
 export function relatedHint(started: StartedRun): string {
   const { related, card } = started;
   if (!related.length || !card) {
@@ -93,10 +89,7 @@ export function startInput({ opts, sid, who, name, words }: Call): RunStartInput
   };
 }
 
-/**
- * The card a start made is printed beside the run's id, so a later run on the same work (a critic of it) can pass --card; so is
- * the card a start joined. A start that named its card prints nothing extra.
- */
+/** A start that made or joined a card prints it, so a later run on the same work (a critic) can pass --card. */
 export function startLine(opts: CliOpts, started: StartedRun): string {
   const card = started.card && (!opts.card || started.joined) ? ` ${started.card}` : '';
   return `${started.id} ${started.run}${card}`;

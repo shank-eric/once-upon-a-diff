@@ -1,9 +1,3 @@
-/*
- * Questions from the panel's Ask box, with the answers a Claude session gave
- * them (`once-upon answer`), and what the reviewer did with them: dismissed
- * (Dismiss, Clear conversation) or collapsed. Those marks are kept per story
- * in state/<id>/questions.json, so a reload or another tab shows the same.
- */
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { applyMarks, withMarks } from '@once-upon-a-diff/state/queues/requests/conversation';
@@ -16,13 +10,7 @@ import type { App, Call, StoryRoute } from '../types.ts';
 export const questionsOf = (app: App, story: Pick<ServedStory, 'id'>) =>
   withMarks(app.home, story.id, app.inbox.questions(story.id));
 
-/**
- * POST .../questions/marks {action, ids}: dismiss, restore, collapse, expand, read or unread those questions. clear
- * dismisses every question the story has that isn't dismissed yet, and says which (`cleared`), so the panel can undo
- * it. read_all marks every unread answer read. A read says `seen` ({<question id>: the newest answer's `at` the panel
- * drew}), which is what gets marked, so an answer that came in between stays unread; `auto` says the panel marked it
- * because it sat in view, which leaves a question held unread alone.
- */
+/** `seen` marks only the answers the panel drew, so one that came in between stays unread. */
 function mark({ app, body: raw, send }: Call, story: ServedStory) {
   const { action, seen, auto, ids: asked } = parseBody('questionMarks', raw);
   let ids: string[];

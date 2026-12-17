@@ -1,8 +1,3 @@
-/*
- * Build requests: the pages' "Build story" and "Update" buttons ask for a
- * story (POST /api/builds), and `once-upon builds` lists them. How a
- * request stands comes back from status-many (catalog.ts).
- */
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { parseBody } from '../validate.ts';

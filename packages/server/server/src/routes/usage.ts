@@ -1,7 +1,4 @@
-/*
- * POST /api/usage and POST /api/stories/:id/usage: a page's batch of UI action counts. Only the names terms/usage-actions.ts
- * lists are kept; the bridge counts every route call itself (server/index.ts), so these carry only what never reaches it.
- */
+// Only the names in terms/usage-actions.ts are kept.
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { parseBody } from '../validate.ts';
 import type { ApiRoute, Call, StoryRoute } from '../types.ts';

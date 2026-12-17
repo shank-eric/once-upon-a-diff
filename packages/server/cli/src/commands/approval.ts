@@ -1,8 +1,3 @@
-/*
- * `once-upon approval carry --story ID --to SHA`: carries a story's approval to the tip of its branch after a rebase done
- * outside a fixer run (core/src/features/review/carry/approval.ts, `carryApprovalByHand`). It refuses, changing nothing,
- * when SHA is not the branch tip or the tip is not the approved commits rebased onto a moved base.
- */
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { carryApprovalByHand } from '@once-upon-a-diff/core/features/review/carry/approval';
 import { shortSha } from '@once-upon-a-diff/terms/text';

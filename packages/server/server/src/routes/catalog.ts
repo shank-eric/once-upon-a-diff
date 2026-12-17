@@ -1,8 +1,3 @@
-/*
- * The stories the bridge can serve: the list, and every PR page's batched
- * status (ready, building or none, read progress, out of date, and who's
- * listening per repo).
- */
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { parseBody } from '../validate.ts';

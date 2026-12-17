@@ -42,11 +42,6 @@ export function land({ home, opts, words, store, who }: Call) {
   }
 }
 
-/**
- * `ship-check`: what deploy-local.sh asks before its gates: SHA... in the order they would ship on top of --from. It refuses (an error, one line
- * per commit) a commit whose card waits (`backlog after`) for a base that has not landed and is not an earlier commit of the batch. A
- * commit no card matches is allowed.
- */
 export function shipCheck({ home, opts, words, store }: Call) {
   const from = text(opts.from);
   if (!from || !words.length) {

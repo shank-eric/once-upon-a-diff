@@ -1,8 +1,3 @@
-/*
- * Running the bridge: serve, setup (the port and token for the extension's
- * options) and token.
- */
-
 import path from 'node:path';
 import { statusHookStep } from '@once-upon-a-diff/core/features/sessions/status-hook-setup';
 import { statusLineStep } from '@once-upon-a-diff/core/features/sessions/status-line-setup';
@@ -13,10 +8,7 @@ import { out } from '../output.ts';
 import type { Command } from '../types.ts';
 import { serve } from '@once-upon-a-diff/core/orchestration/bridge/bridge';
 
-/**
- * The token as a line for the terminal, or the file it is in. A session's Bash tool is not a terminal, and what it prints lands in
- * its transcript, so the value prints only on a terminal (a script reads the token file).
- */
+/** A session's report and transcript copy what it prints, so the value prints only on a terminal. */
 const tokenLine = (home: string, token: string): string =>
   process.stdout.isTTY
     ? token

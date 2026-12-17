@@ -1,8 +1,3 @@
-/*
- * Drafted comments and notes from the terminal: add a comment drafted in Q&A
- * to a chapter (comment), list each draft's state (drafts), and a story's
- * fix-before-push notes (notes).
- */
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta, readStoredMeta } from '@once-upon-a-diff/stories/meta';
 import { addComment } from '@once-upon-a-diff/stories/comments';

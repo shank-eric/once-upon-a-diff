@@ -1,7 +1,3 @@
-/*
- * `once-upon backup` and `once-upon restore`: a dated copy of the home outside it, and the copy put back. The work is core's
- * (features/backup); these read and write files only and never call the bridge.
- */
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { backupDirOf, isDue, runBackup } from '@once-upon-a-diff/core/features/backup/backup';

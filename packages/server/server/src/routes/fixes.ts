@@ -1,8 +1,3 @@
-/*
- * Fix before push, on PR and local stories alike: the notes (a line note, or a drafted comment turned into one by
- * Add to fix before push), sending them to a Claude session as one fix request (Send N notes, or Auto-send), and the
- * story's "being changed" marks from `once-upon working`. See state/src/queues/requests/fixes/index.ts and state/src/queues/requests/working.ts.
- */
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import {
   addNote,
@@ -23,11 +18,7 @@ import type { FixesView } from '@once-upon-a-diff/contracts/types';
 import type { ServedStory } from '@once-upon-a-diff/stories/types';
 import type { App, Call, StoryRoute } from '../types.ts';
 
-/**
- * Whether the panel offers Fix before push: always on a local story, and on a PR story only when its author is the
- * bridge's gh user, since fix requests go to the session working the viewer's own branch. When it's off, notes
- * already there stay readable. An author or a gh login that isn't known counts as not the viewer's.
- */
+/** Fix requests go to the session on the viewer's own branch, so a PR story needs the bridge's gh user as author. */
 async function canAddNotes(story: ServedStory): Promise<boolean> {
   if (story.meta.kind === 'local') {
     return true;
@@ -74,12 +65,6 @@ function notesRoute({ app, body: raw, send }: Call, story: ServedStory) {
   return send(200, note);
 }
 
-/**
- * GET .../fixes: the notes with their state, Auto-send, who a send goes to and the recent requests.
- * POST {action: 'send', ids?}: the draft notes (all, or those ids) go to the session as one fix request.
- * POST {action: 'auto', on}: Auto-send on or off. POST {action: 'take_back', request}: a pending request's notes come
- * back as drafts.
- */
 async function fixesRoute({ app, req, body: raw, send }: Call, story: ServedStory) {
   let sent = null;
   if (req.method === 'POST') {

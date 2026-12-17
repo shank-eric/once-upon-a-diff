@@ -1,17 +1,3 @@
-/*
- * `once-upon heavy NAME COMMAND...`: runs a heavy command (a full test suite, a browser run, a whole-repo typecheck or lint,
- * deploy gates) only when no other heavy run on this machine holds the lock, so parallel agents, in any repo, take turns.
- * The command's exit code is this command's. Run through `fnm exec --using=24`, pass the shell's own PATH so the command
- * keeps its Node: `ONCE_UPON_PATH="$PATH" fnm exec --using=24 once-upon heavy NAME COMMAND...`.
- *
- * `once-upon heavy --lane browser NAME COMMAND...` takes the browser lane's own lock instead, for a single-spec browser run, so it
- * does not wait behind the main lock (one lane run at a time; `--lane` leads, before NAME). A deploy never takes a lane.
- *
- * `once-upon deploy NAME COMMAND...` is the same run for a repo's deploy command, kept quiet: the output goes to a log
- * (`<home>/logs/deploy-NAME-<time>.log`) and the one line printed is `ok LOG` or `failed LOG`, with the command's exit code
- * (127 when it can't start); the wait for the lock and a command that can't start are noted in the log, never on the terminal,
- * and NAME must be a plain agent name (it is part of the log's path). `COMMAND` is a program and its arguments, not shell syntax. The editor runs it itself in the background, so a deploy costs a line, not an agent.
- */
 import path from 'node:path';
 import { AGENT_NAME_RE } from '@once-upon-a-diff/terms/patterns';
 import {
@@ -49,11 +35,7 @@ function lanePrefix(opts: CliOpts, usage: string): { lane?: HeavyLane; opts: Cli
   return { lane, opts: { ...opts, _: rest } };
 }
 
-/**
- * The one `heavy` progress line a heavy command leaves in the progress file (`- 3:40 PM NAME 4/6 heavy: ran "yarn test" after waiting
- * 312 s (position 3, behind X)`), so the runs that took the lock, and for what, can be read off the file. It is no beat: the run's
- * step and sign of life stay as they were. A failure to write it is swallowed.
- */
+/** Not a beat: the run's step and sign of life stay as they were. */
 function noteHeavy(home: string, name: string, command: string[], lane?: HeavyLane) {
   return ({ waitedMs, position, holder }: Waited) => {
     try {

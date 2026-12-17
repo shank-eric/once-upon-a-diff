@@ -1,8 +1,3 @@
-/*
- * Where one CLI run writes, and what it reads from its surroundings. The process (bin/once-upon.ts) has no context, so
- * output goes to stdout and stderr, and `cwdOf` and stdin are the process's own. `runCommand` (index.ts) sets one for a
- * call so a test reads the output, the working folder and stdin without spawning the CLI.
- */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 

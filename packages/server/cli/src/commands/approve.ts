@@ -1,9 +1,3 @@
-/*
- * `once-upon approve ID [--undo]`: approve a local story from a session, for when you have said "approved" in
- * conversation. The same thing the story page's Approve button does (core/src/features/review/approve.ts), in-process: it approves
- * the story at its head as it is now, marks it reviewed, and appends the `approved` event a listening session hears.
- * --undo clears the approval (and says so when there was none: it writes nothing then).
- */
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';

@@ -101,11 +101,6 @@ async function bodyOf(req: IncomingMessage): Promise<Body> {
   return {};
 }
 
-/**
- * The token, then the body: GET, or POST with JSON. Returns the body and the call's scope: null with the bridge's
- * token, or the one story a local page's key is for (`readOnly` when that is the story's read-only key). `pageScope` is the agent board's page
- * key: no story, and only the routes that allow it.
- */
 async function checkApiCall(
   deps: ApiDeps,
   req: IncomingMessage,

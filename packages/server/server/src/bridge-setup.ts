@@ -57,13 +57,9 @@ export interface BridgeOptions {
   now?: () => number;
 }
 
-/**
- * Before the stores open: stories from before review.json read as not reviewed until their old reviewed.json and approved.json
- * are folded in, and the cards of runs made before stored cards (`ic_` ids) are stored before the board's first build, so the
- * card keeper never stores a second card on their branch. Stored ids only (not --cardless: that moves runs on the board, which
- * `card backfill` does by hand).
- */
+/** Backfill runs before the board's first build, so the card keeper never stores a second card on an `ic_` run's branch. */
 export function prepareHome(home: string, keeper: boolean, log: (line: string) => void): void {
+  // before any store is read: a story with only the old reviewed.json or approved.json reads as not reviewed
   convertReviewFiles(home);
   if (keeper) {
     try {

@@ -1,11 +1,3 @@
-/*
- * `once-upon beat NAME N/M STEP [NOTE...]`: an agent's progress beat. It appends `- 3:40 PM NAME N/M STEP: NOTE` to the
- * file `board_progress_file` names (no setting, no file) and records the beat on the agent's open run, which is the
- * agent's sign of life. The same as `agent beat`, except that a beat for an agent that was never registered still
- * reaches the progress file, with a warning, so a beat is never lost for a missing registration. A bare N means N/6, the
- * default steps (1 read, 2 plan, 3 code, 4 tests, 5 green, 6 done); the last beat of a plan is M/M. It reads no
- * folder-based settings, so where it runs from changes nothing. A note that starts with -- goes after a bare `--`.
- */
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { beatingClaudePid } from '@once-upon-a-diff/core/features/runs/service';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';

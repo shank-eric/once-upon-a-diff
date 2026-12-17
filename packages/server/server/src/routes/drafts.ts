@@ -1,11 +1,4 @@
-/*
- * Drafted comments: what's become of each one (posted, in the reviewer's
- * pending review, dismissed, or still a draft), the reviewer's own marks, and
- * Add to my review. Read-only on GitHub, except Add to my review, which adds
- * the draft to their pending review (never submitted). Add to fix before push
- * (action fix) makes the draft a note (./fixes.ts). A comment drafted in
- * Q&A comes in through `once-upon comment`.
- */
+// Read-only on GitHub, except Add to my review, which adds the draft to the pending review and never submits it.
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { stateKeyOf } from '@once-upon-a-diff/stories/meta';

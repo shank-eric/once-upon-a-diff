@@ -1,8 +1,3 @@
-/*
- * What a Claude session tells the panel while it fixes notes: which files it's changing (working, which the panel
- * shows as "Being changed by <session>"), and how a fix request ended (fixed). See state/src/queues/requests/fixes/index.ts and
- * state/src/queues/requests/working.ts.
- */
 import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
@@ -28,10 +23,6 @@ const WORKING_USAGE =
 const FIXED_USAGE =
   'usage: once-upon fixed --request F (--sha SHA [--notes N1,N2] | --failed) [--note TEXT] [--consumer NAME] [--sid SID8]';
 
-/**
- * Who the panel says is at work: --consumer, else the wait the request was handed to, else the session that
- * answers the story now.
- */
 function consumerFor(
   home: string,
   opts: CliOpts,

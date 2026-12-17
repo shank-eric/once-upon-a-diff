@@ -1,8 +1,3 @@
-/*
- * The pieces of a request the routes share: the error that carries an HTTP
- * status, the token check, the JSON body (256 KB at most), and clipping the
- * values the panel sends before they're stored.
- */
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import type { ErrorCode } from '@once-upon-a-diff/terms/error-code';
@@ -21,10 +16,6 @@ export class HttpError extends Error {
   }
 }
 
-/**
- * Whether a request's Origin may call the bridge: an extension in `extensionOrigins`, the bridge's own page at 127.0.0.1 or
- * localhost on `port`, or the allowed host (when one is set) on https or http.
- */
 export function originAllowed(
   origin: string,
   port: number,

@@ -16,11 +16,7 @@ export async function listenSessions({ app, send }: Call, story: ServedStory) {
   return send(200, await app.board.storyListenSessions(story.id));
 }
 
-/**
- * POST {session, scope?}: types the listen line into that session's tab, as the board's Start listening does: the repo's
- * (scope 'repo', the default) or this story's own (scope 'story'). The line is made here; the body has no text.
- * POST .../listen/queue queues it for the next session in the checkout instead (listenQueue).
- */
+/** The line is made here; the body carries no text. */
 export async function listen(call: Call, story: ServedStory) {
   if (story.sub === 'queue') {
     return listenQueue(call, story);

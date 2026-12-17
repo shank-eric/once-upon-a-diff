@@ -14,11 +14,6 @@ export function sessionRoutes({
   token: string;
   allowedHostOf: (req: IncomingMessage) => string | null;
 }) {
-  /**
-   * POST /auth/session {key}: a page on an allowed host name hands over the key from its link's #fragment, and the answer
-   * sets the cookie that keeps it for that host. The key has to be the board's page key (the bridge's token
-   * and a story's key don't qualify), and the request has to come from that host's own page.
-   */
   async function startSession(req: IncomingMessage, origin: string | undefined, send: Send) {
     const host = allowedHostOf(req);
     if (!host) {
@@ -48,11 +43,7 @@ export function sessionRoutes({
     send(200, { cookie: true }, undefined, { 'Set-Cookie': cookieFor(name, key) });
   }
 
-  /**
-   * Proves to the extension's worker that this is the bridge before it sends the token: the HMAC, keyed by the token, of
-   * the worker's fresh nonce and this port (so a program on another port can't relay a nonce to the real bridge). It
-   * keeps no state: the worker never reuses a nonce, so an old proof is of no use.
-   */
+  /** The port is in the HMAC so another port can't relay a nonce; none is stored, because the worker never reuses one. */
   async function handshake(req: IncomingMessage, port: number, send: Send) {
     if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) {
       throw new HttpError(415, 'send application/json');

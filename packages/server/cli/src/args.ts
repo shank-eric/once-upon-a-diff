@@ -1,8 +1,3 @@
-/*
- * The CLI's argument parsing: `once-upon <command> [--flag value]... [words]`.
- * A flag without a value is true; bare words go in opts._. After a bare `--` everything is a word, even `--x`.
- * `heavy` and `deploy` take only words: what follows its name is another program's command line.
- */
 import type { CliOpts } from './types.ts';
 
 /** Flags that never take a value, so a bare word after one stays a word. */

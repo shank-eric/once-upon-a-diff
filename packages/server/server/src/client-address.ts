@@ -1,10 +1,6 @@
 import type { IncomingMessage, IncomingHttpHeaders } from 'node:http';
 
-/**
- * Who is asking, as far as the bridge can tell. It binds 127.0.0.1, so a request's TCP peer is always this machine;
- * a proxy here (puma-dev) is what carries a LAN client in, and it says who that client was in a forwarding header.
- * The headers are read to refuse only: they can add a refusal, never an allowance, so a forged one gains nothing.
- */
+// Forwarding headers can only add a refusal, never an allowance, so a forged one gains nothing.
 
 /** 127.0.0.0/8, ::1, and ::ffff:127.x.x.x. Anything else, a name or garbage is false. A `[ ]`, a `:port` and a `%zone` are ignored. */
 export function isLoopbackAddress(addr: string): boolean {
@@ -25,10 +21,7 @@ export function isLoopbackAddress(addr: string): boolean {
   return /^(0{1,4}:){7}0{0,3}1$/.test(text) || text === '::1';
 }
 
-/**
- * Every address the forwarding headers name: each entry of X-Forwarded-For, X-Real-IP, and each for= of Forwarded
- * (quotes stripped). A header that is there but names nothing parseable counts as one empty entry, which is refused.
- */
+/** A header that is there but names nothing parseable counts as one empty entry, which is refused. */
 export function forwardedAddresses(headers: IncomingHttpHeaders): string[] {
   const out: string[] = [];
   const values = (name: string): string[] => {

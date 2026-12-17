@@ -1,26 +1,4 @@
-/**
- * The bridge: a small HTTP server on 127.0.0.1 that serves stories to the
- * extension and the local page, and writes what the panel sends (questions,
- * position, viewed files, notes, fix requests) to the inbox and the story's state folder.
- *
- * Guard rails:
- *   - binds 127.0.0.1 only, and answers only when the Host header is
- *     127.0.0.1:<port> or localhost:<port> (no DNS rebinding), and only to a client that is this machine: a
- *     forwarding header (X-Forwarded-For, Forwarded, X-Real-IP) naming a non-loopback address is a 403 (./client-address.ts)
- *   - every /api call needs the token (Authorization: Bearer <token>), or for a local page's own story only,
- *     that story's page key (./page-key.ts), which can't reach other stories, bridge-wide routes or GitHub's
- *     API. Its one way out to GitHub is Create pull request's `git push` of the story's branch, which the page
- *     sends only from the reviewer's click in its confirm box (routes/pull-request.ts). A story also has a read-only
- *     key that reaches only an allowlist of routes (viewKeyMay in ./page-key.ts), so
- *     it can't push at all, and a route added later is refused to it until it is listed
- *   - the agent board page's key (./page-key.ts) reaches only the routes that allow it (routes/board.ts)
- *   - writes must be application/json, and a request with an Origin must come
- *     from this extension (its fixed ID, or one in extension_ids) or from the bridge's own pages
- *   - no CORS headers, so other web pages can't read anything it says
- *
- * The routes live in ./routes/, one file per area. Each gets `app` (the
- * stores and settings below) and answers with `send`.
- */
+// No CORS headers, so other web pages can't read anything the bridge says.
 import http from 'node:http';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
