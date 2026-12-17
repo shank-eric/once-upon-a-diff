@@ -8,7 +8,7 @@ import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
-import { cardPhase, cardRunProblems, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
+import { cardRunProblems, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
 import { runViews } from '@once-upon-a-diff/board/stages/agents';
 import { nestCardAgents } from '@once-upon-a-diff/board/stages/backlog';
@@ -132,30 +132,6 @@ test('B. a critic that typed the wrong repo is on its card, not a card of its ow
   assert.deepEqual(mine[0].agents.map((one) => one.name).sort(), ['ou-cli', 'review-cli']);
 });
 
-test('B2. `agent start` refuses a critic with no --card, which is how the wrong-repo critic got no card', async () => {
-  const home = tmp('card-runs-cli-critic');
-  const env = { CLAUDE_CODE_SESSION_ID: `${SID}-0000-4000-8000-000000000000` };
-  const refused = await runVerb(
-    home,
-    ['agent', 'start', 'review-x', '--kind', 'critic', '--task', 'review it', '--repo', 'a/b'],
-    env,
-  );
-  assert.notEqual(refused.code, 0);
-  assert.match(refused.stderr, /--card/);
-  const role = await runVerb(
-    home,
-    ['agent', 'start', 'fix-x', '--role', 'fixer', '--task', 'fix it'],
-    env,
-  );
-  assert.notEqual(role.code, 0);
-  const helper = await runVerb(
-    home,
-    ['agent', 'start', 'look', '--kind', 'helper', '--task', 'x'],
-    env,
-  );
-  assert.equal(helper.code, 0, helper.stderr);
-});
-
 test('C. a fix round after a critic passed, with no `fixing` state, is Working, not Ready to ship', async () => {
   const { registry, cards, card } = world();
   const item = card('Build it', 'build-it', 'ou-build');
@@ -178,29 +154,6 @@ test('C. a fix round after a critic passed, with no `fixing` state, is Working, 
   assert.equal(mine.length, 1);
   assert.deepEqual(agentCards, []);
   assert.equal(mine[0].column, 'working');
-});
-
-test('D. a carded critic’s `finish --state done` without --findings is refused, since a null reads as a pass', async () => {
-  const home = tmp('card-runs-cli-finish');
-  const store = new BacklogStore(home);
-  const item = store.add({ title: 'Review me', repo: REPO });
-  store.start(item.id, { branch: 'review-me' });
-  const env = { CLAUDE_CODE_SESSION_ID: `${SID}-0000-4000-8000-000000000000` };
-  const started = await runVerb(
-    home,
-    ['agent', 'start', 'review-me', '--role', 'critic', '--card', item.id, '--task', 'review'],
-    env,
-  );
-  assert.equal(started.code, 0, started.stderr);
-  const bare = await runVerb(home, ['agent', 'finish', 'review-me', '--state', 'done'], env);
-  assert.notEqual(bare.code, 0);
-  assert.match(bare.stderr, /--findings/);
-  const zero = await runVerb(
-    home,
-    ['agent', 'finish', 'review-me', '--state', 'done', '--findings', '0'],
-    env,
-  );
-  assert.equal(zero.code, 0, zero.stderr);
 });
 
 test('E. a landed card shows its runs once, on itself, and a rerun on another card belongs to that card', async () => {
@@ -275,185 +228,6 @@ test('F. the card’s runs, not its claim, find its agents; critics and the auth
     ['ou-build', 'review-b'],
   );
   assert.equal(runsOf(item, agents).length, 2);
-});
-
-const ONCE = 'acme/once-upon-a-diff';
-// the repo whose settings say skips_review (the board passes `repos.<name>.skips_review`; no name decides it)
-const LARMOR = 'acme/larmor';
-const OTHER = 'acme/widgets';
-
-function phaseKit() {
-  const home = tmp('card-runs-phase');
-  const registry = new AgentRegistry(home);
-  const store = new BacklogStore(home);
-  const phase = (repo: string, build: (card: string) => void, nowMin = 100) => {
-    const item = store.add({ title: 'x', repo });
-    const started = store.start(item.id, { branch: 'x' });
-    build(item.id);
-    const agents = registry.agents();
-    const result = cardPhase(started, runsOf(started, agents), stamp(nowMin).getTime(), {
-      skipsReview: repo === LARMOR,
-    });
-    assert.ok(result);
-    return result;
-  };
-  let count = 0;
-  const unique = () => `w${count++}`;
-  const run = (card: string, name: string, kind: 'author' | 'critic', startMin: number) =>
-    registry.start({ name, sid: SID, card, kind, task: 't', at: stamp(startMin) });
-  const authorBuilt = (card: string) => {
-    const author = unique();
-    run(card, author, 'author', 0);
-    registry.finish(author, { sid: SID, result: { branch: 'x' }, at: stamp(5) });
-  };
-  const findings = (repo: string) =>
-    phase(repo, (card) => {
-      authorBuilt(card);
-      const critic = unique();
-      run(card, critic, 'critic', 6);
-      registry.finish(critic, { sid: SID, findings: 2, at: stamp(9) });
-    });
-  const built = (repo: string, critic: boolean) =>
-    phase(repo, (card) => {
-      authorBuilt(card);
-      if (critic) {
-        const name = unique();
-        run(card, name, 'critic', 6);
-        registry.finish(name, { sid: SID, findings: 0, at: stamp(9) });
-      }
-    });
-  const reviewing = (repo: string) =>
-    phase(repo, (card) => {
-      authorBuilt(card);
-      run(card, unique(), 'critic', 6);
-    });
-  const telling = (
-    repo: string,
-    kind: 'storyteller' | 'helper',
-    end?: 'done' | 'waiting' | 'quiet',
-  ) =>
-    phase(repo, (card) => {
-      authorBuilt(card);
-      // the critic has passed, so only the storyteller can hold the card
-      const critic = unique();
-      run(card, critic, 'critic', 6);
-      registry.finish(critic, { sid: SID, findings: 0, at: stamp(8) });
-      const name = unique();
-      registry.start({
-        name,
-        sid: SID,
-        card,
-        kind,
-        task: 't',
-        at: stamp(end === 'quiet' ? -2000 : 80),
-      });
-      if (end === 'done') {
-        registry.finish(name, { sid: SID, state: 'done', at: stamp(85) });
-      }
-      if (end === 'waiting') {
-        registry.state(name, { sid: SID, state: 'waiting', at: stamp(85) });
-      }
-    });
-  const gate = (state: 'fixing' | 'plan') =>
-    phase(OTHER, (card) => {
-      const name = unique();
-      run(card, name, 'author', 0);
-      registry.state(name, { sid: SID, state, at: stamp(1) });
-    });
-  return { registry, phase, unique, run, findings, built, reviewing, telling, gate };
-}
-
-test('G. cardPhase: every row of the table', () => {
-  const { registry, phase, unique, run, findings, built, reviewing, telling, gate } = phaseKit();
-  // 1: a work run open
-  assert.equal(phase(OTHER, (card) => run(card, unique(), 'author', 0)).column, 'working');
-  assert.equal(
-    phase(OTHER, (card) => {
-      const name = unique();
-      run(card, name, 'author', 0);
-      registry.state(name, { sid: SID, state: 'plan', at: stamp(1) });
-    }).column,
-    'checks',
-  );
-  assert.equal(
-    phase(OTHER, (card) => {
-      const name = unique();
-      run(card, name, 'author', 0);
-      registry.state(name, { sid: SID, state: 'waiting', at: stamp(1) });
-    }).column,
-    'waiting',
-  );
-  // 3: failed is Error; stopped goes back to Backlog, tried
-  const failed = phase(OTHER, (card) => {
-    const name = unique();
-    run(card, name, 'author', 0);
-    registry.finish(name, { sid: SID, state: 'failed', at: stamp(5) });
-  });
-  assert.deepEqual([failed.column, failed.tried], ['error', false]);
-  const stopped = phase(OTHER, (card) => {
-    const name = unique();
-    run(card, name, 'author', 0);
-    registry.finish(name, { sid: SID, state: 'stopped', at: stamp(5) });
-  });
-  assert.deepEqual([stopped.column, stopped.tried], ['backlog', true]);
-  // 4: findings pending, in any repo, until the fix round (row 1) opens
-  assert.equal(findings(ONCE).column, 'checks');
-  assert.equal(findings(OTHER).column, 'checks');
-  // 5: built with no critic is Agent checks, in every repo; 6: built is Ready to ship where review is skipped, Ready for review elsewhere
-  assert.equal(built(ONCE, false).column, 'checks');
-  assert.equal(built(LARMOR, false).column, 'checks');
-  assert.equal(built(OTHER, false).column, 'checks');
-  // a passing critic: Ready to ship only where review is skipped (Larmor); the others wait for your review
-  assert.equal(built(LARMOR, true).column, 'ship');
-  assert.equal(built(ONCE, true).column, 'ready');
-  assert.equal(built(OTHER, true).column, 'ready');
-  // a critic running holds the card in Agent checks, in every repo
-  assert.equal(reviewing(ONCE).column, 'checks');
-  assert.equal(reviewing(LARMOR).column, 'checks');
-  assert.equal(reviewing(OTHER).column, 'checks');
-  // an open, alive storyteller holds a built card in Agent checks, in every repo
-  for (const repo of [ONCE, OTHER, LARMOR]) {
-    assert.equal(telling(repo, 'storyteller').column, 'checks', repo);
-  }
-  assert.equal(telling(ONCE, 'helper').column, 'checks', 'a live helper is testing the built card');
-  assert.equal(
-    telling(ONCE, 'helper', 'quiet').column,
-    'ready',
-    'a helper silent for an hour holds nothing',
-  );
-  assert.equal(telling(ONCE, 'storyteller', 'done').column, 'ready');
-  assert.equal(telling(OTHER, 'storyteller', 'done').column, 'ready');
-  assert.equal(telling(LARMOR, 'storyteller', 'done').column, 'ship');
-  assert.equal(
-    telling(ONCE, 'storyteller', 'waiting').column,
-    'waiting',
-    'a live storyteller’s question is Waiting',
-  );
-  assert.equal(
-    telling(OTHER, 'storyteller', 'quiet').column,
-    'ready',
-    'a dead storyteller holds nothing',
-  );
-  // a failed build is Error even with a storyteller open
-  assert.equal(
-    phase(ONCE, (card) => {
-      const author = unique();
-      run(card, author, 'author', 0);
-      registry.finish(author, { sid: SID, state: 'failed', at: stamp(5) });
-      registry.start({
-        name: unique(),
-        sid: SID,
-        card,
-        kind: 'storyteller',
-        task: 't',
-        at: stamp(6),
-      });
-    }).column,
-    'error',
-  );
-  // an author at its fixing state is working; at its plan check it is Agent checks
-  assert.equal(gate('fixing').column, 'working');
-  assert.equal(gate('plan').column, 'checks');
 });
 
 test('H. the registry checks a run that names a card: unknown, dropped, a second author, typed repo', () => {

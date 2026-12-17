@@ -96,7 +96,8 @@ test('a critic or a fixer with no card, a bare storyteller and a story run with 
     /a story run needs --role storyteller with --pr N/,
   );
   await startRun(dir, input({ name: 'story-9', role: 'storyteller', branch: 'feat/y' }));
-  assert.equal(starts(dir).length, 1);
+  await startRun(dir, input({ name: 'story-ok', kind: 'helper', branch: 'feat/q' }));
+  assert.equal(starts(dir).length, 2);
 });
 
 test('an editor is not started here', async () => {
@@ -151,20 +152,23 @@ test('a typed branch stamps a card that has none, after the run is accepted', as
   assert.equal(new AgentRegistry(dir).agents()[0].branch, 'feat/typed');
 });
 
-test('--pr stamps the card with the PR head branch from gh', async () => {
-  const dir = home('stamp-pr');
-  const id = card(dir, null);
-  const asked: unknown[] = [];
-  const started = await startRun(dir, input({ card: id, role: 'author', pr: '42' }), {
-    prHead: async (repo, pr) => {
-      asked.push([repo, pr]);
-      return 'feat/from-pr';
-    },
+for (const role of ['author', 'storyteller'] as const) {
+  test(`--pr stamps the card with the PR head branch from gh, for a ${role}`, async () => {
+    const dir = home(`stamp-pr-${role}`);
+    const id = card(dir, null);
+    const asked: unknown[] = [];
+    const started = await startRun(dir, input({ card: id, role, pr: '42' }), {
+      prHead: async (repo, pr) => {
+        asked.push([repo, pr]);
+        return 'feat/from-pr';
+      },
+    });
+    assert.deepEqual(asked, [['acme/widgets', 42]]);
+    assert.equal(started.stamped?.branch, 'feat/from-pr');
+    assert.equal(new BacklogStore(dir).items()[0].branch, 'feat/from-pr');
+    assert.equal(new AgentRegistry(dir).agents()[0].branch, 'feat/from-pr');
   });
-  assert.deepEqual(asked, [['acme/widgets', 42]]);
-  assert.equal(started.stamped?.branch, 'feat/from-pr');
-  assert.equal(new BacklogStore(dir).items()[0].branch, 'feat/from-pr');
-});
+}
 
 test('gh failing warns and starts anyway, except for a storyteller with nothing else to read', async () => {
   const dir = home('gh-down');

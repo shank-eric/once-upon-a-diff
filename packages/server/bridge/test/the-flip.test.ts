@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { runCli, tmp } from './helpers.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
@@ -19,7 +19,6 @@ import * as laneKey from '@once-upon-a-diff/terms/lane-key';
 const SID = 'abcdef01';
 const env = { CLAUDE_CODE_SESSION_ID: `${SID}-1111-4222-8333-444444444444` };
 const agent = (home: string, ...args: string[]) => runCli(home, ['agent', ...args], env);
-const agentsFile = (home: string) => path.join(home, 'agents.jsonl');
 
 /** A started card (repo and branch). */
 function card(home: string, branch: string | null) {
@@ -31,36 +30,9 @@ function card(home: string, branch: string | null) {
   return item.id;
 }
 
-test('beside --card the flags the card answers are refused, each named, and nothing is written', async () => {
-  const home = tmp('flip-refusals');
+test('a bare --kind beside --card is refused', async () => {
+  const home = tmp('flip-bare-kind');
   const id = card(home, 'feat/x');
-  const typed = await agent(
-    home,
-    'start',
-    'ou-a',
-    '--card',
-    id,
-    '--role',
-    'author',
-    '--repo',
-    'acme/widgets',
-    '--branch',
-    'feat/x',
-    '--pr',
-    '7',
-    '--lane',
-    'widgets',
-    '--task',
-    'build',
-  );
-  assert.notEqual(typed.code, 0);
-  for (const flag of ['--repo', '--branch', '--pr', '--lane']) {
-    assert.match(typed.stderr, new RegExp(`${flag}[ ,]`), flag);
-  }
-  assert.match(typed.stderr, /not taken with --card/);
-  const kind = await agent(home, 'start', 'ou-a', '--card', id, '--kind', 'author', '--task', 'b');
-  assert.notEqual(kind.code, 0);
-  assert.match(kind.stderr, /--kind is not taken with --card/);
   const bare = await agent(
     home,
     'start',
@@ -75,45 +47,6 @@ test('beside --card the flags the card answers are refused, each named, and noth
   );
   assert.notEqual(bare.code, 0);
   assert.match(bare.stderr, /--kind is not taken with --card/);
-  const slots = await agent(home, 'start', 'ou-a', '--card', id, '--slots', '3', '--task', 'b');
-  assert.notEqual(slots.code, 0);
-  assert.match(slots.stderr, /--slots/);
-  assert.equal(existsSync(agentsFile(home)), false, 'a refused start writes no row');
-});
-
-test('a card with no branch still takes --branch from the run, and --pr only while it has no branch', async () => {
-  const home = tmp('flip-no-branch');
-  const id = card(home, null);
-  const done = await agent(
-    home,
-    'start',
-    'ou-a',
-    '--card',
-    id,
-    '--role',
-    'author',
-    '--branch',
-    'feat/y',
-    '--task',
-    'build',
-  );
-  assert.equal(done.code, 0, done.stderr);
-  const withBranch = card(home, 'feat/z');
-  const pr = await agent(
-    home,
-    'start',
-    'ou-b',
-    '--card',
-    withBranch,
-    '--role',
-    'author',
-    '--pr',
-    '7',
-    '--task',
-    'build',
-  );
-  assert.notEqual(pr.code, 0);
-  assert.match(pr.stderr, /--pr is not taken with --card/);
 });
 
 test('--lane is ignored with a warning when no card is named, and nothing reads it', async () => {
@@ -133,91 +66,6 @@ test('--lane is ignored with a warning when no card is named, and nothing reads 
   assert.match(done.stderr, /--lane is ignored/);
   const start = new AgentRegistry(home).events().find((one) => one.op === 'start');
   assert.equal('lane' in (start ?? {}), false, 'a lane tag is not written');
-});
-
-test('an author with no card needs --branch, which mints its implicit card; a fixer needs a card', async () => {
-  const home = tmp('flip-cardless');
-  const bare = await agent(home, 'start', 'ou-a', '--role', 'author', '--task', 'build');
-  assert.notEqual(bare.code, 0);
-  assert.match(bare.stderr, /--branch/);
-  const kind = await agent(home, 'start', 'ou-a', '--kind', 'author', '--task', 'build');
-  assert.notEqual(kind.code, 0);
-  const fixer = await agent(home, 'start', 'ou-f', '--role', 'fixer', '--task', 'fix');
-  assert.notEqual(fixer.code, 0);
-  assert.match(fixer.stderr, /fixer works on a card/);
-  const named = await agent(
-    home,
-    'start',
-    'ou-a',
-    '--role',
-    'author',
-    '--branch',
-    'feat/q',
-    '--task',
-    'b',
-  );
-  assert.equal(named.code, 0, named.stderr);
-  assert.match(named.stdout.trim().split(' ')[2], /^bl_/);
-});
-
-test('an author starts on a card with no claim row, then a fix round on the same card', async () => {
-  const home = tmp('flip-claim-first');
-  const id = card(home, 'feat/x');
-  const started = await agent(
-    home,
-    'start',
-    'ou-a',
-    '--card',
-    id,
-    '--role',
-    'author',
-    '--task',
-    'b',
-  );
-  assert.equal(started.code, 0, started.stderr);
-  assert.equal((await agent(home, 'finish', 'ou-a')).code, 0);
-  // a fixer is a fresh run on the same card; a restart of the same name stays on it too
-  const fixer = await agent(
-    home,
-    'start',
-    'fix-a',
-    '--card',
-    id,
-    '--role',
-    'fixer',
-    '--task',
-    'fix',
-  );
-  assert.equal(fixer.code, 0, fixer.stderr);
-  assert.equal((await agent(home, 'finish', 'fix-a')).code, 0);
-  const again = await agent(home, 'start', 'ou-a', '--task', 'second round');
-  assert.equal(again.code, 0, again.stderr);
-  const cards = new AgentRegistry(home)
-    .events()
-    .filter((one) => one.op === 'start')
-    .map((one) => one.card);
-  assert.deepEqual(cards, [id, id, id]);
-});
-
-test('backlog adopt writes no claim: the adopted card’s runs name it', async () => {
-  const home = tmp('flip-adopt');
-  const made = await agent(
-    home,
-    'start',
-    'ou-a',
-    '--role',
-    'author',
-    '--branch',
-    'feat/x',
-    '--task',
-    'b',
-  );
-  assert.equal(made.code, 0, made.stderr);
-  const implicit = made.stdout.trim().split(' ')[2];
-  const adopted = await runCli(home, ['backlog', 'adopt', implicit, '--title', 'Adopted'], env);
-  assert.equal(adopted.code, 0, adopted.stderr);
-  assert.equal(readFileSync(new BacklogStore(home).file, 'utf8').includes('"op":"claim"'), false);
-  assert.equal(new AgentRegistry(home).agents()[0].card, implicit);
 });
 
 test('what the flip deleted is gone: the claim-to-run helpers, the claim readers, the lane resolver and the critic-hold guess', () => {

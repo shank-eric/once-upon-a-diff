@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /*
  * The extension's bundle must not carry Valibot: the route table and the client are all it takes from the contracts package
@@ -13,15 +14,36 @@ const ENTRYPOINTS = ['background.ts', 'content.ts', 'options/main.ts'].map((file
   path.join(ROOT, 'packages/client/extension/src/entrypoints', file),
 );
 
-const IMPORT_RE = /^\s*(?:import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gm;
+const IMPORT_RE =
+  /^\s*(?:import|export)\s+(type\s+)?(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gm;
+
+function runtimeSpecifiers(code: string): string[] {
+  return [...code.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(IMPORT_RE)]
+    .filter(([, typeOnly]) => !typeOnly)
+    .map(([, , staticSpecifier, dynamicSpecifier]) => staticSpecifier ?? dynamicSpecifier);
+}
 
 function resolve(from: string, specifier: string): string | null {
   if (specifier.startsWith('.')) {
     return path.resolve(path.dirname(from), specifier);
   }
-  const workspace = /^@once-upon-a-diff\/([a-z]+)\/(.+)$/.exec(specifier);
-  return workspace ? path.join(ROOT, 'packages', workspace[1], 'src', `${workspace[2]}.ts`) : null;
+  if (!specifier.startsWith('@once-upon-a-diff/')) {
+    return null;
+  }
+  return fileURLToPath(import.meta.resolve(specifier));
 }
+
+test('the import reader sees static, re-export, bare and dynamic imports, and skips import type', () => {
+  const code = [
+    "import { a } from 'one';",
+    "export * from 'two';",
+    "import 'three';",
+    "const four = await import('four');",
+    "import type { b } from 'five';",
+    "import { type c } from 'six';",
+  ].join('\n');
+  assert.deepEqual(runtimeSpecifiers(code), ['one', 'two', 'three', 'four', 'six']);
+});
 
 test('no file the extension loads at run time imports valibot or the request schemas', () => {
   const seen = new Set<string>();
@@ -33,21 +55,17 @@ test('no file the extension loads at run time imports valibot or the request sch
       continue;
     }
     seen.add(file);
-    const code = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const [, typeOnly, specifier] of code.matchAll(IMPORT_RE)) {
-      if (typeOnly) {
-        continue;
-      }
+    for (const specifier of runtimeSpecifiers(readFileSync(file, 'utf8'))) {
       if (specifier === 'valibot' || /(^|\/)schemas(\.ts)?$/.test(specifier)) {
         bad.push(`${path.relative(ROOT, file)} imports ${specifier}`);
         continue;
       }
       const next = resolve(file, specifier);
-      if (next && existsSync(next)) {
+      if (next) {
         queue.push(next);
       }
     }
   }
-  assert.ok(seen.size > 15, `the walk reached the extension's code (${seen.size} files)`);
+  assert.ok(seen.size > 150, `the walk reached the extension's code (${seen.size} files)`);
   assert.deepEqual(bad, []);
 });

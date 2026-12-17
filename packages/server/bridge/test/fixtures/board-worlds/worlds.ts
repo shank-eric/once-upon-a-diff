@@ -4427,6 +4427,12 @@ export function scrubPids(text: string, all: number[]): string {
 
 // ---- normalize paths and pids
 export const snapshots: Record<string, string> = {};
+// worlds whose board is byte-identical to another world's: they compare with that world's golden and keep none of their own
+export const twinOf: Record<string, string> = {
+  '4b-backlog-worktrees-again': '4-backlog-worktrees',
+  '33-same-branch-done-without-start': '32-same-branch-open-and-done',
+  '35-landed-parked-run': '1-empty',
+};
 for (const [name, value] of Object.entries(results)) {
   let text = JSON.stringify(
     value,

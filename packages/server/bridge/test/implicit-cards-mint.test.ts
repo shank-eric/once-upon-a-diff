@@ -183,7 +183,9 @@ test('a critic or storyteller on a card with no branch is refused, whether the c
     'review',
   );
   assert.notEqual(open.code, 0);
-  assert.match(open.stderr, /no branch/);
+  assert.match(open.stderr, new RegExp(`no branch on ${card.id}`));
+  assert.match(open.stderr, /backlog branch/);
+  assert.match(open.stderr, /--pr N/);
 });
 
 test('a typed --card ic_ id that no run minted is refused, and an author with a role needs a card or a branch', async () => {

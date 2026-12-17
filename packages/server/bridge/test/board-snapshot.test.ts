@@ -14,6 +14,7 @@ const golden = path.join(
 );
 const {
   snapshots,
+  twinOf,
   finish,
   scrubPids,
   storedCardsChangeNothing,
@@ -33,12 +34,23 @@ const modes = [
   ['', snapshots],
   [' in the worker', worker.snapshots],
 ] as const;
+const goldenFile = (name: string) => path.join(golden, `${twinOf[name] ?? name}.json`);
 for (const [label, set] of modes) {
   for (const [name, text] of Object.entries(set)) {
     test(`board snapshot ${name}${label}`, () => {
-      const file = path.join(golden, `${name}.json`);
+      const file = goldenFile(name);
       if (process.env.UPDATE_SNAPSHOTS === '1') {
         if (label) {
+          return;
+        }
+        const twin = twinOf[name];
+        if (twin) {
+          // a twin keeps no golden of its own, so UPDATE only checks it still equals its twin
+          assert.equal(
+            text,
+            snapshots[twin],
+            `${name} no longer equals ${twin}: drop it from twinOf in worlds.ts`,
+          );
           return;
         }
         mkdirSync(golden, { recursive: true });
@@ -111,7 +123,7 @@ test('the pid scrub leaves dates alone when the pid is 2026', () => {
     ].join('\n'),
   );
   for (const name of Object.keys(snapshots)) {
-    const goldenText = readFileSync(path.join(golden, `${name}.json`), 'utf8');
+    const goldenText = readFileSync(goldenFile(name), 'utf8');
     assert.equal(
       scrubPids(goldenText, [2026]),
       goldenText,

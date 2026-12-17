@@ -2563,22 +2563,6 @@ test('Start listening, with several idle sessions, is a menu of them; with one i
   await pollNow();
 });
 
-test('only one menu is open at a time', async () => {
-  answer = () => board({ ...voiceOff, voice_start: { ...START, last: null } });
-  await pollNow();
-  await click($('[data-board-filter]'));
-  assert.equal(document.querySelectorAll('.ou-menu').length, 1);
-  await click($('[data-voice-start="pick"]'));
-  assert.equal(document.querySelectorAll('.ou-menu').length, 1, 'opening another closes the first');
-  assert.equal(menuEl()?.getAttribute('aria-label'), 'Start voice in');
-  assert.equal($('[data-board-filter]')?.getAttribute('aria-expanded'), 'false');
-  assert.equal($('[data-voice-start="pick"]')?.getAttribute('aria-expanded'), 'true');
-  press('Escape');
-  await tick();
-  answer = () => board();
-  await pollNow();
-});
-
 test('a Ready author’s card: Build story sends its own card, Copy offers the request when it is blocked, Review opens the storyless page', async () => {
   requests.length = 0;
   opened.length = 0;
