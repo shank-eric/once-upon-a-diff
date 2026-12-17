@@ -6,6 +6,7 @@ import {
   STALE_MS,
   STORYTELLER_STALE_MS,
   runIsLive,
+  runIsOpenOffReview,
   runIsStale,
   runIsWorkingLive,
 } from '../src/records/agents/events.ts';
@@ -70,4 +71,13 @@ test('a storyteller parked at a question or story review keeps the 24 h clock; a
   for (const state of ['running', 'fixing']) {
     assert.equal(runIsLive(run('storyteller', state, 2 * 60 * MIN), NOW), false, state);
   }
+});
+
+test('runIsOpenOffReview: open runs count, a story review parked run and an ended run do not', () => {
+  const open = (state: string, review?: boolean) => ({ state, review }) as unknown as LedgerAgent;
+  for (const state of ['running', 'plan', 'fixing', 'waiting']) {
+    assert.equal(runIsOpenOffReview(open(state)), true, state);
+  }
+  assert.equal(runIsOpenOffReview(open('waiting', true)), false);
+  assert.equal(runIsOpenOffReview(open('done')), false);
 });

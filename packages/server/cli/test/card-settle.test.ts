@@ -5,8 +5,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { runVerb, tmp } from './helpers.ts';
 import { RUN_ARCHIVE_DAYS } from '@once-upon-a-diff/terms/retention';
+import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
+import { seenCheckout } from '@once-upon-a-diff/foundation/checkouts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 
 const cardOf = (store: BacklogStore, id: string) => store.items().find((one) => one.id === id)!;
@@ -64,4 +67,64 @@ test('--write names its rules, --undo puts the card back, a bad rule is refused'
   const undone = await runVerb(home, ['card', 'settle', '--undo']);
   assert.match(undone.stdout, /put back 1 card/);
   assert.equal(cardOf(store, never.id).state, 'open');
+});
+
+function homeWithStoredPaths() {
+  const { home, store, never } = homeWithCards();
+  const fixture = worktreeFixture();
+  seenCheckout(home, 'acme/widgets', fixture.main);
+  const gone = path.join(fixture.trees, 'gone');
+  const stored = store.add({ title: 'stored', source: 'pr', repo: 'acme/widgets', at: ago(10) });
+  store.link(stored.id, { worktree: gone });
+  return { home, store, never, stored, gone };
+}
+
+test('the worktree rule: a dry run lists the path to clear and writes nothing; --write --rule worktree clears it', async () => {
+  const { home, store, stored, gone } = homeWithStoredPaths();
+  const before = readFileSync(store.file, 'utf8');
+  const dry = await runVerb(home, ['card', 'settle']);
+  assert.equal(dry.code, 0, dry.stderr);
+  assert.match(dry.stdout, /would clear 1 stored worktree path; 1 open card stores one/);
+  assert.match(dry.stdout, /^kept: none$/m);
+  assert.ok(dry.stdout.includes(`worktree  ${stored.id}  pr  `));
+  assert.ok(dry.stdout.includes(gone));
+  assert.equal(readFileSync(store.file, 'utf8'), before);
+
+  const only = await runVerb(home, ['card', 'settle', '--rule', 'worktree']);
+  assert.ok(!only.stdout.includes('automatic open cards'), 'no card rule ran');
+  assert.ok(only.stdout.includes(stored.id));
+  assert.equal(readFileSync(store.file, 'utf8'), before);
+
+  const wrote = await runVerb(home, ['card', 'settle', '--write', '--rule', 'Worktree']);
+  assert.equal(wrote.code, 0, wrote.stderr);
+  assert.match(wrote.stdout, /cleared 1 worktree path, skipped 0/);
+  assert.ok(!wrote.stdout.includes('closed '), 'no card was closed');
+  assert.equal(cardOf(store, stored.id).worktree, null);
+  assert.equal(cardOf(store, stored.id).state, 'open');
+});
+
+test('--write with another rule, or none, never clears a worktree path; --undo does not take the rule', async () => {
+  const { home, store, stored, gone } = homeWithStoredPaths();
+  const other = await runVerb(home, ['card', 'settle', '--write', '--rule', 'C2']);
+  assert.equal(other.code, 0, other.stderr);
+  assert.ok(!other.stdout.includes('worktree path'));
+  assert.equal(cardOf(store, stored.id).worktree, gone);
+  const none = await runVerb(home, ['card', 'settle', '--write']);
+  assert.match(none.stderr, /--write needs --rule/);
+  assert.equal(cardOf(store, stored.id).worktree, gone);
+  const undo = await runVerb(home, ['card', 'settle', '--undo', '--rule', 'worktree']);
+  assert.notEqual(undo.code, 0);
+  assert.match(undo.stderr, /worktree/);
+});
+
+test('--write --rule C2,worktree: a card C2 closes is skipped by the worktree rule, not counted as cleared', async () => {
+  const { home, store, gone } = homeWithStoredPaths();
+  const never = store.add({ title: 'never', source: 'agent', repo: 'acme/widgets', at: ago(10) });
+  store.link(never.id, { worktree: gone });
+  const wrote = await runVerb(home, ['card', 'settle', '--write', '--rule', 'C2,worktree']);
+  assert.equal(wrote.code, 0, wrote.stderr);
+  assert.match(wrote.stdout, /closed 2 cards, skipped 0/);
+  assert.match(wrote.stdout, /cleared 1 worktree path, skipped 1/);
+  assert.equal(cardOf(store, never.id).state, 'dropped');
+  assert.equal(cardOf(store, never.id).worktree, gone);
 });

@@ -1,5 +1,5 @@
 /*
- * `once-upon card settle [--rule C4,C5,C3,C1,C2] [--write | --undo]`: closes the stored cards an agent, session, PR or story made that nothing else
+ * `once-upon card settle [--rule C4,C5,C3,C1,C2,worktree] [--write | --undo]`: closes the stored cards an agent, session, PR or story made that nothing else
  * will (core/src/features/cards/settle-sweep.ts, rules in state/src/queues/backlog/settle.ts). A dry run unless --write, which needs the rules
  * named and journals first; --undo puts back every card the journal says was dropped. It asks origin and GitHub (read only) for the cards it needs.
  */
@@ -9,8 +9,16 @@ import {
   closings,
   settleLines,
   type SettleDeps,
+  type SettlePlan,
 } from '@once-upon-a-diff/core/features/cards/settle-sweep';
 import { undoSettle, writeSettle } from '@once-upon-a-diff/core/features/cards/settle-write';
+import {
+  WORKTREE_RULE,
+  planWorktreePaths,
+  type PathRow,
+  worktreePathLines,
+  writeWorktreePaths,
+} from '@once-upon-a-diff/core/features/cards/settle-paths';
 import { storySettled } from '@once-upon-a-diff/core/features/cards/branch-settled';
 import { ghMergedCheck } from '@once-upon-a-diff/core/features/review/merged-pr';
 import { liveSessionIds } from '@once-upon-a-diff/core/orchestration/bridge/compact-logs';
@@ -28,7 +36,7 @@ import { out } from '../output.ts';
 import type { CliOpts } from '../types.ts';
 
 export const SETTLE_USAGE =
-  'usage: once-upon card settle [--rule C4,C5,C3,C1,C2] [--write | --undo]  (a dry run unless --write; --write needs --rule)';
+  'usage: once-upon card settle [--rule C4,C5,C3,C1,C2,worktree] [--write | --undo]  (a dry run unless --write; --write needs --rule)';
 
 function realSettleDeps(home: string): SettleDeps {
   const stories = new StoryStore({ home });
@@ -52,21 +60,33 @@ function checkoutsOf(home: string, repo: string | null | undefined): string[] {
   return [...(first ? [first] : []), ...others];
 }
 
-function namedRules(opts: CliOpts): SettleRule[] {
+interface NamedRules {
+  rules: SettleRule[];
+  /** the `worktree` rule, which clears a stored path and closes no card */
+  worktree: boolean;
+  named: boolean;
+}
+
+const isWorktreeRule = (one: string) => one.toLowerCase() === WORKTREE_RULE;
+
+function namedRules(opts: CliOpts): NamedRules {
   if (opts.rule === undefined) {
-    return [];
+    return { rules: [], worktree: false, named: false };
   }
-  const named =
-    typeof opts.rule === 'string'
-      ? opts.rule.split(',').map((one) => one.trim().toUpperCase())
-      : [];
-  const unknown = named.filter((one) => !isSettleRule(one));
+  const named = typeof opts.rule === 'string' ? opts.rule.split(',').map((one) => one.trim()) : [];
+  const unknown = named.filter((one) => !isSettleRule(one.toUpperCase()) && !isWorktreeRule(one));
   if (!named.length || unknown.length) {
     throw new Error(
-      `--rule takes ${SETTLE_RULES.join(', ')} (comma-separated)${unknown.length ? `, not ${unknown.join(', ')}` : ''}`,
+      `--rule takes ${[...SETTLE_RULES, WORKTREE_RULE].join(', ')} (comma-separated)${unknown.length ? `, not ${unknown.join(', ')}` : ''}`,
     );
   }
-  return named as SettleRule[];
+  return {
+    rules: named
+      .filter((one) => !isWorktreeRule(one))
+      .map((one) => one.toUpperCase() as SettleRule),
+    worktree: named.some(isWorktreeRule),
+    named: true,
+  };
 }
 
 const cards = (count: number) => `${count} card${count === 1 ? '' : 's'}`;
@@ -81,41 +101,67 @@ const UNDO_LIMIT = `--undo puts back a drop exactly until once-upon compact arch
 const notUndone = (count: number) =>
   `${cards(count)} marked done by C4 (a merged PR) ${count === 1 ? 'is' : 'are'} not undone by --undo`;
 
-async function sweep(home: string, rules: SettleRule[], write: boolean) {
+const dryRun = (plan: SettlePlan | null, rows: PathRow[] | null) =>
+  [
+    ...(plan ? settleLines(plan, false) : []),
+    ...(plan
+      ? [notUndone(closings(plan).filter((one) => one.outcome.action === 'done').length)]
+      : []),
+    ...(rows ? worktreePathLines(rows) : []),
+    `a dry run: nothing was written (--write --rule R closes the cards of a rule, or clears the paths of worktree; ${UNDO_LIMIT})`,
+  ].join('\n');
+
+async function sweep(home: string, named: NamedRules, write: boolean) {
   const deps = realSettleDeps(home);
-  const plan = await planSettle(home, deps, rules.length ? rules : SETTLE_RULES);
+  const { rules } = named;
+  const plan =
+    !named.named || rules.length
+      ? await planSettle(home, deps, rules.length ? rules : SETTLE_RULES)
+      : null;
+  const rows = !named.named || named.worktree ? await planWorktreePaths(home, deps) : null;
   if (!write) {
-    return out(
-      [
-        ...settleLines(plan, false),
-        notUndone(closings(plan).filter((one) => one.outcome.action === 'done').length),
-        `a dry run: nothing was written (--write --rule R closes the cards of a rule; ${UNDO_LIMIT})`,
-      ].join('\n'),
-    );
+    return out(dryRun(plan, rows));
   }
-  const done = writeSettle(home, plan, rules, deps);
-  const restored = done.restored.length ? `, put back ${done.restored.length} a run opened on` : '';
   return out(
     [
-      `closed ${cards(done.written)}, skipped ${done.skipped}${restored}`,
-      notUndone(done.markedDone),
-      `journal: card-settle.journal.json in the home (once-upon card settle --undo puts the dropped ones back; ${UNDO_LIMIT})`,
+      ...(plan ? writeCards(home, plan, rules, deps) : []),
+      ...(rows ? writePaths(home, rows, deps) : []),
     ].join('\n'),
   );
 }
 
+function writeCards(home: string, plan: SettlePlan, rules: SettleRule[], deps: SettleDeps) {
+  const done = writeSettle(home, plan, rules, deps);
+  const restored = done.restored.length ? `, put back ${done.restored.length} a run opened on` : '';
+  return [
+    `closed ${cards(done.written)}, skipped ${done.skipped}${restored}`,
+    notUndone(done.markedDone),
+    `journal: card-settle.journal.json in the home (once-upon card settle --undo puts the dropped ones back; ${UNDO_LIMIT})`,
+  ];
+}
+
+function writePaths(home: string, rows: PathRow[], deps: SettleDeps) {
+  const done = writeWorktreePaths(home, rows, deps);
+  return [
+    `cleared ${done.cleared} worktree path${done.cleared === 1 ? '' : 's'}, skipped ${done.skipped} (not journaled: --undo does not bring a path back)`,
+  ];
+}
+
 export async function settle(home: string, opts: CliOpts) {
-  const rules = namedRules(opts);
+  const named = namedRules(opts);
   if (opts.write === true && opts.undo === true) {
     throw new Error(SETTLE_USAGE);
   }
   if (opts.undo === true) {
-    return undo(home, rules);
+    if (named.worktree) {
+      throw new Error('--undo does not take worktree: a cleared path is not journaled');
+    }
+    return undo(home, named.rules);
   }
-  if (opts.write === true && !rules.length) {
+  if (opts.write === true && !named.named) {
     throw new Error(
-      `--write needs --rule: name the rules to write (${SETTLE_RULES.join(', ')}). A dry run first shows each rule's cards.`,
+      `--write needs --rule: name the rules to write (${[...SETTLE_RULES, WORKTREE_RULE].join(', ')}). A dry run first shows each rule's cards.`,
     );
   }
-  return sweep(home, rules, opts.write === true);
+  return sweep(home, named, opts.write === true);
 }

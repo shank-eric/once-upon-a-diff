@@ -63,6 +63,10 @@ const isOpen = (agent: Pick<LedgerAgent, 'state'>) => isOpenRunState(agent.state
 /** Whether a run is still going (running, at a gate, or waiting on a question or a story review). */
 export const runIsOpen = isOpen;
 
+/** Whether a run is open and not parked on a story review (that one outlives its session, so it says nothing about a folder in use). */
+export const runIsOpenOffReview = (agent: Pick<LedgerAgent, 'state' | 'review'>): boolean =>
+  isOpen(agent) && !agent.review;
+
 /** Whether a run is doing work now: open and not parked at a question or a story review. */
 export const runIsWorking = (agent: Pick<LedgerAgent, 'state'>): boolean =>
   isWorkingRunState(agent.state);

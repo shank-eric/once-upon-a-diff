@@ -342,6 +342,16 @@ test('C3 offers a card with a linked worktree on its branch or at its stored pat
   assert.equal(outcomes(await planSettle(home, deps))[ids.c3gone], 'offer');
 });
 
+test('C3 still sees a linked worktree when the repo is recorded by that same worktree', async () => {
+  const { home, store, deps, ids } = world();
+  const repo = deps.checkoutOf(REPO) as string;
+  const linked = path.join(tmp('settle-wt'), 'merged-wt');
+  git(repo, 'worktree', 'add', '-q', linked, 'feat/merged');
+  store.link(ids.c3merged, { worktree: linked });
+  const got = await planSettle(home, { ...deps, checkoutOf: () => linked });
+  assert.equal(outcomes(got)[ids.c3merged], 'offer');
+});
+
 test('a git failure is unknown, not gone, and a branch live in any known checkout is live', async () => {
   const { home, deps, ids } = world();
   const notRepo = tmp('settle-not-a-repo');

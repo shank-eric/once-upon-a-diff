@@ -71,13 +71,13 @@ interface GitFacts {
   unreachable: SettlePlan['unreachable'];
 }
 
-const checkoutsOf =
-  (deps: SettleDeps): CheckoutsOf =>
+export const checkoutsOf =
+  (deps: Pick<SettleDeps, 'checkoutOf' | 'checkoutsOf'>): CheckoutsOf =>
   (repo) =>
     deps.checkoutsOf?.(repo) ?? (deps.checkoutOf(repo) ? [deps.checkoutOf(repo) as string] : []);
 
 /** The worktree listing of each checkout, asked once. */
-function cachedListing(deps: SettleDeps): WorktreeListing {
+export function cachedListing(deps: Pick<SettleDeps, 'listWorktrees'>): WorktreeListing {
   const seen = new Map<string, ReturnType<WorktreeListing>>();
   const list = deps.listWorktrees ?? listWorktrees;
   return (checkout) => {
