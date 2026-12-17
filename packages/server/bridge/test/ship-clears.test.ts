@@ -11,7 +11,7 @@ import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/i
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import { localEntries } from '@once-upon-a-diff/core/features/review/story-lists';
-import { columnOf } from '@once-upon-a-diff/board/columns';
+import { columnOf } from '@once-upon-a-diff/board/columns/index';
 import { markLandedWorks, nestCardAgents } from '@once-upon-a-diff/board/stages/backlog';
 
 // The card's side of Approve: approving finishes the card's story run, and a fixer's finish carries the approval to its

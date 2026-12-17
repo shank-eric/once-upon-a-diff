@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import type { RunResult } from '@once-upon-a-diff/adapters/os';
 import type { WorktreeEntry } from '@once-upon-a-diff/adapters/git';
-import type { WorktreeFacts } from './worktree-facts.ts';
+import type { WorktreeFacts } from '../worktree-facts.ts';
 
 export const SHORT_MS = 5000;
 export const STATUS_MS = 15000;

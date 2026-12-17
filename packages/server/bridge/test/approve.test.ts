@@ -22,7 +22,7 @@ import type { BranchCheck } from '@once-upon-a-diff/core/features/review/github-
 import { APPROVED_DAYS, approvalOf, forgetTips } from '@once-upon-a-diff/stories/story-state';
 import { REVIEW_FILE, readReviewRecord } from '@once-upon-a-diff/stories/review-record';
 import { localEntries, localStories } from '@once-upon-a-diff/core/features/review/story-lists';
-import { columnOf } from '@once-upon-a-diff/board/columns';
+import { columnOf } from '@once-upon-a-diff/board/columns/index';
 import { boardKey, pageKey, viewKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import type { Printable } from '@once-upon-a-diff/cli/output';
 import type { BoardData, StoryData } from '@once-upon-a-diff/contracts/types';

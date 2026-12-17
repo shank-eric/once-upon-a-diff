@@ -1,8 +1,8 @@
 import { BRANCH_CACHE_MS } from './constants.ts';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
-import { landingKey } from './looks-rules.ts';
+import { landingKey } from './looks/rules.ts';
 import type { SpawnGate } from './spawn-gate.ts';
-import type { LooksHost } from './looks-types.ts';
+import type { LooksHost } from './looks/types.ts';
 import { lookBranch, lookMerged, lookWorktrees } from './git-looks.ts';
 
 export class KeptGit {

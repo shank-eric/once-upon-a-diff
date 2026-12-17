@@ -8,11 +8,11 @@ import { AheadLooks } from './ahead-looks.ts';
 import { MoveLooks } from './move-looks.ts';
 import { TipLooks } from './tip-looks.ts';
 import { KeptGit } from './kept-git.ts';
-import { fillMisses } from './looks-fill.ts';
-import { looksSnapshot } from './looks-snapshot.ts';
-import type { GitMiss, GitSnapshot, LookEnv, LooksHost, LooksSnapshot } from './looks-types.ts';
+import { fillMisses } from './looks/fill.ts';
+import { looksSnapshot } from './looks/snapshot.ts';
+import type { GitMiss, GitSnapshot, LookEnv, LooksHost, LooksSnapshot } from './looks/types.ts';
 
-export type { GitMiss, GitSnapshot, LooksHost, LooksSnapshot } from './looks-types.ts';
+export type { GitMiss, GitSnapshot, LooksHost, LooksSnapshot } from './looks/types.ts';
 
 /** The board's kept answers about checkouts, branches, tips and commits, looked up in the background so a build never waits on git. */
 export class KeptLooks {
@@ -105,7 +105,7 @@ export class KeptLooks {
     };
   }
 
-  /** Answers the git questions a build found no kept answer for, so the next build has them (looks-fill.ts). */
+  /** Answers the git questions a build found no kept answer for, so the next build has them (looks/fill.ts). */
   async fill(misses: GitMiss[], wanted: Iterable<string> = [], now = Date.now()): Promise<void> {
     await fillMisses(this.lookups, misses, wanted, now);
   }

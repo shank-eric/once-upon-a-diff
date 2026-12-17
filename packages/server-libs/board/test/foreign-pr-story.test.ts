@@ -18,7 +18,7 @@ import { indexStory } from '@once-upon-a-diff/stories/placement';
 /*
  * A started card whose branch has an open PR by someone else (Dependabot #7170's shape) and a local story that waits for your
  * review: the watcher's `pr` mark (a PR exists) does not retire it, and the card is in Ready for your review with its story,
- * not on the GitHub side. Whole board builds, because the rule spans stages/cards.ts (reviewed) and columns.ts (column).
+ * not on the GitHub side. Whole board builds, because the rule spans stages/cards.ts (reviewed) and columns/index.ts (column).
  */
 
 const NOW = new Date('2026-10-26T19:00:00Z');

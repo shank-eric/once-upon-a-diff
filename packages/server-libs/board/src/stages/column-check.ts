@@ -20,7 +20,7 @@ import type {
   BoardData,
   InboxLocalStory,
 } from '@once-upon-a-diff/contracts/types';
-import { countsAhead, isAllowedFileDisagreement, isForeignOpenPr } from '../columns.ts';
+import { countsAhead, isAllowedFileDisagreement, isForeignOpenPr } from '../columns/index.ts';
 import { isPhased, readyOfCard } from './backlog.ts';
 import type { Launched } from './dispatching.ts';
 import type { BuildContext } from './types.ts';

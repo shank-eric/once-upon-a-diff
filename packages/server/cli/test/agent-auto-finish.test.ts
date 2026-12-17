@@ -89,7 +89,7 @@ test('a stopped author (running or fixing) or critic run is failed, not done: a 
     readFileSync(ledger, 'utf8'),
     /\[failed\] sid:abcdef01 ou-run .*stopped without agent finish/,
   );
-  // the card's column comes from the run's `failed` state (board columns.ts: pinned in board/test/agent-cards.test.ts)
+  // the card's column comes from the run's `failed` state (board columns/index.ts: pinned in board/test/agent-cards.test.ts)
 });
 
 test('the Agent tool name in meta.json wins over the description prefix, and the launching session comes from the folder', async () => {

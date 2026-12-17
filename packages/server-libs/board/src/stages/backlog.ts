@@ -9,7 +9,7 @@ import type { WorktreeFacts } from '../worktrees/worktrees.ts';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { BoardAgent, BoardCard, BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
-import { isLocalStoryCard } from '../columns.ts';
+import { isLocalStoryCard } from '../columns/index.ts';
 import { homeOf, NO_HOMES, ridingHomeOf, type Homes } from './homes.ts';
 import { forgotten } from './agents.ts';
 import type { BuildContext } from './types.ts';

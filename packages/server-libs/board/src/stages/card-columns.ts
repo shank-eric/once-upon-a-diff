@@ -1,7 +1,7 @@
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { decidesColumn } from '@once-upon-a-diff/terms/listed-sessions';
 import { handMarkedAt } from '@once-upon-a-diff/stories/story-state';
-import { columnOf, countsAhead } from '../columns.ts';
+import { columnOf, countsAhead } from '../columns/index.ts';
 import type { BoardCard, BoardSession } from '@once-upon-a-diff/contracts/types';
 import { gateText, plural, shortSha } from '@once-upon-a-diff/terms/text';
 import { holdsWaiting } from '@once-upon-a-diff/state/queues/backlog/phase';
@@ -21,7 +21,7 @@ const BUILDING_TEXT = {
   write: 'writing story',
 } as const;
 
-/** What a card's column is worked out from (columns.ts columnOf). */
+/** What a card's column is worked out from (columns/index.ts columnOf). */
 function columnInputOf(
   card: BoardCard,
   built: StoryFacts | undefined,

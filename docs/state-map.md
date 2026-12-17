@@ -144,7 +144,7 @@ All of them reset on restart, and none is shared with CLI processes.
 | Per-snapshot lookups: how stories ship, unread answers, local checkouts, the last listening input | `board/src/stages/` (`shipById`, `unreadById`, `localCheckouts`) and `board/src/build.ts` (`listeningNow`) | rebuilt each snapshot | one per story or repo |
 | Status-since per session | `board/src/build.ts` `seen` | none | **grows with every session id seen** |
 | Blank-session answers, session titles | `adapters/claude-sessions/blank-sessions.ts`, `titles.ts` `known` | by file size | **grow with every session id** |
-| Worktree scan: facts, merged and superseded answers, histories | `board/src/worktrees/worktree-scanner.ts` (`WorktreeScanner`) | rescans every 10 min (discovery), 5 min (dirty), hourly (size) | per worktree and branch tip |
+| Worktree scan: facts, merged and superseded answers, histories | `board/src/worktrees/scanner.ts` (`WorktreeScanner`) | rescans every 10 min (discovery), 5 min (dirty), hourly (size) | per worktree and branch tip |
 | Is a session live (for a story's agent binding) | `state/src/records/listeners/binding.ts` | 2 s | per session |
 | In-flight sets: a push per story, a Clean up per path, one slow voice call (Start or Stop) at a time | `server/routes/pull-request.ts`, `board/src/worktrees/worktree-clean.ts`, `board/src/actions.ts` `slowBusy` | while running | per story or path |
 | AutoReview: PR facts, `PrInfo`, branch PRs, requested list | `core/src/features/review/github-watcher.ts` (rules: `merge-rules.ts`) | 3 min (rules 30 min) | **grows with every PR and branch seen** |

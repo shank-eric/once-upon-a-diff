@@ -24,7 +24,7 @@
  *                               (statusline.ts)
  *
  * The board shows your own work: sessions on this Mac, and PRs you authored (isShown). Columns follow the work to
- * merge (columns.ts). A lane is keyed by the repo's owner/name (else the folder's name) and labeled by the short name unless two lanes share it: the page puts a lane's label right above its
+ * merge (columns/index.ts). A lane is keyed by the repo's owner/name (else the folder's name) and labeled by the short name unless two lanes share it: the page puts a lane's label right above its
  * cards inside each column. Sessions share a card only on the same live branch (a PR still open, or a story); any other
  * session is a card of its own, titled by the session. An agent is a card of its own, on its own lane (its registered
  * repo's, else its parent's), with a "from <parent session>" link, only while it is running or waiting; a finished one has no

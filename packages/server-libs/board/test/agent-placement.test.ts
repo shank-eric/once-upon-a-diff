@@ -8,7 +8,7 @@ import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { finishedColumn, landedFor } from '../src/agent-home.ts';
 import { NO_PARENT, runViews } from '../src/stages/agents.ts';
 import { placeAgents } from '../src/stages/place-agents.ts';
-import { columnOf } from '../src/columns.ts';
+import { columnOf } from '../src/columns/index.ts';
 import { worktreeSection } from '../src/stages/worktrees.ts';
 import { markFinished, readFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import type { WorktreeFacts, WorktreeScanner } from '../src/worktrees/worktrees.ts';

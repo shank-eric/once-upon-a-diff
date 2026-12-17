@@ -1,7 +1,7 @@
-import { AHEAD_MS, BRANCH_CACHE_MS, TIP_MS } from './constants.ts';
+import { AHEAD_MS, BRANCH_CACHE_MS, TIP_MS } from '../constants.ts';
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
-import type { BoardOptions } from './options.ts';
-import type { SpawnGate } from './spawn-gate.ts';
+import type { BoardOptions } from '../options.ts';
+import type { SpawnGate } from '../spawn-gate.ts';
 
 /** The kept answers of the sync looks as plain data: what a build reads (facts.ts). */
 export interface LooksSnapshot {

@@ -1,8 +1,8 @@
 import { repoOfRemote } from '@once-upon-a-diff/foundation/repos';
 import { parseWorktreeEntries } from '@once-upon-a-diff/adapters/git';
-import { foldersWithGit, real } from './worktree-parse.ts';
-import { pool } from './scan-util.ts';
-import type { GitCall, MainInfo } from './scan-types.ts';
+import { foldersWithGit, real } from '../parse.ts';
+import { pool } from './util.ts';
+import type { GitCall, MainInfo } from './types.ts';
 
 export async function discoverMains(
   seeds: string[],

@@ -8,7 +8,7 @@ import {
   isLandedLocal,
   isLocalStoryCard,
   type ColumnInput,
-} from '../src/columns.ts';
+} from '../src/columns/index.ts';
 import { isStorylessReview } from '../src/stages/cards.ts';
 import { isBranchWithLocalStory, isResolved } from '../src/stages/works.ts';
 import type { Work } from '../src/stages/types.ts';

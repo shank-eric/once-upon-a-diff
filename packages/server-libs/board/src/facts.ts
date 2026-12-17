@@ -17,7 +17,7 @@ import type { Scan, WorktreeScanner } from './worktrees/worktrees.ts';
 import type { Kick } from './apply-kicks.ts';
 import { readStoryWire, refreshedStoryWire, storyRecordsOf } from './story-wire.ts';
 import type { StoryRecords, StoryWire } from './story-wire.ts';
-import { GitFacts, LookFacts, ScanFacts } from './look-facts.ts';
+import { GitFacts, LookFacts, ScanFacts } from './looks/look-facts.ts';
 
 /** The GitHub watcher as a build sees it: reads answer from the copy, kicks are written down. */
 export class ReviewFacts implements PrWatcher {
@@ -92,7 +92,7 @@ export {
   type StoryRecords,
   type StoryWire,
 } from './story-wire.ts';
-export { LookFacts, GitFacts, ScanFacts } from './look-facts.ts';
+export { LookFacts, GitFacts, ScanFacts } from './looks/look-facts.ts';
 
 /** Everything a build reads of the main thread, and the kicks it collects. */
 export interface BuildFacts {

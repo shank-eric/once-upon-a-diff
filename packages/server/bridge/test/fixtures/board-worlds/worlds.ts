@@ -4607,7 +4607,7 @@ export function finish() {
 
 /**
  * Where each stored card sits on the board and where its runs say it goes (`cardPhase`), for every world: the pairs the
- * agreement test compares against the table of allowed differences (`ALLOWED_COLUMN_DISAGREEMENTS`, board/src/columns.ts).
+ * agreement test compares against the table of allowed differences (`ALLOWED_COLUMN_DISAGREEMENTS`, board/src/columns/index.ts).
  * A stored card is on a board card when that card is its backlog card (`backlog.id`), was begun from it (`from_backlog`) or
  * carries one of its runs (`agents[].card`); `own` marks its own backlog card, whose column is the phase itself. The phase is
  * `cardPhases`, the board's own function, over the listed cards and the agents and sessions as the board reads them (`readLive`, with
@@ -4841,7 +4841,7 @@ async function readStoredCardColumns(): Promise<StoredCardReads> {
   const { placedColumn, keepsColumn } = await src('state', 'queues/backlog/cards/index.ts');
   const { runsOf } = await src('state', 'queues/backlog/phase/index.ts');
   const { cardRiddenOn } = await src('state', 'queues/backlog/index.ts');
-  const { isAllowedColumnDisagreement } = await src('board', 'columns.ts');
+  const { isAllowedColumnDisagreement } = await src('board', 'columns/index.ts');
   const invariants = await src('state', 'queues/backlog/board-invariants.ts');
   const mods = {
     cardPhasesReleased,

@@ -8,7 +8,7 @@ import type { WorktreeFacts } from '../src/worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { readBoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
 import { Board, noPrWatcher } from '../src/index.ts';
-import { columnOf, type ColumnInput } from '../src/columns.ts';
+import { columnOf, type ColumnInput } from '../src/columns/index.ts';
 import { movedCards } from '../src/stages/moved.ts';
 import { placeCards } from '../src/stages/cards.ts';
 import { cardPhase } from '@once-upon-a-diff/state/queues/backlog/phase';

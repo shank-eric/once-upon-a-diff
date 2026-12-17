@@ -2,7 +2,7 @@ import { branchKey } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { isAutoDone, isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import { requestFor } from '@once-upon-a-diff/state/queues/requests/progress';
-import { countsAhead, localWaitsOnReview } from '../columns.ts';
+import { countsAhead, localWaitsOnReview } from '../columns/index.ts';
 import type { WorktreeFacts } from '../worktrees/worktrees.ts';
 import type {
   BoardCard,

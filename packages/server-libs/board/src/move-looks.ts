@@ -1,9 +1,9 @@
 import { branchMovedPastAsync } from '@once-upon-a-diff/adapters/git';
 import type { BoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
 import { MOVED_AT_ONCE, MOVES_KEEP_MS } from './constants.ts';
-import { movedAnswer } from './looks-rules.ts';
-import { moveFresh } from './looks-types.ts';
-import type { LookEnv } from './looks-types.ts';
+import { movedAnswer } from './looks/rules.ts';
+import { moveFresh } from './looks/types.ts';
+import type { LookEnv } from './looks/types.ts';
 
 export class MoveLooks {
   /** whether a tip moved past a commit, by the pair of shas (immutable, so an answer is never stale); a null (the look failed or timed out) is asked again after BRANCH_CACHE_MS */

@@ -1,7 +1,7 @@
 import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
-import { landingKey } from './looks-rules.ts';
-import type { GitMiss } from './looks-types.ts';
-import type { KeptGit } from './kept-git.ts';
+import { landingKey } from './rules.ts';
+import type { GitMiss } from './types.ts';
+import type { KeptGit } from '../kept-git.ts';
 
 /**
  * Answers the git questions a build found no kept answer for (waiting for git, as the build once did), so the next build has

@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs';
 import { parseWorktreeEntries, type WorktreeEntry } from '@once-upon-a-diff/adapters/git';
-import { hiddenWorktree } from './worktree-parse.ts';
-import type { WorktreeFacts } from './worktree-facts.ts';
-import { pool } from './scan-util.ts';
-import type { RepoTargets } from './scan-targets.ts';
-import type { GitCall, MainInfo, Scan, Targets } from './scan-types.ts';
+import { hiddenWorktree } from '../parse.ts';
+import type { WorktreeFacts } from '../worktree-facts.ts';
+import { pool } from './util.ts';
+import type { RepoTargets } from './targets.ts';
+import type { GitCall, MainInfo, Scan, Targets } from './types.ts';
 
 export async function listRepos(
   mains: MainInfo[],

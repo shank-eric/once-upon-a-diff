@@ -4,7 +4,7 @@ import path from 'node:path';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import type { BoardWorktree } from '@once-upon-a-diff/contracts/types';
 import { isOpenRunState, type RunState } from '@once-upon-a-diff/terms/run-states';
-import { real } from './worktree-parse.ts';
+import { real } from './parse.ts';
 
 /** The agent states that count as open: an agent is registered in the agent registry, which this folder doesn't import, so it names the few fields it reads. */
 interface RegisteredAgent {

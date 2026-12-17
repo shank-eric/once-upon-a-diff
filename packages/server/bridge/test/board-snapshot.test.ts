@@ -51,7 +51,7 @@ for (const [label, set] of modes) {
 }
 
 // The two column rules agree (the assessment's move 3, S part): over every world, each card with a stored id has the column on the
-// board that `cardPhase` gives from its runs, or the pair is a row of ALLOWED_COLUMN_DISAGREEMENTS (board/src/columns.ts). The test names
+// board that `cardPhase` gives from its runs, or the pair is a row of ALLOWED_COLUMN_DISAGREEMENTS (board/src/columns/index.ts). The test names
 // each world and card that differs without a row. Worlds 38-42 carry the shapes of fb53b7fa, 04d14dcb and fe65a5fd on work cards, and
 // the two pairs only the board can give (ship/ready, back/pr_open): with the fix of any of those three reverted, or any row removed, it fails.
 // A stored card's own backlog card takes its column from the phase, so it agrees by construction: the floor counts work cards only.

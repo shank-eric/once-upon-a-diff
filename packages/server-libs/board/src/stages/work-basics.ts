@@ -1,6 +1,6 @@
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import type { InboxLocalStory, PrInfo } from '@once-upon-a-diff/contracts/types';
-import { localWaitsOnReview } from '../columns.ts';
+import { localWaitsOnReview } from '../columns/index.ts';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { Work } from './types.ts';
 

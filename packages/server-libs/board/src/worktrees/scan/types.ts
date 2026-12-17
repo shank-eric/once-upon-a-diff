@@ -1,5 +1,5 @@
 import type { RunResult, Runner } from '@once-upon-a-diff/adapters/os';
-import type { WorktreeFacts } from './worktree-facts.ts';
+import type { WorktreeFacts } from '../worktree-facts.ts';
 
 /** One git call in a folder (the scanner's runner, with the scan's own flags). */
 export type GitCall = (cwd: string, args: string[], timeoutMs?: number) => Promise<RunResult>;

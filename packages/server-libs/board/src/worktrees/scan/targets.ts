@@ -1,7 +1,7 @@
 import type { WorktreeEntry } from '@once-upon-a-diff/adapters/git';
 import { defaultBranchOfAsync } from '@once-upon-a-diff/adapters/git';
-import { MAX_CHERRY, branchOfRef } from './scan-util.ts';
-import type { GitCall, MainInfo, Target, Targets } from './scan-types.ts';
+import { MAX_CHERRY, branchOfRef } from './util.ts';
+import type { GitCall, MainInfo, Target, Targets } from './types.ts';
 
 export class RepoTargets {
   /** merged and superseded answers, by tip and targets */

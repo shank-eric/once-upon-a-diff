@@ -197,7 +197,7 @@ flowchart LR
 | 16 | `service` | what else is known of each session: listeners, voice, blank sessions, titles, status lines | `packages/server-libs/board/src/stages/sessions.ts` (`readSessionFacts`) |
 | 17 | `service` | cards for the works, with PR details from what the GitHub watcher last heard | `packages/server-libs/board/src/stages/cards.ts` (`buildCards`) |
 | 18 | `service` | each card's column | `packages/server-libs/board/src/stages/card-columns.ts` (`columnOf`) |
-| 19 | `service` | the column rules | `packages/server-libs/board/src/columns.ts` (`columnOf`) |
+| 19 | `service` | the column rules | `packages/server-libs/board/src/columns/index.ts` (`columnOf`) |
 | 20 | `service` | every stored card, folded from **`backlog.jsonl`** (old claim rows included); the listed ones (`source: backlog`) are the Backlog's items, and the rest are joined to runs, sessions and works by id (ADR-29) | `packages/server-libs/board/src/stages/build-gather.ts` (`state.backlog.items(`) |
 | 21 | `service` | which agents' runs name which Backlog card | `packages/server-libs/board/src/stages/agents.ts` (`runViews`) |
 | 22 | `service` | the lanes, by repo | `packages/server-libs/board/src/stages/lanes.ts` (`groupLanes`) |

@@ -4,7 +4,7 @@
  * `once-upon card link ID`: writes a fact onto a stored card (ADR-29): its PR (confirmed against GitHub's head branch), story, branch
  * or worktree. `once-upon card status ID`: where a card stands and the rule that put it there. It reads the files only (ADR-15: the CLI never
  * calls the bridge, and `board` is not its to import), so the rule it prints is the run-decided one, the row of the table
- * `cardPhase` reads (state/src/queues/backlog/phase/index.ts, ADR-25), with the card's own facts and its runs. The board's columns.ts
+ * `cardPhase` reads (state/src/queues/backlog/phase/index.ts, ADR-25), with the card's own facts and its runs. The board's columns/index.ts
  * may move the card further by its PR, its story review and its sessions; the page has the final column.
  */
 import { prHeadBranch } from '@once-upon-a-diff/foundation/gh';

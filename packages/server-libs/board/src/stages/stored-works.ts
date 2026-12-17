@@ -11,7 +11,7 @@ import {
   isShippedWithin,
   shippedAt,
 } from '@once-upon-a-diff/state/queues/backlog/cards/state';
-import { isForeignOpenPr, localWaitsOnReview } from '../columns.ts';
+import { isForeignOpenPr, localWaitsOnReview } from '../columns/index.ts';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
 import { branchOfWork, isBranchWithLocalStory, type Start } from './work-basics.ts';

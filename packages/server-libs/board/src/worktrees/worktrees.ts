@@ -20,12 +20,12 @@
  * `judge` is the one place that decides whether a worktree may be cleaned up; the board and the cleanup endpoint share it.
  */
 
-// The code is in worktree-parse.ts, worktree-facts.ts, worktree-scanner.ts, worktree-verdict.ts and worktree-lookup.ts;
+// The code is in parse.ts, worktree-facts.ts, scanner.ts, verdict.ts and lookup.ts;
 // this file keeps the one import path.
-export * from './worktree-parse.ts';
-export * from './worktree-stories.ts';
-export * from './worktree-story-move.ts';
+export * from './parse.ts';
+export * from './stories.ts';
+export * from './story-move.ts';
 export * from './worktree-facts.ts';
-export * from './worktree-scanner.ts';
-export * from './worktree-verdict.ts';
-export * from './worktree-lookup.ts';
+export * from './scanner.ts';
+export * from './verdict.ts';
+export * from './lookup.ts';

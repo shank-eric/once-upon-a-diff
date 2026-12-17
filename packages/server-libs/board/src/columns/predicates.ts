@@ -2,7 +2,7 @@ import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { isLaterRound } from '@once-upon-a-diff/state/queues/backlog/round';
 import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import type { BoardCard, InboxLocalStory, PrInfo } from '@once-upon-a-diff/contracts/types';
-import type { ColumnInput } from './column-input.ts';
+import type { ColumnInput } from './input.ts';
 
 /** When you last acted on the PR (ms): on GitHub, or by marking its story reviewed by hand. null when there is no sign. */
 function baselineOf({ pr, story }: Pick<ColumnInput, 'pr' | 'story'>): number | null {

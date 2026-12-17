@@ -1,8 +1,8 @@
 import { commitOfAsync } from '@once-upon-a-diff/adapters/git';
 import type { BoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
 import { TIPS_AT_ONCE } from './constants.ts';
-import { tipFresh } from './looks-types.ts';
-import type { LookEnv } from './looks-types.ts';
+import { tipFresh } from './looks/types.ts';
+import type { LookEnv } from './looks/types.ts';
 
 export class TipLooks {
   /** where each story's ref was last seen, looked up in the background (tipOf) */

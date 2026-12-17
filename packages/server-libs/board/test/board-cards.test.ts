@@ -7,7 +7,7 @@ import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { registerRuns } from '@once-upon-a-diff/state/test/helpers';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { Board, noPrWatcher } from '../src/index.ts';
-import { columnOf } from '../src/columns.ts';
+import { columnOf } from '../src/columns/index.ts';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { hookWarning, pickSource } from '../src/sessions/sources.ts';
 import { findIt2, itermTabs } from '@once-upon-a-diff/adapters/iterm';

@@ -1,8 +1,8 @@
 import { aheadOf } from '@once-upon-a-diff/core/features/publishing/pull-request';
 import type { BoardLooks } from '@once-upon-a-diff/adapters/stores/board-looks';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
-import { aheadFresh } from './looks-types.ts';
-import type { LookEnv } from './looks-types.ts';
+import { aheadFresh } from './looks/types.ts';
+import type { LookEnv } from './looks/types.ts';
 
 type Found = { story: string | null; checkout: string; count?: number };
 type Kept = { at: number; count: number | null; diverged?: true };

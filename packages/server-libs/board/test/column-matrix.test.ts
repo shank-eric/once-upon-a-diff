@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/index';
 import { ridingHomeOf } from '../src/stages/homes.ts';
-import { columnOf, type ColumnInput } from '../src/columns.ts';
+import { columnOf, type ColumnInput } from '../src/columns/index.ts';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { isAttached } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 

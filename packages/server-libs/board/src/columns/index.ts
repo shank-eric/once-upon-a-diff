@@ -40,8 +40,8 @@ import { decidesColumn } from '@once-upon-a-diff/terms/listed-sessions';
 import { holdsError } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isLaterRound } from '@once-upon-a-diff/state/queues/backlog/round';
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
-import type { ColumnInput } from './column-input.ts';
-import { inProgressColumn } from './column-in-progress.ts';
+import type { ColumnInput } from './input.ts';
+import { inProgressColumn } from './in-progress.ts';
 import {
   isApprovedLocal,
   isAskedOfYou,
@@ -49,9 +49,9 @@ import {
   isLandedLocal,
   isReviewed,
   onLocalSide,
-} from './column-predicates.ts';
+} from './predicates.ts';
 
-export type { ColumnInput } from './column-input.ts';
+export type { ColumnInput } from './input.ts';
 export {
   couldBeReady,
   countsAhead,
@@ -62,13 +62,13 @@ export {
   isLocalStoryCard,
   localWaitsOnReview,
   onLocalSide,
-} from './column-predicates.ts';
+} from './predicates.ts';
 export {
   ALLOWED_COLUMN_DISAGREEMENTS,
   isAllowedColumnDisagreement,
   isAllowedFileDisagreement,
   type ColumnDisagreement,
-} from './column-disagreements.ts';
+} from './disagreements.ts';
 
 /**
  * Whether the card's work is on the Mac's side as its story sees it. An ahead PR is on the Mac's side through its local story only:

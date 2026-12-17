@@ -1,7 +1,7 @@
 import type { WorktreeEntry } from '@once-upon-a-diff/adapters/git';
-import { irreplaceableIgnored } from './worktree-parse.ts';
-import { splitStoryFolders } from './worktree-stories.ts';
-import type { WorktreeFacts } from './worktree-facts.ts';
+import { irreplaceableIgnored } from '../parse.ts';
+import { splitStoryFolders } from '../stories.ts';
+import type { WorktreeFacts } from '../worktree-facts.ts';
 import {
   STATUS_MS,
   birthOf,
@@ -10,9 +10,9 @@ import {
   refOf,
   savedFacts,
   unpushedCount,
-} from './scan-util.ts';
-import type { RepoTargets } from './scan-targets.ts';
-import type { GitCall, MainInfo, Targets } from './scan-types.ts';
+} from './util.ts';
+import type { RepoTargets } from './targets.ts';
+import type { GitCall, MainInfo, Targets } from './types.ts';
 
 export class WorktreeReader {
   /** whether a branch has never moved, by branch and tip */

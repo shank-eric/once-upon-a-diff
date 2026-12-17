@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { ensureDir } from '@once-upon-a-diff/adapters/stores/fs/files';
-import type { WorktreeFacts } from './worktree-facts.ts';
+import type { WorktreeFacts } from '../worktree-facts.ts';
 
 const fileOf = (home: string): string => path.join(home, 'worktrees.json');
 

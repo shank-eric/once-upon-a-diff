@@ -1,5 +1,5 @@
-import { aheadFresh, moveFresh, tipFresh } from './looks-types.ts';
-import type { LooksSnapshot } from './looks-types.ts';
+import { aheadFresh, moveFresh, tipFresh } from './types.ts';
+import type { LooksSnapshot } from './types.ts';
 
 interface Kept {
   tips: Map<string, { at: number; tip: string | null; asking: boolean }>;

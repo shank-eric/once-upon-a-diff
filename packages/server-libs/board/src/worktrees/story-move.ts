@@ -16,7 +16,7 @@ import {
   readIndex,
   realPathOf,
 } from '@once-upon-a-diff/stories/placement';
-import { folderOf, isStoryFolder, isThere, STORIES } from './worktree-stories.ts';
+import { folderOf, isStoryFolder, isThere, STORIES } from './stories.ts';
 
 /** Why `.once-upon/<id>` cannot go to <home>/<id>, or null when its place is free. */
 function placeProblem(home: string, id: string): string | null {

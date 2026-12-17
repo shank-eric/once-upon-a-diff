@@ -2,7 +2,7 @@ import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
-import { columnOf, countsAhead, onLocalSide, type ColumnInput } from '../src/columns.ts';
+import { columnOf, countsAhead, onLocalSide, type ColumnInput } from '../src/columns/index.ts';
 
 const mine = { state: 'open', mine: true } as PrInfo;
 const theirs = { state: 'open', mine: false } as PrInfo;

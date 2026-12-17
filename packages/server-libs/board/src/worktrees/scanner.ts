@@ -1,18 +1,18 @@
 /** WorktreeScanner: the background scan that keeps the facts about every worktree on this Mac. */
 import { type RunResult, type Runner, runCommand } from '@once-upon-a-diff/adapters/os';
 import { gitVia, parseWorktreeEntries } from '@once-upon-a-diff/adapters/git';
-import { real } from './worktree-parse.ts';
+import { real } from './parse.ts';
 import type { WorktreeFacts } from './worktree-facts.ts';
-import { DISCOVER_MS, REFRESH_MS, SHORT_MS, STATUS_TTL_MS, pool } from './scan-util.ts';
-import { RepoTargets } from './scan-targets.ts';
-import { WorktreeReader } from './scan-facts.ts';
-import { discoverMains } from './scan-discover.ts';
-import { carrySize, measureSizes } from './scan-sizes.ts';
-import { listRepos } from './scan-list.ts';
-import { loadSavedItems, saveItems } from './scan-store.ts';
-import type { MainInfo, Scan, ScannerOptions } from './scan-types.ts';
+import { DISCOVER_MS, REFRESH_MS, SHORT_MS, STATUS_TTL_MS, pool } from './scan/util.ts';
+import { RepoTargets } from './scan/targets.ts';
+import { WorktreeReader } from './scan/scan-facts.ts';
+import { discoverMains } from './scan/discover.ts';
+import { carrySize, measureSizes } from './scan/sizes.ts';
+import { listRepos } from './scan/list.ts';
+import { loadSavedItems, saveItems } from './scan/store.ts';
+import type { MainInfo, Scan, ScannerOptions } from './scan/types.ts';
 
-export type { Scan, ScannerOptions } from './scan-types.ts';
+export type { Scan, ScannerOptions } from './scan/types.ts';
 
 export class WorktreeScanner {
   private home: string;

@@ -1,7 +1,7 @@
 import { holdsWaiting } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
-import type { ColumnInput } from './column-input.ts';
+import type { ColumnInput } from './input.ts';
 
 /**
  * A session on the card is waiting, and not on a story review its own run is parked on: that session's idle notice is the

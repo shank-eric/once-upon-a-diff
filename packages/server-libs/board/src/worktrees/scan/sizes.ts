@@ -1,6 +1,6 @@
 import type { Runner } from '@once-upon-a-diff/adapters/os';
-import type { WorktreeFacts } from './worktree-facts.ts';
-import { SIZE_MS, SIZE_TTL_MS, pool } from './scan-util.ts';
+import type { WorktreeFacts } from '../worktree-facts.ts';
+import { SIZE_MS, SIZE_TTL_MS, pool } from './util.ts';
 
 export function carrySize(from: WorktreeFacts | undefined, target: WorktreeFacts): void {
   if (from && (from.sizeAt ?? 0) > (target.sizeAt ?? 0)) {

@@ -1,7 +1,7 @@
 /**
  * The cards whose branch has moved past what you were to review. A work card with a local story and no PR, not approved and
  * not reviewed, is Ready for your review; if its branch's worktree tip is now a later commit, or an amend, of the commit the
- * story was told over (`told_head_oid`), someone is still changing the work, so the card is Working (columns.ts `moved`).
+ * story was told over (`told_head_oid`), someone is still changing the work, so the card is Working (columns/index.ts `moved`).
  * A pure rebase (the same patch on a moved main) has not moved, and a retell puts the told commit back at the tip.
  *
  * Whether one of the card's own runs accounts for the new tip (`coveringRun`) sets the card's label: none is "changed outside a run" (a listener edited in
@@ -18,7 +18,7 @@ import { coveringRun, runsOf } from '@once-upon-a-diff/state/queues/backlog/phas
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
-import { couldBeReady } from '../columns.ts';
+import { couldBeReady } from '../columns/index.ts';
 import { NO_HOMES, storedCardOf, type Homes } from './homes.ts';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { Lookups } from './types.ts';
@@ -103,7 +103,7 @@ export function movedCards({
 }: MovedCardsOptions): Map<BoardCard, Moved> {
   const moved = new Map<BoardCard, Moved>();
   for (const card of cards) {
-    // only a card that could be Ready (columns.ts)
+    // only a card that could be Ready (columns/index.ts)
     if (!couldBeReady(card)) {
       continue;
     }

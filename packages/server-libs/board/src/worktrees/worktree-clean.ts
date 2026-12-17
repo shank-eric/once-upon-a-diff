@@ -11,7 +11,7 @@
  *   4. for a superseded worktree, wants ack "superseded", which the page sends only after its confirm said so
  *   5. for ignored files that cannot be rebuilt (.env, *.local.json), wants ack "ignored-files" and the names the confirm
  *      showed: a name the page did not show is a 409
- *   6. moves each story folder in its .once-upon/ to the once-upon home (worktree-story-move.ts); one that cannot go is a 409
+ *   6. moves each story folder in its .once-upon/ to the once-upon home (story-move.ts); one that cannot go is a 409
  *      and the folder is untouched. A local story is given the repo and checkout it lacks; anything in .once-upon/ that
  *      was neither moved nor confirmed is a 409 too
  *   7. never deletes a branch of a repo on the keep list (everfi-frontend is always on it), a default branch, or one
@@ -29,8 +29,8 @@ import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index'
 import type { JudgeContext, WorktreeFacts, WorktreeScanner } from './worktrees.ts';
 import type { RunResult, Runner } from '@once-upon-a-diff/adapters/os';
 import { ensureDir, appendText } from '@once-upon-a-diff/adapters/stores/fs/files';
-import { trackedInStories, unaccountedStories } from './worktree-stories.ts';
-import { moveStories } from './worktree-story-move.ts';
+import { trackedInStories, unaccountedStories } from './stories.ts';
+import { moveStories } from './story-move.ts';
 import {
   REMOVE_MS,
   SHORT_MS,

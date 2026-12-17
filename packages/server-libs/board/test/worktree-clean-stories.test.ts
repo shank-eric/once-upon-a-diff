@@ -19,7 +19,7 @@ import { moveDir as runMove } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readIndex } from '@once-upon-a-diff/stories/placement';
 import { cleanWorktree, type CleanInput } from '../src/worktrees/worktree-clean.ts';
-import { moveStories } from '../src/worktrees/worktree-story-move.ts';
+import { moveStories } from '../src/worktrees/story-move.ts';
 import { WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
 
