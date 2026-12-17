@@ -1,5 +1,5 @@
 import { AHEAD_MS, BRANCH_CACHE_MS, TIP_MS } from './constants.ts';
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
 import type { BoardOptions } from './options.ts';
 import type { SpawnGate } from './spawn-gate.ts';
 

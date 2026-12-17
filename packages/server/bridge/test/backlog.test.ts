@@ -26,7 +26,7 @@ import {
   releasedBases,
   shippedHours,
   waitsOn,
-} from '@once-upon-a-diff/state/queues/backlog/card-state';
+} from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/index';

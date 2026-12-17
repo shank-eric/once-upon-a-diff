@@ -1,7 +1,7 @@
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { isDropped, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped, isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { CliOpts } from '../types.ts';
 

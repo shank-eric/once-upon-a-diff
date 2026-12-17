@@ -3,7 +3,7 @@ import { branchKey } from '@once-upon-a-diff/terms/ids';
 import { findTree } from '../worktrees/worktrees.ts';
 import type { BoardCard, PrInfo } from '@once-upon-a-diff/contracts/types';
 import { isShipped, shippedAtMs } from '@once-upon-a-diff/terms/shipped';
-import { isShippedPast } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isShippedPast } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import type { BuildContext, Work } from './types.ts';
 import type { CardFacts } from './story-card.ts';

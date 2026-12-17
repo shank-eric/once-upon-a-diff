@@ -1,6 +1,6 @@
 import { otherOpenHolder } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import type { LearnedCard } from './learned.ts';

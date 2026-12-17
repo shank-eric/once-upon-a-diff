@@ -7,7 +7,7 @@ import {
   worktreeAdd,
   worktreeList,
 } from '@once-upon-a-diff/adapters/git';
-import { attachedTo } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { attachedTo } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { existsSync } from 'node:fs';
 import type { DispatchRole, Item } from './dispatch-input.ts';
 

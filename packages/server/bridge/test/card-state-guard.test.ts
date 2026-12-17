@@ -1,6 +1,6 @@
 /**
- * A card answers its own state questions (state/src/queues/backlog/card-state.ts): no source file writes out `state === 'dropped'`
- * or reads `landed_at` as a yes/no (the closed and landed tests). The card-state module and the backlog fold (between its
+ * A card answers its own state questions (state/src/queues/backlog/cards/state.ts): no source file writes out `state === 'dropped'`
+ * or reads `landed_at` as a yes/no (the closed and landed tests). The cards/state.ts module and the backlog fold (between its
  * `card-state-fold` markers, which writes those fields) are the only places that read them raw. A time is `shippedAt` (`Date.parse(x.landed_at ?? '')` is a read of it too). The hold, someday and reset-at marks are the same: ask `isOnHold`, `isSomeday` or `resetAtMs` (a call to a store's own
  * `.hold(` or `.someday(` method, a CLI option such as `opts.someday` and a usage name such as `board.someday.toggle` are not reads of a card). A card's shipped time is `shippedAt`, not `shippedAtMs(x.landed_at)` or `Date.parse(x.landed_at)`.
  */
@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 const PACKAGES = path.join(path.resolve(import.meta.dirname, '../../../..'), 'packages');
-const MODULE = 'server-libs/state/src/queues/backlog/card-state.ts';
+const MODULE = 'server-libs/state/src/queues/backlog/cards/state.ts';
 const FOLD = /card-state-fold:start[\s\S]*?card-state-fold:end/;
 const OPEN_CODED = [
   /\bstate\s*[!=]==\s*'dropped'/,
@@ -33,7 +33,7 @@ function* sources(dir: string): Generator<string> {
   }
 }
 
-test('no source writes out a card state check outside card-state.ts and the backlog fold', () => {
+test('no source writes out a card state check outside cards/state.ts and the backlog fold', () => {
   const found: string[] = [];
   for (const file of sources(PACKAGES)) {
     const rel = path.relative(PACKAGES, file);
@@ -50,6 +50,6 @@ test('no source writes out a card state check outside card-state.ts and the back
   assert.deepEqual(
     found,
     [],
-    'use isDropped, isLanded, isClosed, isOnHold, isSomeday, resetAtMs, shippedAt or standingOf from card-state.ts',
+    'use isDropped, isLanded, isClosed, isOnHold, isSomeday, resetAtMs, shippedAt or standingOf from cards/state.ts',
   );
 });

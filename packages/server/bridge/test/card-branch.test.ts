@@ -12,7 +12,7 @@ import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/i
 import { foldAgentEvents } from '@once-upon-a-diff/state/records/agents/events';
 import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
 import { cardBranchProblems, cardRunProblems } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { parseWorktrees, startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { parseWorktrees, startedLinks } from '@once-upon-a-diff/state/queues/backlog/links';
 import { strictAgentEvent } from '@once-upon-a-diff/contracts/files/strict';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { indexStory } from '@once-upon-a-diff/stories/placement';

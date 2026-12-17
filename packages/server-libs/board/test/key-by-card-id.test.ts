@@ -4,7 +4,7 @@ import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { BacklogStore, backlogCards } from '@once-upon-a-diff/state/queues/backlog/index';
 import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
-import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/links';
 import type { WorktreeFacts, WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { assignCards, branchOfWork } from '../src/stages/works.ts';

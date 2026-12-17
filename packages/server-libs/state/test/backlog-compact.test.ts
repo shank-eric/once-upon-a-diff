@@ -1,11 +1,11 @@
 /*
- * What doctor --fix keeps of backlog.jsonl (src/queues/backlog/backlog-compact.ts): the stored cards nobody can still be on go with
+ * What doctor --fix keeps of backlog.jsonl (src/queues/backlog/compact.ts): the stored cards nobody can still be on go with
  * their events, a card someone added stays whole, and the listed cards fold as they did, in the same order.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { foldBacklog } from '../src/queues/backlog/index.ts';
-import { compactBacklogLines, planBacklogLines } from '../src/queues/backlog/backlog-compact.ts';
+import { compactBacklogLines, planBacklogLines } from '../src/queues/backlog/compact.ts';
 
 const DAY = 24 * 3600 * 1000;
 const NOW = Date.parse('2026-11-18T12:00:00Z');

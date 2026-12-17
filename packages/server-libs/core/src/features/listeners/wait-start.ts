@@ -9,7 +9,7 @@ import {
 } from '@once-upon-a-diff/foundation/repos';
 import { Inbox, type InboxEntry } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { fixesFile } from '@once-upon-a-diff/state/queues/requests/fixes';
+import { fixesFile } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import { ownSession } from '@once-upon-a-diff/state/records/listeners/binding';
 import { beat, wasStopped } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { StoryStore } from '@once-upon-a-diff/stories/store';

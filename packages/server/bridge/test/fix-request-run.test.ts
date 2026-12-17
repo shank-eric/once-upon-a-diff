@@ -8,7 +8,7 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
+import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 
 // `fixed --sha` ends every fix request as a fixer run on the branch's card, whoever fixed it (core/features/runs/record-fix.ts).
 const SESSION = 'abcd1234-0000-4000-8000-000000000000';

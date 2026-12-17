@@ -50,7 +50,7 @@ export function endOfStopped(
   if (agent.kind === 'author' && madeBranch && finishedItsBeats(agent)) {
     return { state: 'done', outcome: 'auto-finished: last beat N/N, branch moved' };
   }
-  // a run with no kind counts as work too (same rule as isWorkRun in queues/backlog/phase.ts)
+  // a run with no kind counts as work too (same rule as isWorkRun in queues/backlog/phase/index.ts)
   const owesWork = !agent.kind || agent.kind === 'author' || isCritic(agent);
   return owesWork
     ? { state: 'failed', outcome: 'stopped without agent finish' }

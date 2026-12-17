@@ -10,7 +10,7 @@ import {
   planAgentLines,
   type CardState,
 } from '../src/records/agents/compact.ts';
-import { recordedTips } from '../src/queues/backlog/landing.ts';
+import { recordedTips } from '../src/queues/backlog/landing/index.ts';
 
 const DAY = 24 * 3600 * 1000;
 const NOW = Date.parse('2026-11-17T12:00:00Z');

@@ -1,5 +1,5 @@
 /** The rules the kept git answers share between `KeptLooks` (the live ones) and `facts.ts` (the copy a build reads). */
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
 
 /** The key of a branch's landing answer (the repo's main checkout and the branch), or null when the worktrees hold no such branch: nothing to look at. */
 export function landingKey(trees: Worktree[], branch: string): string | null {

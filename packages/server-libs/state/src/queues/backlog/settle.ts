@@ -14,8 +14,8 @@
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { isAcked, type LedgerAgent } from '../../records/agents/ledger.ts';
 import { runIsOpen } from '../../records/agents/events.ts';
-import { endedBefore, workBeganAt } from './land-merged.ts';
-import { isAttached, isClosed, isListed, isOnHold, isSomeday } from './card-state.ts';
+import { endedBefore, workBeganAt } from './landing/merged.ts';
+import { isAttached, isClosed, isListed, isOnHold, isSomeday } from './cards/state.ts';
 import type { BacklogItem } from './types.ts';
 
 import {

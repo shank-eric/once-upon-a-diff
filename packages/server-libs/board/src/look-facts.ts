@@ -1,4 +1,4 @@
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
 import { landingKey, movedAnswer } from './looks-rules.ts';
 import type { GitMiss, GitSnapshot, LooksSnapshot } from './looks-types.ts';
 import { BRANCH_CACHE_MS } from './constants.ts';

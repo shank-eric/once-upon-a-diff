@@ -1,7 +1,7 @@
 import { isOpenRunState } from '@once-upon-a-diff/terms/run-states';
 import type { BoardAgent, BoardCard } from '@once-upon-a-diff/contracts/types';
-import { isClosed, isOnHold } from './card-state.ts';
-import type { CardPhase } from './phase.ts';
+import { isClosed, isOnHold } from './cards/state.ts';
+import type { CardPhase } from './phase/index.ts';
 import type { BacklogItem } from './types.ts';
 
 /** Whether a run keeps a held card in its column: open, and not just parked on a story review. */

@@ -3,7 +3,7 @@ import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index'
 import type { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import { loadInputs } from './inputs.ts';
 import type { BoardVoice } from '@once-upon-a-diff/contracts/types';
-import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { CardFacts } from './cards.ts';
 import type { StageClock } from './clock.ts';

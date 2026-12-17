@@ -17,7 +17,7 @@ import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import type { BuildContext } from './types.ts';
 import { readyFactsFor } from './ready-facts.ts';
 import type { ReadyFacts } from '@once-upon-a-diff/state/queues/backlog/ready';
-import { isDropped, isStarted, waitsOn } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped, isStarted, waitsOn } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 
 /** What `cardPhases` reads: the build, the listed cards, the agents as the board shows them and the worktrees. */
 export interface CardPhasesOptions {

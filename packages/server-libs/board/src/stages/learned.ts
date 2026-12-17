@@ -15,7 +15,7 @@ import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import type { LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
-import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isLanded } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { SessionLearned } from './sessions.ts';
 import type { BuildContext, Work } from './types.ts';
 import { hasRepo, learnWork, worktreeOn, type Learning } from './learned-work.ts';

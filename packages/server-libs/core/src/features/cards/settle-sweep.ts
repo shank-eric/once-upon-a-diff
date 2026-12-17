@@ -7,7 +7,7 @@ import { readGithubAnswers } from '@once-upon-a-diff/adapters/stores/github-answ
 import type { MergedCheck } from '@once-upon-a-diff/adapters/host-types';
 import { remoteBranchNames } from '@once-upon-a-diff/adapters/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import {
   SETTLE_COOL_OFF_MS,
   SETTLE_RULES,

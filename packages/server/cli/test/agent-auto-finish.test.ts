@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runVerb, tmp, writeJson } from './helpers.ts';
 import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
+import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 
 const SID = 'abcdef01';

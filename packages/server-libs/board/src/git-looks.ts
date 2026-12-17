@@ -1,7 +1,7 @@
 import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { isAncestorAsync, runGitAsync } from '@once-upon-a-diff/adapters/git';
-import { parseWorktrees } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { parseWorktrees } from '@once-upon-a-diff/state/queues/backlog/links';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
 import type { BoardOptions } from './options.ts';
 import type { SpawnGate } from './spawn-gate.ts';
 

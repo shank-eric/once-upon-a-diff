@@ -1,6 +1,6 @@
 /*
  * What a Claude session tells the panel while it fixes notes: which files it's changing (working, which the panel
- * shows as "Being changed by <session>"), and how a fix request ended (fixed). See state/src/queues/requests/fixes.ts and
+ * shows as "Being changed by <session>"), and how a fix request ended (fixed). See state/src/queues/requests/fixes/index.ts and
  * state/src/queues/requests/working.ts.
  */
 import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
@@ -11,7 +11,7 @@ import {
   readFixes,
   refreshFixClaims,
   reportFix,
-} from '@once-upon-a-diff/state/queues/requests/fixes';
+} from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import { Listening, answeringOf } from '@once-upon-a-diff/core/features/listeners/service';
 import { clearMark, parseFiles, setMark } from '@once-upon-a-diff/state/queues/requests/working';
 import { storyIdOf } from './inbox.ts';
@@ -19,7 +19,7 @@ import { recordedRun } from './fixes-record.ts';
 import { out } from '../output.ts';
 import { given } from '../options.ts';
 import { plural } from '@once-upon-a-diff/terms/text';
-import type { FixRequest } from '@once-upon-a-diff/state/queues/requests/fixes';
+import type { FixRequest } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
 

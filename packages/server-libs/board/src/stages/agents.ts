@@ -29,7 +29,7 @@ import {
   type LedgerAgent,
 } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BoardAgent, BoardAgentEditor, BoardStatus } from '@once-upon-a-diff/contracts/types';
-import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 
 /** The lane for an agent whose session is gone and that names no lane. */
 export const NO_PARENT = 'No live session';

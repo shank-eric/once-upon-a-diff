@@ -1,6 +1,6 @@
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { planBacklogLines } from '@once-upon-a-diff/state/queues/backlog/backlog-compact';
-import { closedAtMs, isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { planBacklogLines } from '@once-upon-a-diff/state/queues/backlog/compact';
+import { closedAtMs, isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { compactInboxText } from '@once-upon-a-diff/state/queues/requests/inbox-compact';
 import { agentsFile, readAgents } from '@once-upon-a-diff/state/records/agents/read';

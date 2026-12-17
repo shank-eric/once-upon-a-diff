@@ -5,7 +5,7 @@ import type { LocalEntry } from '@once-upon-a-diff/core/features/review/story-li
 import type { InboxLocalStory } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { recordedCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
-import { isClosed, isDropped, isSomeday } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed, isDropped, isSomeday } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { Work } from './types.ts';
 import { branchOfWork, recordedOf, type Start } from './work-basics.ts';

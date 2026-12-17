@@ -22,7 +22,7 @@ import {
   worktreesFolderOf,
 } from '@once-upon-a-diff/adapters/git';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
+import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing/index';
 import {
   closedCardRunProblems,
   landedOpenProblems,
@@ -32,7 +32,7 @@ import {
   sharedStoryProblems,
 } from '@once-upon-a-diff/state/queues/backlog/invariants';
 import { repoProblems, type RepoUse } from '../doctor-joins.ts';
-import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { type Check, type Finding, firstFive, lookAt } from './finding.ts';
 
 /** Every run is a run of one card, and says nothing the card does not (ADR-25); one piece of work is one card. */

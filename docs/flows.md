@@ -54,8 +54,8 @@ flowchart LR
 | 2 | `contracts` | the route: `POST /api/builds`, token only | `packages/domain/contracts/src/bridge/routes.ts` (`buildRequest`) |
 | 3 | `app` | through the service worker to the bridge, as above | `packages/client/extension/src/entrypoints/background.ts` (`callBridge`) |
 | 4 | `app` | the route checks the body and asks for the build | `packages/server/server/src/routes/builds.ts` (`parseBody`) |
-| 5 | `service` | `Builds.request` checks the repo and number | `packages/server-libs/state/src/queues/requests/builds.ts` (`Builds`) |
-| 6 | `service` | and changes `builds.json` in one locked step | `packages/server-libs/state/src/queues/requests/builds.ts` (`this.queue.update(`) |
+| 5 | `service` | `Builds.request` checks the repo and number | `packages/server-libs/state/src/queues/requests/builds/index.ts` (`Builds`) |
+| 6 | `service` | and changes `builds.json` in one locked step | `packages/server-libs/state/src/queues/requests/builds/index.ts` (`this.queue.update(`) |
 | 7 | `service` | `RequestQueue.update` | `packages/server-libs/state/src/queues/requests/queue.ts` (`update<T>(`) |
 | 8 | `adapter` | reads, changes and writes the file under its lock folder | `packages/server-libs/adapters/src/stores/fs/lock.ts` (`updateJson`) |
 | 9 | `adapter` | the lock: the folder `builds.json.lock`, taken over once it is 30 s old (a holder stalled past 30 s can lose it; a wait past 35 s throws) | `packages/server-libs/adapters/src/stores/fs/lock.ts` (`withLock`) |
@@ -69,7 +69,7 @@ flowchart LR
 | 12 | `app` | `once-upon wait --repo` (started by the once-upon-listen skill) enters the CLI | `packages/server/bridge/bin/once-upon.ts` (`main`) |
 | 13 | `app` | the command table runs `wait` | `packages/server/cli/src/index.ts` (`entry.run(`) |
 | 14 | `service` | each loop asks for build requests to hand over | `packages/server-libs/core/src/features/listeners/wait-hand.ts` (`builds.toHand(`) |
-| 15 | `service` | `Builds.toHand` picks this wait's requests | `packages/server-libs/state/src/queues/requests/build-store.ts` (`toHand`) |
+| 15 | `service` | `Builds.toHand` picks this wait's requests | `packages/server-libs/state/src/queues/requests/builds/store.ts` (`toHand`) |
 | 16 | `service` | and claims them in the same locked write, so no other wait gets them | `packages/server-libs/state/src/queues/requests/queue.ts` (`take`) |
 | 17 | `app` | the wait returns the request, the CLI prints it and exits, which wakes the session | `packages/server/cli/src/commands/inbox.ts` (`outcome`) |
 | 18 | `service` | with nothing to hand, it sleeps until the inbox file changes or 2 s pass | `packages/server-libs/core/src/features/listeners/wait-poll.ts` (`watch`) |
@@ -84,7 +84,7 @@ flowchart LR
 | 22 | `service` | **copies `chapters.json` and `file-map.json`** into that folder, through the adapter's `copyFileAtomic` | `packages/server-libs/core/src/features/publishing/publish.ts` (`copyFileAtomic`) |
 | 23 | `service` | **writes `meta.json`** last, with the head it was told from, through the adapter's `writeJsonAtomic` | `packages/server-libs/core/src/features/publishing/publish.ts` (`writeJsonAtomic`) |
 | 24 | `service` | settles the build request | `packages/server-libs/core/src/features/publishing/publish.ts` (`builds.settle(`) |
-| 25 | `service` | `settle` finishes it under the lock, if the story matches the request | `packages/server-libs/state/src/queues/requests/builds.ts` (`settle`) |
+| 25 | `service` | `settle` finishes it under the lock, if the story matches the request | `packages/server-libs/state/src/queues/requests/builds/index.ts` (`settle`) |
 
 **The tag sees it**
 
@@ -286,7 +286,7 @@ flowchart LR
 | 10 | `app` | `beat`, which also writes the progress line for an agent that has no open run (`agent beat` is the same without that) | `packages/server/cli/src/commands/beat.ts` (`registry.beatOrLog(`) |
 | 11 | `service` | **appends a `beat` event** | `packages/server-libs/state/src/records/agents/registry/index.ts` (`beat`) |
 | 12 | `service` | the board reads both files on each build (flow 3, hops 13–14 and 20): the card its runs name sits in the column its runs say, with its agents on it (`runViews`) | `packages/server-libs/board/src/stages/agents.ts` (`runViews`) |
-| 13 | `service` | once the author finishes, the card waits for its critic before Ready to ship, and an open fix round keeps it Working (the table: `packages/server-libs/state/src/queues/backlog/phase.ts` (`cardPhase`)) | `packages/server-libs/board/src/stages/card-phases.ts` (`cardPhase`) |
+| 13 | `service` | once the author finishes, the card waits for its critic before Ready to ship, and an open fix round keeps it Working (the table: `packages/server-libs/state/src/queues/backlog/phase/index.ts` (`cardPhase`)) | `packages/server-libs/board/src/stages/card-phases.ts` (`cardPhase`) |
 
 **Finish and land**
 
@@ -298,10 +298,10 @@ flowchart LR
 | 17 | `app` | after the deploy, the script runs `backlog land` over the range that went live | `scripts/deploy-local.sh` (`backlog land`) |
 | 18 | `app` | `land` reads the commit each agent's finish recorded | `packages/server/cli/src/commands/backlog-mark.ts` (`recordedTips`) |
 | 19 | `service` | the last recorded commit per card | `packages/server-libs/state/src/queues/backlog/recorded-tips.ts` (`recordedTips`) |
-| 20 | `service` | which cards' commits went live: the recorded tip itself is in the range; or a commit with its patch id is (a rebase or a clean pick); or, for a batch deploy's picked sha whose patch changed, the commit with the tip's author stamp (`packages/server-libs/state/src/queues/backlog/landing.ts` (`pickOf`)) | `packages/server-libs/state/src/queues/backlog/landing.ts` (`landItems`) |
+| 20 | `service` | which cards' commits went live: the recorded tip itself is in the range; or a commit with its patch id is (a rebase or a clean pick); or, for a batch deploy's picked sha whose patch changed, the commit with the tip's author stamp (`packages/server-libs/state/src/queues/backlog/landing/index.ts` (`pickOf`)) | `packages/server-libs/state/src/queues/backlog/landing/index.ts` (`landItems`) |
 | 21 | `adapter` | `git rev-list` over the range | `packages/server-libs/adapters/src/git/history.ts` (`commitsInRange`) |
 | 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog-mark.ts` (`store.done(`) |
-| 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/store.ts` (`done(id: string`) |
+| 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/store/index.ts` (`done(id: string`) |
 
 A card the script couldn't match is printed, to close by hand with `once-upon backlog done <id> --sha <sha>`. A card on hold (`backlog hold`) is paused, not exempt: a deploy that lands its commit closes it like any other (a done or a drop clears the hold).
 
@@ -310,6 +310,6 @@ A card the script couldn't match is printed, to close by hand with `once-upon ba
 | # | Layer | Hop | At |
 |---|---|---|---|
 | 24 | `service` | each board build (every 2 s at most) kicks the landing in the background and never waits for it | `packages/server-libs/board/src/index.ts` (`landMerged`) |
-| 25 | `service` | one run at a time; an unheld card with a repo and branch and its work begun (started or named by a run) is asked about once per 10 minutes, 20 at most a kick, each ask timed out | `packages/server-libs/state/src/queues/backlog/land-merged.ts` (`private async run(`) |
+| 25 | `service` | one run at a time; an unheld card with a repo and branch and its work begun (started or named by a run) is asked about once per 10 minutes, 20 at most a kick, each ask timed out | `packages/server-libs/state/src/queues/backlog/landing/merged.ts` (`private async run(`) |
 | 26 | `adapter` | `gh api graphql` asks for the merged PRs of the card's branch: head in the card's repo, into the default branch | `packages/server-libs/core/src/features/review/merged-pr.ts` (`ghMergedCheck`) |
-| 27 | `service` | merged at or after the card's work began: **appends a `done` event** at the merge commit with `merged_at`, `by: merged-pr` (the card's `landed_at` is the merge time), and the board drops its kept answer | `packages/server-libs/state/src/queues/backlog/land-merged.ts` (`this.store.done(`) |
+| 27 | `service` | merged at or after the card's work began: **appends a `done` event** at the merge commit with `merged_at`, `by: merged-pr` (the card's `landed_at` is the merge time), and the board drops its kept answer | `packages/server-libs/state/src/queues/backlog/landing/merged.ts` (`this.store.done(`) |

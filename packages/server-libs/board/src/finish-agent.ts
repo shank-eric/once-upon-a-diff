@@ -5,7 +5,7 @@ import { finishRun } from '@once-upon-a-diff/core/features/runs/service';
 import { markFinished } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import type { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
 import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
 import { isFinished } from './stages/agents.ts';
 import { endDeadRuns } from './stages/dead-runs.ts';

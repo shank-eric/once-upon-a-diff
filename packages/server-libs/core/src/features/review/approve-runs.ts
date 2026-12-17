@@ -15,7 +15,7 @@ import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/i
 import { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { shortSha } from '@once-upon-a-diff/terms/text';
-import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import { approveStory, type ApproveInput } from './approve.ts';

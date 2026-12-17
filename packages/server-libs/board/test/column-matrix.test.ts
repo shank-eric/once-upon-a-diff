@@ -6,12 +6,12 @@ import { cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/index';
 import { ridingHomeOf } from '../src/stages/homes.ts';
 import { columnOf, type ColumnInput } from '../src/columns.ts';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { isAttached } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isAttached } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 
 /*
  * The matrix of `columnOf` (layer 1: PR x story x ahead) and of where a backlog record sits (layer 2: record x recorded attach).
  * EXPECTED is written by hand, never derived from the code under test. A cell in neither EXPECTED nor IMPOSSIBLE fails, so a
- * new input value forces a decision. A PR closed unmerged is no cell: the merged-PR keeper (land-merged.ts) drops the card, so it is the 'dropped' record row.
+ * new input value forces a decision. A PR closed unmerged is no cell: the merged-PR keeper (landing/merged.ts) drops the card, so it is the 'dropped' record row.
  */
 
 const prOf = (kind: string): PrInfo | null => {

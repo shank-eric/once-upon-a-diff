@@ -1,6 +1,6 @@
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
 
-/** One way the board's column for a stored card may differ from `cardPhase`'s (state/src/queues/backlog/phase.ts) for the same card. */
+/** One way the board's column for a stored card may differ from `cardPhase`'s (state/src/queues/backlog/phase/index.ts) for the same card. */
 export interface ColumnDisagreement {
   /** the column `columnOf` (or the backlog card's own place) gave the card the board shows for it */
   board: BoardColumn;

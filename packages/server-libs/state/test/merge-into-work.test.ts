@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
-import type { CardPhase } from '../src/queues/backlog/phase.ts';
+import type { CardPhase } from '../src/queues/backlog/phase/index.ts';
 import { backlogCards, mergeIntoWork } from '../src/queues/backlog/index.ts';
 
 const card = (over: object = {}) =>

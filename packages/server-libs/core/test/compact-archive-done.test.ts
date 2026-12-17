@@ -1,5 +1,5 @@
 /*
- * `once-upon compact` archives a card someone added (compact-logs.ts, backlog-compact.ts) once it has been done or dropped for 14 days,
+ * `once-upon compact` archives a card someone added (compact-logs.ts, backlog/compact.ts) once it has been done or dropped for 14 days,
  * no open run names it, its branch is gone or merged and its story is approved or landed. `card status` still finds it, and
  * `backlog drop` and `reopen` (restoreArchivedCard) bring one back.
  */

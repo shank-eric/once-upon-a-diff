@@ -1,5 +1,5 @@
 /*
- * A card's review round, beside card-state.ts. Round 1 is the work up to its first push. After the push (a PR open, or the branch
+ * A card's review round, beside cards/state.ts. Round 1 is the work up to its first push. After the push (a PR open, or the branch
  * simply on origin) new commits on the same branch are round 2 of the same card (round 3 when the branch went on after a push that
  * is already in the default branch: a branch reused after its PR merged): the card is back on the Mac's side, and the critic, the story and the
  * review of that round cover `origin/<branch>..HEAD` only, never what was already pushed. The round's base is derived, never
@@ -14,7 +14,7 @@ import {
   defaultBranchRefOf,
   isAncestor,
 } from '@once-upon-a-diff/adapters/git';
-import { isWorkRun } from './phase.ts';
+import { isWorkRun } from './phase/index.ts';
 import type { BacklogItem } from './types.ts';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 

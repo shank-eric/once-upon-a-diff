@@ -18,7 +18,7 @@
  * lets the idle window run out.
  */
 import { repoKey } from '@once-upon-a-diff/terms/ids';
-import { isFixClaimed, readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
+import { isFixClaimed, readFixes } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { readJson, writeFileAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';

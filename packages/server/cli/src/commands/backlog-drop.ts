@@ -1,7 +1,7 @@
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
 import { dropRunsProblem, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { isDropped, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped, isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { restoreArchivedCard } from '@once-upon-a-diff/state/queues/backlog/archive';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';

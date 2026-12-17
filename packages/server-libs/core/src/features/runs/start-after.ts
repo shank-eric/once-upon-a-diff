@@ -4,7 +4,7 @@ import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index'
 import { runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { roundBaseOf, type RoundBase } from '@once-upon-a-diff/state/queues/backlog/round';
-import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { mainCheckout } from './checkout.ts';
 import { relatedRuns, type RelatedRun } from './related-runs.ts';

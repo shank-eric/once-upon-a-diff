@@ -6,7 +6,7 @@ import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 import { BacklogStore } from '../src/queues/backlog/index.ts';
 import { AgentRegistry } from '../src/records/agents/registry/index.ts';
-import { landItems, recordedTips } from '../src/queues/backlog/landing.ts';
+import { landItems, recordedTips } from '../src/queues/backlog/landing/index.ts';
 
 const SID = 'abcdef01';
 

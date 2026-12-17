@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
-import { agentsOnCard, runsOf } from '../src/queues/backlog/phase.ts';
+import { agentsOnCard, runsOf } from '../src/queues/backlog/phase/index.ts';
 import type { LedgerAgent } from '../src/records/agents/ledger.ts';
 
 const run = (

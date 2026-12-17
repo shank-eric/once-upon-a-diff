@@ -27,7 +27,7 @@ export const staleAfterMs = (agent: { kind?: string | null; state?: string | nul
  *   `runIsWorkingLive` read it; every "live run" rule calls them (registry, slots, implicit, landing, phase, the board).
  * - `QUIET_MS`: the sweep and the board's dead-runs stage judge a running or fixing run with a transcript by it, not by this.
  * - flat STALE_MS, by name, where the question is an age and not liveness: `forgotten()` (a parked run waits on a person, not
- *   the agent), a critic's findings lapsing after it ended (phase-rows-built.ts rowFixesDue), and the sweep's no-transcript rule.
+ *   the agent), a critic's findings lapsing after it ended (phase/rows-built.ts rowFixesDue), and the sweep's no-transcript rule.
  * A run with no sign of life at all counts as "now": live.
  */
 

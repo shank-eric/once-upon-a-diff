@@ -15,7 +15,7 @@ import {
   writeSettleJournal,
 } from '@once-upon-a-diff/adapters/stores/settle-journal';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { closedAtMs } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { closedAtMs } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { planSettle, settleLines, type SettleDeps } from '../src/features/cards/settle-sweep.ts';
 import { undoSettle, writeSettle } from '../src/features/cards/settle-write.ts';

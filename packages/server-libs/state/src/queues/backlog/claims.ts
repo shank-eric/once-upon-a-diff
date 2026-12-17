@@ -1,4 +1,4 @@
-/** What names an agent on the board: the card's runs say who works it (phase.ts), not a claim. */
+/** What names an agent on the board: the card's runs say who works it (phase/index.ts), not a claim. */
 import { agentId } from '@once-upon-a-diff/terms/ids';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 

@@ -140,7 +140,11 @@ test('each tier holds the folders listed here, and no loose file', () => {
 
 // What a package exports besides its sources: a file another package reads by name, never by a `../` path.
 const EXTRA_EXPORTS: Record<string, Record<string, string>> = {
-  state: { './test/*': './test/*.ts' },
+  state: {
+    './queues/backlog/phase': './src/queues/backlog/phase/index.ts',
+    './queues/requests/builds': './src/queues/requests/builds/index.ts',
+    './test/*': './test/*.ts',
+  },
   adapters: {
     './fixtures/sessions/*': './test/fixtures/claude-code/sessions/*',
     './git': './src/git/index.ts',

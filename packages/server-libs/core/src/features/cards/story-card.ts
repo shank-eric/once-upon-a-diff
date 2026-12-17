@@ -10,7 +10,7 @@ import path from 'node:path';
 import { readJson, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { isClosed, isLanded, standingOf } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed, isLanded, standingOf } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { cardsOnBranch, ensureCard, findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';

@@ -34,7 +34,7 @@ export function makeCards(ctx: BuildContext, gathered: Gathered, clock: StageClo
   clock.mark('buildCards');
   // where each stored card is shown, so the stages below join a card to its work, session and agents by its id (homes.ts)
   const homes = cardHomes(collected.works, cards, placed.joinedCards, storedCards);
-  // an agent whose run names a card that exists is that card's (phase.ts)
+  // an agent whose run names a card that exists is that card's (phase/index.ts)
   const held = carriedKeys(backlogItems, agents);
   // the editors, and which agent each controls: by the session an agent was launched from (editors.ts)
   const editing = editorsOf({

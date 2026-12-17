@@ -1,6 +1,6 @@
 import { canonicalRepo } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
-import { isSomeday } from './card-state.ts';
+import { isSomeday } from './cards/state.ts';
 import {
   HOLD_COLUMN,
   holdsForBase,
@@ -9,8 +9,8 @@ import {
   wearsFindingsTag,
 } from './placed-column.ts';
 import type { CardWait } from './placed-column.ts';
-import type { Placement } from './card-placement.ts';
-import type { CardPhase } from './phase.ts';
+import type { Placement } from './cards/placement.ts';
+import type { CardPhase } from './phase/index.ts';
 import type { BoardAgent, BoardCard, BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from './types.ts';
 

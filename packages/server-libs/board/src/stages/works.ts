@@ -13,7 +13,7 @@ import {
 import type { InboxLocalStory, InboxStory } from '@once-upon-a-diff/contracts/types';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { findWorkCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
-import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';
 import { linkBranchWorks } from './branch-works.ts';

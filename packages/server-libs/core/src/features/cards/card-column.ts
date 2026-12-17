@@ -6,7 +6,7 @@ import {
   runsOf,
   type CardPhase,
 } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { keepsColumn, placedColumn } from '@once-upon-a-diff/state/queues/backlog/cards';
+import { keepsColumn, placedColumn } from '@once-upon-a-diff/state/queues/backlog/cards/index';
 import { isReviewedStory } from '@once-upon-a-diff/stories/story-state';
 import type { BoardColumn, InboxLocalStory } from '@once-upon-a-diff/contracts/types';
 import { shownState, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -16,7 +16,7 @@ import {
   isOnHold,
   isOpenState,
   waitsOn,
-} from '@once-upon-a-diff/state/queues/backlog/card-state';
+} from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { FileReadyFacts } from './ready-facts.ts';
 import { isStoryOfCard, releasedForReview } from './released.ts';
 

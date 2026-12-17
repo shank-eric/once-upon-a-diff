@@ -1,4 +1,4 @@
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
 import { landingKey } from './looks-rules.ts';
 import type { GitMiss } from './looks-types.ts';
 import type { KeptGit } from './kept-git.ts';

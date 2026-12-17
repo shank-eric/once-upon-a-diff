@@ -9,7 +9,7 @@
  *   row filter) and the retention windows (how long records are kept).
  *
  * A fix request's claim has no window: it stands until the fix is reported on or taken back, because nothing refreshes it
- * the way `once-upon builds --start` refreshes a build claim (fixes.ts says why).
+ * the way `once-upon builds --start` refreshes a build claim (fixes/index.ts says why).
  */
 
 /** A waiting listener is live while its last beat is this recent (and its process is alive). */

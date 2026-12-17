@@ -17,7 +17,7 @@ import {
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
-import { isClosed, isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed, isDropped } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';

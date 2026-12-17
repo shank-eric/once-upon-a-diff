@@ -3,8 +3,8 @@ import { runIsOpen, runIsStale } from '../../records/agents/events.ts';
 import { lastActivity, type LedgerAgent } from '../../records/agents/ledger.ts';
 import { agentKey } from './claims.ts';
 import type { BacklogItem } from './types.ts';
-import { isClosed, isDropped, isListed, isSomeday } from './card-state.ts';
-import { runsOf, workAgent } from './card-runs.ts';
+import { isClosed, isDropped, isListed, isSomeday } from './cards/state.ts';
+import { runsOf, workAgent } from './cards/runs.ts';
 
 /**
  * The joins between runs and cards that do not hold, one line each, for `once-upon doctor` (read only: nothing is fixed here):

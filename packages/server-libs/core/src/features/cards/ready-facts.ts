@@ -18,7 +18,7 @@ import {
   type ReadyFacts,
 } from '@once-upon-a-diff/state/queues/backlog/ready';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';
-import { wasReset } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { wasReset } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';

@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import '@once-upon-a-diff/test-kit/env';
 import * as backlog from '../src/queues/backlog/index.ts';
 import { cardRiddenOn, foldBacklog } from '../src/queues/backlog/index.ts';
-import { attachedTo, isAttached, joinsWork } from '../src/queues/backlog/card-state.ts';
+import { attachedTo, isAttached, joinsWork } from '../src/queues/backlog/cards/state.ts';
 
 const REPO = 'acme/widgets';
 const stamp = (hour: number) => `2026-11-02T${String(hour).padStart(2, '0')}:00:00.000Z`;

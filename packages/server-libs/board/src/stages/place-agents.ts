@@ -12,7 +12,7 @@ import type {
   BoardCard,
   BoardColumn,
 } from '@once-upon-a-diff/contracts/types';
-import { isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { agentOf, isFinished } from './agents.ts';
 import { pendingReviews, shownAgents } from './agent-shown.ts';
 import { agentCard, agentColumn, parentOf, type EditorView } from './agent-card.ts';
@@ -189,7 +189,7 @@ function implicitCardOf(agent: LedgerAgent, stored: BacklogItem[]): BacklogItem 
 
 /**
  * Places the agents the board shows (running, at a gate, waiting, or finished within the last few hours), except the held
- * ones: an agent whose run names a card is shown on that card (phase.ts), never here. An implicit card with a home, or a recorded
+ * ones: an agent whose run names a card is shown on that card (phase/index.ts), never here. An implicit card with a home, or a recorded
  * attach that names a work card, is added to that card's `agents` (which changes the card given). The rest get a card of their own, on their own lane while they run, wait or sit at a gate: these are returned,
  * to go after the others. A finished agent (done, failed or stopped) gets a card of its own for
  * `finishedWaitMinutes` after its last event, with its outcome, its notes path

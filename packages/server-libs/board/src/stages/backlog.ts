@@ -1,6 +1,6 @@
 /**
  * The Backlog column: open items, and started ones marked onto the work cards they became. A started item is linked to
- * what is working it: worktrees on its branch, sessions, its registered agent, and whether it merged (backlog-links.ts).
+ * what is working it: worktrees on its branch, sessions, its registered agent, and whether it merged (backlog/links.ts).
  */
 import { backlogCards } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
@@ -22,7 +22,7 @@ import {
   joinsWork,
   shippedAt,
   shippedHours,
-} from '@once-upon-a-diff/state/queues/backlog/card-state';
+} from '@once-upon-a-diff/state/queues/backlog/cards/state';
 
 export { readBacklogLinks, type BoardLinkFacts } from './started-links.ts';
 export {

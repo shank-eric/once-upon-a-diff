@@ -59,7 +59,7 @@ export interface BoardWorktree {
   deletes_branch: boolean;
 }
 
-/** What a started backlog item is being worked by (state/src/queues/backlog/backlog-links.ts). */
+/** What a started backlog item is being worked by (state/src/queues/backlog/links.ts). */
 export interface BoardStartedLinks {
   worktrees: { path: string; name: string }[];
   sessions: { id: string; title: string }[];

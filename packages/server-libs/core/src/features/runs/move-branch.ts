@@ -14,7 +14,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isLanded } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 
 export interface BranchMove {
   id: string;

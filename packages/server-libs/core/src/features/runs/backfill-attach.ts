@@ -11,7 +11,11 @@ import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { CARD_BRANCH_RE } from '@once-upon-a-diff/terms/patterns';
-import { isDropped, isLanded, isAttached } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import {
+  isDropped,
+  isLanded,
+  isAttached,
+} from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';

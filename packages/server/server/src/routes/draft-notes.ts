@@ -2,7 +2,11 @@
  * Turning a drafted comment into a fix-before-push note (the drafts route's `fix` action and the notes route's
  * add-from-a-draft), and finding the draft a request names. Shared by drafts.ts and fixes.ts so neither imports the other.
  */
-import { addNote, MAX_NOTE_BODY, readNotes } from '@once-upon-a-diff/state/queues/requests/fixes';
+import {
+  addNote,
+  MAX_NOTE_BODY,
+  readNotes,
+} from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import { draftKey } from '@once-upon-a-diff/core/features/review/drafts';
 import { relOfPath } from '@once-upon-a-diff/stories/diff';
 import { HttpError } from '../request.ts';

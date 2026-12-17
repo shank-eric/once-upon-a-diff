@@ -11,7 +11,7 @@ import {
   columnAgreementProblems,
   type InvariantCard,
 } from '@once-upon-a-diff/state/queues/backlog/board-invariants';
-import { isClosed, isListed, waitsOn } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed, isListed, waitsOn } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type {

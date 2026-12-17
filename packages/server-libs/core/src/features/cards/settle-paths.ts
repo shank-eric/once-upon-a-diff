@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs';
 import { linkedWorktrees } from '@once-upon-a-diff/adapters/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { runIsOpenOffReview } from '@once-upon-a-diff/state/records/agents/events';
 import { cachedListing, checkoutsOf, type SettleDeps } from './settle-sweep.ts';

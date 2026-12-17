@@ -2,7 +2,7 @@ import '@once-upon-a-diff/test-kit/env';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readyColumn, readyFactsOf, UNKNOWN_READY } from '../src/queues/backlog/ready.ts';
-import { cardPhase } from '../src/queues/backlog/phase.ts';
+import { cardPhase } from '../src/queues/backlog/phase/index.ts';
 import type { LedgerAgent } from '../src/records/agents/ledger.ts';
 
 const open = { number: 9, state: 'open' as const, merged_at: null };

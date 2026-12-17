@@ -113,7 +113,7 @@ function readBoard(cfg: Record<string, unknown>, repos: Record<string, RepoSetti
  *                           it logs when it stops, to <home>/listeners.log). A page in a background tab still counts: it
  *                           sends a "still open" signal about once a minute, so only a closed tab runs the window out
  *   archive_done_days       how many days a backlog card someone added stays in backlog.jsonl once it is done or dropped, before
- *                           `once-upon compact` archives it (default 14; the card's other conditions are in backlog-compact.ts)
+ *                           `once-upon compact` archives it (default 14; the card's other conditions are in backlog/compact.ts)
  *   backup_dir              a folder outside the home that `once-upon backup` writes dated copies to (none by default: no backup
  *                           until it is set; the bridge makes one a day, `doctor` warns when the newest is over 3 days old)
  *   allowed_hosts           host names the bridge answers besides 127.0.0.1 and localhost (a reverse proxy such as puma-dev

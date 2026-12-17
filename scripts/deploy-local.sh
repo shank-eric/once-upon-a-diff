@@ -334,7 +334,7 @@ go_live() {
 }
 
 # Refuse a commit whose card waits (`backlog after`) for a base that has not landed and is not earlier in this deploy. The rule is
-# `once-upon backlog ship-check` (state/src/queues/backlog/landing.ts); a commit no card matches is allowed. Runs before the gates.
+# `once-upon backlog ship-check` (state/src/queues/backlog/landing/index.ts); a commit no card matches is allowed. Runs before the gates.
 # Usage: ship_check FROM SHA... (the commits in shipping order, on top of FROM)
 ship_check() {
   local from="$1"

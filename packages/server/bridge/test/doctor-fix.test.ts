@@ -20,7 +20,7 @@ import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
-import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
+import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing/index';
 import { agentEventsIn } from '@once-upon-a-diff/state/records/agents/events-file';
 
 const DAY = 24 * 3600 * 1000;

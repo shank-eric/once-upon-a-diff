@@ -1,4 +1,4 @@
-import { waitsOn } from './card-state.ts';
+import { waitsOn } from './cards/state.ts';
 import type { BacklogItem } from './types.ts';
 
 /** One commit of a batch about to ship, in order, with the ids of the cards it carries (the cards `landItems` matches to it). */

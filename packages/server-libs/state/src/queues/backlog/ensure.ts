@@ -9,7 +9,7 @@ import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { type BacklogStore, type AddInput } from './index.ts';
 import type { BacklogItem, CardSource } from './types.ts';
-import { attachedTo, isClosed, isDropped, isLanded, isListed } from './card-state.ts';
+import { attachedTo, isClosed, isDropped, isLanded, isListed } from './cards/state.ts';
 
 export interface EnsureInput extends AddInput {
   source: CardSource;

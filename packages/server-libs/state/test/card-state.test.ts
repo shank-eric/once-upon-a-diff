@@ -12,7 +12,7 @@ import {
   standingOf,
   resetAtMs,
   type CardStanding,
-} from '../src/queues/backlog/card-state.ts';
+} from '../src/queues/backlog/cards/state.ts';
 
 const LANDED = '2026-11-01T00:00:00Z';
 const card = (over: Record<string, unknown> = {}) => ({

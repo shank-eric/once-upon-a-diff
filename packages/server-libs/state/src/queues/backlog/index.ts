@@ -11,7 +11,7 @@
  *   {op:'link',  id, repo?, branch?, worktree?, pr?, story?, session?, source?, merge_noticed_at?, by, at}   a fact learned about the card, written once onto it. Sets only the
  *                                              fields it carries, on a card that is not dropped or landed; never touches the state, `started_at`, `landed_*`,
  *                                              or `someday`. `source` only as `backlog`: `backlog adopt` lists a card an agent made
- *   {op:'done',  id, sha?, merged_at?, by, at} the work landed (`merged_at`: when its PR merged, so `landed_at` is that time; a local deploy, or the bridge seeing the card's PR merge: land-merged.ts); an open item can land too
+ *   {op:'done',  id, sha?, merged_at?, by, at} the work landed (`merged_at`: when its PR merged, so `landed_at` is that time; a local deploy, or the bridge seeing the card's PR merge: landing/merged.ts); an open item can land too
  *   {op:'drop',  id, by, at}
  *   {op:'reopen', id, by, at}                  a dropped item is open again (a new `start` after a drop is still ignored)
  *   {op:'undrop', id, by, at}                  a dropped item is exactly as it was before its latest drop (state, attach, start, hold, someday and the old `dropped_at`); a reopen wipes those
@@ -23,10 +23,10 @@
  *   {op:'hold',  id, on, reason?, by, at}     the card is on hold: paused, out of the board's columns (the On hold column) while its work still counts.
  *                                              No author starts on it. `on:false` releases it; a done, a drop or a reopen clears it too
  *   {op:'research', id, on, by, at}           a research card (no code): its research run's done hand-back lands it
- *   {op:'skip_critic', id, on, by, at}        the card's critic is skipped by hand: a built card with no passing critic reads Ready (phase.ts row 5)
+ *   {op:'skip_critic', id, on, by, at}        the card's critic is skipped by hand: a built card with no passing critic reads Ready (phase/index.ts row 5)
  *                                              instead of Waiting. `on:false` clears it; a reopen clears it too
  *   {op:'after', id, other?, by, at}          the card waits for card `other` to land: the board shows it in Agent checks, or On hold once checked, until that card lands or is dropped
- *                                              (read at the time, never written away: card-state.ts `waitsOn`). No `other` clears it
+ *                                              (read at the time, never written away: cards/state.ts `waitsOn`). No `other` clears it
  *   {op:'someday', id, on, by, at}            maybe someday: an open card nobody is working leaves the main list for the Someday section,
  *                                              keeping its place in the order (`on:false` puts it back there). A start, a done,
  *                                              a drop or a reopen clears it: work on the card brings it back
@@ -44,6 +44,6 @@
  * backlog-store.ts (BacklogStore) and backlog-cards.ts (items as board cards). This file keeps the one import path.
  */
 export * from './inputs.ts';
-export * from './fold.ts';
-export * from './store.ts';
-export * from './cards.ts';
+export * from './fold/index.ts';
+export * from './store/index.ts';
+export * from './cards/index.ts';

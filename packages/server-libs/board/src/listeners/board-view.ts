@@ -10,7 +10,7 @@
  */
 import { canonicalRepo, repoKey } from '@once-upon-a-diff/terms/ids';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
+import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { readHanded } from '@once-upon-a-diff/state/queues/requests/conversation';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';

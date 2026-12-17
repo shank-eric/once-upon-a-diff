@@ -9,7 +9,7 @@ import { liveSessions } from '@once-upon-a-diff/adapters/claude-sessions/live-se
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { AddInput, EditInput, MoveTo } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
+import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/landing/merged';
 import { WorktreeScanner } from './worktrees/worktrees.ts';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -133,7 +133,7 @@ export class Board {
   }
 
   /**
-   * Lands the cards whose PR merged (land-merged.ts), in the background: a build never waits for it, and an error
+   * Lands the cards whose PR merged (landing/merged.ts), in the background: a build never waits for it, and an error
    * in it (or a slow gh) never reaches the board. A landing drops the kept snapshot so the next poll shows the card in Done.
    */
   private landMerged(): void {

@@ -11,12 +11,12 @@ import { existsSync, writeFileSync } from 'node:fs';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { githubStory } from '@once-upon-a-diff/test-kit/stories';
-import { Builds } from '../src/queues/requests/builds.ts';
+import { Builds } from '../src/queues/requests/builds/index.ts';
 import { readHanded } from '../src/queues/requests/conversation.ts';
-import { fixesView, readFixes, readNotes } from '../src/queues/requests/fixes.ts';
+import { fixesView, readFixes, readNotes } from '../src/queues/requests/fixes/index.ts';
 import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import type { FixRequest } from '../src/queues/requests/fixes.ts';
+import type { FixRequest } from '../src/queues/requests/fixes/index.ts';
 import type { LocalNote } from '@once-upon-a-diff/contracts/types';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';
 
@@ -43,8 +43,8 @@ async function race(body: string, argsList: string[][]): Promise<string[]> {
   writeFileSync(
     script,
     `import { existsSync } from 'node:fs';
-import { Builds } from ${src('queues/requests/builds.ts')};
-import { addNote, fixesToHand } from ${src('queues/requests/fixes.ts')};
+import { Builds } from ${src('queues/requests/builds/index.ts')};
+import { addNote, fixesToHand } from ${src('queues/requests/fixes/index.ts')};
 import { noteHanded, routeQuestions } from ${src('queues/requests/conversation.ts')};
 import { StoryStore } from ${JSON.stringify(import.meta.resolve('@once-upon-a-diff/stories/store'))};
 const [go, ...args] = process.argv.slice(2);

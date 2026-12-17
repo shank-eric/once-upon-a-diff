@@ -10,7 +10,7 @@ import { carriedFrom } from '@once-upon-a-diff/stories/story-carried';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { localEntries, type LocalEntry } from './story-lists.ts';
 import { clearApproval } from './approve.ts';
 

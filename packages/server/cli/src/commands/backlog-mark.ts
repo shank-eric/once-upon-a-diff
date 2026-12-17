@@ -3,8 +3,8 @@ import {
   landItems,
   recordedTips,
   shipBlockedBy,
-} from '@once-upon-a-diff/state/queues/backlog/landing';
-import { isOnHold, isSomeday } from '@once-upon-a-diff/state/queues/backlog/card-state';
+} from '@once-upon-a-diff/state/queues/backlog/landing/index';
+import { isOnHold, isSomeday } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { out } from '../output.ts';
 import { cwdOf } from '../run-context.ts';

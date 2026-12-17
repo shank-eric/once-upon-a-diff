@@ -1,7 +1,7 @@
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/land-merged';
+import { MergeLander } from '@once-upon-a-diff/state/queues/backlog/landing/merged';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import type { BoardData } from '@once-upon-a-diff/contracts/types';

@@ -2,12 +2,12 @@
  * What the board knows of an agent that is not on a card: the column of a finished one, its summary, and whether a finished
  * author's commit waits on your review. Decided only by the fields the agent registered (`once-upon agent start`: repo, branch,
  * card, and the branch and PR its finish event reports), never by its task, name or outcome. An agent whose run names a card
- * (`agent start --card`, ADR-25) is shown on that card (state/src/queues/backlog/phase.ts) and never reaches here.
+ * (`agent start --card`, ADR-25) is shown on that card (state/src/queues/backlog/phase/index.ts) and never reaches here.
  */
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { isCritic, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { shortSha, plural } from '@once-upon-a-diff/terms/text';
-import { isDropped, isLanded, shippedAt } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped, isLanded, shippedAt } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { pendingColumn, type PendingReview } from './pending-review.ts';
 
 export { pendingColumn, pendingReview } from './pending-review.ts';

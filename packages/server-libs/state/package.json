@@ -10,6 +10,8 @@
   },
   "exports": {
     "./*": "./src/*.ts",
+    "./queues/backlog/phase": "./src/queues/backlog/phase/index.ts",
+    "./queues/requests/builds": "./src/queues/requests/builds/index.ts",
     "./test/*": "./test/*.ts"
   },
   "scripts": {

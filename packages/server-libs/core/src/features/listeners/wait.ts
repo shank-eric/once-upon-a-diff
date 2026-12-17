@@ -4,8 +4,8 @@
  *
  * A story's own wait (`--story`) takes that story's questions ahead of a repo-wide one: see the routing rule in
  * queues/requests/conversation.ts. With build_request in its type, it takes the story's Rebuild requests the same way
- * (queues/requests/builds.ts). Fix requests (fix_request in the type) are routed the same way too, from the queue in
- * queues/requests/fixes.ts. A story's wait keeps waiting while the story exists, however long no page shows it, and stops itself only
+ * (queues/requests/builds/index.ts). Fix requests (fix_request in the type) are routed the same way too, from the queue in
+ * queues/requests/fixes/index.ts. A story's wait keeps waiting while the story exists, however long no page shows it, and stops itself only
  * when the story is deleted (auto-stop.ts), unless --no-auto-stop or --keep. A repo's wait stops once none of its stories has
  * been shown, or when the board's Stop listening asks; --keep (a listener started by hand) skips only the idle stop, so the
  * board's Stop listening still ends it, which --no-auto-stop does not. Any wait with a Claude session also stops once that

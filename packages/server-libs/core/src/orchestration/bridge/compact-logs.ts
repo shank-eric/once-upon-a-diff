@@ -12,7 +12,7 @@
  *                 cutoff, or an idle agent or session card with no PR and no story) go with their events to the archive, after agents.jsonl is
  *                 compacted so the runs it keeps are the ones that name a card; a card someone added goes too once it has been done or
  *                 dropped for `archive_done_days` (14), no open run names it, its branch is gone or merged and its story is approved or
- *                 landed (`backlog reopen` brings it back), else it stays whole (state/src/queues/backlog/backlog-compact.ts).
+ *                 landed (`backlog reopen` brings it back), else it stays whole (state/src/queues/backlog/compact.ts).
  * Before a file is swapped the folds of the old and the new lines are compared for every run and card that stays; a difference leaves
  * the file alone and says so. Nothing else rewrites a log, and a plain `doctor` only says when one is big.
  */

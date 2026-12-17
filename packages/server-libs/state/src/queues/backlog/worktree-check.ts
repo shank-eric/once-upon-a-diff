@@ -9,9 +9,9 @@ import { parseWorktreeEntries, worktreeList } from '@once-upon-a-diff/adapters/g
 import { repoOfCheckout, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { runIsOpen } from '../../records/agents/events.ts';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
-import { workAgent } from './phase.ts';
+import { workAgent } from './phase/index.ts';
 import type { BacklogItem } from './types.ts';
-import { isClosed } from './card-state.ts';
+import { isClosed } from './cards/state.ts';
 
 /** A worktrees folder sits next to its checkout, named `<repo>-worktrees` (AGENTS.md, Git); a main checkout's parent is not one. */
 export const isWorktreesFolder = (folder: string): boolean => folder.endsWith('-worktrees');

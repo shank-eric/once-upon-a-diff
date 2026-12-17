@@ -19,7 +19,7 @@ import {
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes';
+import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import { inHand } from '@once-upon-a-diff/core/features/listeners/auto-stop';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import {

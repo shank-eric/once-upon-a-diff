@@ -1,7 +1,7 @@
 /** What the build stages pass between them, and what they need from the Board that holds the caches. */
 import type { RepoSettings, readSettings } from '@once-upon-a-diff/foundation/settings';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
 import type {
   BoardCard,
   BoardSession,

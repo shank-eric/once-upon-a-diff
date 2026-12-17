@@ -12,7 +12,7 @@ import {
 } from '@once-upon-a-diff/state/records/agents/ledger';
 import { KEEP_MS } from '@once-upon-a-diff/adapters/stores/finished-agents';
 import type { WorktreeFacts } from '../worktrees/worktrees.ts';
-import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { forgotten, isFinished } from './agents.ts';
 import type { BuildContext } from './types.ts';
 

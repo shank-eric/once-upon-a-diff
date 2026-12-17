@@ -5,7 +5,7 @@
  */
 import type { InboxEntry } from '@once-upon-a-diff/state/queues/requests/inbox';
 import type { BuildRequestEntry } from '@once-upon-a-diff/state/queues/requests/builds';
-import type { fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes';
+import type { fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 
 /** A fix request as `wait` hands it over (fixesToHand). */
 type FixRequestEntry = ReturnType<typeof fixesToHand>[number];

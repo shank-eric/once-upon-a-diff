@@ -13,7 +13,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { runRegistry, type MirrorMode } from './registry.ts';
 import { isResearchRun } from '@once-upon-a-diff/state/queues/backlog/phase';
-import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 
 /**
  * A research run's done finish lands its research card (no code: no critic, story or deploy), keeping the outcome on the card.

@@ -1,4 +1,4 @@
-/** The chips on a started backlog card: where the work is, from what the bridge linked to it (state/src/queues/backlog/backlog-links.ts). */
+/** The chips on a started backlog card: where the work is, from what the bridge linked to it (state/src/queues/backlog/links.ts). */
 import type { BoardStartedLinks } from '@once-upon-a-diff/contracts/types';
 import { isWorkingRunState } from '/assets/terms/run-states.ts';
 

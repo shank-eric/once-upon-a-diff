@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { readJson } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { tmp, githubStory, startBridge, writeJson, runCli } from './helpers.ts';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { buildText } from '@once-upon-a-diff/state/queues/requests/build-text';
+import { buildText } from '@once-upon-a-diff/state/queues/requests/builds/text';
 import { noteRead } from '@once-upon-a-diff/stories/reads';
 import { clearFreshness } from '@once-upon-a-diff/core/features/review/freshness';
 import type { Build } from '@once-upon-a-diff/state/queues/requests/builds';

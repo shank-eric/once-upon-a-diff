@@ -15,7 +15,11 @@ import { agentId } from '@once-upon-a-diff/terms/ids';
 import { repoName } from '@once-upon-a-diff/terms/text';
 import { foldAgentEvents, type AgentEvent } from '@once-upon-a-diff/state/records/agents/events';
 import { isStoryteller, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
-import { isAttached, isDropped, isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import {
+  isAttached,
+  isDropped,
+  isLanded,
+} from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { StoryMeta } from '@once-upon-a-diff/stories/types';
 

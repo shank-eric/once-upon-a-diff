@@ -8,7 +8,7 @@ import {
 } from '@once-upon-a-diff/state/queues/requests/inbox';
 import type { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { routeQuestions } from '@once-upon-a-diff/state/queues/requests/conversation';
-import { fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes';
+import { fixesToHand } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import type { Binding } from '@once-upon-a-diff/state/records/listeners/binding';
 import { beat, listeners } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { StoryStore } from '@once-upon-a-diff/stories/store';

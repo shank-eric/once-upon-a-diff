@@ -116,7 +116,7 @@ test('finish --self --commit puts the card in Agent checks, then Ready for your 
   assert.equal(status.code, 0, status.stderr);
   assert.match(status.stdout, /column: Ready for your review/);
   assert.match(status.stdout, /rule: 6 /);
-  assert.match(status.stdout, /phase\.ts/);
+  assert.match(status.stdout, /phase\/index\.ts/);
   assert.match(status.stdout, /self-[0-9a-f]{6}/);
   const json = JSON.parse((await cardCmd(home, 'status', id, '--json')).stdout);
   assert.equal(json.column, 'ready');

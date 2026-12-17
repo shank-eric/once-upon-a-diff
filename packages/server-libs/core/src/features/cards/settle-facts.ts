@@ -6,7 +6,11 @@ import type { GithubAnswers } from '@once-upon-a-diff/adapters/stores/github-ans
 import type { MergedCheck } from '@once-upon-a-diff/adapters/host-types';
 import { branchKey, prKey, repoKey } from '@once-upon-a-diff/terms/ids';
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
-import { closedAtMs, isDropped, isLanded } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import {
+  closedAtMs,
+  isDropped,
+  isLanded,
+} from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BranchFact, PrEnd } from '@once-upon-a-diff/state/queues/backlog/settle';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';

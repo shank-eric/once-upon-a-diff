@@ -24,7 +24,7 @@ import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LearnedCard, LearnedCards } from './learned.ts';
 import { checkedCard, factsOf, hasCardFor, recordedOf, retryKeyOf } from './learned-facts.ts';
 import { doubledTwin, mayDropTwin } from './twin-drop.ts';
-import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { cardOnlyInvariantProblems } from '@once-upon-a-diff/state/queues/backlog/invariants';
 
 /** Writes one build may attempt: after a restart every live work is new, and they are spread over the next builds. */

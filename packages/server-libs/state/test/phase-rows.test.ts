@@ -7,7 +7,7 @@ import {
   cardPhase,
   holdsWaiting,
   isDeadQuestion,
-} from '../src/queues/backlog/phase.ts';
+} from '../src/queues/backlog/phase/index.ts';
 import type { LedgerAgent } from '../src/records/agents/ledger.ts';
 
 // cardPhase says which row of the ADR-25 table decided the column (`once-upon card status` prints it)

@@ -12,7 +12,7 @@ import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { CardKeeper } from '@once-upon-a-diff/core/features/cards/card-keeper';
 import { checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
-import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { Board } from '../src/index.ts';
 import { assignCards, startWork } from '../src/stages/works.ts';
 import type { Work } from '../src/stages/types.ts';

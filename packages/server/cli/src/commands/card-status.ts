@@ -14,7 +14,7 @@ import {
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { isOnHold, isSomeday } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isOnHold, isSomeday } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { localStories } from '@once-upon-a-diff/core/features/review/story-lists';
 import type { InboxLocalStory } from '@once-upon-a-diff/contracts/types';

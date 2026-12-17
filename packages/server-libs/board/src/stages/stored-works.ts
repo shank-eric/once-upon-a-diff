@@ -10,7 +10,7 @@ import {
   isShippedPast,
   isShippedWithin,
   shippedAt,
-} from '@once-upon-a-diff/state/queues/backlog/card-state';
+} from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { isForeignOpenPr, localWaitsOnReview } from '../columns.ts';
 import type { PrWatcher } from './pr-watcher.ts';
 import type { BuildContext, Work } from './types.ts';

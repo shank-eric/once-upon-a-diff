@@ -1,6 +1,6 @@
 import type { LocalEntry } from '@once-upon-a-diff/core/features/review/story-lists';
 import type { InboxStory } from '@once-upon-a-diff/contracts/types';
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
 import type { PrWatcher } from './stages/pr-watcher.ts';
 import type { AheadLooks } from './ahead-looks.ts';
 import type { MoveLooks } from './move-looks.ts';

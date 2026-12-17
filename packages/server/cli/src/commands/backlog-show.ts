@@ -7,7 +7,7 @@ import {
   isSomeday,
   shippedAt,
   standingOf,
-} from '@once-upon-a-diff/state/queues/backlog/card-state';
+} from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { liveCardIds } from '@once-upon-a-diff/state/queues/backlog/implicit';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
@@ -96,7 +96,7 @@ export function list(call: Call) {
   return out(listText(call, shownItems, { items: items.length, later }));
 }
 
-/** A card as `dump` prints it: every stored field, then what card-state derives from them (the fold's answers, not the log's). */
+/** A card as `dump` prints it: every stored field, then what cards/state.ts derives from them (the fold's answers, not the log's). */
 function folded(item: BacklogItem) {
   const shipped = shippedAt(item, undefined, NaN);
   return {

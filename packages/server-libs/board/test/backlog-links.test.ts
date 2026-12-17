@@ -12,7 +12,7 @@ import {
   agentLinks,
   parseWorktrees,
   startedLinks,
-} from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+} from '@once-upon-a-diff/state/queues/backlog/links';
 import { checkoutOf, localStory } from '@once-upon-a-diff/state/test/board-fixtures';
 import { registrySource } from '../src/sessions/sources.ts';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';

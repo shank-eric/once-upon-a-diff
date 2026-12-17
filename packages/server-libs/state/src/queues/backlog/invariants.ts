@@ -10,8 +10,8 @@ import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { branchKey, prKey, sameRepo } from '@once-upon-a-diff/terms/ids';
 import { runIsOpen } from '../../records/agents/events.ts';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
-import { isClosed, wasReset } from './card-state.ts';
-import { runsOf } from './phase.ts';
+import { isClosed, wasReset } from './cards/state.ts';
+import { runsOf } from './phase/index.ts';
 import type { BacklogItem } from './types.ts';
 
 type Card = Pick<

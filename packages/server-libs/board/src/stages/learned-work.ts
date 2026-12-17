@@ -4,7 +4,7 @@ import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import { NEW_PR_MS } from '@once-upon-a-diff/terms/run-windows';
-import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import type { Worktree } from '@once-upon-a-diff/state/queues/backlog/links';
 import type { LearnedCard, LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { PrInfo } from '@once-upon-a-diff/contracts/types';

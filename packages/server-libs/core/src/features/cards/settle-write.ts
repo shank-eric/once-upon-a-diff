@@ -10,7 +10,7 @@ import {
   type SettleJournalRun,
 } from '@once-upon-a-diff/adapters/stores/settle-journal';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { isDropped } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isDropped } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { SettleRule } from '@once-upon-a-diff/state/queues/backlog/settle';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';

@@ -4,7 +4,7 @@ import { findCard, isRecordedCard } from '@once-upon-a-diff/state/queues/backlog
 import { whyReviewed, type PrFacts } from '../github-checks.ts';
 import { markStoryDone, markStoryReviewed, storyHasState } from '../story-lists.ts';
 import type { InboxStory } from '@once-upon-a-diff/contracts/types';
-import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { Check } from './state.ts';
 import { RequestedPrs } from './requested-prs.ts';
 

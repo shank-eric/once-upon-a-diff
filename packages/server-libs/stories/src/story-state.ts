@@ -1,6 +1,6 @@
 /*
  * A local story's state, answered in one place: reviewed, approved, lapsed and carried (the card's round is the same kind of
- * module beside card-state.ts: state/queues/backlog/round.ts). The record's format and its parsing stay in review-record.ts;
+ * module beside cards/state.ts: state/queues/backlog/round.ts). The record's format and its parsing stay in review-record.ts;
  * the writers (review/approve.ts, review/carry-approval.ts, the watcher) stay in core and build what they write through the
  * builders here and in story-carried.ts (`lapsedApproval`, `carriedApproval`), so the shape of a lapsed or a carried approval is written once.
  * Callers ask these; none writes `.lapsed`, `.carried` or the automatic-mark set out by hand (the bridge's
@@ -15,7 +15,7 @@
  *             conflict fix may still carry it (`isCarriableByFixer`), while a rebase carries only one that has not lapsed (`isRebaseCarriable`).
  *   carried   a rebase, a deploy fix or a conflict fix moved the approval: `carriedApproval` and `carriedFrom`.
  *
- * (Not the same word: the board's `moved.carried` and phase.ts `carriedKeys` are about agents, not approvals.)
+ * (Not the same word: the board's `moved.carried` and phase/index.ts `carriedKeys` are about agents, not approvals.)
  */
 import { DAY_MS, WEEK_DAYS } from '@once-upon-a-diff/terms/retention';
 import { commitOf } from '@once-upon-a-diff/adapters/git';

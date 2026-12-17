@@ -4,7 +4,7 @@
  * or an approving PR review. Each reader supplies the signs it can see (the board sees all three; `card status` reads files only, so
  * it has no PR review). A card's own sign counts only while it is not itself held for an unreleased base (`releasedBases`).
  */
-import { releasedBases } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { releasedBases } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 
 /** The three signs, each asked of one card; a reader that cannot see a sign leaves it out. */

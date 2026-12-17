@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { PHASE_ROWS, cardPhase, type PhaseRow } from '../src/queues/backlog/phase.ts';
+import { PHASE_ROWS, cardPhase, type PhaseRow } from '../src/queues/backlog/phase/index.ts';
 import { AgentRegistry } from '../src/records/agents/registry/index.ts';
 import type { LedgerAgent } from '../src/records/agents/ledger.ts';
 
 // A card's life as one table: facts (its runs and the closing events that came) -> the row that decides, and its column.
-// cardPhase is the table (phase.ts, PHASE_ROWS); this file drives it directly, one case per row, then each closing event.
+// cardPhase is the table (phase/index.ts, PHASE_ROWS); this file drives it directly, one case per row, then each closing event.
 const NOW = Date.parse('2026-11-16T15:00:00Z');
 const minutes = (count: number) => new Date(NOW - count * 60000);
 const run = (extra: Partial<LedgerAgent>): LedgerAgent => ({

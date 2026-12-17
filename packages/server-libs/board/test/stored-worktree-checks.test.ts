@@ -8,7 +8,7 @@ import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/links';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import { cardHomes } from '../src/stages/homes.ts';
 import { worktreeSection } from '../src/stages/worktrees.ts';

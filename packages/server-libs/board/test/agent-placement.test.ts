@@ -14,7 +14,7 @@ import { markFinished, readFinished } from '@once-upon-a-diff/adapters/stores/fi
 import type { WorktreeFacts, WorktreeScanner } from '../src/worktrees/worktrees.ts';
 import type { PrWatcher } from '../src/stages/pr-watcher.ts';
 import { backlogCards } from '@once-upon-a-diff/state/queues/backlog/index';
-import { agentLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { agentLinks } from '@once-upon-a-diff/state/queues/backlog/links';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { nestCardAgents } from '../src/stages/backlog.ts';
 import type { BuildContext } from '../src/stages/types.ts';

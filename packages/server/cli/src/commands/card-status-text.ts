@@ -13,7 +13,7 @@ import {
   displayStateOf,
   isOnHold,
   isSomeday,
-} from '@once-upon-a-diff/state/queues/backlog/card-state';
+} from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { Status } from './card-status.ts';
 
 const TIME_NOTE =
@@ -108,7 +108,7 @@ function columnLines(phase: Phase, board: Status['board'], item: BacklogItem): s
   }
   return [
     ...lines,
-    `rule: ${phase.row} ${PHASE_ROWS[phase.row]} (state/src/queues/backlog/phase.ts, ADR-25)`,
+    `rule: ${phase.row} ${PHASE_ROWS[phase.row]} (state/src/queues/backlog/phase/index.ts, ADR-25)`,
   ];
 }
 

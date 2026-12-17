@@ -7,7 +7,7 @@ import {
   clearForNewWork,
 } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { plural } from '@once-upon-a-diff/terms/text';
-import type { FixRequest } from '@once-upon-a-diff/state/queues/requests/fixes';
+import type { FixRequest } from '@once-upon-a-diff/state/queues/requests/fixes/index';
 import { err } from '../output.ts';
 import { cwdOf } from '../run-context.ts';
 

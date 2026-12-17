@@ -5,7 +5,7 @@
  * on none: no repo and branch name is matched at read time.
  */
 import { cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/index';
-import { isClosed } from '@once-upon-a-diff/state/queues/backlog/card-state';
+import { isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { BoardCard } from '@once-upon-a-diff/contracts/types';
 import type { Work } from './types.ts';

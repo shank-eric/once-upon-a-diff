@@ -5,11 +5,11 @@
  * it shows by its research run.
  */
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
-import { attachedTo, isClosed, isOnHold, isListed, joinsWork } from './card-state.ts';
+import { attachedTo, isClosed, isOnHold, isListed, joinsWork } from './cards/state.ts';
 import { runIsOpen } from '../../records/agents/events.ts';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import { agentKey } from './claims.ts';
-import { keepsColumn } from './cards.ts';
+import { keepsColumn } from './cards/index.ts';
 import type { BacklogItem } from './types.ts';
 
 /** What the predicates read of a board card: its column and the stored cards and runs it carries. */

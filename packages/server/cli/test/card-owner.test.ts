@@ -7,7 +7,7 @@ import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { openRunWorktreeProblems } from '@once-upon-a-diff/state/queues/backlog/worktree-check';
 import { Board, noPrWatcher } from '@once-upon-a-diff/board/index';
 import { BacklogStore, backlogCards } from '@once-upon-a-diff/state/queues/backlog/index';
-import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/backlog-links';
+import { startedLinks } from '@once-upon-a-diff/state/queues/backlog/links';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { registrySource } from '@once-upon-a-diff/board/sessions/sources';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
