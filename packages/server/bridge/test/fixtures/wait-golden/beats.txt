@@ -7,7 +7,7 @@ exit: 2
 
 --- files
 checkouts.json: {
-  "acme/widgets": "/private<DIR>"
+  "acme/widgets": "<DIR>"
 }
 cursors/repo-acme-widgets.json: {"offset":0,"at":"<ts>"}
 listener-history.json: {
@@ -29,7 +29,7 @@ exit: 2
 
 --- files
 checkouts.json: {
-  "acme/widgets": "/private<DIR>"
+  "acme/widgets": "<DIR>"
 }
 cursors/repo-acme-gadgets.json: {"offset":0,"at":"<ts>"}
 cursors/repo-acme-widgets.json: {"offset":0,"at":"<ts>"}
@@ -59,7 +59,7 @@ exit: 2
 
 --- files
 checkouts.json: {
-  "acme/widgets": "/private<DIR>"
+  "acme/widgets": "<DIR>"
 }
 cursors/repo-acme-gadgets.json: {"offset":0,"at":"<ts>"}
 cursors/repo-acme-widgets.json: {"offset":0,"at":"<ts>"}
@@ -91,7 +91,7 @@ exit: 2
 
 --- files
 checkouts.json: {
-  "acme/widgets": "/private<DIR>"
+  "acme/widgets": "<DIR>"
 }
 cursors/default.json: {"offset":0,"at":"<ts>"}
 cursors/repo-acme-gadgets.json: {"offset":0,"at":"<ts>"}
@@ -125,7 +125,7 @@ exit: 2
 
 --- files
 checkouts.json: {
-  "acme/widgets": "/private<DIR>"
+  "acme/widgets": "<DIR>"
 }
 cursors/default.json: {"offset":0,"at":"<ts>"}
 cursors/mine.json: {"offset":0,"at":"<ts>"}
@@ -161,7 +161,7 @@ exit: 2
 
 --- files
 checkouts.json: {
-  "acme/widgets": "/private<DIR>"
+  "acme/widgets": "<DIR>"
 }
 cursors/default.json: {"offset":0,"at":"<ts>"}
 cursors/mine.json: {"offset":0,"at":"<ts>"}

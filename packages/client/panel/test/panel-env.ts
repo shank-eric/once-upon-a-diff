@@ -6,6 +6,8 @@
 import './preact.ts';
 import { installDom } from '@once-upon-a-diff/test-kit/dom';
 
+// the goldens' times are Eastern
+process.env.TZ = 'America/New_York';
 export const NOW = Date.parse('2026-11-03T12:00:00Z');
 /** The panel's clock: frozen at NOW until a test moves it. */
 export const clock = { now: NOW };

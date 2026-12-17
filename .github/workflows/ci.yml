@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -31,19 +31,58 @@ jobs:
           cache: yarn
 
       - name: Install
+        id: install
         run: yarn install --immutable
 
       - name: Lint
         run: yarn lint
 
       - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn typecheck
 
       - name: Format check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn format:check
 
-      - name: Test
-        run: yarn test
-
       - name: Build the extension
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: yarn build
+
+  # Each group runs every package in it; the last takes every package but the bridge and the board, so a new package lands there.
+  test:
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: bridge 1/2
+            run: TEST_SHARD=1/2 yarn workspace once-upon-a-diff test
+          - name: bridge 2/2
+            run: TEST_SHARD=2/2 yarn workspace once-upon-a-diff test
+          - name: board
+            run: yarn workspace @once-upon-a-diff/board test
+          - name: everything else
+            run: scripts/test-rest.sh
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Yarn 4 comes from the repo itself (yarnPath in .yarnrc.yml, version named by "packageManager" in package.json).
+      # node-version-file reads .nvmrc, the same 24 that "engines" asks for. The cache is yarn's folder (.yarn/cache,
+      # since enableGlobalCache is off), keyed on yarn.lock.
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      - name: Install
+        run: yarn install --immutable
+
+      - name: Test
+        run: ${{ matrix.run }}

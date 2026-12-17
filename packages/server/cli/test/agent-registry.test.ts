@@ -233,7 +233,11 @@ test('the CLI round trip: start takes the sid from the session, beat and finish 
     /^- \d{1,2}:\d{2} [AP]M ou-cli 3\/6 code: half done\n$/,
   );
 
-  const bad = await runVerb(home, ['agent', 'start', 'ou-bad', '--kind', 'wizard', '--task', 'x']);
+  const bad = await runVerb(
+    home,
+    ['agent', 'start', 'ou-bad', '--kind', 'wizard', '--task', 'x'],
+    env,
+  );
   assert.notEqual(bad.code, 0);
   assert.match(bad.stderr, /kind/);
   const noRun = await runVerb(home, ['agent', 'beat', 'ou-ghost', '1/6', 'read']);

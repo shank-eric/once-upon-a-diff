@@ -599,7 +599,7 @@ yarn test:extension    # builds the extension, then loads it into a throwaway Pl
 yarn test:expand       # the same Chromium: panel links expand collapsed files and hunks on /files and /changes
 ```
 
-A pre-commit hook (husky and lint-staged, installed by `yarn install`) runs ESLint and Prettier's check on the staged files. CI (`.github/workflows/ci.yml`) runs install, lint, typecheck, the format check, the tests and the extension build on every push and pull request. `AGENTS.md` has the standing rules for an agent working here, and `scripts/deploy-local.sh` puts a commit live on your own machine: `--yes <branch-or-sha>` fast-forwards main and respawns the bridge, `--batch <base> <sha>...` cherry-picks and runs the gates first, and `--rollback <sha>` goes back. It never pushes.
+A pre-commit hook (husky and lint-staged, installed by `yarn install`) runs ESLint and Prettier's check on the staged files. CI (`.github/workflows/ci.yml`) runs on every push and pull request: one job for lint, typecheck, the format check and the extension build, and side by side the tests in four groups (the bridge in two shards, the board, every other package), each of which reports all its failures. `AGENTS.md` has the standing rules for an agent working here, and `scripts/deploy-local.sh` puts a commit live on your own machine: `--yes <branch-or-sha>` fast-forwards main and respawns the bridge, `--batch <base> <sha>...` cherry-picks and runs the gates first, and `--rollback <sha>` goes back. It never pushes.
 
 `test:extension` needs Playwright's Chromium:
 

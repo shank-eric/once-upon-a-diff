@@ -117,7 +117,7 @@ const real = (dir: string) => realpathSync(dir);
 
 function normalise(text: string, dirs: string[]): string {
   let out = text;
-  for (const dir of dirs.flatMap((one) => [one, existsSync(one) ? real(one) : one])) {
+  for (const dir of dirs.flatMap((one) => [existsSync(one) ? real(one) : one, one])) {
     out = out.split(dir).join('<DIR>');
   }
   return out

@@ -13,7 +13,7 @@
   },
   "scripts": {
     "serve": "node bin/once-upon.mjs serve",
-    "test": "yarn workspace @once-upon-a-diff/foundation run node-check && node --test --test-timeout=60000 test/*.test.ts",
+    "test": "yarn workspace @once-upon-a-diff/foundation run node-check && node --test --test-timeout=60000 ${TEST_SHARD:+--test-shard=$TEST_SHARD} test/*.test.ts",
     "test:extension": "yarn workspace @once-upon-a-diff/foundation run node-check && yarn workspace @once-upon-a-diff/extension build && EXTENSION_DIR=\"$(yarn workspace @once-upon-a-diff/extension exec pwd)\" node test/browser/load-test.ts",
     "test:expand": "yarn workspace @once-upon-a-diff/foundation run node-check && yarn workspace @once-upon-a-diff/extension build && EXTENSION_DIR=\"$(yarn workspace @once-upon-a-diff/extension exec pwd)\" node test/browser/expand-test.ts",
     "dup:rules": "yarn workspace @once-upon-a-diff/foundation run node-check && node scripts/restated-rules.ts",
