@@ -6,9 +6,9 @@ import {
 } from '@once-upon-a-diff/state/queues/backlog/landing/index';
 import { isOnHold, isSomeday } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
-import { out } from '../output.ts';
-import { cwdOf } from '../run-context.ts';
-import { text, type Call } from './backlog-call.ts';
+import { out } from '../../output.ts';
+import { cwdOf } from '../../run-context.ts';
+import { text, type Call } from './call.ts';
 
 /** `land`: what deploy-local.sh runs after a deploy: --from the live commit before it, --to the deployed tip, and a batch deploy's picked shas as words. The checkout is the one the command runs in. */
 export function land({ home, opts, words, store, who }: Call) {

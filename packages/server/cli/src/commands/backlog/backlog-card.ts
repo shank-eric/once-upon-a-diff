@@ -4,11 +4,11 @@ import { moveBranch } from '@once-upon-a-diff/core/features/runs/service';
 import { liveCardIds } from '@once-upon-a-diff/state/queues/backlog/implicit';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { out } from '../output.ts';
-import { cwdOf } from '../run-context.ts';
-import { cardRepoOf, warnTypedRepo } from '../typed-repo.ts';
-import type { CliOpts } from '../types.ts';
-import { text, type Call } from './backlog-call.ts';
+import { out } from '../../output.ts';
+import { cwdOf } from '../../run-context.ts';
+import { cardRepoOf, warnTypedRepo } from '../../typed-repo.ts';
+import type { CliOpts } from '../../types.ts';
+import { text, type Call } from './call.ts';
 
 /** `adopt`: a card an agent made becomes a backlog card, with its own id: its runs already name it. */
 export function adopt({ opts, words, adoptStarted }: Call) {

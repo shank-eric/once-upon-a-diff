@@ -15,13 +15,13 @@ import {
   beatingClaudePid,
 } from '@once-upon-a-diff/core/features/runs/service';
 import { carryReport } from '@once-upon-a-diff/core/features/review/carry/approval';
-import { out } from '../output.ts';
+import { out } from '../../output.ts';
 import type { Config } from '@once-upon-a-diff/foundation/settings';
-import type { CliOpts, Command } from '../types.ts';
-import { newCall, text, type Call, type Verb } from './agent-call.ts';
-import { AGENT_USAGE, USAGE } from './agent-usage.ts';
-import { clearedByStart, relatedHint, startInput, startLine, startText } from './agent-start.ts';
-import { UNNAMED } from './agent-unnamed.ts';
+import type { CliOpts, Command } from '../../types.ts';
+import { newCall, text, type Call, type Verb } from './call.ts';
+import { AGENT_USAGE, USAGE } from './usage.ts';
+import { clearedByStart, relatedHint, startInput, startLine, startText } from './start.ts';
+import { UNNAMED } from './unnamed.ts';
 
 function left({ registry, name, sid, who }: Call) {
   const { run, marked } = registry.left(name, { sid, by: who });

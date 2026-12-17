@@ -3,7 +3,7 @@ import { runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { isDropped, isListed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import type { CliOpts } from '../types.ts';
+import type { CliOpts } from '../../types.ts';
 
 export const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 

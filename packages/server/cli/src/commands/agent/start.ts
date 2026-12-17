@@ -8,9 +8,9 @@ import {
 import { clearForNewWork } from '@once-upon-a-diff/core/features/review/carry/approval';
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
 import { readAgents } from '@once-upon-a-diff/state/records/agents/read';
-import { cwdOf } from '../run-context.ts';
-import { text, type Call } from './agent-call.ts';
-import type { CliOpts } from '../types.ts';
+import { cwdOf } from '../../run-context.ts';
+import { text, type Call } from './call.ts';
+import type { CliOpts } from '../../types.ts';
 
 /**
  * A no-card start whose session has recent no-card runs of its own: they are likely one piece of work with two cards, and

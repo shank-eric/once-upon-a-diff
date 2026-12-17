@@ -5,8 +5,8 @@ import { isDropped, isListed } from '@once-upon-a-diff/state/queues/backlog/card
 import { restoreArchivedCard } from '@once-upon-a-diff/state/queues/backlog/archive';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { out } from '../output.ts';
-import { text, type Call } from './backlog-call.ts';
+import { out } from '../../output.ts';
+import { text, type Call } from './call.ts';
 
 /** Why a card cannot be dropped into `into`, or null: its runs stay on their own repo's cards, and a closed card takes none. */
 function dropIntoProblem(

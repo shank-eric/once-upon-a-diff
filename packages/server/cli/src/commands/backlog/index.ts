@@ -3,21 +3,12 @@
  * (state/src/queues/backlog/index.ts) in-process, so nothing goes over HTTP; the board shows the items as its Backlog column.
  */
 import type { Config } from '@once-upon-a-diff/foundation/settings';
-import type { CliOpts, Command } from '../types.ts';
-import { callOf, type Verb } from './backlog-call.ts';
+import type { CliOpts, Command } from '../../types.ts';
+import { callOf, type Verb } from './call.ts';
 import { add, adopt, branch, claim, done, edit, move, start } from './backlog-card.ts';
-import { drop, reopen } from './backlog-drop.ts';
-import {
-  after,
-  hold,
-  land,
-  research,
-  shipCheck,
-  skipCritic,
-  someday,
-  unhold,
-} from './backlog-mark.ts';
-import { dump, list, show } from './backlog-show.ts';
+import { drop, reopen } from './drop.ts';
+import { after, hold, land, research, shipCheck, skipCritic, someday, unhold } from './mark.ts';
+import { dump, list, show } from './show.ts';
 
 const USAGE =
   'usage: once-upon backlog add ("TITLE" | --title TEXT | --title-file PATH | --title -) [--note TEXT | --note-file PATH | --note -] [--repo owner/name] [--branch NAME] [--research] [--by NAME]\n' +

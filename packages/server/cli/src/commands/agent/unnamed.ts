@@ -12,8 +12,8 @@ import {
   autoBeat,
 } from '@once-upon-a-diff/core/features/runs/service';
 import { SID_RE } from '@once-upon-a-diff/terms/patterns';
-import { out } from '../output.ts';
-import { text, type Call, type Verb } from './agent-call.ts';
+import { out } from '../../output.ts';
+import { text, type Call, type Verb } from './call.ts';
 
 /** `agent sweep`: runs of a gone session and runs silent for a day that owe beats are closed (registry.ts `sweep`); `agent start` does the same as it writes. */
 async function sweep({ home, opts, registry }: Call) {

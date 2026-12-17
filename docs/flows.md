@@ -269,14 +269,14 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 1 | `app` | `once-upon agent start <name> --role author --card <id> …` (a parent session's own work: `once-upon agent start --self --role author --card <id> …`, which mints the name `self-XXXXXX`; with no `--card`, an author, helper or research start first stores a card, `source: agent`, or joins the open card on its branch) | `packages/server/cli/src/commands/agent.ts` (`startRun(`), which runs `packages/server-libs/core/src/features/runs/start/run.ts` (`startRun`), whose registry call is in `packages/server-libs/core/src/features/runs/start/card-plan.ts` (`registry.start(`) |
+| 1 | `app` | `once-upon agent start <name> --role author --card <id> …` (a parent session's own work: `once-upon agent start --self --role author --card <id> …`, which mints the name `self-XXXXXX`; with no `--card`, an author, helper or research start first stores a card, `source: agent`, or joins the open card on its branch) | `packages/server/cli/src/commands/agent/index.ts` (`startRun(`), which runs `packages/server-libs/core/src/features/runs/start/run.ts` (`startRun`), whose registry call is in `packages/server-libs/core/src/features/runs/start/card-plan.ts` (`registry.start(`) |
 | 2 | `service` | `AgentRegistry.start` checks the fields (the card exists and is open, one author at a time, a critic or fixer names its card, the card's repo and branch are the run's and a typed `--kind`, `--repo`, `--branch`, `--pr` or `--lane` beside `--card` is refused: ADR-25) and gives the run an id | `packages/server-libs/state/src/records/agents/registry/index.ts` (`AgentRegistry`) |
 | 3 | `adapter` | **appends a `start` event to `agents.jsonl`** | `packages/server-libs/adapters/src/stores/agents-file.ts` (`appendAgentEvent`) |
 | 4 | `service` | and a log line to the ledger file through the adapter's `appendLine`, when `board_ledger_file` is set (a mirror for the status line, the iTerm hook and people; the board never reads it) | `packages/server-libs/state/src/records/agents/registry/mirror.ts` (`appendLine`) |
 | 5 | `app` | the editor launches an agent with `once-upon dispatch <card> --role author …`, which makes hops 1 to 4 for it and prints the Agent call and its brief | `packages/server/cli/src/commands/dispatch.ts` (`dispatchRun(`) |
 | 6 | `service` | `dispatchRun` writes nothing else for an author (a second open author is the registry's refusal at hop 2); a fixer's start links the worktree it verified to the card | `packages/server-libs/core/src/features/runs/dispatch/index.ts` (`store.link(`) |
 | 7 | `adapter` | **appends a `link` event to `backlog.jsonl`** (a fixer only) | `packages/server-libs/adapters/src/stores/backlog-file.ts` (`appendBacklogEvent`) |
-| 8 | `app` | `once-upon backlog start <id> --branch <b>` starts a card on a branch (the retired `backlog claim --branch` did the same) | `packages/server/cli/src/commands/backlog-card.ts` (`store.start(`) |
+| 8 | `app` | `once-upon backlog start <id> --branch <b>` starts a card on a branch (the retired `backlog claim --branch` did the same) | `packages/server/cli/src/commands/backlog/backlog-card.ts` (`store.start(`) |
 
 **Work and beats**
 
@@ -292,15 +292,15 @@ flowchart LR
 
 | # | Layer | Hop | At |
 |---|---|---|---|
-| 14 | `app` | `once-upon agent finish <name> --state done --commit <sha> --branch <b> --card <id>` | `packages/server/cli/src/commands/agent.ts` (`finishRun(`), through `packages/server-libs/core/src/features/runs/finish-run.ts` (`.finish(`) |
+| 14 | `app` | `once-upon agent finish <name> --state done --commit <sha> --branch <b> --card <id>` | `packages/server/cli/src/commands/agent/index.ts` (`finishRun(`), through `packages/server-libs/core/src/features/runs/finish-run.ts` (`.finish(`) |
 | 15 | `service` | **appends a `finish` event** with the commit as its result (an author finishing `done` in a checkout on its branch gets git's HEAD, not a typed sha it did not make) | `packages/server-libs/state/src/records/agents/registry/index.ts` (`finish`) |
 | 16 | `outside` | the main session deploys: `scripts/deploy-local.sh --yes <branch>` fast-forwards main and restarts the bridge |  |
 | 17 | `app` | after the deploy, the script runs `backlog land` over the range that went live | `scripts/deploy-local.sh` (`backlog land`) |
-| 18 | `app` | `land` reads the commit each agent's finish recorded | `packages/server/cli/src/commands/backlog-mark.ts` (`recordedTips`) |
+| 18 | `app` | `land` reads the commit each agent's finish recorded | `packages/server/cli/src/commands/backlog/mark.ts` (`recordedTips`) |
 | 19 | `service` | the last recorded commit per card | `packages/server-libs/state/src/queues/backlog/recorded-tips.ts` (`recordedTips`) |
 | 20 | `service` | which cards' commits went live: the recorded tip itself is in the range; or a commit with its patch id is (a rebase or a clean pick); or, for a batch deploy's picked sha whose patch changed, the commit with the tip's author stamp (`packages/server-libs/state/src/queues/backlog/landing/index.ts` (`pickOf`)) | `packages/server-libs/state/src/queues/backlog/landing/index.ts` (`landItems`) |
 | 21 | `adapter` | `git rev-list` over the range | `packages/server-libs/adapters/src/git/history.ts` (`commitsInRange`) |
-| 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog-mark.ts` (`store.done(`) |
+| 22 | `app` | each matched card is marked done at its sha | `packages/server/cli/src/commands/backlog/mark.ts` (`store.done(`) |
 | 23 | `service` | **appends a `done` event** to `backlog.jsonl` | `packages/server-libs/state/src/queues/backlog/store/index.ts` (`done(id: string`) |
 
 A card the script couldn't match is printed, to close by hand with `once-upon backlog done <id> --sha <sha>`. A card on hold (`backlog hold`) is paused, not exempt: a deploy that lands its commit closes it like any other (a done or a drop clears the hold).

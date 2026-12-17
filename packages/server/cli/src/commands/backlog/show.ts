@@ -11,9 +11,9 @@ import {
 import { liveCardIds } from '@once-upon-a-diff/state/queues/backlog/implicit';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
-import { out } from '../output.ts';
-import type { CliOpts } from '../types.ts';
-import type { Call } from './backlog-call.ts';
+import { out } from '../../output.ts';
+import type { CliOpts } from '../../types.ts';
+import type { Call } from './call.ts';
 
 /** the state the CLI reports: done once it landed (the store keeps started or open), unless it was dropped after */
 const reported = (item: BacklogItem): string => {

@@ -1,7 +1,7 @@
 import { runRegistry } from '@once-upon-a-diff/core/features/runs/service';
 import { ownSession } from '@once-upon-a-diff/core/features/listeners/service';
-import { err } from '../output.ts';
-import type { CliOpts } from '../types.ts';
+import { err } from '../../output.ts';
+import type { CliOpts } from '../../types.ts';
 
 export const text = (value: unknown): string | null =>
   typeof value === 'string' && value ? value : null;
