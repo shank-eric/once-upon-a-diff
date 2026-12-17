@@ -10,7 +10,7 @@
  *                        import a feature.
  *   wait.ts              the loop: take or defer, approvals, relays, the stops.  hand-over.ts: what the session reads after it.
  *   auto-stop.ts         seen.json, the idle windows, the board's Stop listening.
- *   relay.ts             the messages for the agent that built a story.
+ *   relay.ts             the messages for the agent that built a story (relay-routes.ts: which entries go to it).
  *   (which session listens, and the Listeners lane, are the board's: board/src/listeners/board-view.ts.)
  */
 import type { StoryStore } from '@once-upon-a-diff/stories/store';

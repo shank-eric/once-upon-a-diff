@@ -23,46 +23,8 @@
     "packages/server-libs/board/src/sessions/sessions.ts": {
       "max-params": 1
     },
-    "packages/server-libs/core/src/features/cards/card-keeper.ts": {
-      "complexity": 3,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/core/src/features/cards/ready-facts.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/listeners/relay.ts": {
-      "complexity": 1,
-      "max-lines": 1
-    },
-    "packages/server-libs/core/src/features/listeners/story-ref.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/features/publishing/publish.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1,
-      "sonarjs/cognitive-complexity": 1
-    },
-    "packages/server-libs/core/src/features/publishing/pull-request.ts": {
-      "complexity": 1
-    },
     "packages/server-libs/core/src/features/review/github-watcher/branch-prs.ts": {
       "max-params": 1
-    },
-    "packages/server-libs/core/src/features/runs/record-fix.ts": {
-      "complexity": 1,
-      "max-lines-per-function": 1,
-      "no-negated-condition": 1
-    },
-    "packages/server-libs/core/src/features/runs/start-run.ts": {
-      "complexity": 6,
-      "max-lines": 1,
-      "max-params": 2
-    },
-    "packages/server-libs/core/src/orchestration/bridge/doctor-joins.ts": {
-      "complexity": 1
-    },
-    "packages/server-libs/core/src/orchestration/bridge/doctor.ts": {
-      "complexity": 1
     },
     "packages/server/bridge/test/backlog.test.ts": {
       "complexity": 1

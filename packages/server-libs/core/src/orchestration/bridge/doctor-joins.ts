@@ -84,6 +84,68 @@ const nameOf = (repo: string): string => repo.slice(repo.indexOf('/') + 1).toLow
 const some = (labels: string[]): string =>
   labels.slice(0, 3).join(', ') + (labels.length > 3 ? `, +${labels.length - 3} more` : '');
 
+type RepoGroup = { repo: string; uses: RepoUse[] };
+type SettledRepo = RepoGroup & { key: string };
+
+function knownRepos(anchored: string[]): Map<string, string> {
+  const known = new Map<string, string>();
+  for (const repo of anchored) {
+    if (!known.has(repoKey(repo))) {
+      known.set(repoKey(repo), canonicalRepo(repo));
+    }
+  }
+  return known;
+}
+
+function groupByRepo(uses: RepoUse[]): Map<string, RepoGroup> {
+  const groups = new Map<string, RepoGroup>();
+  for (const use of uses) {
+    // grouped as spelled (lower-cased): a named typo reads as the repo it is a typo of everywhere else, but doctor flags it
+    const key = use.repo.toLowerCase();
+    if (key) {
+      const group = groups.get(key) ?? { repo: use.repo, uses: [] };
+      group.uses.push(use);
+      groups.set(key, group);
+    }
+  }
+  return groups;
+}
+
+const countsOf = (group: { uses: RepoUse[] }): string => {
+  const cards = group.uses.filter((use) => use.kind === 'card').length;
+  const runs = group.uses.length - cards;
+  return [
+    cards && `${cards} card${cards === 1 ? '' : 's'}`,
+    runs && `${runs} run${runs === 1 ? '' : 's'}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+};
+
+function lookalike(key: string, known: Map<string, string>): string | undefined {
+  const sameName = [...known].find(([other]) => nameOf(other) === nameOf(key));
+  const near = [...known]
+    .map(([other, spelled]) => ({ spelled, distance: closeness(key, other) }))
+    .filter((hit): hit is { spelled: string; distance: number } => hit.distance !== null)
+    .sort((first, second) => first.distance - second.distance)[0];
+  return sameName?.[1] ?? near?.spelled;
+}
+
+function ownerProblems(settled: SettledRepo[]): string[] {
+  const byName = new Map<string, SettledRepo[]>();
+  for (const group of settled) {
+    byName.set(nameOf(group.key), [...(byName.get(nameOf(group.key)) ?? []), group]);
+  }
+  return [...byName]
+    .filter(([, group]) => group.length > 1)
+    .map(
+      ([name, group]) =>
+        `${name} is used under ${group.length} owners: ${group
+          .map((one) => `${one.repo} (${countsOf(one)})`)
+          .join(', ')}`,
+    );
+}
+
 /**
  * The repos on cards and cardless runs, checked against `anchored`: the repos a store that never takes a typed repo vouches
  * for (a checkout's remote, a PR's URL). Nothing here asks the network. A repo that is not anchored is a suspect when it
@@ -94,52 +156,11 @@ export function repoProblems(
   anchored: string[],
   uses: RepoUse[],
 ): { suspects: string[]; owners: string[]; unvouched: string[] } {
-  const known = new Map<string, string>();
-  for (const repo of anchored) {
-    if (!known.has(repoKey(repo))) {
-      known.set(repoKey(repo), canonicalRepo(repo));
-    }
-  }
-  const groups = new Map<string, { repo: string; uses: RepoUse[] }>();
-  for (const use of uses) {
-    // grouped as spelled (lower-cased): a named typo reads as the repo it is a typo of everywhere else, but doctor flags it
-    const key = use.repo.toLowerCase();
-    if (key) {
-      const group = groups.get(key) ?? { repo: use.repo, uses: [] };
-      group.uses.push(use);
-      groups.set(key, group);
-    }
-  }
-  const countsOf = (group: { uses: RepoUse[] }): string => {
-    const cards = group.uses.filter((use) => use.kind === 'card').length;
-    const runs = group.uses.length - cards;
-    return [
-      cards && `${cards} card${cards === 1 ? '' : 's'}`,
-      runs && `${runs} run${runs === 1 ? '' : 's'}`,
-    ]
-      .filter(Boolean)
-      .join(', ');
-  };
+  const known = knownRepos(anchored);
   const suspects: string[] = [];
-  const settled: { repo: string; uses: RepoUse[]; key: string }[] = [];
-  for (const [key, group] of groups) {
-    const typoOf = repoAlias(key);
-    if (typoOf) {
-      suspects.push(
-        `${group.repo} (${some(group.uses.map((use) => `${use.kind} ${use.label}`))}) looks like ${typoOf}`,
-      );
-      continue;
-    }
-    if (known.has(key)) {
-      settled.push({ ...group, key });
-      continue;
-    }
-    const sameName = [...known].find(([other]) => nameOf(other) === nameOf(key));
-    const near = [...known]
-      .map(([other, spelled]) => ({ spelled, distance: closeness(key, other) }))
-      .filter((hit): hit is { spelled: string; distance: number } => hit.distance !== null)
-      .sort((first, second) => first.distance - second.distance)[0];
-    const like = sameName?.[1] ?? near?.spelled;
+  const settled: SettledRepo[] = [];
+  for (const [key, group] of groupByRepo(uses)) {
+    const like = repoAlias(key) || (known.has(key) ? null : lookalike(key, known));
     if (like) {
       suspects.push(
         `${group.repo} (${some(group.uses.map((use) => `${use.kind} ${use.label}`))}) looks like ${like}`,
@@ -148,20 +169,8 @@ export function repoProblems(
       settled.push({ ...group, key });
     }
   }
-  const byName = new Map<string, typeof settled>();
-  for (const group of settled) {
-    byName.set(nameOf(group.key), [...(byName.get(nameOf(group.key)) ?? []), group]);
-  }
-  const owners = [...byName]
-    .filter(([, group]) => group.length > 1)
-    .map(
-      ([name, group]) =>
-        `${name} is used under ${group.length} owners: ${group
-          .map((one) => `${one.repo} (${countsOf(one)})`)
-          .join(', ')}`,
-    );
   const unvouched = settled
     .filter((group) => !known.has(group.key))
     .map((group) => `${group.repo} (${countsOf(group)})`);
-  return { suspects, owners, unvouched };
+  return { suspects, owners: ownerProblems(settled), unvouched };
 }

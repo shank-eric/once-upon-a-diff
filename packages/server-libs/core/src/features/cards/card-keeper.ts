@@ -15,16 +15,14 @@
  *   - new work on a branch whose card is another PR's, or a PR seen merged or closed, is a new card: the old card (nothing lands or
  *     closes a stored card until a later branch) is passed over, not joined.
  */
-import path from 'node:path';
-import { CARD_BRANCH_RE, SESSION_RE, STORY_ID_RE } from '@once-upon-a-diff/terms/patterns';
 import { prKey } from '@once-upon-a-diff/terms/ids';
-import { REPO_RE, sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { newId } from '@once-upon-a-diff/foundation/new-ids';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { ensureCard, findCard, recordedCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
+import { ensureCard, findCard } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import type { EnsureInput } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LearnedCard, LearnedCards } from './learned.ts';
+import { checkedCard, factsOf, hasCardFor, recordedOf, retryKeyOf } from './learned-facts.ts';
 import { doubledTwin, mayDropTwin } from './twin-drop.ts';
 import { isClosed, isListed } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { cardOnlyInvariantProblems } from '@once-upon-a-diff/state/queues/backlog/invariants';
@@ -33,44 +31,12 @@ import { cardOnlyInvariantProblems } from '@once-upon-a-diff/state/queues/backlo
 export const MAX_WRITES = 40;
 /** How long a card whose write failed is left alone. */
 export const RETRY_MS = 5 * 60 * 1000;
-const TITLE_MAX = 200;
-const WORKTREE_MAX = 500;
 
-/** The learned card with the facts the store would refuse dropped, or null when its repo or branch is one (the store throws on those). */
-function checked(card: LearnedCard): LearnedCard | null {
-  if (!REPO_RE.test(card.repo) || !CARD_BRANCH_RE.test(card.branch)) {
-    return null;
-  }
-  const title = card.title
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .trim()
-    .slice(0, TITLE_MAX)
-    .trim();
-  return {
-    ...card,
-    title: title || card.branch,
-    worktree:
-      card.worktree && path.isAbsolute(card.worktree) && card.worktree.length <= WORKTREE_MAX
-        ? card.worktree
-        : null,
-    pr: card.pr && Number.isInteger(card.pr) && card.pr > 0 ? card.pr : null,
-    story: card.story && STORY_ID_RE.test(card.story) ? card.story : null,
-    session: card.session && SESSION_RE.test(card.session) ? card.session : null,
-  };
-}
+const hasWhereWanted = (wanted: unknown, have: unknown): boolean => !wanted || !!have;
 
-/** Whether a card in any state names this work's story on its repo (another PR's card is not the story's). */
-function hasCardFor(items: BacklogItem[], card: LearnedCard): boolean {
-  return (
-    !!card.story &&
-    items.some(
-      (item) =>
-        item.story === card.story &&
-        (card.repo ? sameRepo(item.repo, card.repo) : !item.repo) &&
-        !(card.pr && item.pr && item.pr !== card.pr),
-    )
-  );
+interface BuildState {
+  items: BacklogItem[];
+  writes: number;
 }
 
 export class CardKeeper {
@@ -117,13 +83,13 @@ export class CardKeeper {
   /** Whether the card already has a value for every fact the build has (a fact it has is not replaced, so it is not a reason to write). */
   private holds(item: BacklogItem, learned: LearnedCard): boolean {
     return (
-      (!learned.repo || !!item.repo) &&
-      (!learned.branch || !!item.branch) &&
+      hasWhereWanted(learned.repo, item.repo) &&
+      hasWhereWanted(learned.branch, item.branch) &&
       // a listed card is a person's: the checkout of the work is not written onto it (an old claim row's is, and its readers lean on that)
-      (!learned.worktree || !!item.worktree || isListed(item)) &&
-      (!learned.pr || !!item.pr) &&
-      (!learned.story || !!item.story) &&
-      (!learned.session || !!item.session)
+      (hasWhereWanted(learned.worktree, item.worktree) || isListed(item)) &&
+      hasWhereWanted(learned.pr, item.pr) &&
+      hasWhereWanted(learned.story, item.story) &&
+      hasWhereWanted(learned.session, item.session)
     );
   }
 
@@ -175,74 +141,84 @@ export class CardKeeper {
         this.ended.add(prKey(ended.repo, ended.number));
       }
       this.open = new Set(learned.open.map((one) => prKey(one.repo, one.number)));
-      let items = this.store.items();
-      this.noticeMerges(learned.mergeNoticed ?? [], items, nowMs);
-      let writes = 0;
+      const build: BuildState = { items: this.store.items(), writes: 0 };
+      this.noticeMerges(learned.mergeNoticed ?? [], build.items, nowMs);
       for (const raw of learned.cards) {
-        if (writes >= MAX_WRITES) {
+        if (build.writes >= MAX_WRITES) {
           break;
         }
-        const card = checked(raw);
-        const key = card && [card.repo, card.branch, card.pr, card.story, card.session].join('\0');
-        if (!card || !key || (this.failed.get(key) ?? 0) > nowMs) {
-          continue;
-        }
-        const facts: Omit<EnsureInput, 'title'> = {
-          source: card.source,
-          repo: card.repo,
-          branch: card.branch,
-          pr: card.pr,
-          story: card.story,
-          session: card.session,
-          worktree: card.worktree,
-        };
-        const recorded = recordedCard(items, {
-          repo: card.repo,
-          number: card.pr ?? card.asked ?? null,
-          recorded: card.recorded,
-        });
-        if (recorded && isClosed(recorded)) {
-          continue;
-        }
-        const twin = doubledTwin(items, recorded, card);
-        if (twin && !mayDropTwin(this.home, twin, card)) {
-          continue;
-        }
-        if (twin) {
-          this.store.drop(twin.id, 'keeper:doubled');
-          items = this.store.items();
-        }
-        const found =
-          recorded ??
-          findCard(
-            items.filter((item) => !this.passedOver(item, card)),
-            facts,
-          );
-        if (found && this.holds(found, card)) {
-          continue;
-        }
-        if (!found && hasCardFor(items, card)) {
-          continue;
-        }
-        writes++;
-        try {
-          ensureCard(this.store, {
-            ...facts,
-            title: card.title,
-            by: 'keeper',
-            worktree: found && isListed(found) ? null : card.worktree,
-            keepListedClear: true,
-            ...this.target(found, items, facts),
-          } as EnsureInput);
-          items = this.store.items();
-        } catch (err) {
-          this.failed.set(key, nowMs + RETRY_MS);
-          this.log(`card keeper: ${card.repo}@${card.branch}: ${(err as Error).message}`);
-        }
+        this.applyCard(raw, build, nowMs);
       }
-      this.checkInvariants(items);
+      this.checkInvariants(build.items);
     } catch (err) {
       this.log(`card keeper: ${(err as Error).message}`);
     }
+  }
+
+  private applyCard(raw: LearnedCard, build: BuildState, nowMs: number): void {
+    const card = checkedCard(raw);
+    if (!card || (this.failed.get(retryKeyOf(card)) ?? 0) > nowMs) {
+      return;
+    }
+    const recorded = recordedOf(build.items, card);
+    if (recorded && isClosed(recorded)) {
+      return;
+    }
+    if (!this.twinCleared(build, recorded, card)) {
+      return;
+    }
+    const found = recorded ?? this.foundByFacts(build.items, card);
+    if (found ? this.holds(found, card) : hasCardFor(build.items, card)) {
+      return;
+    }
+    build.writes++;
+    this.write(build, card, found, nowMs);
+  }
+
+  private foundByFacts(items: BacklogItem[], card: LearnedCard): BacklogItem | undefined {
+    return findCard(
+      items.filter((item) => !this.passedOver(item, card)),
+      factsOf(card),
+    );
+  }
+
+  private write(
+    build: BuildState,
+    card: LearnedCard,
+    found: BacklogItem | undefined,
+    nowMs: number,
+  ): void {
+    const facts = factsOf(card);
+    try {
+      ensureCard(this.store, {
+        ...facts,
+        title: card.title,
+        by: 'keeper',
+        worktree: found && isListed(found) ? null : card.worktree,
+        keepListedClear: true,
+        ...this.target(found, build.items, facts),
+      } as EnsureInput);
+      build.items = this.store.items();
+    } catch (err) {
+      this.failed.set(retryKeyOf(card), nowMs + RETRY_MS);
+      this.log(`card keeper: ${card.repo}@${card.branch}: ${(err as Error).message}`);
+    }
+  }
+
+  /** False when the card's doubled twin may not be dropped yet: the card waits. */
+  private twinCleared(
+    build: BuildState,
+    recorded: BacklogItem | undefined,
+    card: LearnedCard,
+  ): boolean {
+    const twin = doubledTwin(build.items, recorded, card);
+    if (twin && !mayDropTwin(this.home, twin, card)) {
+      return false;
+    }
+    if (twin) {
+      this.store.drop(twin.id, 'keeper:doubled');
+      build.items = this.store.items();
+    }
+    return true;
   }
 }

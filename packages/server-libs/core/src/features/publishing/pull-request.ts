@@ -130,15 +130,15 @@ async function openPull(repo: string, branch: string): Promise<PrView['pull']> {
   }
 }
 
+const baseOf = (repoPath: string, meta: StoryMeta, draft: PrDraft | null): string =>
+  (draft && draft.base) || namedBase(repoPath, meta.base) || (defaultBranchOf(repoPath) ?? 'main');
+
 /** Where a local story's branch stands, for the page's Create pull request box. */
 export async function prView(meta: StoryMeta, draft: PrDraft | null): Promise<PrView> {
   const repoPath = gitDirOf(meta);
   const repo = storyRepo(meta);
   const branch = meta.branch || null;
-  const base =
-    (draft && draft.base) ||
-    namedBase(repoPath, meta.base) ||
-    (defaultBranchOf(repoPath) ?? 'main');
+  const base = baseOf(repoPath, meta, draft);
   const headSha = branch ? headOf(repoPath, branch) : null;
   const view: PrView = {
     repo,

@@ -18,17 +18,25 @@ export function repoAt(cwd: string): string | null {
   }
 }
 
-/** `value` as a story id. `repoHere` says which repo a bare number means (the caller's checkout). */
-export function resolveStory(home: string, value: string, repoHere: () => string | null): string {
-  const text = String(value).trim();
+function storyOfCard(home: string, text: string): string | null {
   const card = BACKLOG_ID_RE.test(text)
     ? new BacklogStore(home).items().find((one) => one.id === text)
     : undefined;
-  if (card) {
-    if (!card.story) {
-      throw new Error(`--story ${text}: that card has no story yet`);
-    }
-    return card.story;
+  if (!card) {
+    return null;
+  }
+  if (!card.story) {
+    throw new Error(`--story ${text}: that card has no story yet`);
+  }
+  return card.story;
+}
+
+/** `value` as a story id. `repoHere` says which repo a bare number means (the caller's checkout). */
+export function resolveStory(home: string, value: string, repoHere: () => string | null): string {
+  const text = String(value).trim();
+  const cardStory = storyOfCard(home, text);
+  if (cardStory) {
+    return cardStory;
   }
   const pr = parsePrRef(text);
   let repo: string | null = pr ? pr.repo : null;

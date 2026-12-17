@@ -5,7 +5,10 @@
  * ref, counted in the checkout its latest work run started in. What is not there reads as unknown, which `readyColumn` treats as Ready, as the
  * board does before GitHub has answered. Not read: the moved-past-the-reviewed-commit fact (`working`), which needs patch ids.
  */
-import { readGithubAnswers } from '@once-upon-a-diff/adapters/stores/github-answers';
+import {
+  readGithubAnswers,
+  type GithubAnswers,
+} from '@once-upon-a-diff/adapters/stores/github-answers';
 import { unpushedCount } from '@once-upon-a-diff/adapters/git';
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
@@ -14,6 +17,7 @@ import {
   readyFactsOf,
   type ReadyFacts,
 } from '@once-upon-a-diff/state/queues/backlog/ready';
+import type { PrInfo } from '@once-upon-a-diff/contracts/types';
 import { wasReset } from '@once-upon-a-diff/state/queues/backlog/card-state';
 import { isWorkRun } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -42,34 +46,57 @@ export const typedPrOf = (
 ): number | null | undefined =>
   [...runs].reverse().find(isWorkRun)?.result?.pr ?? (wasReset(item) ? null : item.pr);
 
+const unknownFacts = (): FileReadyFacts => ({
+  facts: { pr: 'unknown', pushed: null },
+  prNumber: null,
+  answeredAt: null,
+  unpushed: null,
+  merged: false,
+});
+
+type BranchAnswer = GithubAnswers['branches'][string] | undefined;
+type TypedPr = PrInfo | null;
+
+function typedAnswer(
+  answers: GithubAnswers,
+  item: { repo: string; branch: string },
+  typedPr: number | null | undefined,
+): TypedPr {
+  return typedPr
+    ? notLandedElsewhere(answers.prs[prKey(item.repo, typedPr)]?.info, item.branch)
+    : null;
+}
+
+const isShippedBy = (answer: BranchAnswer, typed: TypedPr): boolean =>
+  isShipped({ pr: typed }) || isShipped({ pr: answer?.pr });
+
+function factsOfAnswers(
+  answer: BranchAnswer,
+  typed: TypedPr,
+  unpushed: number | null,
+): FileReadyFacts {
+  return {
+    facts: readyFactsOf({ branchPr: answer?.pr, typedPr: typed, unpushed }),
+    prNumber: answer?.pr?.number ?? typed?.number ?? null,
+    answeredAt: answer?.at ?? null,
+    unpushed,
+    merged: isShippedBy(answer, typed),
+  };
+}
+
 export function readyFactsFromFiles(
   home: string,
   item: Pick<BacklogItem, 'repo' | 'branch' | 'pr' | 'reset_at'>,
   runs: LedgerAgent[],
   now = Date.now(),
 ): FileReadyFacts {
-  if (!item.repo || !item.branch) {
-    return {
-      facts: { pr: 'unknown', pushed: null },
-      prNumber: null,
-      answeredAt: null,
-      unpushed: null,
-      merged: false,
-    };
+  const { repo, branch } = item;
+  if (!repo || !branch) {
+    return unknownFacts();
   }
   const answers = readGithubAnswers(home, now);
-  const answer = answers.branches[branchKey(item.repo, item.branch)];
-  const typedPr = typedPrOf(item, runs);
-  const typed = typedPr
-    ? notLandedElsewhere(answers.prs[prKey(item.repo, typedPr)]?.info, item.branch)
-    : null;
+  const answer = answers.branches[branchKey(repo, branch)];
+  const typed = typedAnswer(answers, { repo, branch }, typedPrOf(item, runs));
   const dir = checkoutOf(runs);
-  const unpushed = dir ? unpushedCount(dir, item.branch) : null;
-  return {
-    facts: readyFactsOf({ branchPr: answer?.pr, typedPr: typed, unpushed }),
-    prNumber: answer?.pr?.number ?? typed?.number ?? null,
-    answeredAt: answer?.at ?? null,
-    unpushed,
-    merged: isShipped({ pr: typed }) || isShipped({ pr: answer?.pr }),
-  };
+  return factsOfAnswers(answer, typed, dir ? unpushedCount(dir, branch) : null);
 }

@@ -96,52 +96,61 @@ export function report(findings: Finding[], out: (text: string) => unknown): boo
   return fails === 0;
 }
 
+interface DoctorOptions {
+  port?: number | string;
+  wait?: number;
+  out?: (text: string) => unknown;
+  /** the Node to judge, for tests; the one running doctor by default */
+  nodeVersion?: string;
+  /** the `git --version` text to judge, for tests; this machine's git by default */
+  gitVersion?: string | null;
+  /** puma-dev's link to the bridge, and the addresses a port listens on past this machine: for tests */
+  pumaDevLink?: string;
+  /** the bridge's LaunchAgent as launchd and its file say it is: for tests; this Mac's by default */
+  launchAgent?: () => Promise<LaunchAgentFacts>;
+  proxyListeners?: (port: number) => string[];
+  /** compact the logs (`--fix`), keeping the old ones; runs over `keepDays` days old go. Without it doctor writes nothing */
+  fix?: boolean;
+  keepDays?: number;
+}
+
+type HostFacts = Pick<
+  Env,
+  'nodeVersion' | 'gitVersion' | 'pumaDevLink' | 'launchAgent' | 'proxyListeners'
+>;
+
+function hostFacts({
+  nodeVersion = process.versions.node,
+  gitVersion = gitVersionText(),
+  pumaDevLink = path.join(os.homedir(), '.puma-dev', 'once-upon'),
+  launchAgent = readLaunchAgentFacts,
+  proxyListeners = openListeners,
+}: DoctorOptions): HostFacts {
+  return { nodeVersion, gitVersion, pumaDevLink, launchAgent, proxyListeners };
+}
+
 /**
  * Runs every check; resolves true when nothing FAILed. opts.port overrides the config's.
  */
 export async function doctor(
   home: string,
   cfg: Pick<Config, 'port' | 'token'>,
-  {
+  options: DoctorOptions = {},
+): Promise<boolean> {
+  const {
     port: portOpt,
     wait = 0,
     out = (text) => process.stdout.write(text + '\n'),
-    nodeVersion = process.versions.node,
-    gitVersion = gitVersionText(),
-    pumaDevLink = path.join(os.homedir(), '.puma-dev', 'once-upon'),
-    launchAgent = readLaunchAgentFacts,
-    proxyListeners = openListeners,
     fix = false,
     keepDays = DEFAULT_ARCHIVE_DAYS,
-  }: {
-    port?: number | string;
-    wait?: number;
-    out?: (text: string) => unknown;
-    /** the Node to judge, for tests; the one running doctor by default */
-    nodeVersion?: string;
-    /** the `git --version` text to judge, for tests; this machine's git by default */
-    gitVersion?: string | null;
-    /** puma-dev's link to the bridge, and the addresses a port listens on past this machine: for tests */
-    pumaDevLink?: string;
-    /** the bridge's LaunchAgent as launchd and its file say it is: for tests; this Mac's by default */
-    launchAgent?: () => Promise<LaunchAgentFacts>;
-    proxyListeners?: (port: number) => string[];
-    /** compact the logs (`--fix`), keeping the old ones; runs over `keepDays` days old go. Without it doctor writes nothing */
-    fix?: boolean;
-    keepDays?: number;
-  } = {},
-): Promise<boolean> {
+  } = options;
   const env: Env = {
     home,
     cfg,
     port: Number(portOpt || cfg.port),
     wait,
     fetchHealth,
-    nodeVersion,
-    gitVersion,
-    pumaDevLink,
-    launchAgent,
-    proxyListeners,
+    ...hostFacts(options),
     fix,
     keepDays,
     items: lazy(() => new BacklogStore(home).listed()),

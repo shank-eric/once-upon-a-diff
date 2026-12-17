@@ -15,6 +15,7 @@ import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { ensureCard, findCard, landedCardOn } from '@once-upon-a-diff/state/queues/backlog/ensure';
 import { coveringRun, isWorkRun, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import { implicitTitle } from '@once-upon-a-diff/state/records/agents/implicit';
+import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { finishRun } from './finish-run.ts';
 import { runRegistry } from './registry.ts';
@@ -48,6 +49,77 @@ export interface RecordedFix {
   finished?: LedgerAgent;
 }
 
+function verifiedSha(input: RecordFixInput, dir: string): string {
+  // git is the truth for the commit: a typo must not record a wrong tip. Only a named checkout is checked (a PR story's fix has
+  // none: the caller's folder is not known to hold it), and one that is gone or no repo is not checked either
+  const full = input.checkout ? commitOf(dir, input.sha) : null;
+  if (input.checkout && commitOf(dir, 'HEAD') && (!full || !isAncestor(dir, full, 'HEAD'))) {
+    throw new Error(`${input.sha} is not a commit at or behind HEAD in ${dir}`);
+  }
+  return full ?? input.sha;
+}
+
+function cardForFix(store: BacklogStore, input: RecordFixInput): { id: string; made: boolean } {
+  // a fix is always a run on a card: one is made when the branch has none open (a landed one)
+  const title = implicitTitle(input.task) || `fix on ${input.branch}`;
+  const ensured = ensureCard(store, {
+    source: 'agent',
+    title,
+    note: input.task === title ? null : input.task.slice(0, BACKLOG_NOTE_MAX),
+    repo: input.repo,
+    branch: input.branch,
+    worktree: input.checkout,
+    by: 'fixed',
+  });
+  return { id: ensured.item.id, made: ensured.made };
+}
+
+function coveredFix(
+  store: BacklogStore,
+  agents: LedgerAgent[],
+  where: {
+    open: BacklogItem | undefined;
+    repo: string;
+    branch: string;
+    sha: string;
+    nowMs: number;
+  },
+): RecordedFix | null {
+  const { open, repo, branch, sha, nowMs } = where;
+  const judged = open ?? landedCardOn(store.items(), repo, branch);
+  const covering = judged ? coveringRun(runsOf({ id: judged.id }, agents), sha, nowMs) : undefined;
+  if (!covering) {
+    return null;
+  }
+  return {
+    run: covering.run ?? null,
+    card: covering.card ?? judged?.id ?? null,
+    covered: true,
+    madeCard: false,
+  };
+}
+
+function sidOf(input: RecordFixInput, latestWork: LedgerAgent | undefined): string {
+  const sid = input.sid ?? input.session?.slice(0, 8) ?? latestWork?.sid;
+  if (!sid) {
+    throw new Error(
+      'no session to record the fix under: run it from a Claude session (CLAUDE_CODE_SESSION_ID), or pass --sid SID8',
+    );
+  }
+  return sid;
+}
+
+function fixStartedAt(
+  input: RecordFixInput,
+  where: { dir: string; sha: string; nowMs: number },
+  latestWork: LedgerAgent | undefined,
+): Date {
+  const { dir, sha, nowMs } = where;
+  // backdated to the work's start so `carryApproval` counts a commit made after it; never before the card's last work run began
+  const began = Date.parse(input.since ?? '') || (commitTime(dir, sha)?.getTime() ?? nowMs);
+  return new Date(Math.min(nowMs, Math.max(began, (latestWork?.started?.getTime() ?? 0) + 1000)));
+}
+
 export async function recordFix(
   home: string,
   input: RecordFixInput,
@@ -56,58 +128,21 @@ export async function recordFix(
   const { repo, branch } = input;
   const nowMs = options.now ?? Date.now();
   const dir = input.checkout ?? options.cwd ?? process.cwd();
-  // git is the truth for the commit: a typo must not record a wrong tip. Only a named checkout is checked (a PR story's fix has
-  // none: the caller's folder is not known to hold it), and one that is gone or no repo is not checked either
-  const full = input.checkout ? commitOf(dir, input.sha) : null;
-  if (input.checkout && commitOf(dir, 'HEAD') && (!full || !isAncestor(dir, full, 'HEAD'))) {
-    throw new Error(`${input.sha} is not a commit at or behind HEAD in ${dir}`);
-  }
-  const sha = full ?? input.sha;
+  const sha = verifiedSha(input, dir);
   const registry = runRegistry(home, options.mirror);
   const agents = registry.agents();
   const store = new BacklogStore(home);
   // the one lookup by branch, here at the writer: the board reaches the same card by the PR, story or session the keeper linked
   const open = findCard(store.items(), { source: 'agent', repo, branch });
-  const judged = open ?? landedCardOn(store.items(), repo, branch);
-  const covering = judged ? coveringRun(runsOf({ id: judged.id }, agents), sha, nowMs) : undefined;
-  if (covering) {
-    return {
-      run: covering.run ?? null,
-      card: covering.card ?? judged?.id ?? null,
-      covered: true,
-      madeCard: false,
-    };
+  const covered = coveredFix(store, agents, { open, repo, branch, sha, nowMs });
+  if (covered) {
+    return covered;
   }
-  let card = open?.id ?? null;
-  let madeCard = false;
-  if (!card) {
-    // a fix is always a run on a card: one is made when the branch has none open (a landed one)
-    const title = implicitTitle(input.task) || `fix on ${branch}`;
-    const ensured = ensureCard(store, {
-      source: 'agent',
-      title,
-      note: input.task !== title ? input.task.slice(0, BACKLOG_NOTE_MAX) : null,
-      repo,
-      branch,
-      worktree: input.checkout,
-      by: 'fixed',
-    });
-    card = ensured.item.id;
-    madeCard = ensured.made;
-  }
+  const ensured = open ? { id: open.id, made: false } : cardForFix(store, input);
+  const card = ensured.id;
   const latestWork = runsOf({ id: card }, agents).filter(isWorkRun).pop();
-  const sid = input.sid ?? input.session?.slice(0, 8) ?? latestWork?.sid;
-  if (!sid) {
-    throw new Error(
-      'no session to record the fix under: run it from a Claude session (CLAUDE_CODE_SESSION_ID), or pass --sid SID8',
-    );
-  }
+  const sid = sidOf(input, latestWork);
   const name = runNameOf('fix-', branch);
-  // backdated to the work's start so `carryApproval` counts a commit made after it; never before the card's last work run began
-  const began = Date.parse(input.since ?? '') || (commitTime(dir, sha)?.getTime() ?? nowMs);
-  const startedAt = new Date(
-    Math.min(nowMs, Math.max(began, (latestWork?.started?.getTime() ?? 0) + 1000)),
-  );
   await startRun(
     home,
     {
@@ -118,7 +153,7 @@ export async function recordFix(
       task: input.task,
       card,
       cwd: dir,
-      at: startedAt,
+      at: fixStartedAt(input, { dir, sha, nowMs }, latestWork),
       by: input.by,
     },
     options,
@@ -135,5 +170,5 @@ export async function recordFix(
     },
     options,
   );
-  return { run: finished.run ?? null, card, covered: false, madeCard, finished };
+  return { run: finished.run ?? null, card, covered: false, madeCard: ensured.made, finished };
 }
