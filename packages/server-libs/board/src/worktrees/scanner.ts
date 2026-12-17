@@ -93,10 +93,6 @@ export class WorktreeScanner {
     }
   }
 
-  /**
-   * Starts a scan in the background unless one is running or the last was lately; `seeds` are folders of repos the
-   * board knows of. Never waits.
-   */
   kick(seeds: string[] = []): void {
     this.seeds = seeds;
     const now = this.now();
@@ -201,10 +197,6 @@ export class WorktreeScanner {
       });
   }
 
-  /**
-   * The facts of one worktree worked out now, not from what was kept: the cleanup endpoint's own look. null when git
-   * no longer lists it. The status is taken afresh and a timeout leaves it unknown.
-   */
   async refreshOne(dir: string): Promise<WorktreeFacts | null> {
     const known = this.find(dir);
     if (!known) {

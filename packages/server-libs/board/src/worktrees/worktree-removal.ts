@@ -17,10 +17,6 @@ export interface RemovalState {
   locked: boolean;
 }
 
-/**
- * Asks git why a removal failed: `git status` lists modified or untracked files (what `worktree remove` refuses), and
- * `git worktree list --porcelain` says whether the worktree is locked. A question git can't answer counts as no.
- */
 export async function removalState(
   run: Runner,
   main: string,

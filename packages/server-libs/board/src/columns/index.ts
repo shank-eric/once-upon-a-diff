@@ -1,40 +1,4 @@
-/**
- * Which column a card goes in: the work moves left to right to merge. The first that fits (the named predicates below hold
- * the exact tests; stages/agents.ts and cardPhase set the columns that need no approval):
- *
- *   done      the PR merged, whatever still runs on it (the board drops it an hour later); a card landed with no PR
- *             (`isLandedLocal`) is done too, but only after waiting, checks, working and thinking, so it comes below them
- *   waiting   `isWaiting`
- *   checks    `hasGate`: the launching session is the next actor, not you. Above working, because the session is busy
- *             exactly while it checks the plan or fixes the findings, and a running critic is a running agent
- *   hold      not decided here: the backlog stage (state/queues/backlog/cards/index.ts) puts a card on hold by hand, or waiting on a
- *             `backlog after` card, there after the columns are set (an agent has no work on it, and you cannot ship it yet)
- *   working   `isWorking`
- *   thinking  a busy session with no work card to sit in (its `thinking` flag, set where the sessions are placed), or a
- *             research agent still running with no card
- *   (done)    a card landed with no PR, once nothing above is in progress
- *   error     a failed agent on the card (after merged and landed: a failure on a done card is not news)
- *   ship      `isApprovedLocal` (on someone else's open PR only while the checkout has commits on top of their branch:
- *             `countsAhead`); also, with no approval needed, finished work on a pushed branch that GitHub says has no PR
- *   back      something is on you: `isAskedOfYou`, an unopened new version of its PR story, or an unread answer to a
- *             question you asked in the story of your own PR
- *   ready     the Mac's side (`onLocalSide`): a built story you haven't reviewed with no PR yet, an agent's `[review]`
- *             ("done" is not done until you've seen it), or a finished author's commit on an unpushed branch with no PR. A
- *             card with a PR is on GitHub's side (back or pr_open) unless it is your own PR with commits not pushed yet, or
- *             the open PR is someone else's (`isForeignOpenPr`) and the card's local story is not approved: that PR is not
- *             where you review your story, so the story waits in Ready (stages/story-card.ts keeps it unreviewed)
- *   pr_open   pushed with a PR, and nothing waits on you
- *   research  a finished research agent with no card and no result, or a session that was Thinking and went idle within the
- *             finished-agent timer (its `researched` flag; never one that launched agents)
- *   error     also a session whose tab says error
- *   idle      nothing is happening and there is no PR
- *
- * A card that would be in ready, but whose branch has moved past the commit its story was told over (a new commit or an
- * amend, not a pure rebase: stages/moved.ts) is in checks instead: a retell is owed. A retell puts it back in ready.
- *
- * A card in Back to you clears when you mark its story reviewed, open it, submit your review on GitHub, or the auto-review
- * rules fire.
- */
+/** The first rule that fits, in the order set out in ADR-7. */
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { decidesColumn } from '@once-upon-a-diff/terms/listed-sessions';
 import { holdsError } from '@once-upon-a-diff/state/queues/backlog/phase';
@@ -70,12 +34,7 @@ export {
   type ColumnDisagreement,
 } from './disagreements.ts';
 
-/**
- * Whether the card's work is on the Mac's side as its story sees it. An ahead PR is on the Mac's side through its local story only:
- * a PR story keeps the GitHub side's rules for its own arms. Someone else's open PR does the same for a local story that is not
- * approved, and for an approved one while its checkout has commits on top of their branch (countsAhead: onLocalSide); an approved
- * one with nothing on top falls through to pr_open. A PR card never goes to Agent checks for a moved branch (couldBeReady needs no PR)
- */
+/** An ahead PR is on the Mac's side through its local story only; a PR story keeps the GitHub side's rules. */
 function isLocalWork(input: ColumnInput): boolean {
   const { pr, story } = input;
   return (
@@ -85,12 +44,7 @@ function isLocalWork(input: ColumnInput): boolean {
   );
 }
 
-/**
- * An answer to a question you asked, unread: back to you on the GitHub side for your own PR, in Ready while there is no PR. On
- * someone else's PR the answer is a chip on the card, not a reason to leave PR open (you asked about their code while
- * reviewing it; the ball is theirs unless GitHub requests you or its story has a new version). A stub PR (before GitHub says
- * who wrote it) is not known to be yours: it stays in PR open, marked unconfirmed, until it fills in
- */
+/** On someone else's PR an answer is a chip, not a reason to leave PR open; a stub PR is not known to be yours. */
 function hasAnswerForYou({ pr, story }: Pick<ColumnInput, 'pr' | 'story'>): boolean {
   return !!story?.answered && (!pr || pr.mine);
 }
@@ -101,11 +55,6 @@ function isParkedForReview(input: ColumnInput, local: boolean): boolean {
   return local && !(story && isReviewed(story)) && agents.some((agent) => agent.review);
 }
 
-/**
- * Ready for your review is the Mac's side: a story whose work has no PR. Once a PR exists (even with a local story of its
- * branch, or a PR story you haven't opened), the card follows the PR's rules on the GitHub side, except for the local story of
- * someone else's open PR (`local`)
- */
 function unreadColumn(
   story: ColumnInput['story'],
   local: boolean,

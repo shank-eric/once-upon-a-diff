@@ -1,8 +1,3 @@
-/**
- * The units of work: every built PR story, the PRs merged in the last day, the PRs GitHub waits on you for, the PRs a
- * session has claimed a build for, and the local stories (a branch's story before any PR). A work becomes a card in
- * cards.ts; a session on its branch joins it in place-sessions.ts.
- */
 import { branchKey, prWorkKey } from '@once-upon-a-diff/terms/ids';
 import {
   type LocalEntry,
@@ -29,11 +24,6 @@ export {
   startWork,
 } from './work-basics.ts';
 
-/**
- * Puts each work on its stored card (`Work.card`) from the facts the card recorded: its PR, story, session and attach (`findWorkCard`).
- * Every later join goes by the id. A work already on a card keeps it, so a second call (after the sessions made works of their own)
- * adds only the new ones.
- */
 export function assignCards(
   works: Map<string, Work>,
   stored: BacklogItem[],
@@ -118,10 +108,6 @@ function checkoutsOf(entries: LocalEntry[]): CollectedWorks['localCheckouts'] {
   return checkouts;
 }
 
-/**
- * Each PR story in the list's order, standing for the one its PR shows: of two stories for one PR the one a card's slot names, else the
- * one that recorded its card, else the last in the list (the work of the last one started wins: `startWork` overwrites). The order of the works is the list's.
- */
 function shownStories(stories: InboxStory[], stored: BacklogItem[]): InboxStory[] {
   const rank = (story: InboxStory) =>
     (stored.some((card) => card.story === story.id) ? 2 : 0) + (story.card ? 1 : 0);

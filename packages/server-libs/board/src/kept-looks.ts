@@ -130,10 +130,6 @@ export class KeptLooks {
     return this.background.size > 0;
   }
 
-  /**
-   * Resolves once the background looks in flight are in (a look can start another, so it loops) and drops the pending write
-   * of the looks (discarded, not saved): a test that is done with its board waits here so no git child or timer outlives it.
-   */
   async idle(): Promise<void> {
     while (this.background.size) {
       await Promise.allSettled([...this.background]);
@@ -156,11 +152,6 @@ export class KeptLooks {
     }
   }
 
-  /**
-   * The GitHub repo of a session's folder, without holding the snapshot up: it waits for the lookup (timed out and
-   * kept per folder in config/repos.ts) only a moment, then goes on with what was last known. A lookup that finishes
-   * later drops the kept snapshot, so the next one has it.
-   */
   private async repoOf(cwd: string): Promise<string | null> {
     const lookup = (this.host.options.repoOf || repoOfCheckoutAsync)(cwd);
     let timer: NodeJS.Timeout | undefined;

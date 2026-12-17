@@ -1,9 +1,4 @@
-/*
- * A parent session's own runs (`agent start --self`, named `self-XXXXXX`) and what the board does with them. A session that has
- * registered one is a registered session: the board no longer guesses its card from its branch (it sits on no landed or
- * ready card), shows it Thinking while it is busy with no run open, and shows a run whose session is gone as stopped. A busy
- * session of any kind with no author or fixer run open under its id is Thinking too, unless it sits on a work card (place-sessions.ts). Pure.
- */
+/* A session that registered a self run and has none open is not placed by its branch (isStray). */
 import { isSelfName } from '@once-upon-a-diff/terms/ids';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -28,10 +23,6 @@ export function selfSessions(agents: LedgerAgent[]): {
   return { registered, open };
 }
 
-/**
- * The sessions (first 8 of the id) with a work run open now: an author or a fixer (kind author), work on a card. A subagent
- * shares its parent's sid, so a research or helper run (or a critic or storyteller) under it is no work of the session's own.
- */
 export function openSessions(agents: LedgerAgent[]): Set<string> {
   return new Set(
     agents
@@ -44,11 +35,7 @@ export function openSessions(agents: LedgerAgent[]): Set<string> {
   );
 }
 
-/**
- * The agents with each open run of a session that is gone shown stopped, at its last sign of life (the board never writes, so a
- * session that comes back, the same id, simply has its run open again). `liveSids` is the first 8 of each live session's id;
- * an empty list is a scan that found nothing, not proof that every session left, so it changes nothing.
- */
+/** An empty `liveSids` is a scan that found nothing, not proof that every session left. */
 export function endGoneSelfRuns(agents: LedgerAgent[], liveSids: string[]): LedgerAgent[] {
   if (!liveSids.length) {
     return agents;
@@ -108,16 +95,7 @@ function cardsBySession(agents: LedgerAgent[]): {
   return { open: openCardsBySession(agents), started: startedCardsBySession(agents) };
 }
 
-/**
- * Where each session (first 8 of the id) does its work, by the cards its runs name, so a session in a checkout on the default
- * branch (or on a branch with no work) is placed with its card's branch instead of its own. A session with a run open now is
- * placed by the card its open runs name (any kind, a parked one too; an uncarded run is ignored), and never by a finished run: with
- * two such cards that give a place, or none, it has no entry and keeps its own branch. With none open, by the card its latest
- * STARTED carded run named, however long ago (a run names its card for good: finishing it does not end the claim, a newer run on
- * another card does, and so does that card landing or being dropped, which no older card takes over). A card no stored item names
- * (`card backfill` stores the ones older runs made) or with no branch (a helper's implicit card) is skipped as no card. `open` says
- * which placed it: a home a finished run gave is only a claim the board may list (`decidesColumn`). Pure.
- */
+/** A run's claim outlives its finish: only a newer run on another card, or the card landing or dropping, ends it. */
 export function sessionHomes(
   agents: LedgerAgent[],
   items: BacklogItem[],

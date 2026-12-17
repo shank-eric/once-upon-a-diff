@@ -1,9 +1,3 @@
-/**
- * The live sessions: what the registry, the status source and the transcripts say of them, and which card
- * each goes on. A session on a branch of its own, or whose runs name a card on one, joins that branch's work (works.ts); a
- * session standing alone is a card of its own (cards.ts); the voice session is pinned above the columns; an editor's session is in
- * the editors strip alone; a session that only listens is shown in the Listeners lane; one with no prompt yet is a chip in the Blank strip.
- */
 import path from 'node:path';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { SubagentLiveness } from '@once-upon-a-diff/adapters/claude-sessions/subagent-liveness';
@@ -150,11 +144,7 @@ export async function readSessionFacts(
   };
 }
 
-/**
- * What the board remembers of a session between builds: its status and since when, whether its last working build had it
- * Thinking (`thought`), and when it went idle after that (`restedAt`, ms): it is in Research until the finished-agent timer
- * runs out. Memory only, so a restart forgets it and the session just goes quiet.
- */
+/** Memory only: a restart forgets it and the session goes quiet. */
 export interface SeenSession {
   status: BoardStatus;
   since: number;

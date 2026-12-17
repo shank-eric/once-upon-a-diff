@@ -19,10 +19,6 @@ export class RepoTargets {
     }
   }
 
-  /**
-   * What the repo's work is merged into (see Targets). The default branch is origin/HEAD's, else init.defaultBranch, else
-   * main or master, whichever has a ref.
-   */
   async targetsOf(main: MainInfo): Promise<Targets> {
     const name = await defaultBranchOfAsync(main.path, (cwd, args) => this.git(cwd, args));
     const list = name ? await this.lookupTargets(main, [name]) : [];

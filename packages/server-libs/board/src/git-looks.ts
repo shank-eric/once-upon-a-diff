@@ -84,6 +84,7 @@ export async function lookMerged(
     }),
   );
   const shas = log.code === 0 ? log.stdout.split('\n').filter(Boolean) : [];
+  // a reflog that never moved is a branch with no commits of its own: an ancestor of main, but not merged
   if (shas.length <= 1 || shas[0] === shas[shas.length - 1]) {
     return { merged: false, mergedAt: null };
   }

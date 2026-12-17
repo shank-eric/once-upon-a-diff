@@ -1,13 +1,3 @@
-/**
- * The Claude Code sessions the board can reach: which are live (the registry), which one a click may type into, and the
- * line typed into its iTerm tab. Build story types the card's prompt, Start listening types `/once-upon-listen <repo>` or
- * `--story <id>`, and Assign types a backlog item's start line. Everything typed is made here from what the bridge knows,
- * the tab is found from the session's tty, and nothing is typed unless the session is at its prompt: working or waiting
- * on you means no.
- *
- * It asks the board for two things it does not own (the last snapshot, and what that build knew of the sessions) through
- * `SessionsFeed`, so nothing here imports the Board.
- */
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
@@ -82,19 +72,11 @@ export class Sessions {
     return liveSessions(readSettings(this.home).board.sessionsDir);
   }
 
-  /**
-   * Brings a live session's iTerm tab to the front. The id is looked up among the registry's live sessions and its tab
-   * found from its tty here, so nothing the page sent is run or passed on but the session id it names.
-   */
   async focus(sessionId: string): Promise<void> {
     return focusSession(this.home, sessionId);
   }
 
-  /**
-   * The it2 CLI and the live session to type into, or the BoardError saying why not: no it2, no such session, busy, or waiting
-   * on you. `allowBusy` lets a working session take the line (Claude Code queues what is typed while it works): only for the
-   * voice session, which is always mid-turn, and only when the status hook has written for it.
-   */
+  /** `allowBusy` is for the voice session only (always mid-turn), and only when the status hook has written for it. */
   async typeable(
     sessionId: string,
     allowBusy = false,
@@ -113,20 +95,11 @@ export class Sessions {
     return { it2, session };
   }
 
-  /**
-   * The repo a story belongs to (a PR story's, or the local story's repo), or null when its meta names none. A 404 for a
-   * story that does not exist.
-   */
   storyRepoOf(storyId: string): string | null {
     return storyRepoOf(this.stories, storyId);
   }
 
-  /**
-   * The sessions the panel's Start listening may type into for a repo: the board's Start listening rule (idle, in the repo,
-   * an iTerm tab known, not the voice session or one that already listens). From the board's last snapshot, so a click costs no more than a page
-   * poll; `type` checks the chosen session again against live status before it types. With no it2 CLI there is nothing to type
-   * into, so none, and no look at the board.
-   */
+  /** Reads the board's last snapshot, so a click costs no more than a poll; `type` re-checks live status. */
   async listenSessions(repo: string): Promise<ReturnType<typeof listenCandidates>> {
     if (!REPO_RE.test(repo)) {
       throw new BoardError(400, 'a repo (owner/name) is needed');
@@ -149,10 +122,6 @@ export class Sessions {
     };
   }
 
-  /**
-   * The sessions Start listening may type into for a story, as listenOffer answers: the story's repo's, or, for a local story
-   * whose checkout has no origin, the sessions in that checkout. A story that has neither is a 400.
-   */
   async storyListenSessions(storyId: string): Promise<ListenSessions> {
     const repo = this.storyRepoOf(storyId);
     const storyLine = listenKeepStoryPromptFor(storyId);
@@ -179,11 +148,6 @@ export class Sessions {
     };
   }
 
-  /**
-   * Queues Start listening for the next session you use in the repo's (or the story's) checkout, for a session nothing can
-   * type into: the hook (`extras/hooks/listen-pending.sh`) claims it. One of `repo` or `story`; the repo and the checkout
-   * are the bridge's own (a story's meta), never the page's.
-   */
   queueListen(repo: string | null, story: string | null): ListenQueued {
     return queueListenFor(this.home, this.stories, repo, story);
   }
@@ -216,13 +180,6 @@ export class Sessions {
       : listenRepoPrompt(session, ask.repo);
   }
 
-  /**
-   * Types a line into a live session's iTerm tab and presses Enter: Build story (the card's story prompt) or Start listening
-   * (`/once-upon-listen <repo>`, or with a story `/once-upon-listen --story <id>`, the panel's two buttons). The line is made
-   * here from what the bridge knows, the tab is found from the session's tty, and nothing is typed unless the session is at
-   * its prompt: working or waiting on you means no. Build story's `card` is the card clicked: one session can build for
-   * several (a launcher's finished authors), so the line is that card's, never the first one found.
-   */
   async type(
     kind: 'build' | 'listen',
     sessionId: string,

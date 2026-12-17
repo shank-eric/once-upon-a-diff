@@ -1,9 +1,4 @@
-/**
- * What a build reads of the Board's main-thread state, as plain data (`BuildFacts`): the stories, what GitHub last said, and the
- * kept git answers, copied once before the stages run. A stage reads the copy and never the watcher, the looks or the story
- * store. What a live read would also have done (asked GitHub, started a git look) is written down as a `Kick` instead, and
- * `applyKicks` does it on the main thread after the build, so a later step can run the build off the main thread.
- */
+/** What a live read would also have done (asked GitHub, started a git look) is a `Kick`, done by `applyKicks` after the build. */
 import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
 import type { ReviewSnapshot } from '@once-upon-a-diff/core/features/review/github-watcher';
 import type { LocalEntry } from '@once-upon-a-diff/core/features/review/story-lists';

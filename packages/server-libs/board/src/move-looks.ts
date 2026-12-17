@@ -21,11 +21,6 @@ export class MoveLooks {
     this.env = env;
   }
 
-  /**
-   * Whether a tip has moved past the commit a story or an author's work was reviewed at (Lookups.movedPast). The look runs in
-   * the background (a few at a time, the rest on a later poll), so the board build never waits on git; an answer of true drops
-   * the kept snapshot.
-   */
   movedPast(
     checkout: string,
     told: string,

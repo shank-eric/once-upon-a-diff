@@ -30,10 +30,6 @@ function workOfCard(
   );
 }
 
-/**
- * A landed stored card is a merged work for `board_done_hours`, and the card's `landed_at` is when it merged (the merge time on a
- * work merged.json found is replaced by it). A PR that is no work and was not merged here is left to GitHub's lists.
- */
 function startLandedCardWork(
   ctx: BuildContext,
   works: Map<string, Work>,
@@ -90,11 +86,7 @@ function startOpenCardWork(
   });
 }
 
-/**
- * A branch's work found for a card (by its branch, no PR number yet) takes the card's linked PR when that is someone else's open
- * PR and the local story still waits on review: the story is not retired by the watcher's `pr` mark, and the card is Ready for
- * your review with it. Own, merged and approved ones are left as they were.
- */
+/** On someone else's open PR the story is not retired by the watcher's `pr` mark; own, merged and approved ones stay. */
 function giveBranchWorkItsPr(
   ctx: BuildContext,
   work: Work,
@@ -146,11 +138,6 @@ function startStoredWork(
   }
 }
 
-/**
- * A stored card that has a PR is a work too, once the others are in (asked from GitHub by number, as a card's PR is), whether or
- * not a story or GitHub's lists found it; GitHub's lists stay the discovery for a PR no card has. A card's story that is among
- * the local stories goes on the work when it has none (the story store is read by `card.story`).
- */
 export function startStoredWorks(options: StoredWorksOptions): void {
   for (const card of options.stored) {
     if (!isDropped(card) && card.repo && card.pr) {

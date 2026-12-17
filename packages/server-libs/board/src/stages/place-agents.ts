@@ -67,11 +67,6 @@ interface Staying {
   clearsAt: Date | null;
 }
 
-/**
- * Where a shown agent stands in its column and when its card clears, or null when it has no card: a finished agent is gone
- * once its card's Finish cleared it and it has done nothing since, and a finished agent's own card is in its column for a
- * while (until `clearsAt`, or with no timer while a commit waits on you).
- */
 function staying(
   ctx: BuildContext,
   agent: LedgerAgent,
@@ -108,10 +103,6 @@ function staysFor(ctx: BuildContext, agent: LedgerAgent, finishedIn: BoardColumn
     : waitMs;
 }
 
-/**
- * A commit waiting on you (Ready for your review, Ready to ship, PR open) has no timer: it stays until Finish clears it,
- * the branch merges or moves on.
- */
 function waitsOnYouIn(finishedIn: BoardColumn | null): boolean {
   return (
     finishedIn === 'ready' ||
@@ -187,22 +178,6 @@ function implicitCardOf(agent: LedgerAgent, stored: BacklogItem[]): BacklogItem 
   return kept && !isListed(kept) ? kept : null;
 }
 
-/**
- * Places the agents the board shows (running, at a gate, waiting, or finished within the last few hours), except the held
- * ones: an agent whose run names a card is shown on that card (phase/index.ts), never here. An implicit card with a home, or a recorded
- * attach that names a work card, is added to that card's `agents` (which changes the card given). The rest get a card of their own, on their own lane while they run, wait or sit at a gate: these are returned,
- * to go after the others. A finished agent (done, failed or stopped) gets a card of its own for
- * `finishedWaitMinutes` after its last event, with its outcome, its notes path
- * and its parent session, until the card's Finish clears it: in Done when it made something (a finish
- * event's commit, PR, branch or card), in Research when a research run finished
- * with no result, in Error when it failed, in Done when it was stopped or is an author that made nothing (finishedColumn; a done
- * agent whose registered card landed made something). An author whose commit is on a branch that is not merged is
- * in Ready for your review (not pushed), Ready to ship (pushed, GitHub says no PR) or PR open (an open PR) (pendingReview,
- * pendingColumn; Working instead of Ready when its branch has since moved past the commit with a later commit or an amend,
- * unless another run's finished commit is the tip), and stays there with no timer until Finish clears it, the branch merges,
- * moves on or loses its worktree, or a week has passed (the time a Finish is kept). Its `summary` says what it did and why it is done. An
- * author's card in Error, or in Done with no result, stays `doneHours` (an hour), not `finishedWaitMinutes`. A later event brings the card back, with a fresh timer.
- */
 export function placeAgents(ctx: BuildContext, cards: BoardCard[], input: AgentFacts): BoardCard[] {
   const { agents, pin, editorViews, held, items, stored, editorOf, trees, homes } =
     withDefaults(input);

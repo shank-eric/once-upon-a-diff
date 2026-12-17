@@ -28,10 +28,7 @@ export interface CardFacts {
 const isUnread = (story: Pick<InboxStory, 'built_at' | 'seen_at'>): boolean =>
   !!story.seen_at && Date.parse(story.built_at) > Date.parse(story.seen_at);
 
-/**
- * Whether a story was built after you last opened it. A local story marked done by a check (its branch has a PR, it is in
- * the default branch, or it went idle) stays done through a rebuild: its work has left, or nobody is looking.
- */
+/** A local story marked done by a check stays done through a rebuild: its work has left, or nobody is looking. */
 const unreadOf = (story: InboxStory | InboxLocalStory): boolean =>
   isUnread(story) && ('number' in story || !isAutoDone(story));
 

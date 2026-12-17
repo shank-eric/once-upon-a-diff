@@ -24,10 +24,6 @@ const AGENT_COLUMN: Record<LedgerAgent['state'], BoardColumn> = {
   stopped: 'idle',
 };
 
-/**
- * The lane key for an agent with its own card: the lane of its registered repo, else its launching session's lane (by sid),
- * else "No live session". Nothing is read from its task.
- */
 function laneOfAgent(agent: LedgerAgent, parentLane: string | null): string {
   return (agent.repo ? laneOf(agent.cwd ?? '', agent.repo) : null) || parentLane || NO_PARENT;
 }

@@ -114,10 +114,7 @@ export class BoardActions {
     return item;
   }
 
-  /**
-   * Pause or resume voice from the board, through Larmor's voice_ctl (the menu bar's Pause and Resume). Larmor refuses to
-   * pause when voice is not on (a 409 with its reason); resuming is always fine.
-   */
+  /** Larmor refuses a pause when voice is off (a 409 with its reason). */
   async setVoicePaused(paused: boolean): Promise<void> {
     await this.askLarmor(paused ? 'pause' : 'resume');
   }
@@ -138,11 +135,7 @@ export class BoardActions {
     return lines;
   }
 
-  /**
-   * Start voice from the board: Larmor's voice_ctl `start` types /larmor into the session's tab (the last voice session when
-   * none is given) and waits for voice to come on in it. Larmor makes every check (voice already on, engine not ready, the
-   * session busy or gone, no iTerm) and its reason comes back as a 409. Takes up to about 30 s.
-   */
+  /** Larmor makes every check and a refusal comes back as a 409; takes up to about 30 s. */
   async startVoice(session?: string): Promise<{ voice: boolean }> {
     if (session !== undefined && !/^[A-Za-z0-9._]/.test(session)) {
       throw new BoardError(400, 'session must be a session id');
@@ -157,10 +150,7 @@ export class BoardActions {
     return { voice: result.voiceOn };
   }
 
-  /**
-   * One voice_ctl call at a time (a second Start while the first waits on iTerm would type twice). Pause and Resume are quick and
-   * independent of the slow commands, so they have a guard of their own and work while a Start or Stop runs.
-   */
+  /** A second Start while the first waits on iTerm would type twice; Pause and Resume have a guard of their own. */
   private async askLarmor(command: VoiceCommand, session?: string): Promise<{ result: CtlResult }> {
     const board = readSettings(this.ctx.home).board;
     if (!board.larmorDir) {
@@ -202,10 +192,7 @@ export class BoardActions {
     }
   }
 
-  /**
-   * Clean up a worktree on the page's click (worktree-clean.ts has the checks). Who works in it is looked at now, from the
-   * session registry and the agent registry, not from the last snapshot.
-   */
+  /** Who works in it is read live from the registries, not from the last snapshot. */
   async cleanWorktree(dir: string, ack: string[], seen: string[] = []): Promise<CleanResult> {
     const settings = readSettings(this.ctx.home).board;
     if (!settings.worktrees) {
@@ -227,13 +214,6 @@ export class BoardActions {
     return result;
   }
 
-  /**
-   * A finished agent's card's Finish: the card leaves the board now, and comes back only if the agent does something more
-   * (a later event or beat). The agent is looked up in the registry again, never taken from the page. One still waiting
-   * on a question is finished through the registry (which writes its `[done]` ledger line when the settings name a
-   * ledger); one that is done, failed or stopped needs nothing. A working agent, or one parked on your story review, is
-   * refused.
-   */
   finishAgent(sid: string, name: string): { ledger: boolean } {
     return finishAgent(this.ctx, sid, name);
   }

@@ -11,12 +11,7 @@ export interface ColumnDisagreement {
   files?: true;
 }
 
-/**
- * The written list of every pair of columns a stored card may have on the board and from its runs. `cardPhase` reads only the card's
- * runs, branch facts and the repo's setting; `columnOf` also reads the story, the PR and the sessions, so these pairs are where the
- * second knows what the first cannot. Any other pair is a bug in one of the two: bridge/test/board-snapshot.test.ts compares them
- * over every board world, so a new pair needs a row here, with its reason.
- */
+/** A pair not listed is a bug in one of the two: board-snapshot.test.ts compares them over every board world. */
 export const ALLOWED_COLUMN_DISAGREEMENTS: readonly ColumnDisagreement[] = [
   {
     board: 'ship',

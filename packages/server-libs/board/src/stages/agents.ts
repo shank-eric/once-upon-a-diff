@@ -1,7 +1,3 @@
-/**
- * The background agents on the board: an agent's view, and the views on a card. An agent whose run names a card is on that card
- * (ADR-25); every other agent is a card of its own, on its own lane (place-agents.ts).
- */
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import {
   agentsOnCard,
@@ -53,10 +49,6 @@ const AGENT_STATUS: Record<LedgerAgent['state'], BoardStatus> = {
 /** An agent that has finished for good: no more work to do, with or without a result to read. */
 export const isFinished = (agent: Pick<LedgerAgent, 'state'>): boolean => isEndState(agent.state);
 
-/**
- * Still open (running, or at a gate) with no sign of life for longer than it may be silent: left behind, holding nothing.
- * Its last sign of life is its latest event, a beat included.
- */
 function isStale(agent: LedgerAgent, now: number): boolean {
   return runIsWorking(agent) && runIsStale(agent, now);
 }
@@ -125,11 +117,6 @@ function cardView(
   };
 }
 
-/**
- * The views of the agents on each card, by the id of the card: what the card shows in place of agent cards of its own
- * (backlog.ts's backlogCards). A card named by runs (`card` on an agent's start) shows each of those agents, its latest run
- * on the card, critics and fix rounds included.
- */
 export function runViews(
   items: BacklogItem[],
   agents: LedgerAgent[],
@@ -141,10 +128,7 @@ export function runViews(
     if (isDropped(item)) {
       continue;
     }
-    // the agents whose runs name the card
-    // an acknowledged failed run is dismissed: it is no line on the card (the card's "tried" chip still names it, as stopped)
-    // a question a later run of its kind has outlived, or a storyteller's whose session is dead, is no line on the card either:
-    // it would hold the card in Waiting
+    // left out: an acknowledged failure (it would hold the card in Error), an outlived or dead question (in Waiting)
     const runs = runsOf(item, agents);
     const found = agentsOnCard(item, agents).filter(
       (agent) => !isAcked(agent) && !isSupersededRun(agent, runs) && !isDeadQuestion(agent, nowMs),

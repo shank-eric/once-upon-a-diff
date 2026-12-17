@@ -1,9 +1,3 @@
-/**
- * One pass of the board build as a message: what the main thread sends a worker (`PassRequest`: the clock, the settings, the
- * plain facts and what the build remembers between builds), and what it gets back (`PassReply`: the board, the kicks the reads
- * wrote down, the git questions that had no answer, and the memory as the pass left it). `PassRunner` is the worker's side; it
- * holds what a worker keeps between passes (the backlog store, the builds file and the liveness answers).
- */
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { repoOfCheckoutAsync } from '@once-upon-a-diff/foundation/repos';
@@ -129,12 +123,7 @@ export class PassRunner {
   /** starts the repo looks' git calls a few at a time, as the main thread's looks do */
   private gate = new SpawnGate();
 
-  /**
-   * The stories of the pass: the wire's own, else read here from the home. This thread's repo cache starts empty, so a checkout
-   * whose repo the config file does not settle is asked of git here (off the main loop) before the build, as main's start-up warm did.
-   * Only a checkout whose folder is still there is asked (a gone one never answers), a few at a time through the gate; the
-   * read and the looks are marked on `clock`.
-   */
+  /** Only a checkout whose folder is still there is asked (a gone one never answers), off the main loop. */
   private async storiesOf(request: PassRequest, clock: StageClock): Promise<StoryWire> {
     if (request.wire.stories) {
       return request.wire.stories;

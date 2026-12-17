@@ -36,11 +36,6 @@ const stateOf = (unknown: boolean, dirty: boolean): BoardWorktree['state'] => {
   return dirty ? 'dirty' : 'clean';
 };
 
-/**
- * The board's view of a worktree, and whether Clean up may be offered: clean (status known), nothing working in it, not
- * locked, not new, and its work is in live or main, or superseded there, or its PR merged with nothing unpushed.
- * Unpushed commits only matter when it is none of merged or superseded. Pure.
- */
 /** What a worktree is, first rule that fits. */
 function verdictOf(facts: WorktreeFacts, context: JudgeContext): BoardWorktree['verdict'] {
   // a branch that never moved is new work, unless origin has it too (a review checkout: nothing is local)

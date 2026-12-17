@@ -1,12 +1,4 @@
-/*
- * A run whose subagent has gone quiet. Claude Code writes each subagent's transcript as it works (adapters/claude-sessions/
- * subagent-liveness.ts finds it), so a transcript that keeps changing is a run that is alive, and a run that has written nothing
- * and logged nothing for QUIET_MS is dead: shown ended, so it no longer holds its card in Working or a build slot. A write of
- * the transcript counts as a sign of life like a beat does (the ledger's `lastEvent`), so the stale rules that read it (24 hours,
- * a storyteller's hour) see a working run as alive however long its ledger has been silent. Pure: the board never writes, and a run that writes again
- * simply shows open again; the CLI's sweep (registry.ts `sweep`) applies the same rule to authors and critics and writes the end. A run with no transcript found has no entry and is left to those rules. Which runs, and how they end,
- * is the SubagentStop hook's (state/records/agents/auto-end.ts), so the two ways a stopped subagent ends read the same.
- */
+/* Pure: a quiet run shows ended, and open again if it writes again; the CLI sweep writes the end, for authors and critics only. */
 import { QUIET_MS } from '@once-upon-a-diff/state/records/agents/events';
 import {
   canAutoEnd,
@@ -30,11 +22,6 @@ export function runsToJudge(agents: LedgerAgent[]): LivenessQuery[] {
     }));
 }
 
-/**
- * The agents with each quiet run shown ended when it went dead (QUIET_MS after its last sign of life), and each run with a transcript written after its last
- * event shown with that write as its last event. `lastWrite` is the adapter's answer (ms per `sid:name`); an entry that is not a
- * positive number is no answer.
- */
 export function endDeadRuns(
   agents: LedgerAgent[],
   lastWrite: ReadonlyMap<string, number>,

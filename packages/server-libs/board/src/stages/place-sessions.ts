@@ -151,15 +151,6 @@ export interface PlaceSessionsOptions {
   items: BacklogItem[];
 }
 
-/**
- * Sorts the live sessions: one on a branch of its own joins that branch's work, the rest are cards of their own. A session
- * whose open runs name a card goes where that card's branch is instead of where its own checkout is (`sessionHomes`), which
- * is how a session in a main checkout joins the work it launched agents on. A session only a finished run's claim names a card for
- * is placed as if it had no claim, and `claimed` lists it for `listClaimedSessions` (claimed.ts) to list on that card at the end.
- * `works` is changed: a session on a branch GitHub has an open PR for starts that work when none has it, a work with a
- * local story takes the PR number (or merge) GitHub reports for its branch, and the session is added to its work's
- * `sessions`. `seen` is what the last build knew of each session's status, and the answer carries what the next needs.
- */
 export function placeSessions({
   ctx,
   live,

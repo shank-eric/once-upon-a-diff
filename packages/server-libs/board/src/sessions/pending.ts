@@ -1,9 +1,4 @@
-/**
- * A queued Start listening, for a session nothing can type into (no iTerm tab: another terminal, the Desktop Code tab): the
- * bridge writes `<home>/pending-listen/<key>.json`, and the hook (`extras/hooks/listen-pending.sh`) hands it to the next
- * session you use in that repo's checkout, which is told to run the /once-upon-listen skill. The request is made here from
- * a validated repo or story, so nothing the page sent is stored but that; it lapses after 15 minutes.
- */
+/** Nothing the page sent is stored but the validated repo or story. */
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
 import {
   readPendingListen,
@@ -46,11 +41,6 @@ export function sweepPendingListens(home: string, now = Date.now()): void {
   sweepClaimed(home, PENDING_LISTEN_MS, now);
 }
 
-/**
- * Queues the request for `target`, refreshing the one already queued, and answers its key and expiry. A target that already
- * has a live listener is a 409 (the skill would only say "already listening"): a repo's listener covers a repo target, a
- * catch-all one covers every repo, and a story's own listener covers a story target.
- */
 export function queueListen(
   home: string,
   target: PendingTarget,

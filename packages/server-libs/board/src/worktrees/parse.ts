@@ -3,10 +3,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
-/**
- * A file of this name in a worktree's git dir keeps the worktree off the board. scripts/deploy-local.sh writes it in
- * its own reusable deploy worktree; any tool that owns a worktree the board should not list can do the same.
- */
+/** scripts/deploy-local.sh writes it in its own reusable deploy worktree; any tool may do the same. */
 export const HIDDEN_MARKER = 'once-upon-hidden';
 
 /** Whether a linked worktree's git dir (named by the `gitdir:` line of its .git file) has the hidden marker. */

@@ -16,12 +16,7 @@ import { isDropped } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import { forgotten, isFinished } from './agents.ts';
 import type { BuildContext } from './types.ts';
 
-/**
- * A failed helper run that a retry replaced: another run of the same session started with `--replaces <this run's name>` and
- * finished done (a deploy that failed, then the deploy that worked). It is not news, so it has no card. Only the link the retry
- * registered is read, never the task or outcome text, the repo or the order of the runs. A failed run nobody replaced stays in
- * Waiting until its `finishedWaitMinutes` pass, as any finished run does.
- */
+/** A failed helper run replaced (--replaces) by a later run of its session that finished done is not news. */
 function replacedByRetry(agent: LedgerAgent, all: LedgerAgent[]): boolean {
   return (
     agent.state === 'failed' &&
@@ -112,11 +107,7 @@ function isShown(
   return endedWithinKeep(ctx, agent);
 }
 
-/**
- * A storyteller still open (parked for your review, or running) on a PR that GitHub says merged: there is nothing left to
- * review, and a merged PR is never learned as a card (so the run has none to join), so the run is left off the board.
- * Asked only for a storyteller that names its PR (`--pr`); an answer GitHub has not given yet leaves it shown.
- */
+/** A merged PR is never learned as a card, so the run has none to join. */
 function storyOnMergedPr(ctx: BuildContext, agent: LedgerAgent): boolean {
   if (!isStoryteller(agent) || isFinished(agent) || !agent.repo || !agent.pr) {
     return false;

@@ -1,8 +1,4 @@
-/**
- * The stories in a worktree's .once-upon/ folder: which are real story folders (what scripts/lib/worktree-cleanup.sh
- * accepts: a real folder, not a symlink, with meta.json and chapters.json, under a plain id), what else is there, and
- * what git tracks there.
- */
+/** Real story folders are what scripts/lib/worktree-cleanup.sh accepts: a real folder, not a symlink, with meta.json and chapters.json. */
 import { lstatSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
@@ -57,10 +53,7 @@ function storiesFolderEntries(worktree: string): string[] | null {
 const ignoredName = (line: string): string =>
   line.startsWith('!! ') ? line.slice(3).trim().replace(/^"|"$/g, '') : '';
 
-/**
- * `git status --ignored=matching` lines of a worktree with its `.once-upon/` taken out: the ids of its story folders, the
- * lines left, and the names of what else is in `.once-upon/` (listed whole, so the confirm names each and none is filtered).
- */
+/** `others` is never filtered or capped: the Clean up confirm must name each file that would go with the folder. */
 export function splitStoryFolders(
   worktree: string,
   lines: string[],
@@ -97,10 +90,6 @@ export async function trackedInStories(run: Runner, worktree: string): Promise<s
 
 const childOf = (name: string): string => name.split('/')[1] ?? '';
 
-/**
- * What is in the worktree's `.once-upon/` now that is neither in `moved` nor one of `accounted` (the ignored names the
- * confirm showed and the files git tracks, as paths from the worktree).
- */
 export function unaccountedStories(
   worktree: string,
   moved: string[],

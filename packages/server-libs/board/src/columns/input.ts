@@ -13,11 +13,7 @@ export interface ColumnInput {
     review?: boolean;
   })[];
   pr: PrInfo | null;
-  /**
-   * The built PR story: whether you have reviewed it, when you marked it by hand (ms; an auto-mark carries the time the
-   * bridge noticed, so it doesn't count as your activity), and whether it was built after you last opened or reviewed
-   * it (`unread`: false when you have never opened it, which is "ready for your review", not "back to you").
-   */
+  /** `unread` is false when you have never opened it: that is Ready for your review, not Back to you. */
   story: {
     reviewed: boolean;
     manualReviewedAt: number | null;

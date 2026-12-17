@@ -9,11 +9,6 @@ import { treeShipState } from '@once-upon-a-diff/terms/shipped';
 import { movedTip } from './stages/moved.ts';
 import type { Lookups } from './stages/types.ts';
 
-/**
- * A finished author's commit that waits on you: whether its branch is on origin yet and whether it has a PR (the `why` says
- * which; `pr` is `open` or GitHub's `none`, never unknown), and the branch and the worktree it is in (the card's Review and
- * Build story). Its column is `pendingColumn`.
- */
 export interface PendingReview {
   pushed: boolean;
   pr: 'open' | 'none';
@@ -27,10 +22,6 @@ export interface PendingReview {
   outside?: true;
 }
 
-/**
- * The column of a pending commit (ready.ts): an open PR is PR open, pushed with no PR is Ready to ship, else Ready for your
- * review, or Working when its branch has moved past the commit.
- */
 export function pendingColumn(pending: PendingReview): 'pr_open' | 'ship' | 'ready' | 'working' {
   return readyColumn({ pr: pending.pr, pushed: pending.pushed, working: pending.working });
 }
@@ -127,21 +118,8 @@ function readyStateOf(
   });
 }
 
-/**
- * Whether a finished author's commit waits on you: it is done (not stopped or failed), an author's, with a
- * commit, on a registered repo and a branch that is not a default branch, whose worktree's tip is that commit and which
- * the scanner says is neither merged nor superseded (`trees`), and GitHub has answered for the branch: it has no PR
- * (`branchPr` null) or an open one (`branchPr`, or the PR number the agent typed at finish once `prInfo` has it open: a number
- * GitHub has not answered for is ignored, and a closed or merged PR is no open PR). Only what is already known counts: no
- * worktree facts, a merge state or PR not known yet, is no (the agent keeps today's column). A commit made in a main checkout with no linked worktree is never seen here, as the scanner lists linked
- * worktrees only. The tip must be the commit, so a later worktree on a reused branch name, or a later commit on the same
- * branch, is not this agent's to wait on. It waits at most a week after its last activity, the time a Finish is kept for
- * (finished-agents.ts), so a Finish on its card is never forgotten while the card could come back.
- *
- * With `moved`, a branch whose tip is a later commit (or an amend) of the author's, and not another run's finished work, keeps
- * the card, as `working`: someone is still changing it. Without it, or while the lookup has no answer, a moved branch is not
- * this agent's to wait on, as before.
- */
+// A later commit or an amend keeps the card, as Working; an unrelated tip, or no answer yet, is not this agent's to wait on.
+// A commit in a main checkout with no linked worktree is never seen: the scanner lists linked worktrees only.
 export function pendingReview(options: PendingReviewOptions): PendingReview | null {
   const { trees, moved, nowMs } = options;
   const found = finishedCommit(options.agent, nowMs);

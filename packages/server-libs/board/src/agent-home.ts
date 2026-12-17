@@ -1,9 +1,4 @@
-/**
- * What the board knows of an agent that is not on a card: the column of a finished one, its summary, and whether a finished
- * author's commit waits on your review. Decided only by the fields the agent registered (`once-upon agent start`: repo, branch,
- * card, and the branch and PR its finish event reports), never by its task, name or outcome. An agent whose run names a card
- * (`agent start --card`, ADR-25) is shown on that card (state/src/queues/backlog/phase/index.ts) and never reaches here.
- */
+/** Decided only by the fields an agent registered, never by its task, name or outcome. */
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { isCritic, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { shortSha, plural } from '@once-upon-a-diff/terms/text';
@@ -37,29 +32,6 @@ const hasResult = (
 export type AgentHomeStage =
   'done' | 'research' | 'error' | 'ready' | 'working' | 'ship' | 'pr_open';
 
-/**
- * The column of a finished agent that is not inside a card. No text is read: not the outcome, not the task, only what it
- * registered. In order:
- *
- *   failed                                    Error (stages/agents.ts)
- *   a critic                                  Done: its findings are in the story and the review file
- *   registered, done, its card landed         Done: the card it registered (--card) landed during this run (landedFor),
- *                                             though its finish named no commit (a launcher closing it after the deploy)
- *   registered, done, pending review          An author's commit on a branch that is not merged (pendingReview), with or
- *                                             without a card, story or critic: with an open PR, PR open; pushed with no PR,
- *                                             Ready to ship; not pushed, Ready for your review, or Working when its
- *                                             branch moved past the commit (pendingColumn)
- *   registered, done, left uncommitted        Ready for your review: an author's worktree had changes and no commit when it
- *                                             finished (recorded once at the finish, never checked live)
- *   registered, finished with a result        Done: a commit, PR, branch or card (given with --commit, --pr, --branch or
- *                                             --card, or recorded from the registered branch moving, registry.ts). A
- *                                             stopped run made nothing to point at, whatever it recorded
- *   registered, no result, kind research      Research: done or stopped, it asks nothing and lost nothing
- *   registered, done, no result, kind helper  Done: a deploy, plan check or lookup did its job and asks nothing (a standing
- *                                             helper has no card at all, stages/helpers.ts; a plain one does)
- *   registered, no result, any other kind     Done: an author that made nothing, or a run of no known kind, asks nothing
- *   registered, stopped, any kind but research  Done: nothing to answer (Waiting is only an agent in state waiting)
- */
 export function finishedColumn(
   agent: Pick<LedgerAgent, 'name' | 'state'> &
     Partial<Pick<LedgerAgent, 'kind' | 'result' | 'uncommitted'>>,
@@ -93,10 +65,7 @@ export function finishedColumn(
   return 'done';
 }
 
-/**
- * Whether an agent's registered card landed for this run: it has landed, is not dropped (a drop keeps the landing, and
- * dropped stays dropped), and landed at or after the run started (an earlier landing is an earlier run's).
- */
+/** A drop keeps the landing, so dropped is checked too. */
 export function landedFor(
   agent: Pick<LedgerAgent, 'started'>,
   item: Pick<BacklogItem, 'state' | 'landed_at'> | undefined,
@@ -107,12 +76,6 @@ export function landedFor(
   return (shippedAt(item, undefined, NaN) ?? NaN) >= agent.started.getTime();
 }
 
-/**
- * A finished agent's own card in brief. `did` is its card's title, else its task, and null when that is only the
- * agent's name (its card's title). `why` is the first that fits, from its fields only (no outcome text): failed, stopped,
- * a critic's findings, its card's landing for this run (landedFor; not for a research run), its result's commit (with ", not
- * pushed" or ", no PR" when it waits on your review: pendingReview), PR or branch, a research run, an author's miss, done.
- */
 export function finishedSummary(
   agent: Pick<LedgerAgent, 'name' | 'state' | 'task' | 'started'> &
     Partial<Pick<LedgerAgent, 'kind' | 'result' | 'findings' | 'uncommitted'>>,

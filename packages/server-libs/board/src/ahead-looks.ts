@@ -37,11 +37,7 @@ export class AheadLooks {
     this.env = env;
   }
 
-  /**
-   * A PR card's commits ahead of origin, as the checkout of a local story of its branch has them. The look (git
-   * ls-remote) runs in the background, at most every AHEAD_MS, and a change drops the kept snapshot. Null when nothing is
-   * ahead.
-   */
+  /** The look runs in the background at most every AHEAD_MS; null when nothing is ahead. */
   aheadFor(found: Found, branch: string): BoardCard['ahead'] {
     const key = `${found.checkout}\0${branch}`;
     const kept = this.kept.get(key);

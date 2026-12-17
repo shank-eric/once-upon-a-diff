@@ -7,12 +7,7 @@ export const CACHE_MS = 2000;
 
 /** The most a slow build stretches the wait before the next background rebuild (the wait is the last build's duration, at least CACHE_MS). */
 export const MAX_REBUILD_BACKOFF_MS = 30000;
-/**
- * What the bridge passes as `staleMs`: a board older than CACHE_MS is answered, up to this age (Infinity: any age), at once while a build runs
- * behind it (stale-while-revalidate), so a poll never waits out a build that takes seconds under load or after a deploy or an idle
- * spell. Whatever its age: only a first-ever build (nothing kept) or a click's invalidation (which clears the last board) waits; a background invalidation serves the last board. A Board with no `staleMs`
- * (the tests' default) always answers with a fresh build.
- */
+/** A poll never waits out a build: only a first-ever build or a click's invalidation waits. */
 export const STALE_BOARD_MS = Infinity;
 /** A background build still running after this long is forgotten: the next poll starts a new one and the answers say the refresh failed. */
 export const BUILD_LIMIT_MS = 5 * 60 * 1000;

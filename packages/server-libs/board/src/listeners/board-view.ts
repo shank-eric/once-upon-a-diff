@@ -1,13 +1,4 @@
-/**
- * Listeners on the board. `once-upon wait` writes a heartbeat (records/listeners/listeners.ts) naming its repo or story and its
- * own pid. The Claude Code session that runs it is an ancestor of that process, so walking the parent chain until a pid that
- * the session registry knows says which session listens. From that the board shows a "listening" mark on a story's card, and a
- * Listeners lane with a row per repo: who listens for it, since when, the last request it was handed, or when it last had a
- * listener (listener-history.json, the last week), with Start and Stop.
- *
- * The lane reads only what `LaneInput` names, so the board's own ListeningInput (board/src/sessions/listening.ts) is passed as
- * it is, with `candidatesFor` added, and neither folder imports the other.
- */
+/** The session that listens is found by walking the wait's parent chain to a pid the session registry knows. */
 import { canonicalRepo, repoKey } from '@once-upon-a-diff/terms/ids';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes/index';
@@ -80,13 +71,7 @@ export function sessionOfPid(
 const liveNamed = (wait: Listener, pidOf: Map<string, number>): string | undefined =>
   wait.session && pidOf.has(wait.session) ? wait.session : undefined;
 
-/**
- * Lets a handling listener find its session after its wait has exited. A wait that hands a request over writes its
- * handling beat and ends, so its pid is gone from `ps` and the parent chain no longer leads to a session. While the wait
- * ran, `memory` was told which session it was (after a bridge restart the beat's own `session`, when it names a live one, says so), so a handling beat whose
- * pid leads nowhere is hooked to that session's process in `parents`. `memory` ({consumer: session}) keeps what it learned
- * and forgets sessions that are gone. `parents` is changed.
- */
+/** A wait that handed a request over has exited: `memory` ({consumer: session}) finds its session. Changes `parents`. */
 export function adoptHandlers(
   waits: Listener[],
   live: LiveSession[],
@@ -124,13 +109,7 @@ export interface ListeningOnlyOptions {
   agents: LedgerAgent[];
 }
 
-/**
- * The sessions whose listener is theirs to show: the board shows them in the Listeners lane and nowhere else, and the
- * answer says which of them are busy (a turn running or a request being handled), which the lane marks. A listener that
- * is answering a question is still the listener. A session counts when it has a live wait (waiting or handling a request
- * it was handed) and nothing that is plainly other work: no running, waiting, plan or fixing ledger agent, and the
- * session is not waiting on you or in error. Those make it an ordinary card.
- */
+/** Only a session with a live wait and no other work (an open agent, waiting on you, error) shows here. */
 export function listeningOnly({
   live,
   known,

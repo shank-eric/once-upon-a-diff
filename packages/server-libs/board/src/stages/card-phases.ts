@@ -31,11 +31,6 @@ export interface CardPhasesOptions {
   released?: ReadonlySet<string>;
 }
 
-/**
- * The ids of the open backlog cards released for review (`releasedForReview`, core: the reading `card status` shares): the card each
- * rides on says so (its local story approved at its head, Ready to ship, or an approving PR review), or its own phase is Ready to
- * ship (`phases`: a backlog-only base has no card to ask before `backlogCards`).
- */
 export function releasedIds(
   items: BacklogItem[],
   homeOf: (item: BacklogItem) => BoardCard | undefined,
@@ -107,13 +102,7 @@ function waitsOfItems(
   return waits;
 }
 
-/**
- * Each card's phase from its runs (`cardPhase`), with the facts the board gives it: the PR and push facts of a built card (row 6), the
- * repo's `skips_review`, whether the card waits on another, the Done hour. Only a card a work run names, or a started one with a wait
- * mark (planner or helper runs only: the row `card status` reads), has an entry (null: the card is off the board); a dropped card has
- * none. Also returns the wait marks, the second thing `backlogCards` reads. The one place that gathers these facts: the board's
- * Backlog stage and the agreement test over the board worlds (bridge/test/board-snapshot.test.ts) both call it.
- */
+/** The one place that gathers these facts: the Backlog stage and the agreement test (board-snapshot.test.ts) both call it. */
 export function cardPhases({
   ctx,
   backlogItems,
@@ -145,10 +134,6 @@ export function cardPhases({
   return { phases, waits };
 }
 
-/**
- * `cardPhases` with the releases read (`releasedIds`): the phases once with the cards released by their home card, then again with
- * the children freed by a base whose own phase is Ready to ship. The board's Backlog stage and the agreement test both call it.
- */
 export function cardPhasesReleased({
   homeCard,
   ...options

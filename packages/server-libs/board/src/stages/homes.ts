@@ -1,9 +1,4 @@
-/**
- * Where each stored card is shown (ADR-29): the board joins a card to its work, its sessions and its agents by the card's id, not by
- * the name of a branch. A card's home is the work card whose `Work.card` is its id (works.ts `assignCards`), else the session card its
- * session's runs put on its branch (place-sessions.ts). A card with no home is on the card its recorded attach names (`cardRiddenOn`), else
- * on none: no repo and branch name is matched at read time.
- */
+/** A card with no home rides on its recorded attach's card (`cardRiddenOn`), else none: no branch name is matched at read time. */
 import { cardRiddenOn } from '@once-upon-a-diff/state/queues/backlog/index';
 import { isClosed } from '@once-upon-a-diff/state/queues/backlog/cards/state';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
@@ -54,10 +49,6 @@ export function cardHomes(
   return homesOf(byCard, new Set(items.filter(isClosed).map((item) => item.id)));
 }
 
-/**
- * The card on `cards` that stored card `id` rides on: its home, else the work or session card its recorded attach (or its own PR)
- * names (`cardRiddenOn`), else none.
- */
 export function homeOf(
   homes: Homes,
   id: string,
@@ -89,12 +80,7 @@ const keptOffAnothersWork = (homes: Homes, card: BoardCard, item: BacklogItem): 
   return owners.some((owner) => isClosed(item) || homes.closedIds.has(owner));
 };
 
-/**
- * The card an item that rides on work (`joinsWork`) sits on: the work of its own first, else the one its recorded attach names (`cardRiddenOn`: its PR's own card, else
- * the repo and branch it recorded), never the work of another stored card when either of the two is closed (`homes`: a reused branch's
- * landed card keeps its own, and a landed card is not on the new open card's work). Two open cards on one branch share its work.
- * The board's name match never decides it: an `item.branch` that differs from the attach never wins.
- */
+/** The board's name match never decides it: an `item.branch` that differs from the attach never wins. */
 export function ridingHomeOf(
   item: BacklogItem,
   cards: BoardCard[],

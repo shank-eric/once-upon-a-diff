@@ -1,9 +1,3 @@
-/*
- * The subagents nobody registered (a quick lookup, a web fetch: no `once-upon agent start`), as light rows on the card or strip
- * entry of the session that launched them. They come from the session's subagent transcripts (adapters/claude-sessions/
- * subagent-liveness.ts), have no card of their own and never move a column. A subagent that IS a registered run is dropped
- * here, so no agent shows twice. Pure: the transcripts are read by the caller.
- */
 import type {
   SubagentFile,
   SubagentLiveness,
@@ -41,12 +35,7 @@ function overlaps(file: SubagentFile, run: RegisteredRun): boolean {
   );
 }
 
-/**
- * Whether a subagent is the registered run: its name (the tool's `name` or the description's `<name>:` prefix, whatever its
- * letters), the description's first word, or its description against the start of the run's task (a run launched with a plain
- * description) when the run's life overlaps the subagent's, so an old run's task never hides a new subagent. What cannot be matched shows as a row too: the residue is a registered run launched with a description that
- * names neither.
- */
+/** A task's text counts only while the run's life overlaps, so an old run's task never hides a new subagent. */
 function isRegistered(file: SubagentFile, runs: RegisteredRun[]): boolean {
   const first = file.description?.split(/[\s:]/, 1)[0];
   const text = file.description ? normal(file.description) : '';
@@ -157,11 +146,6 @@ function order(left: BoardSubagent, right: BoardSubagent): number {
   );
 }
 
-/**
- * Reads the unregistered subagents of every session `data` shows and attaches them (see `attachSubagents`). `ledger` is every
- * registered run, standing helpers and editors included, so none of them shows as a row too. A session's transcripts that
- * cannot be read are no rows.
- */
 export async function addSubagentRows(
   ctx: BuildContext,
   liveness: SubagentLiveness,

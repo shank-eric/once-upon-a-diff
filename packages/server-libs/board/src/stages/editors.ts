@@ -1,10 +1,4 @@
-/**
- * Editors: the sessions running a repo's build queue (`/once-upon-editor`), and the authors each controls. An
- * editor registers itself (`once-upon editor start --slots N`), so the board knows it and its slots from fields. An author is
- * linked to its editor by the session its run was launched from (the run's `session`), else by its registered sid: one owner each, never by its name or its task: an author (registered `--kind author`) launched under an
- * editor's session is that editor's author. Critics, storytellers and helpers are not authors. The slots in use are
- * `slotsInUse`'s (state/src/queues/backlog/slots.ts), which `once-upon editor slots` answers with too.
- */
+/** An author is linked to its editor by its run's launching session, else its registered sid; never by name or task. */
 import { agentKey } from '@once-upon-a-diff/state/queues/backlog/claims';
 import { runIsOpen } from '@once-upon-a-diff/state/records/agents/events';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
@@ -51,12 +45,6 @@ export interface EditorFacts {
   nowMs: number;
 }
 
-/**
- * The editors to show, and the link from an agent to its editor. An editor's authors are its open authors (not stale:
- * an agent silent past the stale mark is likely dead). Its `in_use` count is `slotsInUse`: only an author that is
- * working (running, at its plan check, or fixing findings) holds one, so one at a question or a story review does not. `label` starts as the lane's short name and the
- * board sets it to the lane label once all the lanes are known (build-data.ts).
- */
 export function editorsOf(facts: EditorFacts): {
   editors: BoardEditor[];
   editorOf: (agent: LedgerAgent) => BoardAgentEditor | null;

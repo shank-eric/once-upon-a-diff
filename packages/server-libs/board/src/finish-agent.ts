@@ -20,10 +20,7 @@ export interface FinishContext {
   invalidate(): void;
 }
 
-/**
- * Why Finish was refused, for the alert the page shows (it has no CLI beside it). A waiting critic of a card has no
- * findings count to record, and the board will not invent one: a null count reads as a pass.
- */
+/** A waiting critic has no findings count to record, and a null count would read as a pass. */
 function finishRefusal(agent: { name: string }, err: Error): string {
   return /findings count/.test(err.message)
     ? `${agent.name} is a critic on a card and has no findings count, so finishing it would read as a pass: run \`once-upon agent finish ${agent.name} --findings N\` (N is 0 if it found none)`

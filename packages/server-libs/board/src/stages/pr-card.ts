@@ -8,14 +8,7 @@ import { prUrl } from '@once-upon-a-diff/terms/github-urls';
 import type { BuildContext, Work } from './types.ts';
 import type { CardFacts } from './story-card.ts';
 
-/**
- * Whose PRs the board shows: the ones you authored (the signed-in gh user's), and other people's only when something is
- * for you in them: a story built for you, a review GitHub is waiting on you for, or a session of yours building for
- * them. Someone else's draft is never shown, whatever else is for you in it: it is not ready for anyone's review, and it
- * comes back when it is marked ready (a session of yours on its branch keeps its own card). A PR GitHub hasn't described
- * yet has no author and is let through, so a session's card doesn't flicker; with no session on it, it waits for its
- * author (workCard). The one place to change what the board covers.
- */
+/** A PR with no author yet is let through so a session's card doesn't flicker; someone else's draft is never shown. */
 export const isShown = (pr: PrInfo, forYou: { story: boolean; building: boolean }): boolean =>
   pr.author === null ||
   pr.mine ||
@@ -43,11 +36,6 @@ const stubPr = (repo: string, number: number, title: string, branch: string | nu
   others_at: null,
 });
 
-/**
- * A PR card's commits ahead of origin: as the checkout of a local story of its branch has them, else (no local story: a PR
- * story only, or an author's commit before any story) the worktree on the branch, when the scanner counts commits it has not
- * pushed. The scanner's count is only the gate and the answer until the look at origin comes back (Lookups.aheadFor).
- */
 function aheadFor(
   ctx: BuildContext,
   facts: CardFacts,
@@ -93,10 +81,7 @@ export function prOf(ctx: BuildContext, work: Work): PrInfo | null {
   return stubPr(work.repo, work.number, work.title || `${work.repo}#${work.number}`, work.branch);
 }
 
-/**
- * Whether a PR is closed, or merged longer ago than `board_done_hours`: nothing of it is shown. A merge with no `merged_at` is
- * merged when the work says we noticed it (`work.mergedAt`); with neither time it is over, so it cannot stay forever.
- */
+/** A merge with no `merged_at` uses when we noticed it (`work.mergedAt`); with neither time it is over. */
 export function isOver(pr: PrInfo, work: Work, nowMs: number, hours: number): boolean {
   if (pr.state === 'closed') {
     return true;

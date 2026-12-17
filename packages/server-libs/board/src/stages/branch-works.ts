@@ -12,15 +12,6 @@ function knownBranchPr(review: PrWatcher, work: BranchWithLocalStory): PrInfo | 
   return found ? review.info(work.repo, found.number) : null;
 }
 
-/**
- * A branch's card with an unresolved local story (approved, or not yet reviewed) and no PR yet takes the PR GitHub says
- * the branch has, whether or not a session is on the branch (sessions.ts does the same for a session's). Without this a
- * squash-merged branch has no PR on its card and an approved story would sit in Ready to ship. An open PR is taken as it
- * is. A merged one only when its last commit is the story's head or its approved head, or one of those is among its
- * commits (GitHub may have added one after the approval), so a branch that went on after an older PR merged keeps its card. A PR that already has a work of its own (one of yours from GitHub's list, before GitHub has
- * said which branch it is from) is not doubled: an open one takes the local story (whatever mark that work carries), and the branch's card goes. A resolved
- * story is not asked about. A story whose card is closed takes none: the branch's PR is a later card's.
- */
 export function linkBranchWorks(
   works: Map<string, Work>,
   review: PrWatcher,

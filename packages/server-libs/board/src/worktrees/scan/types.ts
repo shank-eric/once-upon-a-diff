@@ -15,11 +15,7 @@ export interface Target {
   sha: string;
 }
 
-/**
- * What a branch counts as merged into: the default branch (local and origin's) and the main checkout's own branch when
- * that is built on the default. The main checkout's detached HEAD is never a target: a commit only it holds is one
- * rebuilt checkout from being lost.
- */
+/** The main checkout's detached HEAD is never a target: a commit only it holds could be lost. */
 export interface Targets {
   defaultBranch: string | null;
   list: Target[];

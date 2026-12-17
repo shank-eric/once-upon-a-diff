@@ -50,13 +50,7 @@ export type KickDrain = {
   errors: unknown[];
 };
 
-/**
- * Starts on the main thread what the build's reads would have started, in the order they were made. A kick forks a git or
- * gh child (`child_process` forks on the loop, 100 ms or more each under load), so starting dozens in one tick held the
- * whole bridge: after `KICK_SLICE_MS` of starting (or `KICK_SLICE_MAX` kicks), the rest wait for the loop's next turn. The caller does not wait for
- * the returned drain (it tracks it); a few quick kicks all start before it returns. A kick that throws is recorded in
- * the result and the rest still start; a closed board starts no more.
- */
+/** A kick forks a child on the loop (100 ms or more under load): at most KICK_SLICE_MAX per KICK_SLICE_MS, the rest next turn. */
 export async function applyKicks(kicks: Kick[], targets: KickTargets): Promise<KickDrain> {
   const { closed } = targets;
   const drain: KickDrain = { started: 0, busyMs: 0, slowest: null, errors: [] };

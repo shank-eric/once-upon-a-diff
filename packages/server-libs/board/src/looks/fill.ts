@@ -3,11 +3,6 @@ import { landingKey } from './rules.ts';
 import type { GitMiss } from './types.ts';
 import type { KeptGit } from '../kept-git.ts';
 
-/**
- * Answers the git questions a build found no kept answer for (waiting for git, as the build once did), so the next build has
- * them. The questions those answers lead to are answered in the same fill: a folder's repo also fills its worktrees, and a
- * worktree list also fills the landing of each branch the build `wanted` a landing for, so a cold build needs one fill.
- */
 export async function fillMisses(
   looks: Pick<KeptGit, 'branchOf' | 'worktreesOf' | 'mergedLocally'> & {
     repoOf(cwd: string): Promise<string | null>;

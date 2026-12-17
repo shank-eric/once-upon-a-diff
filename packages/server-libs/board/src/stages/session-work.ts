@@ -92,10 +92,6 @@ function takePrFromGithub(
   }
 }
 
-/**
- * The work a session on this branch joins: one that has the branch, else one a PR GitHub has open for the branch starts.
- * A work with a local story and no PR takes the PR number (or merge) GitHub reports, once it does.
- */
 export function workForBranch(
   sort: Sorting,
   session: LiveSession,

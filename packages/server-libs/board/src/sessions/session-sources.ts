@@ -1,9 +1,3 @@
-/**
- * What the build reads of the live sessions that lives in the bridge's memory or needs a process: the registry's sessions, the
- * status source's answers (iTerm), the git branch and repo of each folder, voice_ctl's state, the voice lines, the blank
- * and titled sessions (their trackers keep what they read between builds) and the status line copies. Read once on the main
- * thread before the build (`loadSessionSources`), copied into `BuildFacts.sessions`: a stage reads this data and no live source.
- */
 import { BlankSessions } from '@once-upon-a-diff/adapters/claude-sessions/blank-sessions';
 import { SessionTitles } from '@once-upon-a-diff/adapters/claude-sessions/titles';
 import { readStatusLines } from '@once-upon-a-diff/adapters/claude-sessions/statusline';
@@ -161,16 +155,7 @@ export async function loadSessionSources(input: SessionSourceInput): Promise<Ses
 /** How long a build waits for the session sources before it uses the previous snapshot (57 s was seen under load). */
 export const SESSION_SOURCES_BUDGET_MS = 5000;
 
-/**
- * Keeps the last snapshot of the session sources and gives a build the previous one when a read runs past the budget. The
- * budget bounds the build's wait, and it can fire because the load's file reads are async (the registry, the hook files and the status lines). Still sync, and short:
- * the `existsSync` checks of `findIt2` (up to three) and of voice_ctl's state (two).
- * The slow read is not cancelled: it finishes in the background, becomes the next snapshot, and a build that starts meanwhile
- * joins it instead of starting a second. A joining build gets the first build's time and settings (a snapshot at most one
- * read old), not its own. The first build (no snapshot yet) waits for the read as it always did. A read that fails with a
- * snapshot in hand gives the snapshot and logs the error once per streak of failures, whether or not a build was waiting.
- * A read older than the budget (by the build's clock) is not joined: a new one starts.
- */
+/** A slow read is not cancelled: it becomes the next snapshot, joined by a build only within the budget. */
 export class SessionSourcesKeeper {
   private last: SessionSources | null = null;
   private running: Promise<SessionSources> | null = null;

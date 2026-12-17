@@ -1,9 +1,3 @@
-/**
- * The agent board: its constructor wires the cache (board-cache.ts), the background looks (kept-looks.ts), the build
- * (board-build.ts) and the actions (board-actions.ts), and Board's methods hand each call to the one that owns it. What the data holds, where each source is read and how
- * a card is made is in stages/ (stages/index.ts has the stages and the sources). What a click on the board does to other
- * tools is in ADR-11: Board has the actions, which are the board's writes, and landing a card whose PR merged (landMerged).
- */
 import { noPrWatcher, type PrWatcher } from './stages/pr-watcher.ts';
 import { liveSessions } from '@once-upon-a-diff/adapters/claude-sessions/live-sessions';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
@@ -96,12 +90,7 @@ export class Board {
     this.cache.invalidate();
   }
 
-  /**
-   * Resolves once the build and the background looks in flight are in (a build adds looks as its stages reach them, and a look
-   * can start another, so it loops), the worktree scan included: a test that is done with its board waits here so no git
-   * child or timer outlives it. Past `capMs` it gives the looks up and returns, so a teardown never hangs. Returns whether
-   * it drained (true) or gave up at the cap (false): a caller that records the board must not accept a cap.
-   */
+  /** Returns false when it gave up at `capMs`: a caller that records the board must not accept that. */
   async idle(capMs = IDLE_CAP_MS): Promise<boolean> {
     let timer: NodeJS.Timeout | undefined;
     const capped = new Promise<false>((resolve) => {
@@ -123,19 +112,11 @@ export class Board {
     await this.scanner.idle();
   }
 
-  /**
-   * Stops listening for background changes (the bridge closing): a closed board's cache is no longer dropped. Resolves once the
-   * worker is stopped and the looks file's writes in flight have landed.
-   */
   async close(): Promise<void> {
     this.stopBackground();
     await Promise.all([this.builder.close().catch(() => undefined), this.looks.close()]);
   }
 
-  /**
-   * Lands the cards whose PR merged (landing/merged.ts), in the background: a build never waits for it, and an error
-   * in it (or a slow gh) never reaches the board. A landing drops the kept snapshot so the next poll shows the card in Done.
-   */
   private landMerged(): void {
     this.looks.track(
       this.lander
@@ -163,26 +144,14 @@ export class Board {
     return this.cache.snapshot();
   }
 
-  /**
-   * The board page's poll: like snapshot(), but a board under `staleMs` old is answered at once while a new build runs behind it.
-   * `staleForMs` is how old that answer is, 0 when it is not a stale one.
-   */
   async poll(): Promise<{ data: BoardData; staleForMs: number; refreshError: string | null }> {
     return this.cache.poll();
   }
 
-  /**
-   * Drops the kept answer and answers with a snapshot built after this call. A build already running started before whatever
-   * changed (so its asks to GitHub predate it): it is waited out, and not used.
-   */
   async rebuild(): Promise<BoardData> {
     return this.cache.rebuild();
   }
 
-  /*
-   * Build story, Start listening and focus live in Sessions (`board.sessions`, which the bridge's routes call). These
-   * stay for callers that hold a Board.
-   */
   focus(sessionId: string): Promise<void> {
     return this.sessions.focus(sessionId);
   }
@@ -244,10 +213,6 @@ export class Board {
     return this.actions.dropBacklog(id, who);
   }
 
-  /**
-   * Pause or resume voice from the board, through Larmor's voice_ctl (the menu bar's Pause and Resume). Larmor refuses to
-   * pause when voice is not on (a 409 with its reason); resuming is always fine.
-   */
   async setVoicePaused(paused: boolean): Promise<void> {
     return this.actions.setVoicePaused(paused);
   }
@@ -257,11 +222,6 @@ export class Board {
     return this.actions.voiceLinesNow(session);
   }
 
-  /**
-   * Start voice from the board: Larmor's voice_ctl `start` types /larmor into the session's tab (the last voice session when
-   * none is given) and waits for voice to come on in it. Larmor makes every check (voice already on, engine not ready, the
-   * session busy or gone, no iTerm) and its reason comes back as a 409. Takes up to about 30 s.
-   */
   async startVoice(session?: string): Promise<{ voice: boolean }> {
     return this.actions.startVoice(session);
   }
@@ -270,21 +230,10 @@ export class Board {
     return this.actions.stopVoice();
   }
 
-  /**
-   * Clean up a worktree on the page's click (worktree-clean.ts has the checks). Who works in it is looked at now, from the
-   * session registry and the agent registry, not from the last snapshot.
-   */
   async cleanWorktree(dir: string, ack: string[], seen: string[] = []): Promise<CleanResult> {
     return this.actions.cleanWorktree(dir, ack, seen);
   }
 
-  /**
-   * A finished agent's card's Finish: the card leaves the board now, and comes back only if the agent does something more
-   * (a later event or beat). The agent is looked up in the registry again, never taken from the page. One still waiting
-   * on a question is finished through the registry (which writes its `[done]` ledger line when the settings name a
-   * ledger); one that is done, failed or stopped needs nothing. A working agent, or one parked on your story review, is
-   * refused.
-   */
   finishAgent(sid: string, name: string): { ledger: boolean } {
     return this.actions.finishAgent(sid, name);
   }

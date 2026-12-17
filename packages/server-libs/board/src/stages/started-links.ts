@@ -150,10 +150,6 @@ function mergedLookup(
   };
 }
 
-/**
- * What is working each started item, and each open item a run names: its worktrees (looked up per repo, every checkout the board can learn of), the
- * sessions in them, its agent, and whether its branch merged. Keyed by item id; an item nothing is found for has none.
- */
 export async function readBacklogLinks(
   ctx: BuildContext,
   facts: BoardLinkFacts,

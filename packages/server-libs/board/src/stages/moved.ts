@@ -1,19 +1,5 @@
-/**
- * The cards whose branch has moved past what you were to review. A work card with a local story and no PR, not approved and
- * not reviewed, is Ready for your review; if its branch's worktree tip is now a later commit, or an amend, of the commit the
- * story was told over (`told_head_oid`), someone is still changing the work, so the card is Working (columns/index.ts `moved`).
- * A pure rebase (the same patch on a moved main) has not moved, and a retell puts the told commit back at the tip.
- *
- * Whether one of the card's own runs accounts for the new tip (`coveringRun`) sets the card's label: none is "changed outside a run" (a listener edited in
- * place, or someone committed by hand) and the card gets `outside`, which Record as fix turns into a fixer run; a finished fixer run
- * with the tip as its commit says the fix is recorded and the story only needs retelling; one still going is the plain move.
- * The same label is on the finished-author and built-backlog rules (agent-home.ts `pendingReview`, ready-facts.ts).
- *
- * The worktree is the scanner's fact for the repo and branch (memory only), so a branch the scanner does not list (checked
- * out in the main checkout, a repo it has not found yet, the scanner off) never moves. A scanner head equal to the commit means
- * it has not moved; any other head may be stale (a slow scan leaves it older than the commit), so the branch's current tip is
- * asked (Lookups.tipOf), then Lookups.movedPast: both in the background, null until they answer, which leaves the card where it was.
- */
+// The worktree is the scanner's fact (memory only): a branch it does not list never moves.
+// Any head but the told commit may be stale: tipOf then movedPast run in the background, null until they answer.
 import { coveringRun, runsOf } from '@once-upon-a-diff/state/queues/backlog/phase';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
@@ -56,10 +42,6 @@ function runsOfCard(
   return id ? runsOf({ id }, agents) : [];
 }
 
-/**
- * The one rule for "moved": the branch's current tip and whether it is a later commit or an amend of `told`, or null when
- * the scanner's head is `told` (not moved, no lookup), the branch has no ref or the tip is not known yet.
- */
 export function movedTip(
   looks: Pick<Lookups, 'tipOf' | 'movedPast'>,
   tree: WorktreeFacts,

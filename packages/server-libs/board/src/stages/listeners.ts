@@ -1,7 +1,3 @@
-/**
- * Listeners: a story's own listener marks its card with the session that listens; repos get the Listeners lane. A
- * session can be typed into (Build story, Start listening) when it is at its prompt: not working, not waiting on you.
- */
 import type { Listener } from '@once-upon-a-diff/core/features/listeners/service';
 import { sessionOfPid, storyListening } from '../listeners/board-view.ts';
 import { buildFor, reviewFor } from '../sessions/listening.ts';
@@ -31,10 +27,6 @@ export interface ListenerFacts {
   trees?: WorktreeFacts[];
 }
 
-/**
- * Whether a branch's work already shipped, from what is already known (no new git or gh call): GitHub said its PR
- * merged, or a worktree on it is merged or superseded (a squash or rebase merge shows as superseded).
- */
 function shippedBy(ctx: BuildContext, trees: WorktreeFacts[]) {
   return (repo: string, branch: string): boolean =>
     trees.some(
@@ -89,11 +81,6 @@ function markCards(
   }
 }
 
-/**
- * Marks each story card with the session that listens for it (`listening`), and each card with the session that could
- * build its story (`build`): both are set on the cards given. The answer is every session by id, and the input the
- * listening rules (Start listening, Assign, the Listeners lane) are applied with.
- */
 export function markListening(
   ctx: BuildContext,
   cards: BoardCard[],

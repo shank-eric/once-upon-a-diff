@@ -53,11 +53,6 @@ export class BoardCache {
     return (await this.answer(false)).data;
   }
 
-  /**
-   * The board page's poll: like snapshot(), but a board under `staleMs` old is answered at once while a new build runs behind it.
-   * `staleForMs` is how old that answer is (counted from when its build finished), 0 when it is not a stale one; `refreshError` is why the
-   * build behind it last failed, null when it did not.
-   */
   async poll(): Promise<{ data: BoardData; staleForMs: number; refreshError: string | null }> {
     return this.answer(true);
   }
@@ -165,10 +160,7 @@ export class BoardCache {
     return this.watch.isBuilding;
   }
 
-  /**
-   * Drops the kept answer and answers with a snapshot built after this call. A build already running started before whatever
-   * changed (so its asks to GitHub predate it): it is waited out, and not used.
-   */
+  /** A build already running predates the change: it is waited out, not used. */
   async rebuild(): Promise<BoardData> {
     this.invalidate();
     const hung = this.watch.forgetHungBuild(this.deps.now());

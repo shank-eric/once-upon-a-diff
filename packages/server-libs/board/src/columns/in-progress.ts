@@ -3,10 +3,7 @@ import { isStoryteller } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
 import type { ColumnInput } from './input.ts';
 
-/**
- * A session on the card is waiting, and not on a story review its own run is parked on: that session's idle notice is the
- * review, which is Ready (a session's runs put it on the card, `sessionHomes`; it may be one an app restart left behind).
- */
+/** A waiting session parked on its own run's story review is not asking: its idle notice is the review, which is Ready. */
 function isAsking(
   session: ColumnInput['sessions'][number],
   agents: ColumnInput['agents'],

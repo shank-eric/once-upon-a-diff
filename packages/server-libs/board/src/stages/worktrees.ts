@@ -131,10 +131,6 @@ const byRemovableThenLane = (first: BoardWorktree, second: BoardWorktree): numbe
   repoKey(first.lane).localeCompare(repoKey(second.lane)) ||
   String(first.last_commit_at).localeCompare(String(second.last_commit_at));
 
-/**
- * The worktrees section: what the scanner has (it is kicked here and never waited for), each judged. A worktree tied to
- * a card (its branch, a session in it, or a started backlog item that lists it) goes on that card; the rest are returned.
- */
 export function worktreeSection(input: WorktreeInput): BoardWorktrees {
   const { scanner, cards, stored = [], homes = NO_HOMES } = input;
   scanner.kick(seedsOf(input));

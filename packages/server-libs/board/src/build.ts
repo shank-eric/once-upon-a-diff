@@ -226,11 +226,6 @@ export class BoardBuilder {
     return this.columnProblems.get(data);
   }
 
-  /**
-   * Starts the kicks without waiting for them (as many as fit in a 10 ms slice, at most 5, per loop turn); `idle()` still waits for the
-   * drain. When it settles it logs the kicks' total main-thread time across slices (what the build's applyKicks stage used
-   * to show) with the slowest kick, and any kick that threw; a closed builder starts no more.
-   */
   private startKicks(kicks: Kick[]): void {
     const { review, looks, scanner, options } = this.deps;
     const targets = { review, looks, scanner, closed: () => this.closed };

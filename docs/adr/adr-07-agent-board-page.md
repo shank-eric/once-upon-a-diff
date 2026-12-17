@@ -22,6 +22,10 @@ Stories pile up across repos and PRs, and Claude sessions and background agents 
 - **The Backlog is ours.** Its items live in `backlog.jsonl`, an append-only event log (ADR-04), and can be added from the page or `once-upon backlog`. A started item rides on its work's card and is linked to its worktree, session and registered agent.
 - **Snapshots are cached 2 s, and GitHub is never waited on.** The board reads what the GitHub watcher (`packages/core/src/features/review/github-watcher.ts`, the `AutoReview` class) already has and starts checks in the background, and a restart shows what GitHub last said (`github-answers.json`). The watcher is also what marks a PR story reviewed on its own (you reviewed after the story was built, or every file is Viewed) and what drops a merged one (`merged.json`).
 
+## How the board decides
+
+**The order of the column rules** (`columnOf`, `packages/server-libs/board/src/columns/index.ts`), first that fits: a merged PR is Done; then Waiting, Agent checks, Working, Thinking; a card landed with no PR is Done; a failed agent is Error; an approved local story is Ready to ship, or Back to you when its PR asks something of you; an unread PR story, or an unread answer on your PR, is Back to you; a local story you have not reviewed is Ready for your review, or Agent checks when its branch moved past it; a PR with unpushed commits that count (`countsAhead`) is Ready for your review even when it asks something of you; any other PR is Back to you or PR open; then Error, Research and Idle from the sessions. The backlog stage sets On hold afterwards.
+
 ## Consequences
 
 - No new app or service: the board shares the bridge's process, port, auth and files. Typing into a session is the `Sessions` service (`packages/core/src/features/sessions/sessions.ts`), which asks the board for what it needs through a `SessionsFeed` interface and imports nothing from `Board`. The board's routes call `app.sessions`, but Start listening in the panel (`packages/server/src/routes/story.ts`) still goes through the one-line delegates `Board` keeps, so the panel's routes depend on the board object at run time.

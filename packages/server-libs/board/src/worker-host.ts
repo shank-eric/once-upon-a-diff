@@ -1,8 +1,3 @@
-/**
- * The main thread's end of the board's worker thread: starts it on the first pass, sends one request at a time, and when a pass
- * runs past the limit (or the thread dies) stops the thread, so the next pass starts a fresh one. The caller's cache keeps the
- * generations; the worker holds only what a pass needs between builds.
- */
 import { runInWorker, type WorkerThread } from '@once-upon-a-diff/adapters/worker';
 import { PassFailed, type PassMessage, type PassReply, type PassRequest } from './pass.ts';
 

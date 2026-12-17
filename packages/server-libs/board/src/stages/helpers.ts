@@ -1,9 +1,4 @@
-/**
- * Standing helpers: an agent registered with `once-upon agent start --standing` is a long-lived helper the session reaches by
- * SendMessage (the backlog clerk), not work to finish. It never has a card, in Waiting, Done or anywhere else; the page
- * shows it in a row at the bottom, like the listeners, for as long as its session lives and it has been heard from.
- * Only the registered field says so: not the name, the kind or the task text.
- */
+/** Only the registered `--standing` field makes a standing helper, not the name, kind or task text. */
 import { isFinished } from './agents.ts';
 import { lastActivity, type LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import type { BoardHelper, BoardSession } from '@once-upon-a-diff/contracts/types';
@@ -26,10 +21,6 @@ function shownHelperActivity(agent: LedgerAgent, nowMs: number): Date | null {
   return last;
 }
 
-/**
- * The helpers to show: marked agents that are running or waiting (a done, failed or stopped one is over), whose launching
- * session is still live, with an event inside `HELPER_IDLE_MS`. Name order.
- */
 export function standingHelpers(
   agents: LedgerAgent[],
   live: LiveSession[],

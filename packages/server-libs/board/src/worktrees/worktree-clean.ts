@@ -1,25 +1,4 @@
-/**
- * Clean up: the board's one write to your checkouts, on a click. It removes a worktree's folder with `git worktree
- * remove` (never --force, so git itself also refuses a dirty or locked one) and, only when the branch is merged into the
- * default branch (or the main checkout's own branch built on it), deletes the branch with `git branch -d`.
- *
- * The page sends a path and what its confirm said, nothing else of substance. Before anything runs the bridge:
- *   1. finds the path in the scanner's own list (a path git does not list as a linked worktree is a 404)
- *   2. looks at that worktree again now: facts worked out fresh, the status taken afresh (a timeout is "not known")
- *   3. runs the same `judge` the board used, with who is working in it as of now; any reason to keep it is a 409.
- *      A detached HEAD that no branch reaches is one: removing it would drop its commits
- *   4. for a superseded worktree, wants ack "superseded", which the page sends only after its confirm said so
- *   5. for ignored files that cannot be rebuilt (.env, *.local.json), wants ack "ignored-files" and the names the confirm
- *      showed: a name the page did not show is a 409
- *   6. moves each story folder in its .once-upon/ to the once-upon home (story-move.ts); one that cannot go is a 409
- *      and the folder is untouched. A local story is given the repo and checkout it lacks; anything in .once-upon/ that
- *      was neither moved nor confirmed is a 409 too
- *   7. never deletes a branch of a repo on the keep list (everfi-frontend is always on it), a default branch, or one
- *      that is not merged
- * It writes the attempt, with the line that restores the branch, to <home>/worktree-cleanups.jsonl before it runs
- * git, and the outcome after. A removal that fails or times out is not retried: the worktree is marked "needs
- * attention" and Clean up is not offered for it again.
- */
+/** The board's one write to your checkouts, on a click; the checks it makes first are in ADR-11. */
 import path from 'node:path';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
 import { judge } from './worktrees.ts';

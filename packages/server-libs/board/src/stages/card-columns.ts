@@ -208,10 +208,6 @@ const movedText = ({ covering }: Moved): string => {
 const isOutsideMove = (card: BoardCard, move: Moved | undefined): move is Moved =>
   !!move && !move.covering && (card.column === 'working' || card.column === 'checks');
 
-/**
- * Sets each session or work card's column, detail and `since`, once its agents are on it. `moved` holds the cards whose branch
- * moved past their story's told commit (stages/moved.ts); `launched` the agents each session launched (stages/dispatching.ts).
- */
 export function placeCards(
   cards: BoardCard[],
   byStory: Map<string, StoryFacts>,

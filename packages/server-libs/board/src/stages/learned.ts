@@ -1,15 +1,3 @@
-/**
- * What a build learned about each piece of work (ADR-29, branch B), for the card keeper: the facts the stages already found, as
- * `LearnedCards`. It reads and writes nothing (the Board hands the answer to the keeper); it runs last, so every session is on its work.
- *
- * A work (a PR, a branch with a story, a PR a build was asked for) is learned when it has a branch, a story, a build in flight, a session on it,
- * or, for a PR of yours, when GitHub says it was opened in the last 24 hours: any other open PR (an old one of yours, one that waits on
- * you with no work) is not stored, the board keeps finding it from GitHub's lists. A merged or closed work is learned only to link its
- * PR onto the open card it belongs to (a merged PR onto the card that holds this work's own story, a closed one onto none): its number
- * goes in `ended`, so new work on the branch name is a new card (and a PR GitHub says is open goes in `open`). A session standing alone is learned only on a feature branch of a repo
- * GitHub's lookup answered for (a session on main, or whose lookup timed out, is not), and not when a run of its own is open (its
- * agent card is the card). An editor, a listener, the voice session and a blank session are never learned.
- */
 import { hasRepoAndBranch } from '@once-upon-a-diff/terms/repo-branch';
 import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
 import type { LearnedCards } from '@once-upon-a-diff/core/features/cards/learned';

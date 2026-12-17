@@ -43,10 +43,6 @@ export class KeptGit {
     return branch;
   }
 
-  /**
-   * Runs `look` in the background for a kept answer gone stale, one per key at a time, and drops the kept snapshot when
-   * it says the answer changed (true).
-   */
   private refreshKept(key: string, look: () => Promise<boolean>, hard = false): void {
     if (this.refreshing.has(key)) {
       return;
@@ -88,11 +84,6 @@ export class KeptGit {
     return list;
   }
 
-  /**
-   * Whether a branch's work is in the repo's main line with no PR to say so (a fast-forward into the main checkout's
-   * branch, as Larmor's work lands): the branch has moved since it was created (its reflog) and its tip is in the main
-   * checkout's branch, main or master, local or origin's. A branch with no commits of its own is not merged.
-   */
   async mergedLocally(
     trees: Worktree[],
     branch: string,

@@ -64,10 +64,6 @@ const isCardsOwnPr = (work: Work, card: BacklogItem): boolean =>
 const alreadyShowsCard = (work: Work, card: BacklogItem, stored: BacklogItem[]): boolean =>
   prStoryStandsFor(work, card, stored) || isCardsOwnPr(work, card);
 
-/**
- * A story its card holds goes on a work on its branch that has no story yet, else on a work of its own. A PR story on the branch, or the
- * card's own PR work, already holds the card's story; a branch reused by a landed and an open card has a work for each story.
- */
 function placeBranchStory(
   works: Map<string, Work>,
   review: PrWatcher,
@@ -128,10 +124,6 @@ const standsAlone = ({ story, ever_approved }: LocalEntry, stored: BacklogItem[]
   !ever_approved &&
   !namedBySlot(stored, story);
 
-/**
- * Local stories (a branch's story before any PR) go where the story's recorded card says (`meta.card`), never by a time or a
- * branch: on its card's work only when that card's story slot names it. A story with no recorded card is a work of its own.
- */
 export function placeLocalStories(
   works: Map<string, Work>,
   review: PrWatcher,

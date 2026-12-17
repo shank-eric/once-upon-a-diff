@@ -21,11 +21,7 @@ export class TipLooks {
     this.env = env;
   }
 
-  /**
-   * Where a story's ref is, as the last background look saw it (Lookups.tipOf). The build never waits on git: the look
-   * (git rev-parse) runs a few at a time (a refused ask waits its turn), at most every TIP_MS for a checkout and ref, and a tip that moved drops the kept
-   * snapshot once the lookups in flight are in, so an approval the branch has left lapses on the next poll.
-   */
+  /** A tip that moved drops the kept snapshot, so an approval the branch has left lapses on the next poll. */
   tipOf(repo: string, ref: string): string | null {
     const key = `${repo}\0${ref}`;
     const kept = this.kept.get(key);

@@ -36,12 +36,7 @@ const isOnBranch = (
   agent.branch === tree.branch &&
   (!agent.repo || !tree.repo || sameRepo(agent.repo, tree.repo));
 
-/**
- * Who is working in a worktree: live sessions whose folder is in it, and open registered agents whose cwd is in it or
- * whose registered repo and branch are the worktree's (an agent is registered from the launcher's folder, so its cwd
- * is often the main checkout). Each by id; nothing is matched by name or task text. A worktree something works in is
- * never cleaned up. An agent's id is `<sid8>:<name>`.
- */
+/** An agent is registered from the launcher's folder, so its cwd is often the main checkout: its repo and branch count too. */
 export function workingIn(
   dir: string,
   sessions: { id: string; title: string; cwd: string }[],

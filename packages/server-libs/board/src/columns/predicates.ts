@@ -22,22 +22,13 @@ export function isBackToYou(input: Pick<ColumnInput, 'pr' | 'story'>): boolean {
 
 type BoardLocalStory = NonNullable<BoardCard['story']> & { kind: 'local' };
 
-/**
- * A card with a local story and no PR: the Mac's side, before GitHub has the work. Whether it is Ready, Ready to ship or Done
- * is `columnOf`'s call; this is only the shape they share.
- */
 export function isLocalStoryCard<T extends Pick<BoardCard, 'story' | 'pr'>>(
   card: T,
 ): card is T & { story: BoardLocalStory; pr: null } {
   return card.story?.kind === 'local' && !card.pr;
 }
 
-/**
- * A card that could be Ready, which is the cards whose branch can have moved past what you were to review (stages/moved.ts): a
- * work or session card with a local story and no PR, on a repo and branch, not landed, and not approved (that is Ready to ship).
- * A local story has no reviewed state (`isReviewed`). `columnOf` has other ways into Ready (an agent's `[review]`, a story
- * that is unread though reviewed) that are not about a moving branch, so this is the narrower rule, not a copy of it.
- */
+/** Narrower than columnOf's other ways into Ready (an agent's `[review]`, an unread reviewed story): only a moving branch. */
 export function couldBeReady(
   card: BoardCard,
 ): card is BoardCard & { story: BoardLocalStory; pr: null; repo: string; branch: string } {
@@ -65,27 +56,16 @@ export function isLandedLocal({ story, pr }: Pick<ColumnInput, 'story' | 'pr'>):
   return !!story?.local && !!story.landed && !pr;
 }
 
-/**
- * Whether the card's work is on the Mac's side: it has no PR, or it is in a later round (`isLaterRound`: its branch has commits not pushed
- * yet, on your PR or on a foreign one with a local story).
- */
 export function onLocalSide({ pr, ahead }: Pick<ColumnInput, 'pr' | 'ahead'>): boolean {
   return !pr || isLaterRound({ pr }, ahead);
 }
 
-/**
- * An open PR that GitHub says someone else wrote (Dependabot, a colleague): not the place your local story is reviewed. A stub
- * PR (no author yet) is not known to be anyone's, so it is not foreign. Who committed or pushed does not matter.
- */
+/** A stub PR (no author yet) is not known to be anyone's, so it is not foreign. */
 export function isForeignOpenPr(pr: Pick<PrInfo, 'state' | 'author' | 'mine'> | null): boolean {
   return !!pr && pr.state === 'open' && pr.author !== null && !pr.mine;
 }
 
-/**
- * Whether the branch's commits not on origin count for the card's column: the PR is open and is yours, or is someone else's and a
- * local story stands on the checkout (`ahead.story`), so approving it ships the commits on top of their branch. Without a
- * local story a foreign PR's checkout is no news (a PR story keeps the GitHub side's rules).
- */
+/** Without a local story a foreign PR's checkout is no news: a PR story keeps the GitHub side's rules. */
 export function countsAhead(
   pr: Parameters<typeof isForeignOpenPr>[0],
   ahead: { story: string | null } | null | undefined,
@@ -96,11 +76,7 @@ export function countsAhead(
   return !!pr.mine || (isForeignOpenPr(pr) && !!ahead.story);
 }
 
-/**
- * A local story that still waits on your review on its card: not approved, and not yet reviewed. On someone else's open PR
- * (`isForeignOpenPr`) the watcher's `pr` mark (a PR exists, true of Dependabot's too) is not a review, so it waits until you
- * approve it. The one rule for reviewed-ness of a local story on a card (works, cards and the story's `reviewed` flag).
- */
+/** On someone else's open PR the watcher's `pr` mark is not a review: it waits until you approve. */
 export function localWaitsOnReview(
   local: InboxLocalStory,
   pr: Parameters<typeof isForeignOpenPr>[0],

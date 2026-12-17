@@ -1,14 +1,4 @@
-/**
- * Where a repo is checked out on this Mac, learned from what the board already sees instead of scanning folders for it:
- *
- *   sessions    the folders of live sessions (the repo is the session's origin)
- *   agents      the folders a registered agent's task names (`<repo>-worktrees/<name>`, `~/Development/...`)
- *   seen        the checkouts the bridge has recorded (checkouts.json, a local story's checkout)
- *
- * Every candidate counts only when its own `git remote get-url origin` is the repo, so a folder named for one repo that
- * holds another, and a stale path, are left out. config.json's checkout_dirs is the fallback, used only when none of the
- * above found the repo. Pure apart from `isDir` and `repoOf`, which the board passes in.
- */
+/** A candidate counts only when its own origin is the repo; config.json's checkout_dirs is the fallback. */
 import os from 'node:os';
 import path from 'node:path';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';

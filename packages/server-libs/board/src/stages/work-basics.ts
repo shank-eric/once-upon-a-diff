@@ -27,10 +27,6 @@ export function isBranchWithLocalStory(work: Work): work is BranchWithLocalStory
   return !!work.local && !work.number && !work.story && !work.mergedAt && hasRepoAndBranch(work);
 }
 
-/**
- * A local story that neither waits on review (`localWaitsOnReview`: a check marked it done, a hand mark counts for nothing)
- * nor is approved: resolved, so GitHub is not asked about its branch. `pr` is the PR already known for the branch, if any.
- */
 export function isResolved(local: InboxLocalStory, pr: PrInfo | null = null): boolean {
   return !local.approved_at && !localWaitsOnReview(local, pr);
 }

@@ -16,10 +16,6 @@ import { hookSource } from './sources.ts';
 import { queueListen } from './pending.ts';
 import { listenPromptFor, listenStoryPromptFor, withinDir } from './listening.ts';
 
-/**
- * The repo a story belongs to (a PR story's, or the local story's repo), or null when its meta names none. A 404 for a
- * story that does not exist.
- */
 export function storyRepoOf(stories: StoryStore, storyId: string): string | null {
   const dir = stories.dirOf(storyId);
   if (!dir) {
@@ -140,10 +136,7 @@ export function buildPromptOf(board: BoardData, sessionId: string, card: string 
   return prompt;
 }
 
-/**
- * Brings a live session's iTerm tab to the front. The id is looked up among the registry's live sessions and its tab
- * found from its tty here, so nothing the page sent is run or passed on but the session id it names.
- */
+/** Nothing the page sent is run but the session id: the tab is found from its tty here. */
 export async function focusSession(home: string, sessionId: string): Promise<void> {
   const it2 = findIt2(readSettings(home).board.it2Path);
   if (!it2) {

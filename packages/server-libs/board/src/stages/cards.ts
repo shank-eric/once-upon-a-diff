@@ -27,10 +27,6 @@ export { UNCONFIRMED_MS } from './pr-card.ts';
 export { isStorylessReview, type CardFacts } from './story-card.ts';
 export { placeCards } from './card-columns.ts';
 
-/**
- * A card for a session that is not on a branch of its own. `placed` is the repo and branch its runs' card is on, when they
- * name one: the card sits there (so that card's started item and runs ride on it) while the session's view keeps its checkout.
- */
 export function sessionCard(
   session: LiveSession,
   view: SessionView,

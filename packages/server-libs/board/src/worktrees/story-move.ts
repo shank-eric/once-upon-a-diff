@@ -1,8 +1,4 @@
-/**
- * The move of a worktree's stories to the once-upon home that Clean up makes before git deletes the worktree: every place
- * is checked first, a local story is given the repo and checkout it would lose with the worktree, and any failure puts
- * everything back.
- */
+/** Every place is checked first, and any failure puts everything back. */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
@@ -143,13 +139,7 @@ function reindex(
   }
 }
 
-/**
- * Moves each story of the worktree to <home>/<id> and records the place in stories.json (what the story store looks ids up
- * in); the ids moved. A story whose place is taken, that stories.json puts elsewhere, that holds a tracked file or that
- * cannot be moved or filled refuses all of them: every place is checked before the first move, and a failure puts
- * everything back (the error names a story that could not go back). The move is a rename, which a different disk refuses
- * without touching the source.
- */
+/** A rename: a different disk refuses it without touching the source. */
 export function moveStories(
   home: string,
   worktree: string,

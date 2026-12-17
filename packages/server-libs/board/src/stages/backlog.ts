@@ -1,7 +1,3 @@
-/**
- * The Backlog column: open items, and started ones marked onto the work cards they became. A started item is linked to
- * what is working it: worktrees on its branch, sessions, its registered agent, and whether it merged (backlog/links.ts).
- */
 import { backlogCards } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { BacklogItem } from '@once-upon-a-diff/state/queues/backlog/types';
 import { agentKey, sameAgentView } from '@once-upon-a-diff/state/queues/backlog/claims';
@@ -35,11 +31,6 @@ export {
   type CardPhasesOptions,
 } from './card-phases.ts';
 
-/**
- * Puts each agent whose run names a card on the work or session card of its started item's branch, before the columns are decided
- * (placeCards), so a running, gated or questioning author puts that card where its agent's state says. It changes the
- * cards given. The agent is held out of placeAgents, so this is the one place it appears. `views` is by item id.
- */
 export function nestCardAgents(
   items: BacklogItem[],
   cards: BoardCard[],
@@ -57,11 +48,7 @@ export function nestCardAgents(
   }
 }
 
-/**
- * A session card that is on a work card (a started item rides on it, or a run of an author, fixer or storyteller does) is
- * Working, not Thinking: `thinking` is set where the sessions are placed, before these join the card, so it is cleared here,
- * before the columns are decided (placeCards). It changes the cards given. A research or helper run on a card is no work.
- */
+/** `thinking` is set before these join the card, so it is cleared here. */
 export function keepWorkWorking(
   items: BacklogItem[],
   cards: BoardCard[],
@@ -128,15 +115,7 @@ function holdsLandedCard(
     : endedMs > landedMs && isShippedWithin(endedMs, nowMs, doneHours);
 }
 
-/**
- * A card that landed (`backlog done`, with or without a sha; its state may still be `open` if no `start` was written) has
- * finished the local story on its branch's work card, whether or not git can see it (a cherry-pick leaves the story's
- * head in no branch). Before the columns are decided, the work card is marked landed, so it is Done; `board_done_hours` after the
- * landing it is taken off the board, which the approval's APPROVED_DAYS never undoes, unless a session or an unfinished
- * agent is still on it, or one that ended after the landing within it (then it stays, without the story). A forgotten
- * agent (silent past STALE_MS) is not unfinished. It changes `cards`. The story must be the card's own: the one its story
- * slot names (frozen at landing), whatever its head or approval since. A card with a PR follows its PR, and a session card has no story.
- */
+/** The story must be the card's own: the one its story slot names (frozen at landing), whatever its head or approval since. */
 export function markLandedWorks({
   items,
   cards,
@@ -184,11 +163,6 @@ export interface AddBacklogCardsOptions {
   homes?: Homes;
 }
 
-/**
- * The backlog's cards: an open item is a card in Backlog, a started one is marked
- * onto the card of its branch (`from_backlog`, which changes the card given) or is a card of its own while it is worked
- * or done. Returns the new cards, to go after the others.
- */
 export function addBacklogCards({
   ctx,
   cards,

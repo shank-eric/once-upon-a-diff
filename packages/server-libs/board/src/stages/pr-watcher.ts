@@ -3,10 +3,7 @@ import type { BranchPr, RequestedPr } from '@once-upon-a-diff/core/features/revi
 import type { ReviewSnapshot } from '@once-upon-a-diff/core/features/review/github-watcher';
 import type { InboxStory, PrInfo } from '@once-upon-a-diff/contracts/types';
 
-/**
- * What the board asks of the GitHub watcher (review/github-watcher.ts's AutoReview): it reads what it has and never waits.
- * Every kick takes the caller's clock (the board's `nowMs`), so a board on a fake clock never stamps an ask on the real one.
- */
+/** Every kick takes the caller's clock, so a board on a fake clock never stamps an ask on the real one. */
 export interface PrWatcher {
   /** set by the Board: called after a background write to a story's mark or approval, so the next poll shows it */
   onWrite?: (() => void) | null;

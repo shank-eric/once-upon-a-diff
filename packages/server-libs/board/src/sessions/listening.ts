@@ -1,7 +1,3 @@
-/**
- * The board's other half of "who may be typed into": which sessions Start listening and Build story may use, the prompts they
- * type, and a card's Build story and Review. What listeners there are and the Listeners lane are board/src/listeners/board-view.ts.
- */
 import path from 'node:path';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
@@ -33,11 +29,6 @@ export interface ListeningInput {
   apart: ReadonlySet<string>;
 }
 
-/**
- * The sessions Start listening may type into for a repo, on the board, the panel, the PR pages and the local page alike: idle
- * (at its prompt), in a checkout of the repo, with an iTerm tab the board can find, and not the voice session or one that
- * already listens (`input.apart`, the same set Assign leaves out). Freshest first. `skip` leaves out more.
- */
 export function listenCandidates(
   repo: string,
   input: ListeningInput,
@@ -53,10 +44,6 @@ export function listenCandidates(
 export const withinDir = (dir: string, root: string): boolean =>
   dir === root || dir.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
 
-/**
- * The same rule for a story whose repo is unknown (a local story of a checkout with no origin): the sessions that are in
- * the story's own checkout folder.
- */
 export function listenCandidatesIn(
   dir: string,
   input: ListeningInput,
@@ -93,11 +80,7 @@ function candidatesWhere(
 }
 
 const SAFE_BRANCH = /^[A-Za-z0-9._/-]{1,200}$/;
-/**
- * A folder that can be typed, quoted in backticks, in a sentence: absolute, and nothing that could end the line or the
- * quote: no control characters (C0 or C1), no whitespace but a plain space (tabs, line and paragraph separators, no-break
- * spaces), no backtick.
- */
+/** Typed into a terminal inside backticks: nothing that could end the line or the quote. */
 const safePath = (dir: string): boolean =>
   dir.startsWith('/') &&
   dir.length <= 500 &&
@@ -128,14 +111,7 @@ function storyPrompt(card: BoardCard, repo: string): string | null {
   return null;
 }
 
-/**
- * What Build story types into a session for a card, or null when the card has no use for it: a card with a session and a
- * PR or branch, and no story yet (a storyless review counts as none). The line is the once-upon skill's own command:
- * `/once-upon <PR url>`, or for commits with no PR a plain sentence naming the branch (the skill's "local commits" path).
- * A finished author's commit in Ready for your review (an agent card with `review`) goes to the session that launched
- * it, as a plain request naming the branch and its worktree, never the slash command: that session decides who runs the
- * skill (a dispatcher hands it to an agent).
- */
+/** A finished author's commit goes to its launching session as a plain request, never the slash command. */
 export function buildFor(card: BoardCard, idle: Set<string>): BoardBuild | null {
   if (card.kind === 'agent') {
     return authorBuild(card, idle);
@@ -182,13 +158,7 @@ function reviewPath(card: BoardCard): string | null {
   return there?.cwd ?? (card.story && card.review?.path) ?? null;
 }
 
-/**
- * Review on a work or session card, or null: a branch (not a default one) with no PR and no story, or only a storyless
- * review (Review again re-pins it to the branch's tip), whose work has not shipped (`shipped`: its PR merged, or the
- * scanner says it is merged or superseded), in the checkout of a session on that branch (a session alone on such a branch
- * is a session card), else the storyless review's own checkout (`card.review`, set with the card: stages/cards.ts). An
- * agent card's review is set where it is placed (stages/agents.ts).
- */
+/** A storyless review (Review again re-pins it to the tip) counts as no story. */
 export function reviewFor(
   card: BoardCard,
   shipped: (repo: string, branch: string) => boolean = () => false,

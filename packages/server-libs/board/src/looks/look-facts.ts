@@ -60,11 +60,7 @@ export class LookFacts {
   };
 }
 
-/**
- * The kept git answers as a build reads them (branch, repo, worktrees, landing), from the copy, never waiting. A fresh answer is
- * used; a stale one is used and its refresh is kicked; no answer at all is a `miss`: the build goes on with none, and the Board
- * asks git (`KeptLooks.fill`) and builds again, so the answer is there and the build never waited.
- */
+/** A miss (no answer at all) goes on with none; the Board asks git (`KeptLooks.fill`) and builds again. */
 export class GitFacts {
   private data: GitSnapshot;
 

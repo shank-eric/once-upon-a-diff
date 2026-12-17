@@ -1,10 +1,4 @@
-/*
- * Where the board gets a Claude Code session's status: Claude Code's own registry (busy or idle) plus the status hook's
- * Waiting and Done (adapters/claude-sessions/hook-status.ts, from `extras/hooks/board-status.sh`), in any terminal. Nothing
- * asks the terminal: iTerm is used only to know which sessions have a tab (so Open in iTerm and typing can reach them),
- * which adds `tab` to what the hook source says and never changes a status. A source gets the live sessions (with their
- * ttys) and answers for the ones it knows; the board uses the registry's busy/idle for the rest.
- */
+/* iTerm only adds `tab` to a session: it never changes a status. */
 import { findIt2, keptItermTabs } from '@once-upon-a-diff/adapters/iterm';
 import {
   hookFileCountAsync,
@@ -27,10 +21,6 @@ export function hookSource(home: string, reads?: AsyncReads): StatusSource {
   };
 }
 
-/**
- * The hook source, with `tab` on the sessions an iTerm tab holds: a session with a tab and no hook status gets the
- * registry's busy or idle as it is, so the entry says only that it has a tab.
- */
 function hookWithTabs(home: string, it2: string, reads?: AsyncReads): StatusSource {
   const hook = hookSource(home, reads);
   return {

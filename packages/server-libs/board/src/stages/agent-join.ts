@@ -41,13 +41,7 @@ export interface Joining {
 const takesColumnFrom = (head: Head, agent: LedgerAgent, view: BoardAgent): boolean =>
   !view.stale && (head.stale || (isFinished(head.agent) && !isFinished(agent)));
 
-/**
- * Puts a run on the card it belongs to when there is one (and says so): an implicit card rides on the card its recorded attach
- * names, as a backlog card does (homes.ts): one piece of work, one card. A storyteller with no card joins the work card of the PR
- * it recorded (`--pr`), and with no PR it is a card of its own; any other run with no card never nests. A later run of an implicit
- * card goes on the card of its head, which keeps the head's column unless the head is over and this run is still going: then it
- * is this run's.
- */
+/** A storyteller with no card joins the work card of its `--pr`; any other run with no card never nests. */
 export function joinExistingCard(
   { heads, cards, homes }: Landing,
   { agent, view, column, implicit }: Joining,

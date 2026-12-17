@@ -1,12 +1,3 @@
-/**
- * The facts the Ready doors read for one branch (state/src/queues/backlog/ready.ts): GitHub's answer for the branch, its answer
- * for a PR number an agent typed at finish, and whether the worktree on that branch is pushed. This is the one place the
- * doors look them up, so a stored PR number on the card (stored-card) swaps in here. It reads what the watcher and the scanner
- * already hold: the only ask is `kickInfo` for a typed number, as the Worktrees lane and the Backlog links already ask for
- * branches. When the door knows the commit it reviewed (`reviewed`), a Ready card whose branch tip has moved past it is Working
- * (`working`); that needs the scanner's fact for the branch, so a branch it does not list (checked out in the main checkout, or
- * a repo not discovered yet, or the scanner off) never moves.
- */
 import { findTree, type WorktreeFacts } from '../worktrees/worktrees.ts';
 import {
   notLandedElsewhere,

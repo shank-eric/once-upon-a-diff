@@ -6,14 +6,8 @@ export const SPAWN_CAP = 6;
 /** How many slow children (the network `ls-remote` of an ahead look, the scan's `du` walk, the review watcher's `gh` asks) may run at once, on a gate of their own. */
 export const SLOW_CAP = 2;
 
-/**
- * Starts the bridge's git and gh calls (the looks, the worktree scan, the review watcher's forks) a few at a time, each on its own turn of the event loop.
- * `child_process` forks on the loop, so 40 looks started in one tick block it for 100 ms or more; queued here they start
- * one per macrotask. A call's own timeout starts when it does, so time in the queue never counts against it. The gate
- * wraps one call and never a callee that is gated too, so it cannot wait on itself. Only quick local calls take a slot
- * here: a call that can run for many seconds (the network, a disk walk) goes through a gate of its own (SLOW_CAP), so it can
- * never hold up the quick looks a build waits on.
- */
+// Quick local calls only: a call that can run for seconds goes through a gate of its own (SLOW_CAP).
+// A call's timeout starts when it does, and the gate never wraps a callee that is gated too.
 export class SpawnGate {
   private waiting: (() => void)[] = [];
 
