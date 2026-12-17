@@ -22,9 +22,13 @@ export function identityOf(target: string): FolderIdentity | null {
   }
 }
 
-function isSeen(target: string, seen: FolderIdentity): boolean {
-  const now = fs.statSync(target);
+/** Linux hands a freed inode straight back, so the birth time tells a new folder from the one seen. */
+export function isSameFolder(now: FolderIdentity, seen: FolderIdentity): boolean {
   return now.ino === seen.ino && now.birthtimeMs === seen.birthtimeMs;
+}
+
+function isSeen(target: string, seen: FolderIdentity): boolean {
+  return isSameFolder(fs.statSync(target), seen);
 }
 
 function takeClaim(claim: string, own: boolean): boolean | null {

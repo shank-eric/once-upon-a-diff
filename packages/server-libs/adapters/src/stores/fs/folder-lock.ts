@@ -1,19 +1,11 @@
 /* a dead holder's pid in `<lock>.who` makes it stale after DEAD_STALE_MS */
-import {
-  lstatSync,
-  readdirSync,
-  readFileSync,
-  rmdirSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import * as fs from 'node:fs';
 import type { Stats } from 'node:fs';
 import lockfile from 'proper-lockfile';
 import { pidAlive } from '../../os.ts';
-import { identityOf, removeJudged, type FolderIdentity } from './folder-claim.ts';
+import { identityOf, isSameFolder, removeJudged, type FolderIdentity } from './folder-claim.ts';
 import type { LockRule } from './lock-rule.ts';
 
 const STEP_MS = 5;
@@ -43,10 +35,7 @@ export function removeLeftover(lock: string): boolean {
         // gone since: another waiter is clearing it too
       }
     }
-    if (lstatSync(lock).ino !== seen.ino) {
-      return true; // replaced by another process's new lock while we cleared: it is not ours to remove
-    }
-    rmdirSync(lock);
+    removeJudged(lock, { ino: seen.ino, birthtimeMs: seen.birthtimeMs });
     return true;
   } catch {
     return false; // gone since, or not removable (a folder made since): the package's next try says what is wrong
@@ -103,19 +92,19 @@ function holderOf(lock: string, folder?: Stats): number {
   }
 }
 
-/** The inode of the lock folder there now when `<lock>.who` names a dead process for it, else 0 (the short stale age is for that folder only). */
-function deadHolderIno(lock: string): number {
+/** The identity of the lock folder there now when `<lock>.who` names a dead process for it, else null (the short stale age is for that folder only). */
+function deadHolderFolder(lock: string): FolderIdentity | null {
   try {
     const folder = statSync(lock);
     const pid = holderOf(lock, folder);
-    return pid === 0 || pidAlive(pid) ? 0 : folder.ino;
+    return pid === 0 || pidAlive(pid) ? null : { ino: folder.ino, birthtimeMs: folder.birthtimeMs };
   } catch {
-    return 0; // gone since
+    return null; // gone since
   }
 }
 
 /** A stat that finds another folder (a new holder) reads as fresh. A live holder can't refresh the mtime instead: its work is sync, so the package's timer never runs. */
-export function fsJudging(lock: string, ino: number): Record<string, unknown> {
+export function fsJudging(lock: string, dead: FolderIdentity | null): Record<string, unknown> {
   const judged = path.resolve(lock); // the package stats the resolved path, whatever form the caller gave
   let seen: FolderIdentity | undefined;
   let own = false;
@@ -134,7 +123,12 @@ export function fsJudging(lock: string, ino: number): Record<string, unknown> {
       if (isLock) {
         seen = { ino: stat.ino, birthtimeMs: stat.birthtimeMs };
       }
-      if (isLock && ino > 0 && stat.ino !== ino && Date.now() - stat.mtimeMs > DEAD_STALE_MS) {
+      if (
+        isLock &&
+        dead &&
+        !isSameFolder(stat, dead) &&
+        Date.now() - stat.mtimeMs > DEAD_STALE_MS
+      ) {
         const fresh = new Date();
         return Object.assign(Object.create(Object.getPrototypeOf(stat)), stat, {
           mtime: fresh,
@@ -167,11 +161,11 @@ export function lockFolder(file: string, options: LockRule): (() => void) | null
   const until = Date.now() + options.waitMs;
   for (;;) {
     try {
-      const deadIno = deadHolderIno(`${file}.lock`);
+      const dead = deadHolderFolder(`${file}.lock`);
       const release = lockfile.lockSync(file, {
         realpath: false,
-        stale: deadIno > 0 ? DEAD_STALE_MS : options.staleMs,
-        fs: fsJudging(`${file}.lock`, deadIno),
+        stale: dead ? DEAD_STALE_MS : options.staleMs,
+        fs: fsJudging(`${file}.lock`, dead),
         onCompromised: () => {}, // nothing to do: the work in hand goes on, and its release lets go of nothing then
       });
       nameHolder(`${file}.lock`);
