@@ -148,10 +148,6 @@ test('a finish teaches a card that has no branch the branch git found, before th
   const ctx = world();
   const add = await runCli(ctx.home, ['backlog', 'add', 'No branch yet', '--repo', 'acme/widgets']);
   const card = add.stdout.split(' ')[0];
-  assert.equal(
-    (await runCli(ctx.home, ['backlog', 'claim', card, '--agent', 'au-x', '--sid', SID])).code,
-    0,
-  );
   const started = await runCli(ctx.home, [
     'agent',
     'start',
@@ -275,10 +271,6 @@ test('a typed --branch main on a finish is never stamped onto a card', async () 
   const ctx = world();
   const add = await runCli(ctx.home, ['backlog', 'add', 'No branch yet', '--repo', 'acme/widgets']);
   const card = add.stdout.split(' ')[0];
-  assert.equal(
-    (await runCli(ctx.home, ['backlog', 'claim', card, '--agent', 'au-x', '--sid', SID])).code,
-    0,
-  );
   const started = await runCli(ctx.home, [
     'agent',
     'start',

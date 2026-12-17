@@ -30,7 +30,6 @@ export const RESERVED_IDS: readonly string[] = [
   'usage',
   'reviews',
   'examples',
-  'pending-listen',
   'bin',
   'parts',
   KEPT_STORIES,

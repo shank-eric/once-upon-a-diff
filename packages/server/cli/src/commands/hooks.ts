@@ -1,8 +1,7 @@
-/** `once-upon install-hooks`: the settings.json blocks for the listen hook and the optional agent hooks, how to load the subagent-rows mod, and an optional CLAUDE.md line. It prints and never edits Claude Code's settings. */
+/** `once-upon install-hooks`: the optional settings.json blocks for the agent hooks, how to load the subagent-rows mod, and an optional CLAUDE.md line. It prints and never edits Claude Code's settings. */
 import {
   agentHooksText,
   claudeMdSuggestionText,
-  installHooksText,
   subagentRowsText,
 } from '@once-upon-a-diff/core/features/sessions/hook-setup';
 import { out } from '../output.ts';
@@ -12,11 +11,10 @@ export const hookCommands: Command[] = [
   {
     name: 'install-hooks',
     usage: [
-      '  once-upon install-hooks                                       print the settings.json "hooks" blocks (listen, auto-beat, auto-finish), how to load the subagent-rows mod and an optional CLAUDE.md line for the once-upon-agents skill',
+      '  once-upon install-hooks                                       print the settings.json "hooks" blocks (auto-beat, auto-finish), how to load the subagent-rows mod and an optional CLAUDE.md line for the once-upon-agents skill',
     ],
     run() {
       for (const line of [
-        ...installHooksText(),
         ...agentHooksText(),
         ...subagentRowsText(),
         ...claudeMdSuggestionText(),

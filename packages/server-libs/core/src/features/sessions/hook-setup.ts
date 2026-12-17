@@ -3,15 +3,15 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { settingsMention } from '@once-upon-a-diff/adapters/claude-sessions/hook-install';
 
-export const LISTEN_HOOK = 'listen-pending.sh';
+export const AUTO_BEAT_HOOK = 'auto-beat.sh';
+export const AUTO_FINISH_HOOK = 'auto-finish-run.sh';
 
-/** extras/hooks/listen-pending.sh in this checkout (six folders up from this file), or a placeholder when it is not there. */
-export function listenHookPath(): string {
+/** extras/hooks/auto-beat.sh in this checkout (six folders up from this file), or a placeholder when it is not there. */
+export function autoBeatHookPath(): string {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  const found = path.resolve(here, ...Array(6).fill('..'), 'extras', 'hooks', LISTEN_HOOK);
-  return existsSync(found) ? found : `/path/to/once-upon-a-diff/extras/hooks/${LISTEN_HOOK}`;
+  const found = path.resolve(here, ...Array(6).fill('..'), 'extras', 'hooks', AUTO_BEAT_HOOK);
+  return existsSync(found) ? found : `/path/to/once-upon-a-diff/extras/hooks/${AUTO_BEAT_HOOK}`;
 }
 
 /** Claude Code's config folder: CLAUDE_CONFIG_DIR, else ~/.claude. */
@@ -22,31 +22,7 @@ export const claudeConfigDir = (): string =>
 const shellQuote = (file: string): string =>
   /^[\w@%+=:,./-]+$/.test(file) ? file : `'${file.replaceAll("'", `'\\''`)}'`;
 
-/** The `hooks` block for settings.json: the script on SessionStart and UserPromptSubmit, the two events it claims on. */
-export function listenHookBlock(script = listenHookPath()): { hooks: Record<string, unknown[]> } {
-  const entry = [{ hooks: [{ type: 'command', command: shellQuote(script) }] }];
-  return { hooks: { SessionStart: entry, UserPromptSubmit: entry } };
-}
-
-/** What `once-upon install-hooks` prints: the block to merge into settings.json, and what it is for. Never written for you. */
-export function installHooksText(
-  script = listenHookPath(),
-  configDir = claudeConfigDir(),
-): string[] {
-  return [
-    `Add this to the "hooks" in ${path.join(configDir, 'settings.json')}, merging with any hooks you already have (nothing is written for you):`,
-    '',
-    ...JSON.stringify(listenHookBlock(script), null, 2).split('\n'),
-    '',
-    'It lets Start listening work from any terminal or the Desktop Code tab: when nothing can be typed into, the button queues a request,',
-    'and the next message you send in a Claude Code session in that repo starts the listener. It needs jq, and does nothing when no request is queued.',
-  ];
-}
-
-export const AUTO_BEAT_HOOK = 'auto-beat.sh';
-export const AUTO_FINISH_HOOK = 'auto-finish-run.sh';
-
-export function agentHooksText(script = listenHookPath()): string[] {
+export function agentHooksText(script = autoBeatHookPath()): string[] {
   const dir = path.dirname(script);
   const command = (file: string) => shellQuote(path.join(dir, file));
   const block = {
@@ -60,7 +36,7 @@ export function agentHooksText(script = listenHookPath()): string[] {
   };
   return [
     '',
-    'Optional, for agents you launch by hand or with once-upon dispatch: merge these too.',
+    `Optional, for agents you launch by hand or with once-upon dispatch: merge this into the "hooks" in ${path.join(claudeConfigDir(), 'settings.json')} (nothing is written for you).`,
     ...JSON.stringify(block, null, 2).split('\n'),
     '',
     `${AUTO_BEAT_HOOK} gives every subagent a progress line (one per 20 s, from its tool calls) and, when nobody registered it, a ledger row, so a brief needs no beat lines;`,
@@ -72,12 +48,12 @@ export function agentHooksText(script = listenHookPath()): string[] {
 
 export const SUBAGENT_ROWS_MOD = 'subagent-rows';
 
-/** The subagent-rows mod's folder: extras/mods/subagent-rows, beside the extras/hooks folder the listen script is in. */
-export const subagentRowsModPath = (script = listenHookPath()): string =>
+/** The subagent-rows mod's folder: extras/mods/subagent-rows, beside the extras/hooks folder the hook scripts are in. */
+export const subagentRowsModPath = (script = autoBeatHookPath()): string =>
   path.join(path.dirname(script), '..', 'mods', SUBAGENT_ROWS_MOD);
 
 /** Replaces extras/subagent-statusline.py; printed by `install-hooks`. */
-export function subagentRowsText(script = listenHookPath()): string[] {
+export function subagentRowsText(script = autoBeatHookPath()): string[] {
   const mod = subagentRowsModPath(script);
   const env = { env: { CLAUDE_CODE_PLUGIN_DIRS: mod } };
   return [
@@ -91,10 +67,6 @@ export function subagentRowsText(script = listenHookPath()): string[] {
     'Claude Code has deprecated the `subagentStatusLine` setting (extras/subagent-statusline.py): remove it once the mod is loaded and its rows look right.',
   ];
 }
-
-/** Whether the settings name the listen hook: true, false, or 'unreadable'. */
-export const listenHookWired = (configDir = claudeConfigDir()): boolean | 'unreadable' =>
-  settingsMention(configDir, LISTEN_HOOK);
 
 /** Suggests a CLAUDE.md line, since the once-upon-agents skill loads only before an Agent call or a heavy command; printed last. */
 export function claudeMdSuggestionText(configDir = claudeConfigDir()): string[] {

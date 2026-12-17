@@ -4,16 +4,8 @@ import { document, tick, fire } from './preact-env.ts';
 import type { ListenOffer } from '../src/listen.ts';
 import type { ListenSession, ListenTarget } from '@once-upon-a-diff/contracts/types';
 
-const {
-  failedNote,
-  idleFor,
-  listenPlan,
-  lineFor,
-  noSessionNote,
-  queuedNote,
-  typedNote,
-  wireStartListening,
-} = await import('../src/listen.ts');
+const { failedNote, idleFor, listenPlan, lineFor, noSessionNote, typedNote, wireStartListening } =
+  await import('../src/listen.ts');
 
 const NOW = Date.UTC(2026, 9, 28, 18, 0);
 const ago = (minutes: number) => new Date(NOW - minutes * 60000).toISOString();
@@ -63,10 +55,6 @@ test('the notes say what happened, and with no session to type into say why and 
     noSessionNote(story, 'acme/widgets', null),
     /click Start listening for this story again:$/,
   );
-  assert.match(
-    queuedNote('~/Development/widgets', 'acme/widgets'),
-    /^Queued for 15 minutes\. Send any message in a Claude Code session in ~\/Development\/widgets and it will start listening \(needs the hook: once-upon install-hooks\)\.$/,
-  );
   assert.match(typedNote('tab a', repo, 'acme/widgets'), /“tab a” to listen for acme\/widgets/);
   assert.match(typedNote('tab a', story, 'acme/widgets'), /to listen for this story/);
   assert.equal(failedNote('session busy'), "Couldn't start it: session busy.");
@@ -94,7 +82,7 @@ const LINE = '/once-upon-listen acme/widgets --keep';
 function wired(
   sessions: ListenSession[] | Error,
   start: (id: string) => Promise<void> = async () => {},
-  options: { typing?: boolean; queue?: (target: ListenTarget) => Promise<unknown> } = {},
+  options: { typing?: boolean } = {},
 ) {
   const button = document.createElement('button');
   button.textContent = 'Start listening';
@@ -118,7 +106,6 @@ function wired(
         calls.push(id);
         await start(id);
       },
-      ...(options.queue ? { queue: options.queue } : {}),
     },
     where: { repo: 'acme/widgets', checkout: '~/Development/widgets' },
   });
@@ -153,47 +140,16 @@ const buttonsOf = (note: HTMLElement): HTMLButtonElement[] => [
   ...note.querySelectorAll<HTMLButtonElement>('.ou-startline button'),
 ];
 
-test('with no iTerm the note says so, and Queue (when the host has it) queues the target and says how it starts', async () => {
-  const queued: ListenTarget[] = [];
-  const { note, calls, click } = wired([], undefined, {
-    typing: false,
-    queue: async (target) => queued.push(target),
-  });
+test('with no iTerm the note says so and shows the line with only Copy', async () => {
+  const { note, calls, click } = wired([], undefined, { typing: false });
   await click();
   assert.match(note.textContent, /^iTerm isn't set up here, so there is no tab to type into\./);
   assert.ok(note.textContent.includes(LINE));
-  const [copy, queue] = buttonsOf(note);
-  assert.equal(copy.textContent, 'Copy');
-  assert.equal(queue.textContent, 'Queue for my next message');
-  fire(queue, 'click');
-  await tick();
-  assert.deepEqual(queued, [{ scope: 'repo', repo: 'acme/widgets' }]);
-  assert.match(
-    note.textContent,
-    /^Queued for 15 minutes\. Send any message in a Claude Code session in ~\/Development\/widgets/,
-  );
-  assert.deepEqual(calls, []);
-});
-
-test('a host with no queue gets only Copy, and a queue the bridge refuses shows its words', async () => {
-  const plain = wired([]);
-  await plain.click();
   assert.deepEqual(
-    buttonsOf(plain.note).map((one) => one.textContent),
+    buttonsOf(note).map((one) => one.textContent),
     ['Copy'],
   );
-  const refused = wired([], undefined, {
-    queue: async () => {
-      throw new Error('a session is already listening for that');
-    },
-  });
-  await refused.click();
-  fire(buttonsOf(refused.note)[1], 'click');
-  await tick();
-  assert.match(
-    refused.note.textContent,
-    /Couldn't start it: a session is already listening for that\./,
-  );
+  assert.deepEqual(calls, []);
 });
 
 test('with one session it types into it, then says which', async () => {

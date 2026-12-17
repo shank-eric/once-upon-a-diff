@@ -35,7 +35,7 @@ export function claimAt(
 
 /** One registered agent's run as a test sets it up: its start, then where it stands now and when it got there. */
 export interface AgentRun {
-  /** an `ic_` card named only by runs, with no stored card (the shape a home had before `card backfill`) */
+  /** an `ic_` card named only by runs, with no stored card (the shape a home had before stored cards) */
   unstored?: boolean;
   sid: string;
   name: string;

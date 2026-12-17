@@ -67,7 +67,7 @@ const item = (over: Partial<BacklogItem>): BacklogItem =>
     ...over,
   }) as BacklogItem;
 
-/** The stored cards `card backfill` makes for the `ic_` cards the runs name: an `agent` card with the repo and branch its runs gave. */
+/** The stored cards `agent start` makes for the `ic_` cards the runs name: an `agent` card with the repo and branch its runs gave. */
 const storedFor = (agents: LedgerAgent[]): BacklogItem[] =>
   implicitCards(agents).map(
     (card) =>

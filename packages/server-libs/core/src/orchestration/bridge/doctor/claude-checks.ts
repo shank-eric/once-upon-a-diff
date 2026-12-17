@@ -1,10 +1,5 @@
 import path from 'node:path';
 import { Listening } from '../../../features/listeners/service.ts';
-import {
-  claudeConfigDir,
-  LISTEN_HOOK,
-  listenHookWired,
-} from '../../../features/sessions/hook-setup.ts';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import {
   liveSessions,
@@ -71,29 +66,6 @@ export const statusHookCheck: Check = ({ home }) => {
       fix: files
         ? null
         : 'Wire extras/hooks/board-status.sh into Claude Code hooks (README, "Board status hook"); the file appears on the next prompt',
-    },
-  ];
-};
-
-/** The listen hook, which starts a queued Start listening in any terminal: wired in Claude Code's settings or not. */
-export const listenHookCheck: Check = () => {
-  const wired = listenHookWired();
-  const settingsFile = path.join(claudeConfigDir(), 'settings.json');
-  const says = {
-    true: `${LISTEN_HOOK} is in ${settingsFile}`,
-    unreadable: `${settingsFile} could not be read, so the hook is unknown`,
-  } as Record<string, string>;
-  return [
-    {
-      level: wired === true ? 'PASS' : 'WARN',
-      name: 'Listen hook',
-      detail:
-        says[String(wired)] ??
-        `${LISTEN_HOOK} is not in ${settingsFile}: with no iTerm tab, Start listening can only show the line to run by hand`,
-      fix:
-        wired === true
-          ? null
-          : 'Run once-upon install-hooks: it prints the "hooks" block to add (nothing is written for you)',
     },
   ];
 };

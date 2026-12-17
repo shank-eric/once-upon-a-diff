@@ -18,7 +18,6 @@ import {
   storyCheck,
 } from './doctor/story-checks.ts';
 import { storiesIndexCheck } from './doctor/story-index-check.ts';
-import { prStoriesCardCheck } from './doctor/pr-story-card-check.ts';
 import { gitCheck, nodeCheck, windowsCheck } from './doctor/toolchain.ts';
 import {
   bridgeCheck,
@@ -28,7 +27,6 @@ import {
   tokenCheck,
 } from './doctor/bridge-checks.ts';
 import {
-  listenHookCheck,
   listeningCheck,
   sessionsCheck,
   statusHookCheck,
@@ -40,7 +38,7 @@ import {
   repoCheck,
   worktreeFilesCheck,
 } from './doctor/card-checks.ts';
-import { logsCheck, reviewFilesCheck } from './doctor/log-checks.ts';
+import { logsCheck } from './doctor/log-checks.ts';
 import { backupCheck } from './doctor/backup-checks.ts';
 
 /** In the order they are reported. */
@@ -56,7 +54,6 @@ const CHECKS: Check[] = [
   listeningCheck,
   sessionsCheck,
   statusHookCheck,
-  listenHookCheck,
   statusLineCheck,
   backlogCheck,
   cardInvariantsCheck,
@@ -66,11 +63,9 @@ const CHECKS: Check[] = [
   keptStoriesCheck,
   storiesHomeCheck,
   storiesCardCheck,
-  prStoriesCardCheck,
   repoCheck,
   logsCheck,
   backupCheck,
-  reviewFilesCheck,
   windowsCheck,
 ];
 

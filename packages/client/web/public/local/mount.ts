@@ -111,12 +111,6 @@ export function mount(initial: InitialUi) {
             body: { session, scope: target.scope },
           });
         },
-        queue: async (target) => {
-          await bridge.ask(ROUTES.storyListenQueue, {
-            params: PARAMS,
-            body: { scope: target.scope },
-          });
-        },
       },
     },
     host,

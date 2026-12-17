@@ -503,16 +503,16 @@ test('H. the registry checks a run that names a card: unknown, dropped, a second
   assert.throws(() => registry.start({ ...base, name: 'd', card: item.id }), /dropped/);
 });
 
-test('I. `backlog claim --repo` cannot move a card to another repo, and doctor lists the joins that do not hold', async () => {
-  const home = tmp('card-runs-claim-repo');
+test('I. `backlog start --repo` cannot move a card to another repo, and doctor lists the joins that do not hold', async () => {
+  const home = tmp('card-runs-repo-joins');
   const store = new BacklogStore(home);
   const item = store.add({ title: 'On widgets', repo: 'acme/widgets' });
   const refused = await runVerb(home, [
     'backlog',
-    'claim',
+    'start',
     item.id,
-    '--agent',
-    'ou-x',
+    '--branch',
+    'b',
     '--repo',
     'acme/gadgets',
   ]);

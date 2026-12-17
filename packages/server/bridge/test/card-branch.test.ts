@@ -95,19 +95,7 @@ test('1. backlog branch: a renamed claimed card keeps its worktree, story and ag
   seenCheckout(home, REPO, main);
   const store = new BacklogStore(home);
   const item = store.add({ title: 'Widgets, but better', repo: REPO });
-  const claim = await runInProcess(home, [
-    'backlog',
-    'claim',
-    item.id,
-    '--agent',
-    'old-build',
-    '--sid',
-    SID,
-    '--branch',
-    'feat/old',
-    '--worktree',
-    tree,
-  ]);
+  const claim = await runInProcess(home, ['backlog', 'start', item.id, '--branch', 'feat/old']);
   assert.equal(claim.code, 0, claim.stderr);
   const start = await runInProcess(home, [
     'agent',

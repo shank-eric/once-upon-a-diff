@@ -81,12 +81,6 @@ async function listenSessions({ app, url, send }: Call) {
   return send(200, await app.sessions.listenOffer(repo));
 }
 
-/** POST {repo} or {story}: queue Start listening for the next session in that checkout (the hook claims it). */
-function listenQueue({ app, body, send }: Call) {
-  const { repo, story } = parseBody('boardListenQueue', body);
-  return send(200, app.sessions.queueListen(repo || null, story || null));
-}
-
 /** POST {story}: the page link of a local story on a card, which has no URL of its own like a PR story's. */
 function openStory({ app, body, send }: Call) {
   const id = parseBody('boardOpenStory', body).story;
@@ -155,7 +149,6 @@ function stopListening({ app, body, send }: Call) {
 export const boardRoutes: ApiRoute[] = [
   { route: ROUTES.boardType, handle: type },
   { route: ROUTES.boardListenSessions, handle: listenSessions },
-  { route: ROUTES.boardListenQueue, handle: listenQueue },
   { route: ROUTES.boardVoicePause, handle: voicePause },
   { route: ROUTES.boardVoiceLines, handle: voiceLines },
   { route: ROUTES.boardVoiceStart, handle: voiceStart },

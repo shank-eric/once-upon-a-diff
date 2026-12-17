@@ -65,7 +65,7 @@ export const flagsBesideCardError = (flags: string[]): Error =>
     `${flags.join(', ')} ${flags.length > 1 ? 'are' : 'is'} not taken with --card: the card gives the run its repo and branch, and --role says what it does. Drop ${flags.length > 1 ? 'them' : 'it'} (--role author|fixer|critic|storyteller|helper|research; once-upon backlog branch <id> <name> changes the card's branch)`,
   );
 
-/** Null when none stores it, so a made-up or not yet backfilled `ic_` id is refused. */
+/** Null when none stores it, so a made-up or not yet stored `ic_` id is refused. */
 export function cardFacts(registry: RegistryCore, id: string): RunCardFacts | null {
   return registry.cards?.(id) ?? null;
 }

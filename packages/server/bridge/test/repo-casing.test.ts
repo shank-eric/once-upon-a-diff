@@ -63,7 +63,7 @@ test('backlog add with a lower-case repo stores the canonical name from the chec
   );
 });
 
-test('add, edit, start and claim keep the canonical name of the cards already there', async () => {
+test('add, edit and start keep the canonical name of the cards already there', async () => {
   const home = tmp('casing-cards');
   const store = new BacklogStore(home);
   store.add({ title: 'One', repo: CANONICAL, by: 'test' });
@@ -92,20 +92,6 @@ test('add, edit, start and claim keep the canonical name of the cards already th
   );
   assert.equal(started.code, 0, started.stderr);
   assert.equal(store.listed().find((item) => item.id === bare.id)?.repo, CANONICAL);
-
-  const open = store.add({ title: 'Open', by: 'test' });
-  const claimed = await run(
-    'claim',
-    open.id,
-    '--agent',
-    'casing-author',
-    '--branch',
-    'feat/open',
-    '--repo',
-    'everfi/everfi-frontend',
-  );
-  assert.equal(claimed.code, 0, claimed.stderr);
-  assert.equal(store.listed().find((item) => item.id === open.id)?.repo, CANONICAL);
 });
 
 test('agent start takes the canonical name for a repo typed in another case', async () => {

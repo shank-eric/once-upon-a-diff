@@ -105,7 +105,7 @@ class Board extends BoardBase {
     });
   }
 }
-const { backfillCards } = await src('core', 'features/runs/backfill.ts');
+const { storeRunCards } = await import('@once-upon-a-diff/state/test/helpers');
 const { BacklogStore } = await src('state', 'queues/backlog/index.ts');
 const { readAgents } = await src('state', 'records/agents/read.ts');
 const { runsOf } = await src('state', 'queues/backlog/phase/index.ts');
@@ -558,8 +558,8 @@ async function record(
   extras: Record<string, () => Promise<unknown>> = {},
   { settle = true }: { settle?: boolean } = {},
 ) {
-  // the board joins a run to its card by the stored card: store the ones the world's runs name, as `card backfill` does
-  backfillCards(board.home);
+  // the board joins a run to its card by the stored card: store the ones the world's runs name (an old stored ic_ card)
+  storeRunCards(board.home);
   recordStoryCards(board.home);
   attachWorkRuns(board.home);
   worldBoards.push({ name, board, home: board.home });
@@ -2287,7 +2287,7 @@ async function record(
       return look;
     },
   });
-  backfillCards(board.home);
+  storeRunCards(board.home);
   recordStoryCards(board.home);
   attachWorkRuns(board.home);
   await board.snapshot();
@@ -2972,7 +2972,7 @@ export function scrubPids(text: string, all: number[]): string {
         branch: 'feat/reused',
       },
       { op: 'link', id: 'bl_closedpr01', pr: 28 },
-      // (what `card backfill --attach` records for each of these cards: its own branch; the closed PR's card rides on nothing)
+      // (what an attach records for each of these cards: its own branch; the closed PR's card rides on nothing)
       { op: 'attach', id: 'bl_closedpr01', repo: 'acme/widgets', branch: 'feat/reused' },
     ]);
     registry(sessions, child, { cwd: checkoutOf('widgets', 'feat/open-pr'), name: 'open-pr' });
@@ -3204,7 +3204,7 @@ export function scrubPids(text: string, all: number[]): string {
 
   // 32. an open card and an older done card on one branch: the older card landed 10/20, a new open card was added 10/25 (never started, no run,
   // no recorded link) and a story was told after that. The open card is its own card in Backlog and the story's work card shows beside it
-  // (nothing recorded says the story is the card's work: the backfill dry run lists such a card); the done card stays folded
+  // (nothing recorded says the story is the card's work); the done card stays folded
   // 33. the same, where the older card's start time is unknown (done with no start row)
   for (const [id, started] of [
     ['32-same-branch-open-and-done', true],
@@ -3216,11 +3216,11 @@ export function scrubPids(text: string, all: number[]): string {
     const { home } = world([
       { op: 'add', id: 'bl_samebrold1', title: 'Older pass, done', repo, branch, at: day(20, 2) },
       ...(started ? [{ op: 'start', id: 'bl_samebrold1', repo, branch, at: day(20, 2) }] : []),
-      // (what `card backfill --attach` records for a landed card with no start: its own branch)
+      // (what an attach records for a landed card with no start: its own branch)
       ...(started ? [] : [{ op: 'attach', id: 'bl_samebrold1', repo, branch, at: day(20, 3) }]),
       { op: 'done', id: 'bl_samebrold1', sha: 'd'.repeat(40), at: day(20, 14) },
       { op: 'add', id: 'bl_samebrnew1', title: 'Newer pass, open', repo, branch, at: day(25, 10) },
-      // no run names it and nothing recorded links it to the branch: `card backfill --attach` lists such a card, attaching none
+      // no run names it and nothing recorded links it to the branch: no attach is recorded for such a card
     ]);
     localStory(home, 'story-same-branch', checkoutOf('widgets', branch), branch, {
       built_at: day(25, 23),

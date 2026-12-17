@@ -4,7 +4,6 @@ import {
   lineFor,
   listenPlan,
   noSessionNote,
-  queuedNote,
   typedNote,
 } from '@once-upon-a-diff/ui-kit/listen';
 import type { PanelContext } from '../../host/context.ts';
@@ -21,9 +20,8 @@ export interface ListenUi {
   text: string;
   picking: ListenSession[] | null;
   folded: boolean;
-  /** with no session to type into: the line to run by hand (Copy beside it), and whether Queue is offered */
+  /** with no session to type into: the line to run by hand (Copy beside it) */
   line: string | null;
-  queueable: boolean;
 }
 export const freshListenUi = (): ListenUi => ({
   busy: false,
@@ -32,7 +30,6 @@ export const freshListenUi = (): ListenUi => ({
   picking: null,
   folded: true,
   line: null,
-  queueable: false,
 });
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
@@ -71,20 +68,6 @@ export async function typeInto(
   }
   rest(context, slot);
 }
-export async function queue(
-  context: PanelContext,
-  slot: ListenUi,
-  pick: { target: ListenTarget; where: StatusLightHealth },
-) {
-  const { opts } = context;
-  const { target, where } = pick;
-  try {
-    await opts.listen!.queue!(target);
-    say(context, slot, queuedNote(where.checkout, where.repo));
-  } catch (err) {
-    say(context, slot, failedNote(message(err)));
-  }
-}
 export async function clickStart(
   context: PanelContext,
   slot: ListenUi,
@@ -115,7 +98,6 @@ export async function clickStart(
   if (plan.kind === 'none') {
     say(context, slot, noSessionNote(target, where.repo, where.checkout, offer.typing));
     slot.line = lineFor(offer, target);
-    slot.queueable = !!opts.listen!.queue;
     shell.redraw();
   } else if (plan.kind === 'one') {
     await typeInto(context, slot, { session: plan.session, target, where });

@@ -5,7 +5,6 @@ import type http from 'node:http';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { announceBridge, retireBridge } from '@once-upon-a-diff/core/orchestration/bridge/bridge';
-import { convertReviewFiles } from '@once-upon-a-diff/core/orchestration/bridge/convert-review-files';
 import { Board, STALE_BOARD_MS } from '@once-upon-a-diff/board/index';
 import { SLOW_CAP, SpawnGate } from '@once-upon-a-diff/board/spawn-gate';
 import { boardPageUrl, localPageUrl } from '@once-upon-a-diff/state/records/page-links/page-key';
@@ -15,7 +14,6 @@ import { countingEnabled } from '@once-upon-a-diff/usage/enabled';
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import { wireFollow } from '@once-upon-a-diff/core/orchestration/bridge/follow-pr';
 import { CardKeeper } from '@once-upon-a-diff/core/features/cards/card-keeper';
-import { backfillCards, backfillLine } from '@once-upon-a-diff/core/features/runs/service';
 import {
   ghBranchCheck,
   ghPrCheck,
@@ -55,22 +53,6 @@ export interface BridgeOptions {
   keeper?: boolean;
   /** the clock the GitHub refresh route measures its gaps and per-minute cap by (the tests' stand-in) */
   now?: () => number;
-}
-
-/** Backfill runs before the board's first build, so the card keeper never stores a second card on an `ic_` run's branch. */
-export function prepareHome(home: string, keeper: boolean, log: (line: string) => void): void {
-  // before any store is read: a story with only the old reviewed.json or approved.json reads as not reviewed
-  convertReviewFiles(home);
-  if (keeper) {
-    try {
-      const counts = backfillCards(home);
-      if (counts.added) {
-        log(backfillLine(counts, false));
-      }
-    } catch (error) {
-      log(`card backfill failed: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
 }
 
 /** The stores, links and counters every route is given. */

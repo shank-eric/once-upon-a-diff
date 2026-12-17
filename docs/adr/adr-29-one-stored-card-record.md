@@ -100,8 +100,8 @@ An arrow marked "once" is written onto the card the first time someone learns th
 ### Migration (nothing is rewritten)
 
 - `bl_` rows: no change; a fold defaults `source` to `backlog` and takes `worktree` from an old claim row. PR, story and session links are learned by the keeper as it sees them.
-- `ic_` cards: `once-upon card backfill` appends an `add` (source `agent`, same id, its first run's task as title and note, repo, latest branch, time of its first run) for every `ic_` id on a start row that has no card; the bridge runs it at start. An adopted one already has its `add` and is left as it is. `doctor` warns (Stored cards) while any is missing.
-- Runs with no card (the 170 of ADR-27's census and any since): `card backfill --cardless` groups the open ones and those ended within 7 days by `sid:name`, writes one card each and moves the runs to it with the existing `card` event (`agents.jsonl` is not rewritten). It moves runs on the board, so it is by hand, never at start. Older ones are shown nowhere and are left.
+- `ic_` cards: an `ic_` card already stored stays valid and keeps its id, and `agent start` makes only `bl_` cards. A start on an `ic_` id no stored card has is refused; a run that names one is shown on the board, and `doctor` warns "Card runs" for it.
+- Runs with no card (the 170 of ADR-27's census): they stay as they are, with no card, and are shown nowhere.
 - Work, session and agent cards that were only ever rebuilt: no history exists; the keeper makes each from what is live at its first build, so a PR merged hours ago and no longer listed never gets a card.
 
 ### Why ADR-27's reasons no longer hold

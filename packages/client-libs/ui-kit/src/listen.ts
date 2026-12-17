@@ -61,10 +61,6 @@ export function noSessionNote(
   );
 }
 
-/** The note after Queue: any message in a session there starts it (the hook, `once-upon install-hooks`, claims the request). */
-export const queuedNote = (checkout: string | null | undefined, repo: string | null | undefined) =>
-  `Queued for 15 minutes. Send any message in a Claude Code session ${checkout ? `in ${checkout}` : `in your ${repo || 'repo'} checkout`} and it will start listening (needs the hook: once-upon install-hooks).`;
-
 export const typedNote = (title: string, target: ListenTarget, repo: string | null | undefined) =>
   `Typed into “${title}” to listen for ${forWhat(target, repo)}. It should show as listening in a few seconds.`;
 
@@ -75,8 +71,6 @@ export const failedNote = (message: string) => `Couldn't start it: ${message}.`;
 export interface ListenPort {
   sessions(target: ListenTarget): Promise<ListenOffer>;
   start(session: string, target: ListenTarget): Promise<unknown>;
-  /** Queue Start listening for the next session in that checkout (a hook claims it); a host that cannot says nothing. */
-  queue?(target: ListenTarget): Promise<unknown>;
 }
 
 /** What the panel knows of where it is, for the notes. */
@@ -128,20 +122,10 @@ export function wireStartListening(options: {
   };
   const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-  /** No session to type into: why, the line to run by hand with Copy, and Queue when the host has it. */
+  /** No session to type into: why, the line to run by hand with Copy. */
   function showLine(offer: ListenOffer) {
     const box = note.ownerDocument.createElement('span');
-    const queue = listen.queue
-      ? async () => {
-          try {
-            await listen.queue!(target);
-            say(queuedNote(where.checkout, where.repo));
-          } catch (err) {
-            say(failedNote(message(err)));
-          }
-        }
-      : undefined;
-    render(html`<${ListenLine} line=${lineFor(offer, target)} onQueue=${queue} />`, box);
+    render(html`<${ListenLine} line=${lineFor(offer, target)} />`, box);
     show(noSessionNote(target, where.repo, where.checkout, offer.typing), ' ', box);
   }
 

@@ -14,7 +14,6 @@ import {
   listenRepoPrompt,
   listenStoryPrompt,
   liveSessionOf,
-  queueListenFor,
   refuseTyping,
   storyCheckoutOf,
   storyRepoOf,
@@ -27,7 +26,7 @@ import {
   listenKeepStoryPromptFor,
 } from './listening.ts';
 import type { ListeningInput } from './listening.ts';
-import type { BoardData, ListenQueued, ListenSessions } from '@once-upon-a-diff/contracts/types';
+import type { BoardData, ListenSessions } from '@once-upon-a-diff/contracts/types';
 
 /** What Sessions asks of the board it sits beside. */
 export interface SessionsFeed {
@@ -146,10 +145,6 @@ export class Sessions {
       line: storyLine,
       typing,
     };
-  }
-
-  queueListen(repo: string | null, story: string | null): ListenQueued {
-    return queueListenFor(this.home, this.stories, repo, story);
   }
 
   /** The it2 CLI, or null: Start listening types into iTerm tabs, so without it there is only the line to run by hand. */

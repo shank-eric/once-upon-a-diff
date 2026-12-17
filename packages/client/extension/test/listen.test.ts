@@ -108,32 +108,3 @@ test('a page with no story (the notice on a PR list) asks and starts by repo, an
   await assert.rejects(listen.start('s1', { scope: 'story' }), /no story to listen for/);
   assert.equal(calls.length, 2, 'nothing was sent for the story');
 });
-
-test('queueing sends the repo or the story and never any text, and a page with no story can only queue a repo', async () => {
-  const { call, calls } = fake({
-    ok: true,
-    status: 200,
-    body: { ok: true, key: 'repo-acme-widgets', expires: 1 },
-  });
-  const listen = createListenOption(call, 'acme-widgets-7');
-  await listen.queue!({ scope: 'repo', repo: 'acme/widgets' });
-  await listen.queue!({ scope: 'story' });
-  assert.deepEqual(
-    calls.map((one) => [one.method, one.path, one.body]),
-    [
-      ['POST', '/api/board/listen-queue', { repo: 'acme/widgets' }],
-      ['POST', '/api/board/listen-queue', { story: 'acme-widgets-7' }],
-    ],
-  );
-  await assert.rejects(
-    createListenOption(call).queue!({ scope: 'story' }),
-    /no story to listen for/,
-  );
-  const refused = createListenOption(
-    fake({ ok: false, status: 409, error: 'a session is already listening for that' }).call,
-  );
-  await assert.rejects(
-    refused.queue!({ scope: 'repo', repo: 'acme/widgets' }),
-    /^Error: a session is already listening for that$/,
-  );
-});

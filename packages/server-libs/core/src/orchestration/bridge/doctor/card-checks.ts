@@ -1,6 +1,5 @@
 import path from 'node:path';
 import { fileNamesIn } from '@once-upon-a-diff/adapters/stores/fs/files';
-import { backfillCards } from '../../../features/runs/service.ts';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import {
   cardBranchProblems,
@@ -50,26 +49,12 @@ export const backlogCheck: Check = ({ home, items, agents }) => {
   ];
   // a backlog card and an implicit card on one repo and branch are a pair to merge by hand
   const duplicates = duplicateCardProblems(items(), agents(), new BacklogStore(home).items());
-  // the runs made before stored cards (ADR-29): their `ic_` cards, and the recent runs with no card, are what `card backfill` stores
-  const stray = backfillCards(home, { dryRun: true });
-  const cardless = backfillCards(home, { dryRun: true, cardless: true });
-  const unstored = stray.added || cardless.moved;
   return [
     lookAt(
       'Card runs',
       runs,
       'every run names a card that holds, every started card has a branch, and an open run’s worktree exists',
     ),
-    {
-      level: unstored ? 'WARN' : 'PASS',
-      name: 'Stored cards',
-      detail: unstored
-        ? `${stray.added} ic_ ids on runs have no stored card, ${cardless.moved} recent cardless runs name none`
-        : 'every ic_ id on a run has a stored card, and no recent run is without one',
-      fix: unstored
-        ? 'Run: once-upon card backfill [--cardless] (--dry-run says what it would write; --cardless moves runs on the board)'
-        : null,
-    },
     lookAt(
       'Duplicate cards',
       duplicates,

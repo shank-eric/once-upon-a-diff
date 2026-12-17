@@ -9,6 +9,7 @@ import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { readFixes } from '@once-upon-a-diff/state/queues/requests/fixes/index';
+import { storeRunCards } from '@once-upon-a-diff/state/test/helpers';
 
 // `fixed --sha` ends every fix request as a fixer run on the branch's card, whoever fixed it (core/features/runs/record-fix.ts).
 const SESSION = 'abcd1234-0000-4000-8000-000000000000';
@@ -191,7 +192,7 @@ describe('fixed --sha records the fix as a run on the branch’s card', () => {
     assert.notEqual(amended, first);
   });
 
-  test('an old ic_ card that `card backfill` stored takes the fixer run, and no second card is made', async () => {
+  test('an old stored ic_ card takes the fixer run, and no second card is made', async () => {
     const fixture = scene({ card: false });
     const earlier = git(fixture.repo, 'rev-parse', 'HEAD');
     registerRuns(fixture.home, {
@@ -210,7 +211,7 @@ describe('fixed --sha records the fix as a run on the branch’s card', () => {
       },
     });
     assert.equal(fixture.backlog.items().length, 0);
-    assert.equal((await fixture.cli('card', 'backfill')).code, 0);
+    storeRunCards(fixture.home);
     assert.deepEqual(
       fixture.backlog.items().map((one) => one.id),
       [IMPLICIT],

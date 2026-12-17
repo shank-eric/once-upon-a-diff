@@ -13,7 +13,7 @@ The argument is `$ARGUMENTS`.
 - `owner/repo`: listen for that repo.
 - `--story <id>`: listen for one story's questions, Rebuild requests and fix requests only. The panel's **Start listening for this story** types this, and so does the line once-upon's `build` prints. The once-upon skill starts it on its own after it builds a story or opens one's link. It takes the story id, `owner/repo#N`, a PR URL or a PR number in this checkout. Pass the same value to `wait`, which works out the id.
 - `--consumer <name>`: what the panel calls this session ("Answered by <name>"). The default is `repo-<owner>-<name>` or `story-<id>`.
-- `--keep`: a listener the user started by hand (the line the board, the panel and the PR pages copy, or the one the listen hook queued): no 10-minute idle stop on a repo wait (a story wait has none). Stop listening on the board and "stop" in chat still end it.
+- `--keep`: a listener the user started by hand (the line the board, the panel and the PR pages copy): no 10-minute idle stop on a repo wait (a story wait has none). Stop listening on the board and "stop" in chat still end it.
 - Nothing: use the repo of this checkout's `origin`. If there isn't one, listen for everything (a `wait` with no `--repo`).
 
 **Who gets a question.** A live story listener gets its story's questions, its Rebuild requests and its fix requests. A repo or catch-all listener leaves those alone while the story listener is live, and takes them once it isn't. No question or request is handed to two sessions, and a question the reviewer dismissed isn't handed over. Build story and Update requests stay with the repo's listener.

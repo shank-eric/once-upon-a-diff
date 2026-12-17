@@ -200,5 +200,4 @@ export const storyRoutes: StoryRoute[] = [
   { route: ROUTES.storyUpdateWrite, handle: update },
   { route: ROUTES.storyListenSessions, handle: listenSessions },
   { route: ROUTES.storyListen, handle: listen },
-  { route: ROUTES.storyListenQueue, handle: listen },
 ];

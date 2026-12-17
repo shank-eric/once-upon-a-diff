@@ -11,9 +11,8 @@ import {
 import { hasHookFile } from '@once-upon-a-diff/adapters/claude-sessions/hook-status';
 import { BoardError } from '@once-upon-a-diff/foundation/errors';
 import { findIt2, focusTab } from '@once-upon-a-diff/adapters/iterm';
-import type { BoardData, ListenQueued } from '@once-upon-a-diff/contracts/types';
+import type { BoardData } from '@once-upon-a-diff/contracts/types';
 import { hookSource } from './sources.ts';
-import { queueListen } from './pending.ts';
 import { listenPromptFor, listenStoryPromptFor, withinDir } from './listening.ts';
 
 export function storyRepoOf(stories: StoryStore, storyId: string): string | null {
@@ -147,28 +146,4 @@ export async function focusSession(home: string, sessionId: string): Promise<voi
   if (failed) {
     throw new BoardError(409, failed);
   }
-}
-
-/** Queues Start listening for the next session used in the repo's or the story's checkout: one of `repo` or `story`. */
-export function queueListenFor(
-  home: string,
-  stories: StoryStore,
-  repo: string | null,
-  story: string | null,
-): ListenQueued {
-  if (story) {
-    if (!STORY_ID_RE.test(story)) {
-      throw new BoardError(400, 'a story id is needed');
-    }
-    const owner = storyRepoOf(stories, story);
-    const checkout = owner ? null : storyCheckoutOf(stories, story);
-    if (!owner && !checkout) {
-      throw new BoardError(400, 'this story has no repo or checkout to find a session by');
-    }
-    return { ok: true, ...queueListen(home, { repo: owner, story, checkout }) };
-  }
-  if (!repo || !REPO_RE.test(repo)) {
-    throw new BoardError(400, 'a repo (owner/name) or a story is needed');
-  }
-  return { ok: true, ...queueListen(home, { repo, story: null, checkout: null }) };
 }

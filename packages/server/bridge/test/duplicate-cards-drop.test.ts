@@ -30,7 +30,6 @@ after(idleBoards);
 test('backlog drop refuses a card with an open run and names --into; nothing is written', async () => {
   const home = tmp('dup-drop-refused');
   const open = await add(home, 'Has an open run', 'dup-b');
-  assert.equal((await backlog(home, 'claim', open, '--agent', 'ou-y')).code, 0);
   assert.equal(
     (await agent(home, 'start', 'ou-y', '--role', 'author', '--card', open, '--task', 't')).code,
     0,
@@ -48,7 +47,6 @@ test('backlog drop refuses a card with an open run and names --into; nothing is 
 test('a card whose runs are all over drops with no --into: a failed author, a finished critic, and the board Drop', async () => {
   const home = tmp('dup-drop-over');
   const failed = await add(home, 'The author failed', 'dup-a');
-  assert.equal((await backlog(home, 'claim', failed, '--agent', 'ou-f')).code, 0);
   assert.equal(
     (await agent(home, 'start', 'ou-f', '--role', 'author', '--card', failed, '--task', 't')).code,
     0,
@@ -67,7 +65,6 @@ test('a card whose runs are all over drops with no --into: a failed author, a fi
   );
   assert.equal((await agent(home, 'finish', 'review-x', '--findings', '0')).code, 0);
   const viaBoard = await add(home, 'Dropped from the board', 'dup-c');
-  assert.equal((await backlog(home, 'claim', viaBoard, '--agent', 'ou-g')).code, 0);
   assert.equal(
     (await agent(home, 'start', 'ou-g', '--role', 'author', '--card', viaBoard, '--task', 't'))
       .code,
@@ -98,7 +95,6 @@ test('backlog drop refuses an implicit card with an open run, and takes one whos
 test('the board Drop button refuses a card that has runs the same way', async () => {
   const home = tmp('dup-button');
   const id = await add(home, 'Has a run', 'dup-a');
-  assert.equal((await backlog(home, 'claim', id, '--agent', 'ou-x')).code, 0);
   assert.equal(
     (await agent(home, 'start', 'ou-x', '--role', 'author', '--card', id, '--task', 't')).code,
     0,
@@ -114,7 +110,6 @@ test('backlog drop --into moves every run, finished and earlier ones too, onto t
   const home = tmp('dup-into');
   const source = await add(home, 'The duplicate', 'dup-a');
   const target = await add(home, 'The real card', 'dup-a');
-  assert.equal((await backlog(home, 'claim', source, '--agent', 'ou-src')).code, 0);
   // an author restarted under its name (an earlier run), a finished critic, and a run still going
   for (const task of ['one', 'two']) {
     assert.equal(
@@ -167,7 +162,6 @@ test('backlog drop --into moves every run, finished and earlier ones too, onto t
 test('backlog drop --into refuses itself, an unknown card, a dropped or landed one and another repo; into an implicit card needs no adopt', async () => {
   const home = tmp('dup-into-refused');
   const source = await add(home, 'Source', 'dup-a');
-  assert.equal((await backlog(home, 'claim', source, '--agent', 'ou-src')).code, 0);
   assert.equal(
     (await agent(home, 'start', 'ou-src', '--role', 'author', '--card', source, '--task', 't'))
       .code,

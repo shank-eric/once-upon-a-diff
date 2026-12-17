@@ -16,7 +16,6 @@ export const ROUTE_AREAS: Record<RouteName, Area> = {
   boardLink: 'Board backend',
   boardType: 'Listeners and sessions',
   boardListenSessions: 'Listeners and sessions',
-  boardListenQueue: 'Listeners and sessions',
   boardVoicePause: 'Voice',
   boardVoiceLines: 'Voice',
   boardVoiceStart: 'Voice',
@@ -70,7 +69,6 @@ export const ROUTE_AREAS: Record<RouteName, Area> = {
   storyUsageCount: 'Server shell',
   storyListenSessions: 'Listeners and sessions',
   storyListen: 'Listeners and sessions',
-  storyListenQueue: 'Listeners and sessions',
   approve: 'Review',
   prPush: 'Review',
 };

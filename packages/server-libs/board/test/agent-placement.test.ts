@@ -63,7 +63,7 @@ const registered = (over: Partial<LedgerAgent> = {}): LedgerAgent =>
   agent({ kind: 'author', ...over });
 
 /**
- * The stored `agent` cards a run's `ic_` card id has once the keeper or `card backfill` has written them (what the board joins by),
+ * The stored `agent` cards a run's `ic_` card id has once the keeper or `agent start` has written them (what the board joins by),
  * attached to the repo and branch of the first author, fixer or storyteller run that has them (what `agent start` records).
  */
 const storedOf = (agents: LedgerAgent[]): BacklogItem[] =>

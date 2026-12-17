@@ -15,7 +15,6 @@ import { KEEP_MS as FINISHED_KEEP_MS } from '@once-upon-a-diff/adapters/stores/f
 import { KEEP_MS as ANSWERS_KEEP_MS } from '@once-upon-a-diff/adapters/stores/github-answers';
 import { UNCONFIRMED_MS } from '@once-upon-a-diff/board/stages/cards';
 import { MOVES_KEEP_MS } from '@once-upon-a-diff/board/constants';
-import { BACKFILL_DAYS } from '@once-upon-a-diff/core/features/runs/backfill';
 import { STORY_DAYS } from '@once-upon-a-diff/core/features/review/story-lists';
 import { DEFAULT_ARCHIVE_DAYS } from '@once-upon-a-diff/core/orchestration/bridge/compact-logs';
 import { GITHUB_WINDOWS } from '@once-upon-a-diff/foundation/github-windows';
@@ -72,7 +71,6 @@ test('each window is the span the docs quote', () => {
     APPROVED_DAYS,
     HISTORY_DAYS,
     UNREAD_DAYS,
-    BACKFILL_DAYS,
     DEFAULT_ARCHIVE_DAYS,
     RUN_ARCHIVE_DAYS,
   ]) {

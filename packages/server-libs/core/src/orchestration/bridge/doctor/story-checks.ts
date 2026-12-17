@@ -1,5 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
+import { archivedCards } from '@once-upon-a-diff/state/queues/backlog/archive';
+import { storyCardProblems } from '@once-upon-a-diff/state/queues/backlog/invariants';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readIndex } from '@once-upon-a-diff/stories/placement';
@@ -8,8 +11,6 @@ import { stateKeyForPr } from '@once-upon-a-diff/terms/ids';
 import { keepLandedStories, landedRootStories } from '../keep-stories.ts';
 import { homeStoryFolders } from '../story-index-repair.ts';
 import { storiesToHome } from '../story-home.ts';
-import { storiesToCard, storyCardDisagreements } from '../story-card-migration.ts';
-import { STEP_WORDS, type LinkStep } from '../story-card-rule.ts';
 import { inboxStoryProblems, stateFolderProblems } from '../doctor-joins.ts';
 import { type Check, type Finding, type DoctorStoryFacts, firstFive, lookAt } from './finding.ts';
 
@@ -185,43 +186,12 @@ export const storiesHomeCheck: Check = ({ home, fix }) => {
   return found;
 };
 
-const stepCounts = (done: { step: LinkStep }[]): string =>
-  (Object.keys(STEP_WORDS) as LinkStep[])
-    .map((step) => [step, done.filter((one) => one.step === step).length] as const)
-    .filter(([, count]) => count)
-    .map(([step, count]) => `${count} ${step}`)
-    .join(', ');
-
-export const storiesCardCheck: Check = ({ home, fix, stories: facts }) => {
-  const { done, listed } = storiesToCard(home, { write: fix });
+export const storiesCardCheck: Check = ({ home, stories: facts }) => {
   const found: Finding[] = [];
-  if (done.length) {
-    const steps = stepCounts(done);
-    found.push(
-      fix
-        ? {
-            level: 'PASS',
-            name: 'Stories name their card',
-            detail: `${done.length} local stories now record their card (${steps}); undo: once-upon doctor --undo-story-cards`,
-          }
-        : {
-            level: 'INFO',
-            name: 'Stories name their card',
-            detail: `${done.length} local stories would record their card (${steps}); every link, each with its step: once-upon doctor --story-cards`,
-            fix: 'Run: once-upon doctor --fix',
-          },
-    );
-  }
-  if (listed.length) {
-    found.push({
-      level: 'INFO',
-      name: 'Stories with no card recorded',
-      detail: `${listed.length} local stories left alone, each with why: once-upon doctor --story-cards`,
-    });
-  }
-  const disagree = storyCardDisagreements(
-    home,
+  const disagree = storyCardProblems(
     facts().stories.map(({ id, meta }) => ({ id, ...meta })),
+    new BacklogStore(home).items(),
+    archivedCards(home),
   );
   if (disagree.length) {
     found.push({

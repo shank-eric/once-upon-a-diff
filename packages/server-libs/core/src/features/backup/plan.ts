@@ -43,7 +43,6 @@ export const EXCLUDED_FILES: readonly string[] = [
   'listener-history.json',
   'listener-stops.json',
   'listeners.log',
-  'pending-listen',
 ];
 const EXCLUDED_PATTERNS = [/^bridge\./, /\.bak$/, /^cursors/, /\.lock$/, /\.tmp$/];
 

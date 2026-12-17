@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { claimAt, registerRuns, runVerb, tmp, writeJson, type AgentRun } from './helpers.ts';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
@@ -214,27 +213,10 @@ test('an agent on a card whose branch has a work card rides on that card, with t
   assert.equal(workCard.from_backlog?.[0].id, item.id);
 });
 
-test('`backlog claim` is retired: it prints a note and writes no row, and --branch still starts the card', async () => {
+test('`backlog start` does not tell whoever starts a card to claim it first', async () => {
   const home = tmp('owner-cli');
   const store = new BacklogStore(home);
-  const item = store.add({ title: 'Claim me', repo: 'acme/widgets' });
   const run = (...args: string[]) => runVerb(home, ['backlog', ...args]);
-  const before = readFileSync(store.file, 'utf8');
-  const bare = await run('claim', item.id, '--agent', 'ou-claimer', '--sid', '54736864');
-  assert.equal(bare.code, 0, bare.stderr);
-  assert.match(bare.stdout, /claim is retired/);
-  assert.equal(readFileSync(store.file, 'utf8'), before, 'no row is written');
-  assert.equal(store.items()[0].state, 'open');
-  const started = await run('claim', item.id, '--agent', 'ou-claimer', '--branch', 'claim-me');
-  assert.equal(started.code, 0, started.stderr);
-  assert.match(started.stdout, /claim is retired/);
-  assert.equal(store.items()[0].state, 'started');
-  assert.equal(store.items()[0].branch, 'claim-me');
-  assert.equal(store.items()[0].started_by, 'ou-claimer');
-  assert.equal(readFileSync(store.file, 'utf8').includes('"op":"claim"'), false);
-  // no --agent is needed now
-  assert.equal((await run('claim', item.id)).code, 0);
-  // `start` no longer tells whoever starts a card to claim it first
   const other = store.add({ title: 'Start me', repo: 'acme/widgets' });
   const plain = await run('start', other.id, '--branch', 'start-me');
   assert.doesNotMatch(plain.stdout, /claim/i);

@@ -113,7 +113,11 @@ export function start({ home, opts, store, who, found }: Call) {
   if (!branch) {
     throw new Error('this checkout is not on a work branch: pass --branch NAME');
   }
-  warnTypedRepo(home, item.repo ? null : text(opts.repo), cwdOf());
+  const typedRepo = text(opts.repo);
+  if (typedRepo && item.repo && !sameRepo(typedRepo, item.repo)) {
+    throw new Error(`${item.id} is on ${item.repo}, not ${typedRepo}: edit the card's repo first`);
+  }
+  warnTypedRepo(home, item.repo ? null : typedRepo, cwdOf());
   const started = store.start(item.id, {
     branch,
     repo: cardRepoOf(home, text(opts.repo), cwdOf()) ?? item.repo ?? repoOfCheckout(cwdOf()),
@@ -134,28 +138,6 @@ export function branch({ home, words, who, found }: Call) {
   return out(
     `${moved.id} branch ${moved.from ?? 'none'} -> ${moved.to} (runs: ${moved.runsMoved})`,
   );
-}
-
-/** Retired (ADR-29): writes nothing, kept for editors still on the old skill; `--branch` still starts the card. */
-export function claim({ home, opts, store, who, found }: Call) {
-  const item = found();
-  const branch = text(opts.branch);
-  const typedRepo = text(opts.repo);
-  if (typedRepo && item.repo && !sameRepo(typedRepo, item.repo)) {
-    throw new Error(`${item.id} is on ${item.repo}, not ${typedRepo}: edit the card's repo first`);
-  }
-  const note = 'claim is retired: dispatch and agent start no longer need it';
-  if (!branch) {
-    return out(`${note}\n${item.id}: ${item.title}`);
-  }
-  // on a card with no repo, --repo is kept by the start
-  warnTypedRepo(home, item.repo ? null : typedRepo, cwdOf());
-  store.start(item.id, {
-    branch,
-    repo: cardRepoOf(home, typedRepo, cwdOf()) ?? item.repo ?? repoOfCheckout(cwdOf()),
-    by: who ?? text(opts.agent) ?? 'cli',
-  });
-  return out(`${note}\n${item.id} started on ${branch}: ${item.title}`);
 }
 
 export function move({ opts, store, who, found }: Call) {

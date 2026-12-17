@@ -1,5 +1,5 @@
 import { api, type In } from '../route-kit.ts';
-import type { ListenQueued, ListenSessions, Ok } from '../bridge/types.ts';
+import type { ListenSessions, Ok } from '../bridge/types.ts';
 import type { PrDraft } from '../story/answer-types.ts';
 import type { BoardData, BoardVoiceLine, WorktreeCleaned } from './types.ts';
 
@@ -15,11 +15,6 @@ export const BOARD_ROUTES = {
   boardPrDraft: api<undefined, { draft: PrDraft | null }, { story: string }>(
     'GET',
     '/api/board/pr-draft',
-    'token+board',
-  ),
-  boardListenQueue: api<In<'boardListenQueue'>, ListenQueued>(
-    'POST',
-    '/api/board/listen-queue',
     'token+board',
   ),
   boardVoicePause: api<In<'boardVoicePause'>, Ok & { paused: boolean }>(

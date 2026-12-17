@@ -255,7 +255,7 @@ test('Start listening asks the bridge for sessions and says what happened in its
   assert.equal(note.querySelector('code')!.textContent, '/once-upon-listen acme/widgets --keep');
   assert.deepEqual(
     [...note.querySelectorAll('button')].map((one) => one.textContent),
-    ['Copy', 'Queue for my next message'],
+    ['Copy'],
   );
   notice.set([row('acme/widgets', '~/Development/widgets')]);
   assert.equal(box.querySelector('.note[data-n="0"]'), note, 'the same note node');

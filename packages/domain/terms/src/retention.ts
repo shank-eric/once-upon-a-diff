@@ -1,5 +1,5 @@
 export const DAY_MS = 24 * 3600 * 1000;
-/** Seven days: listener history, kept GitHub answers, finished agents, the compact archive for finished runs, an approval, unread questions, a backfill. */
+/** Seven days: listener history, kept GitHub answers, finished agents, the compact archive for finished runs, an approval, unread questions. */
 export const WEEK_MS = 7 * DAY_MS;
 /** Thirty days: the board's view of stories, the moves it remembers, the compact archive for stored cards (never shorter than the board's story window). */
 export const MONTH_MS = 30 * DAY_MS;

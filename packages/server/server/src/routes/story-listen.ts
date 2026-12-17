@@ -17,26 +17,11 @@ export async function listenSessions({ app, send }: Call, story: ServedStory) {
 }
 
 /** The line is made here; the body carries no text. */
-export async function listen(call: Call, story: ServedStory) {
-  if (story.sub === 'queue') {
-    return listenQueue(call, story);
-  }
-  const { app, body: raw, send } = call;
+export async function listen({ app, body: raw, send }: Call, story: ServedStory) {
   const { session, scope } = parseBody('listen', raw);
   const typed =
     scope === 'story'
       ? await app.board.type('listen', session, null, story.id)
       : await app.board.type('listen', session, listenRepo(story), null);
   return send(200, { ok: true, typed });
-}
-
-/** POST {scope?}: queue Start listening for the story's repo (scope 'repo', the default) or for the story, for the hook to claim. */
-function listenQueue({ app, body: raw, send }: Call, story: ServedStory) {
-  const { scope } = parseBody('listenQueue', raw);
-  return send(
-    200,
-    scope === 'story'
-      ? app.board.queueListen(null, story.id)
-      : app.board.queueListen(listenRepo(story), null),
-  );
 }

@@ -54,14 +54,6 @@ export function createListenOption(
       const { sessions, line, storyLine, typing } = answer.body;
       return { sessions, line, ...(storyLine ? { storyLine } : {}), typing };
     },
-    queue: async (target: ListenTarget) => {
-      const answer = await call(ROUTES.boardListenQueue, {
-        body: target.scope === 'story' ? { story: storyOf() } : { repo: target.repo },
-      });
-      if (!answer.ok) {
-        throw new Error(listenError(answer));
-      }
-    },
     start: async (sessionId: string, target: ListenTarget) => {
       const answer = await call(ROUTES.boardType, {
         body: {

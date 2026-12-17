@@ -213,13 +213,6 @@ export interface ListenSessions {
   typing: boolean;
 }
 
-/** POST /api/board/listen-queue and POST .../listen/queue: the request is queued for the next session in that checkout. */
-export interface ListenQueued extends Ok {
-  key: string;
-  /** when the request lapses, ms since the epoch */
-  expires: number;
-}
-
 /** POST .../listen. */
 export interface ListenTyped extends Ok {
   typed: string;

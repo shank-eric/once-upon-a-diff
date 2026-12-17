@@ -1,12 +1,5 @@
 import { prHeadBranch } from '@once-upon-a-diff/foundation/gh';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import {
-  attachLines,
-  backfillAttach,
-  backfillCards,
-  backfillLine,
-  BACKFILL_DAYS,
-} from '@once-upon-a-diff/core/features/runs/service';
 import { out } from '../output.ts';
 import { settle } from './card-settle.ts';
 import { statusOf, statusJson } from './card-status.ts';
@@ -16,7 +9,7 @@ import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../types.ts';
 
 const USAGE =
-  'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card backfill [--dry-run] [--days N] [--cardless | --attach [--write]] | once-upon card settle [--rule R,...] [--write | --undo]';
+  'usage: once-upon card status ID [--json] | once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH] | once-upon card settle [--rule R,...] [--write | --undo]';
 
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
@@ -106,21 +99,6 @@ async function link(home: string, id: string, opts: CliOpts) {
   return out(`${id} linked: ${linkedFacts(linked).join(', ') || 'nothing to link'}`);
 }
 
-/** `card backfill`: the counts of what was (or, with --dry-run, would be) written. */
-function backfill(home: string, opts: CliOpts) {
-  const days = opts.days === undefined ? BACKFILL_DAYS : Number(opts.days);
-  if (!(days >= 0)) {
-    throw new Error('--days takes a number of days, 0 or more');
-  }
-  const dryRun = opts['dry-run'] === true;
-  if (opts.attach === true) {
-    const write = opts.write === true && !dryRun;
-    return out(attachLines(backfillAttach(home, { write }), write).join('\n'));
-  }
-  const counts = backfillCards(home, { dryRun, cardless: opts.cardless === true, days });
-  return out(backfillLine(counts, dryRun));
-}
-
 /** Reads files only (ADR-15), so the rule it prints is the run-decided one; the board may move the card further. */
 async function status(home: string, id: string, opts: CliOpts) {
   const found = await statusOf(home, id);
@@ -135,9 +113,6 @@ const VERBS: Record<string, (home: string, id: string, opts: CliOpts) => Promise
 
 async function card(home: string, _cfg: Config, opts: CliOpts) {
   const [verb, id] = opts._ || [];
-  if (verb === 'backfill' && !id) {
-    return backfill(home, opts);
-  }
   if (verb === 'settle' && !id) {
     return settle(home, opts);
   }
@@ -150,10 +125,9 @@ async function card(home: string, _cfg: Config, opts: CliOpts) {
 export const cardCommands: Command[] = [
   {
     name: 'card',
-    subs: ['status', 'link', 'backfill', 'settle'],
+    subs: ['status', 'link', 'settle'],
     usage: [
       "  once-upon card link ID [--pr N] [--story ID] [--branch B] [--worktree PATH]       writes a fact learned about a stored card onto it (the PR is checked against GitHub's head branch)",
-      '  once-upon card backfill [--dry-run] [--days N] [--cardless | --attach [--write]]                       stores the cards of the runs made before stored cards (`ic_` ids); --cardless also gives each recent cardless run (open, or ended in the last N days, 7) a card of its agent, which moves it on the board; --attach is a dry run unless --write: it prints each card with runs, a PR or a landing and no recorded link (ADR-25) with the branch it would attach and the work card it would ride on, and lists the cards it will not attach (no branch; or a story told on its branch with no run naming it) with why',
       '  once-upon card settle [--rule C4,C5,C3,C1,C2,worktree] [--write | --undo]           a dry run unless --write (which needs --rule): closes the stored cards of agents, sessions, PRs and stories that nothing else will, by five rules (C4 its PR ended, C5 a duplicate of a landed card, C3 its branch is settled, C1 a finished helper record, C2 it never ran), and clears stored worktree paths (rule worktree: git no longer lists the folder and it is gone, or it is a main checkout; closes no card, not journaled, not undone); lists each card with its rule, and the offered ones no rule closes. --write journals first; --undo restores',
       '  once-upon card status ID [--json]                                                where a card stands and the rule that put it there (the run-decided row of ADR-25; the board page has the final column)',
     ],

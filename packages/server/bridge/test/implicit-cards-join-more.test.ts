@@ -1,8 +1,9 @@
 /** Implicit cards (ADR-27), joining by backlog, PR or branch, and the refusals. Shared setup is in implicit-cards-helpers.ts. */
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { runCli, tmp } from './helpers.ts';
+import { tmp } from './helpers.ts';
 import { idleBoards } from './board-stub.ts';
+import { storeRunCards } from '@once-upon-a-diff/state/test/helpers';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { startRun } from '@once-upon-a-diff/core/features/runs/start/run';
@@ -14,7 +15,6 @@ import {
   backlog,
   cardOf,
   cardsOf,
-  env,
   rowsOf,
   start,
   startOut,
@@ -22,7 +22,7 @@ import {
 
 after(idleBoards);
 
-test('an old run’s ic_ card that `card backfill` stored is the branch’s open card, and a start on its branch joins it', async () => {
+test('an old stored ic_ card is the branch’s open card, and a start on its branch joins it', async () => {
   const home = tmp('join-legacy');
   const registry = new AgentRegistry(home);
   const started = new Date(Date.now() - 2 * 24 * 3600 * 1000);
@@ -42,8 +42,7 @@ test('an old run’s ic_ card that `card backfill` stored is the branch’s open
     at: new Date(started.getTime() + 60_000),
   });
   assert.equal(new BacklogStore(home).items().length, 0, 'no stored card yet');
-  const backfilled = await runCli(home, ['card', 'backfill'], env);
-  assert.equal(backfilled.code, 0, backfilled.stderr);
+  storeRunCards(home);
   assert.deepEqual(
     new BacklogStore(home).items().map((one) => [one.id, one.source]),
     [['ic_legacyrec001', 'agent']],

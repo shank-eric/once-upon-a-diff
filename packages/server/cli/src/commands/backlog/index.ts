@@ -1,7 +1,7 @@
 import type { Config } from '@once-upon-a-diff/foundation/settings';
 import type { CliOpts, Command } from '../../types.ts';
 import { callOf, type Verb } from './call.ts';
-import { add, adopt, branch, claim, done, edit, move, start } from './backlog-card.ts';
+import { add, adopt, branch, done, edit, move, start } from './backlog-card.ts';
 import { drop, reopen } from './drop.ts';
 import { after, hold, land, research, shipCheck, skipCritic, someday, unhold } from './mark.ts';
 import { dump, list, show } from './show.ts';
@@ -38,7 +38,6 @@ const VERBS: Record<string, Verb> = {
   edit,
   start,
   branch,
-  claim,
   move,
   done,
   land,
@@ -71,7 +70,6 @@ export const backlogCommands: Command[] = [
       'dump',
       'edit',
       'start',
-      'claim',
       'branch',
       'adopt',
       'move',
@@ -104,7 +102,6 @@ export const backlogCommands: Command[] = [
       '  once-upon backlog move ID --before ID | --top | --bottom                        reorder: new items go to the bottom',
       "  once-upon backlog start ID [--branch NAME]                                       work began: the card moves onto that branch's work card",
       '  once-upon backlog branch ID NEW-BRANCH                                           the branch was renamed or switched: the card and its open runs move to it, so the board keeps its worktree and story',
-      "  once-upon backlog claim ID [--branch NAME]                                       retired: writes nothing (a card's runs say who works it); --branch still starts the card",
     ],
     run: backlog,
   },

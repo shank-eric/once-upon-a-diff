@@ -1,7 +1,7 @@
 import { h as preactH, html } from '/assets/preact.mjs';
 import { CopyButton } from '@once-upon-a-diff/ui-kit/components/copy-button';
 import { idleFor } from '@once-upon-a-diff/ui-kit/listen';
-import { clickStart, queue, typeInto } from './listen.ts';
+import { clickStart, typeInto } from './listen.ts';
 import type { ListenUi } from './listen.ts';
 import type { LightState } from './state.ts';
 import type { PanelContext } from '../../host/context.ts';
@@ -45,7 +45,7 @@ export function hooksFor(
       })}</span>`;
     const byHand =
       own.line &&
-      html` <span class="ou-startline"><code>${own.line}</code> <${CopyButton} text=${own.line} title="Copy this line">Copy<//>${own.queueable && html` <button type="button" title="The next message you send in a Claude Code session in that checkout starts it (needs once-upon install-hooks)" onClick=${() => void queue(context, own, { target: target(), where: where() })}>Queue for my next message</button>`}</span>`;
+      html` <span class="ou-startline"><code>${own.line}</code> <${CopyButton} text=${own.line} title="Copy this line">Copy<//></span>`;
     return node(
       'div',
       { ...props, hidden: own.folded },

@@ -47,7 +47,6 @@ test('a story id equal to a folder of the bridge is refused', () => {
     'usage',
     'reviews',
     'examples',
-    'pending-listen',
     'bin',
     'parts',
   ]) {

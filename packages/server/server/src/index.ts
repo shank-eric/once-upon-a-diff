@@ -18,7 +18,6 @@ import {
   hookUsage,
   makeApp,
   makeBoard,
-  prepareHome,
   resolveOptions,
   watchLifecycle,
   type BridgeOptions,
@@ -46,7 +45,6 @@ export function createBridge(options: BridgeOptions): Bridge {
   if (!token) {
     throw new Error('the bridge needs a token');
   }
-  prepareHome(home, resolved.keeper, log);
   const stories = new StoryStore({ home });
   // the first board build after a start must not spend a sync `git remote get-url` per story checkout on the loop
   void warmRepos(stories.list().map((story) => story.repo_path)).catch(() => undefined);

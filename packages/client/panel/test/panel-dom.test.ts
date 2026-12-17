@@ -1316,7 +1316,7 @@ await test('flow-start-listening', async () => {
   }
 });
 
-await test('Start listening with no iTerm shows the line to run by hand with Copy and Queue, and Queue asks the host to queue it', async () => {
+await test('Start listening with no iTerm shows the line to run by hand with Copy and nothing to queue', async () => {
   const panel = await mount(
     story(),
     (calls) =>
@@ -1327,9 +1327,6 @@ await test('Start listening with no iTerm shows the line to run by hand with Cop
             return offerOf([], { typing: false }) as never;
           },
           start: async () => {},
-          queue: async (target) => {
-            calls.push(['listen.queue', target]);
-          },
         },
       }),
     { n: 1, chatOpen: true },
@@ -1344,13 +1341,7 @@ await test('Start listening with no iTerm shows the line to run by hand with Cop
     );
     assert.equal(note.querySelector('code')?.textContent, '/once-upon-listen acme/widgets --keep');
     const buttons = [...note.querySelectorAll('button')].map((one) => one.textContent);
-    assert.deepEqual(buttons, ['Copy', 'Queue for my next message']);
-    fire(note.querySelectorAll('button')[1], 'click');
-    await settle();
-    assert.deepEqual(calling(panel.calls, 'listen.queue').at(-1)?.slice(1), [
-      { scope: 'repo', repo: 'acme/widgets' },
-    ]);
-    assert.match($('.ou-askhint .ou-startnote').textContent || '', /^Queued for 15 minutes\./);
+    assert.deepEqual(buttons, ['Copy']);
     // the story's own button shows the story's line
     fire($('.ou-askwho .ou-startstory'), 'click');
     await settle();

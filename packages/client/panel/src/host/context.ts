@@ -74,8 +74,6 @@ export interface PanelOptions {
   listen?: {
     sessions(target: ListenTarget): Promise<ListenOffer>;
     start(sessionId: string, target: ListenTarget): Promise<void>;
-    /** Queue the listen line for the next session in the checkout, for when nothing can be typed into (a hook claims it). */
-    queue?(target: ListenTarget): Promise<void>;
   };
   drafts?: {
     load(): Promise<DraftsAnswer>;

@@ -276,7 +276,7 @@ flowchart LR
 | 5 | `app` | the editor launches an agent with `once-upon dispatch <card> --role author …`, which makes hops 1 to 4 for it and prints the Agent call and its brief | `packages/server/cli/src/commands/dispatch.ts` (`dispatchRun(`) |
 | 6 | `service` | `dispatchRun` writes nothing else for an author (a second open author is the registry's refusal at hop 2); a fixer's start links the worktree it verified to the card | `packages/server-libs/core/src/features/runs/dispatch/index.ts` (`store.link(`) |
 | 7 | `adapter` | **appends a `link` event to `backlog.jsonl`** (a fixer only) | `packages/server-libs/adapters/src/stores/backlog-file.ts` (`appendBacklogEvent`) |
-| 8 | `app` | `once-upon backlog start <id> --branch <b>` starts a card on a branch (the retired `backlog claim --branch` did the same) | `packages/server/cli/src/commands/backlog/backlog-card.ts` (`store.start(`) |
+| 8 | `app` | `once-upon backlog start <id> --branch <b>` starts a card on a branch | `packages/server/cli/src/commands/backlog/backlog-card.ts` (`store.start(`) |
 
 **Work and beats**
 

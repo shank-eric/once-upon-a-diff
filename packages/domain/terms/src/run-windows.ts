@@ -17,9 +17,6 @@ export const HELPER_IDLE_MS = 8 * 3600 * 1000;
 /** A PR is "new" (shown as learned news) for this long after it opened. */
 export const NEW_PR_MS = 24 * 3600 * 1000;
 
-/** A queued Start-listening request lives this long before it expires. */
-export const PENDING_LISTEN_MS = 15 * 60 * 1000;
-
 /** Whether the last sign of life is further back than the window: the one "gone quiet" test (the window itself is still live). */
 export const isSilentPast = (lastSignMs: number, nowMs: number, windowMs: number): boolean =>
   nowMs - lastSignMs > windowMs;

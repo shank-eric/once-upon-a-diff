@@ -125,7 +125,7 @@ test('agent start on a card: a typed repo is checked only when the card has none
   assert.doesNotMatch(second.stderr, NONE, 'the typed-repo note does not say it as well');
 });
 
-test('backlog add, start, edit and claim with a typed repo on no known lane warn and write; known, empty or no --repo say nothing', async () => {
+test('backlog add, start and edit with a typed repo on no known lane warn and write; known, empty or no --repo say nothing', async () => {
   const { home, cli, rows } = world();
   const added = await cli('backlog', 'add', 'A card', '--repo', 'eshank/widgets');
   assert.equal(added.code, 0, added.stderr);
@@ -149,7 +149,7 @@ test('backlog add, start, edit and claim with a typed repo on no known lane warn
     assert.equal(quiet.code, 0, quiet.stderr);
     assert.equal(quiet.stderr, '', `edit --repo "${repo}"`);
   }
-  // a card with no repo takes the typed one on start and on the retired claim --branch; a card with one is not asked
+  // a card with no repo takes the typed one on start; a card with one is not asked
   const bare = new BacklogStore(home).add({ title: 'Bare' });
   const started = await cli(
     'backlog',
@@ -162,22 +162,8 @@ test('backlog add, start, edit and claim with a typed repo on no known lane warn
   );
   assert.equal(started.code, 0, started.stderr);
   assert.match(started.stderr, NONE);
-  const other = new BacklogStore(home).add({ title: 'Other' });
-  const claimed = await cli(
-    'backlog',
-    'claim',
-    other.id,
-    '--agent',
-    'ou-x',
-    '--branch',
-    'feat/y',
-    '--repo',
-    'esshank/widgets',
-  );
-  assert.equal(claimed.code, 0, claimed.stderr);
-  assert.match(claimed.stderr, NONE);
   const onRepo = new BacklogStore(home).add({ title: 'On widgets', repo: WIDGETS });
-  const same = await cli('backlog', 'claim', onRepo.id, '--agent', 'ou-y', '--repo', WIDGETS);
+  const same = await cli('backlog', 'start', onRepo.id, '--branch', 'feat/y', '--repo', WIDGETS);
   assert.equal(same.stderr, '');
 });
 
@@ -305,7 +291,7 @@ test('no live flow is refused: the agent and backlog row shapes of the 11/6 cens
   const { home, cli, rows } = world();
   const store = new BacklogStore(home);
 
-  // a card, as the editor makes it; `claim` is retired but an old editor still calls it (no --sid on a claim: 52 of 279 live claims)
+  // a card, as the editor makes it
   const added = await cli(
     'backlog',
     'add',
@@ -319,14 +305,6 @@ test('no live flow is refused: the agent and backlog row shapes of the 11/6 cens
   );
   fail('add', added);
   const id = /^(bl_[a-z0-9]+) added/.exec(added.stdout)?.[1] as string;
-  fail(
-    'claim without a sid',
-    await cli('backlog', 'claim', id, '--agent', 'write-checks', '--branch', 'write-checks'),
-  );
-  fail(
-    'claim with a sid',
-    await cli('backlog', 'claim', id, '--agent', 'write-checks', '--sid', SID),
-  );
   fail('hold', await cli('backlog', 'hold', id));
   fail('hold off', await cli('backlog', 'hold', id, '--off'));
   const other = store.add({ title: 'second', repo: WIDGETS });

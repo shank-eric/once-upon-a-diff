@@ -1,7 +1,7 @@
 #!/bin/bash
-# Sourced by board-status.sh and listen-pending.sh, never run on its own: the one list of the prompts a UserPromptSubmit hook
+# Sourced by board-status.sh, never run on its own: the one list of the prompts a UserPromptSubmit hook
 # gets that you did not type (another session's message, a notice from the session subscription, a task notification, a
-# system reminder, a subagent's hand-back). Add a new format here and both hooks follow.
+# system reminder, a subagent's hand-back). Add a new format here and the hook follows.
 # typed_by_you PROMPT: succeeds when PROMPT (leading space already trimmed) is one you typed.
 typed_by_you() {
   case "$1" in

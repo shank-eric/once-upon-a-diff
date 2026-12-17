@@ -38,7 +38,6 @@
   ],
   "home": [
     "packages/server/bridge/test/health.test.ts",
-    "packages/server/bridge/test/listen-hook-setup.test.ts",
     "packages/server/bridge/test/side-effects-lint.test.ts",
     "packages/server/bridge/test/statusline-setup.test.ts",
     "packages/server/bridge/test/usage-bridge.test.ts",

@@ -1,11 +1,9 @@
-/** Start listening with nothing to type into: the sessions routes answer with the line to run by hand, and the queue route writes the request the hook claims. */
+/** Start listening with nothing to type into: the sessions routes answer with the line to run by hand. */
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, utimesSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, git, writeJson, startBridge, TOKEN, type TestBridge } from './helpers.ts';
-import { boardKey, pageKey } from '@once-upon-a-diff/state/records/page-links/page-key';
-import { readPendingListen } from '@once-upon-a-diff/contracts/files/pending-listen';
+import { boardKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import {
   checkoutOf,
   fakeIt2,
@@ -48,8 +46,6 @@ async function bridgeWith(it2: boolean) {
   return { home, bridge, call, checkout };
 }
 
-const pendingDir = (home: string) => path.join(home, 'pending-listen');
-
 test('without the it2 CLI the sessions routes answer 200 with the line to run by hand, and typing stays refused', async () => {
   const { call } = await bridgeWith(false);
   const byRepo = await call<Offer>('GET', '/api/board/listen-sessions?repo=acme/widgets');
@@ -91,116 +87,4 @@ test('with the it2 CLI typing is true, and the answer carries the same line', as
   assert.equal(got.body.typing, true);
   assert.equal(got.body.line, '/once-upon-listen acme/widgets --keep');
   assert.deepEqual(got.body.sessions, []);
-});
-
-test('POST /api/board/listen-queue writes one request per target, refreshes it on a second click, and refuses bad targets and other pages', async () => {
-  const { home, call, checkout } = await bridgeWith(false);
-  const queued = await call<{ ok: true; key: string; expires: number }>(
-    'POST',
-    '/api/board/listen-queue',
-    { repo: 'acme/widgets' },
-  );
-  assert.equal(queued.status, 200, queued.text);
-  assert.equal(queued.body.key, 'repo-acme-widgets');
-  const file = path.join(pendingDir(home), 'repo-acme-widgets.json');
-  const entry = readPendingListen(JSON.parse(readFileSync(file, 'utf8')));
-  assert.ok(entry);
-  assert.equal(entry.repo, 'acme/widgets');
-  assert.equal(entry.story ?? null, null);
-  assert.equal(entry.expires, queued.body.expires);
-  assert.ok(Math.abs(entry.expires - entry.at - 15 * 60 * 1000) < 1000);
-  assert.equal(statSync(file).mode & 0o777, 0o600);
-  // a second click refreshes the one file
-  await call('POST', '/api/board/listen-queue', { repo: 'acme/widgets' });
-  assert.deepEqual(readdirSync(pendingDir(home)), ['repo-acme-widgets.json']);
-  // a story: a PR story's repo, and a local one's checkout
-  assert.equal(
-    (await call('POST', '/api/board/listen-queue', { story: 'acme-widgets-7' })).status,
-    200,
-  );
-  const prEntry = readPendingListen(
-    JSON.parse(readFileSync(path.join(pendingDir(home), 'story-acme-widgets-7.json'), 'utf8')),
-  );
-  assert.equal(prEntry?.repo, 'acme/widgets');
-  assert.equal(prEntry?.story, 'acme-widgets-7');
-  assert.equal(
-    (await call('POST', '/api/board/listen-queue', { story: 'local-bare' })).status,
-    200,
-  );
-  const bare = readPendingListen(
-    JSON.parse(readFileSync(path.join(pendingDir(home), 'story-local-bare.json'), 'utf8')),
-  );
-  assert.equal(bare?.checkout, checkout);
-  assert.equal(bare?.repo ?? null, null);
-  // the token reaches it too; bad input and the other pages' keys do not
-  assert.equal(
-    (await call('POST', '/api/board/listen-queue', { repo: 'acme/gadgets' }, TOKEN)).status,
-    200,
-  );
-  assert.equal((await call('POST', '/api/board/listen-queue', { repo: 'bad repo' })).status, 400);
-  assert.equal((await call('POST', '/api/board/listen-queue', { story: '../x' })).status, 400);
-  assert.equal((await call('POST', '/api/board/listen-queue', {})).status, 400);
-  assert.equal((await call('POST', '/api/board/listen-queue', { story: 'nope' })).status, 404);
-  assert.equal(
-    (await call('POST', '/api/board/listen-queue', { repo: 'a/b' }, pageKey(TOKEN, 'x'))).status,
-    403,
-  );
-  assert.equal(existsSync(path.join(pendingDir(home), 'a-b.json')), false);
-});
-
-test('the story’s own queue route takes the story’s full key, for the repo or the story', async () => {
-  const { home, call } = await bridgeWith(false);
-  const key = pageKey(TOKEN, 'local-feat-x');
-  const route = '/api/stories/local-feat-x/listen/queue';
-  const first = await call('POST', route, {}, key);
-  assert.equal(first.status, 200, first.text);
-  assert.ok(existsSync(path.join(pendingDir(home), 'repo-acme-widgets.json')));
-  assert.equal((await call('POST', route, { scope: 'story' }, key)).status, 200);
-  assert.ok(existsSync(path.join(pendingDir(home), 'story-local-feat-x.json')));
-  // a good key on another story is a 403 (a key that is no story's key is a 401, and a page forgets it)
-  assert.equal((await call('POST', route, {}, pageKey(TOKEN, 'acme-widgets-7'))).status, 403);
-});
-
-test('a live listener for the target refuses the queue with 409, and writes nothing', async () => {
-  const { home, call } = await bridgeWith(false);
-  mkdirSync(path.join(home, 'listeners'), { recursive: true });
-  writeJson(path.join(home, 'listeners', 'repo-acme-widgets.json'), {
-    consumer: 'repo-acme-widgets',
-    pid: process.pid,
-    state: 'handling',
-    at: new Date().toISOString(),
-    repo: 'acme/widgets',
-  });
-  const refused = await call('POST', '/api/board/listen-queue', { repo: 'Acme/Widgets' });
-  assert.equal(refused.status, 409);
-  assert.match(refused.text, /already listening/);
-  assert.equal(existsSync(pendingDir(home)), false);
-  // another repo is not covered by it
-  assert.equal(
-    (await call('POST', '/api/board/listen-queue', { repo: 'acme/gadgets' })).status,
-    200,
-  );
-});
-
-test('expired requests and old claimed leftovers are swept whenever a request is queued', async () => {
-  const { home, call } = await bridgeWith(false);
-  const dir = pendingDir(home);
-  mkdirSync(path.join(dir, 'claimed'), { recursive: true });
-  writeJson(path.join(dir, 'repo-old-one.json'), {
-    v: 1,
-    key: 'repo-old-one',
-    repo: 'old/one',
-    story: null,
-    checkout: null,
-    at: Date.now() - 3600_000,
-    expires: Date.now() - 1000,
-  });
-  writeJson(path.join(dir, 'repo-bad-json.json'), { nonsense: true });
-  const leftover = path.join(dir, 'claimed', 's.repo-x-y.json');
-  writeJson(leftover, {});
-  const old = new Date(Date.now() - 3600_000);
-  utimesSync(leftover, old, old);
-  await call('POST', '/api/board/listen-queue', { repo: 'acme/widgets' });
-  assert.deepEqual(readdirSync(dir).sort(), ['claimed', 'repo-acme-widgets.json']);
-  assert.deepEqual(readdirSync(path.join(dir, 'claimed')), []);
 });
