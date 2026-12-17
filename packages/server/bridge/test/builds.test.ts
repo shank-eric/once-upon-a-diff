@@ -16,6 +16,8 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { SESSION_QUIET_MS } from '@once-upon-a-diff/terms/liveness';
 import { beat } from '@once-upon-a-diff/state/records/listeners/listeners';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
+import { waitFor } from '@once-upon-a-diff/test-kit/wait';
 
 /** acme/widgets#7's line from status-many, as a PR page asks for it. */
 const prStatus = async (bridge: TestBridge) =>
@@ -157,6 +159,23 @@ test('status-many settles a pending build once its story turns up', async () => 
     assert.equal(settled.id, request.id);
     assert.equal(settled.status, 'done');
     assert.equal(settled.story, 'acme-widgets-7');
+  } finally {
+    await bridge.close();
+  }
+});
+
+test('a queued PR turns ready only for a story folder stories.json names', async () => {
+  const home = tmp('home');
+  new Builds(home).request({ repo: 'acme/widgets', number: 7 });
+  const bridge = await startBridge({ home });
+  const dir = path.join(home, 'acme-widgets-7');
+  try {
+    githubStory(dir);
+    assert.equal((await prStatus(bridge)).state, 'queued', 'a folder the index does not name');
+    indexStory(home, 'acme-widgets-7', dir);
+    await waitFor(async () => (await prStatus(bridge)).state === 'ready', {
+      label: 'the indexed story to turn the queued PR ready',
+    });
   } finally {
     await bridge.close();
   }

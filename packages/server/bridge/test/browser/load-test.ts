@@ -32,6 +32,7 @@ import { tmp, writeJson, TOKEN, startBridge, runCli, git } from '../helpers.ts';
 import { SCHEMES, createPixels, primerRule, type ShotOptions } from './pixels.ts';
 import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { addShot } from '@once-upon-a-diff/stories/story-shots';
+import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { pngBytes } from '@once-upon-a-diff/test-kit/png';
 import { boardPageUrl, localPageUrl } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { beat } from '@once-upon-a-diff/state/records/listeners/listeners';
@@ -731,6 +732,7 @@ try {
     title: 'Built',
     chapters: [{ title: 'Chapter 1: All', files: ['readme.md'] }],
   });
+  indexStory(home, `${owner}-${repo}-${NOSTORY}`, path.join(home, `${owner}-${repo}-${NOSTORY}`));
   // the tag looks again every 10s while queued, and status-many's answers can be 5s old
   const built = await newPage
     .waitForSelector('#once-upon-panel', { state: 'attached', timeout: 25000 })
