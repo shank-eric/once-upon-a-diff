@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseWorktreeEntries } from '../src/git.ts';
+import { parseWorktreeEntries } from '../src/git/index.ts';
 
 test('parseWorktreeEntries reads head, branch, detached, locked and prunable', () => {
   const text = [

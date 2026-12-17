@@ -22,7 +22,7 @@ import {
   remoteBranchSha,
   revParse,
   setUpstream,
-} from '../src/git.ts';
+} from '../src/git/index.ts';
 
 // a value that starts with `-` is a revision or a branch to git, never an option: `--output=<file>` would make it write there
 const out = () => path.join(tmp('git-options'), 'written');

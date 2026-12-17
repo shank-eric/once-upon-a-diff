@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process';
-import type { RunResult, Runner } from './os.ts';
+import type { RunResult, Runner } from '../os.ts';
 
 /** What `runGit` can be told: a kill timeout (none when 0 or unset), stderr dropped, or text for git's stdin. */
 export interface RunGitOptions {

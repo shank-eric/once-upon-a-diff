@@ -118,7 +118,7 @@ const { seenCheckout, repoOfCheckout, repoOfCheckoutAsync, sameRepo } = await sr
   'foundation',
   'repos.ts',
 );
-const { branchMovedPastAsync } = await src('adapters', 'git.ts');
+const { branchMovedPastAsync } = await src('adapters', 'git/index.ts');
 // the repo of a folder, already answered: the board waits only 500 ms for a lookup and falls back to what it knew
 // (the real async lookup, with git run in-process so its answer, and the board's last-known repo, are there at once)
 const gitNow = (repo: string, args: string[]) => {

@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { worktreeFixture } from '@once-upon-a-diff/test-kit/git';
-import { isMainCheckout, linkedWorktrees } from '../src/git.ts';
+import { isMainCheckout, linkedWorktrees } from '../src/git/index.ts';
 
 test('isMainCheckout: a repo’s own folder (and a folder in it) is the main checkout, a linked worktree and a non-repo are not', () => {
   const repo = worktreeFixture();

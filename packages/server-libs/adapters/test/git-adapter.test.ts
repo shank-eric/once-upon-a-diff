@@ -17,7 +17,7 @@ import {
   remoteBranchNames,
   remoteBranchSha,
   unpushedCount,
-} from '../src/git.ts';
+} from '../src/git/index.ts';
 
 test('parseCommitLog reads sha, commit time and subject', () => {
   const text = [

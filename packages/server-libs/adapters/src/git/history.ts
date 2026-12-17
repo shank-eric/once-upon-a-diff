@@ -1,5 +1,5 @@
 import { runGit } from './git-run.ts';
-import { worktreeList, parseWorktreeEntries } from './git-refs.ts';
+import { worktreeList, parseWorktreeEntries } from './refs.ts';
 
 /** When a commit was committed (its committer date), or null when the checkout has no such commit. */
 export function commitTime(repo: string, ref: string): Date | null {

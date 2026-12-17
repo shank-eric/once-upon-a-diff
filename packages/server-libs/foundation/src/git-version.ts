@@ -1,5 +1,5 @@
 /**
- * The git version the adapters need: every outside ref reaches git after `--end-of-options` (adapters/src/git.ts), and
+ * The git version the adapters need: every outside ref reaches git after `--end-of-options` (adapters/src/git/index.ts), and
  * `git rev-parse` only learned that in 2.30. doctor reports it; nothing runs git on every call to check.
  */
 export const MIN_GIT = { major: 2, minor: 30 };

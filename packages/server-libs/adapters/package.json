@@ -10,6 +10,7 @@
   },
   "exports": {
     "./fixtures/sessions/*": "./test/fixtures/claude-code/sessions/*",
+    "./git": "./src/git/index.ts",
     "./github": "./src/github/index.ts",
     "./heavy-lock": "./src/heavy-lock/index.ts",
     "./larmor": "./src/larmor/index.ts",

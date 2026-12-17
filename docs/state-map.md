@@ -95,7 +95,7 @@ This covers every file and in-memory cache that the bridge, the CLI, the extensi
 
 ## 4. Outside state the bridge and skills read, and what the board writes
 
-Each source is reached through one adapter: `adapters/claude-sessions/` (the registry, transcripts, status lines and titles), `larmor.ts`, `iterm.ts`, `git.ts`, `github.ts` and `os.ts` (`ps`, ports, the browser), with `adapters/stores/fs/lines.ts` appending the registry's log lines to the ledger and progress files.
+Each source is reached through one adapter: `adapters/claude-sessions/` (the registry, transcripts, status lines and titles), `larmor.ts`, `iterm.ts`, `git/`, `github.ts` and `os.ts` (`ps`, ports, the browser), with `adapters/stores/fs/lines.ts` appending the registry's log lines to the ledger and progress files.
 
 | Source | Read by | How | What if it's missing or stale |
 |---|---|---|---|

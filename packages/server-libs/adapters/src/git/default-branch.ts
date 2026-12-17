@@ -1,7 +1,7 @@
 import { defaultBranchCandidates } from '@once-upon-a-diff/terms/default-branch';
 import { runGit, runGitAsync } from './git-run.ts';
 import type { GitAsync } from './git-run.ts';
-import { revParse } from './git-refs.ts';
+import { revParse } from './refs.ts';
 
 /** branchName without blocking the bridge: the current branch, null when HEAD is detached or the folder isn't a repo. */
 export async function branchNameAsync(repo: string, timeout?: number): Promise<string | null> {
