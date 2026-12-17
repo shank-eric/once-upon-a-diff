@@ -10,8 +10,59 @@ const operandsOf = (node) =>
     ? [...operandsOf(node.left), ...operandsOf(node.right)]
     : [node];
 
+const startsOwnLine = (sourceCode, comment) =>
+  sourceCode.lines[comment.loc.start.line - 1].slice(0, comment.loc.start.column).trim() === '';
+
+const followsOnNextLine = (sourceCode, last, comment) =>
+  startsOwnLine(sourceCode, last) &&
+  startsOwnLine(sourceCode, comment) &&
+  comment.loc.start.line === last.loc.end.line + 1;
+
+// own-line comments on consecutive lines are one comment, whatever their kind (a trailing comment after code stands alone)
+const commentRuns = (sourceCode) => {
+  const runs = [];
+  for (const comment of sourceCode.getAllComments()) {
+    if (comment.type === 'Shebang') {
+      continue;
+    }
+    const last = runs.at(-1)?.at(-1);
+    if (last && followsOnNextLine(sourceCode, last, comment)) {
+      runs.at(-1).push(comment);
+    } else {
+      runs.push([comment]);
+    }
+  }
+  return runs;
+};
+
 export const guards = {
   rules: {
+    'long-comment': {
+      meta: {
+        type: 'suggestion',
+        schema: [
+          { type: 'object', properties: { max: { type: 'integer' } }, additionalProperties: false },
+        ],
+        messages: {
+          long: 'This comment is {{count}} lines (max {{max}}): keep one short line for what the code cannot show.',
+        },
+      },
+      create(context) {
+        const max = context.options[0]?.max ?? 3;
+        return {
+          Program() {
+            for (const run of commentRuns(context.sourceCode)) {
+              const start = run[0].loc.start;
+              const end = run.at(-1).loc.end;
+              const count = end.line - start.line + 1;
+              if (count > max) {
+                context.report({ loc: { start, end }, messageId: 'long', data: { count, max } });
+              }
+            }
+          },
+        };
+      },
+    },
     'long-guard': {
       meta: {
         type: 'suggestion',

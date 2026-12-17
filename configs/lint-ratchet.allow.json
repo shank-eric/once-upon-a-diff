@@ -1,24 +1,2196 @@
 {
   "rules": [
+    "guards/long-comment",
     "max-lines",
     "max-params"
   ],
   "files": {
+    "packages/client-libs/bridge-client/src/client.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client-libs/bridge-client/src/poll.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/bridge-client/src/usage.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/bridge-client/src/use-poll.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/clipboard.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/action-button.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/banner.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/busy.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/chip-class.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/chip.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client-libs/ui-kit/src/components/copy-button.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/dialog.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/disclosure.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/elapsed.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/link-button.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/listen-line.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/menu.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/meter.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/parts-strip.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/pr-text.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/resize-grip.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/components/subagents.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/dom.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client-libs/ui-kit/src/drag.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/listen.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client-libs/ui-kit/src/markdown/inline.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client-libs/ui-kit/src/markdown/render.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client-libs/ui-kit/src/parse-markup.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/bridge-call.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/extension/src/bridge-proof.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/bridge-routes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/bridge-words.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/extension/src/content/bridge.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/client/extension/src/content/components/listen-notice.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/extension/src/content/components/story-tag.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/components/tag-host.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/components/toast.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/extension/src/content/listen.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/extension/src/content/pages/conversation.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/pages/files-changed/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/pages/files-changed/page.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/pages/files-changed/panel.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/pages/files-changed/sync.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/pages/hide-whitespace.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/client/extension/src/content/pages/pull-list.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/pr-tags.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/extension/src/content/refresh.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/extension/src/content/route.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/status-book.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/storage.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/tag-asks.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/extension/src/content/tag-model.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/tag-notice.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/content/tag-poll.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/extension/src/entrypoints/background.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/extension/src/entrypoints/content.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/entrypoints/options/main.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/page-links.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/settings.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/extension/src/store-call.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/github-page/src/actions.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/github-page/src/diff-dom.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/github-page/src/pages.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/github-page/src/ranges.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/ask/chat-dock.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/ask/question-list.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/client/panel/src/ask/questions/act.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/ask/questions/ask.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/ask/questions/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/ask/questions/model.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/ask/questions/type.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/ask/questions/watch.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/ask/waiting-text.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/file-refs.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/panel/src/components/mark-viewed-node.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/markdown.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/markup.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/ref-attrs.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/components/section.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/status-light-part.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/status-light/hooks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/status-light/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/components/status-light/listen.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/status-light/type.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/status-light/view.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/components/viewed-button.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/drafts/comment-model.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/drafts/comments.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/drafts/draft-act.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/drafts/draft-copy.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/drafts/events.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/drafts/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/drafts/line-view.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/drafts/model.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/drafts/review-script.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/panel/src/drafts/store.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/drafts/type.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/drafts/views.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/fixes/controls.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/fixes/fixes-part.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/fixes/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/fixes/type.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/fixes/working.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/host/bridge-options.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/host/context.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/panel/src/host/diff-types.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/host/host.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/reading/expand.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/client/panel/src/reading/file-list.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/reading/filter.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/panel/src/reading/navigation.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/reading/read-checks.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/panel/src/reading/reading.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/reading/scroll/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/reading/scroll/settle.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/reading/scroll/type.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/reading/viewed/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/reading/viewed/snapshot.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/reading/viewed/toggle.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/reading/viewed/type.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/reading/viewed/view.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/rebuild/freshness-part.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/rebuild/freshness/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/rebuild/freshness/type.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/rebuild/freshness/view.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/rebuild/marks.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/rebuild/rebuild-part.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/rebuild/rebuild.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/shell/body/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/shell/body/type.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/shell/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/shell/layout.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/panel/src/shell/overlay/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/shell/overlay/parts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/shell/overlay/pulse.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/panel/src/shell/sheets.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/shell/type.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/shots/shots-part.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/state/panel-state.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/state/store.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/panel/src/state/story-model.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/board.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/board/backlog/add-panel.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/board/backlog/backlog-dnd.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/board/backlog/backlog.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/board/columns/actions.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/board/columns/agent.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/board/columns/card-parts.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/board/columns/columns.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/board/columns/editors.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/board/columns/layout.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/web/public/board/header/header.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/client/web/public/board/header/timing-text.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/board/hold.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/board/shared.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/board/voice/live-lines.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/board/voice/voice-panel.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/board/worktrees/worktrees.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/actions.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/app.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/auth.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/local/diff/expand.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/local/diff/files.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/diff/highlights.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/diff/languages.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/local/diff/narrow.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/web/public/local/diff/notes.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/local/diff/rows.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/local/diff/split.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/diff/syntax.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/web/public/local/diff/table.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/client/web/public/local/diff/tree.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/diff/wordmarks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/expand-actions.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/client/web/public/local/file-state.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/jump-actions.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/local.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/mount.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/not-connected.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/page.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/client/web/public/local/polls.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/saved-key.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/ship/action-dialog.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/ship/approve.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/ship/dialogs.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/ship/pull-request.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/ship/push-ahead.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/since-read.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/store.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/stored.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/client/web/public/local/top.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/domain/contracts/src/board/agent-types.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/domain/contracts/src/board/card-types.ts": {
+      "guards/long-comment": 13
+    },
+    "packages/domain/contracts/src/board/routes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/board/schemas.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/board/types.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/contracts/src/board/worktree-types.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/bridge/routes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/bridge/schemas.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/bridge/types.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/contracts/src/files/backlog-events.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/contracts/src/files/pending-listen.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/files/request-schemas.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/files/schemas.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/domain/contracts/src/files/story-kinds.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/files/strict-requests.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/files/strict.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/github/routes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/github/schemas.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/panel/types.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/review/types.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/contracts/src/route-kit.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/contracts/src/routes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/schema-kit.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/schemas.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/domain/contracts/src/story/answer-types.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/domain/contracts/src/story/routes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/story/schemas.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/contracts/src/story/types.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/domain/contracts/src/types.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/terms/src/chapters.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/terms/src/choice.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/terms/src/default-branch.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/terms/src/error-code.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/terms/src/git-lines.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/terms/src/html.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/domain/terms/src/ids.ts": {
+      "guards/long-comment": 6
+    },
+    "packages/domain/terms/src/lane-key.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/terms/src/line-refs.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/terms/src/liveness.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/domain/terms/src/parts.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/domain/terms/src/patterns.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/terms/src/pr-key.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/terms/src/repo-branch.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/terms/src/retention.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/terms/src/run-states.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/terms/src/run-windows.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/terms/src/shipped.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/domain/terms/src/text.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/terms/src/time.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/domain/terms/src/usage-actions.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/dom-patches.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/dom-writes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/dom.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/env.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/fake-cypress.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/fake-larmor.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/preact.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/stories.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/theme-sheets.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/timers.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/domain/test-kit/src/wait.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/bridge-health.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/browser.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/change-signal.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/blank-sessions.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/claude-processes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/hook-install.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/hook-status.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/live-sessions.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/claude-sessions/pending-listen.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/claude-sessions/registry-process.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/adapters/src/claude-sessions/statusline.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/adapters/src/claude-sessions/subagent-liveness.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/adapters/src/claude-sessions/titles.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/claude-sessions/transcripts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/compact-run.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/git/compare.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/adapters/src/git/config.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/git/default-branch.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/adapters/src/git/diff.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/adapters/src/git/git-run.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/adapters/src/git/history.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/adapters/src/git/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/git/merge-chain.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/git/refs.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/adapters/src/github/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/github/run.ts": {
+      "guards/long-comment": 6
+    },
+    "packages/server-libs/adapters/src/heavy-lock/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/heavy-lock/queue.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/adapters/src/heavy-lock/run.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/heavy-lock/with-lock.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/host-types.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/adapters/src/iterm.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/adapters/src/larmor/ctl.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/adapters/src/larmor/files.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/larmor/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/larmor/log-fetch.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/larmor/log.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/adapters/src/larmor/status.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/launch-agent.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/os.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/shot-app.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/shot-command.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/shot-playwright.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/status-source.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/stores/agents-file.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/stores/backlog-file.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/stores/board-looks.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/stores/bridge-file.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/stores/finished-agents.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/stores/fs/archive.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/stores/fs/backup-files.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/stores/fs/files.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/adapters/src/stores/fs/folder-lock.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/adapters/src/stores/fs/json-file.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/adapters/src/stores/fs/jsonl.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/stores/fs/lines.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/stores/fs/lock-rule.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/stores/fs/lock.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/adapters/src/stores/fs/tail-log.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/adapters/src/stores/github-answers.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/stores/settle-journal.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/subagent-meta.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/adapters/src/worker.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/actions.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/board/src/agent-home.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/board/src/ahead-looks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/apply-kicks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/build.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/cache.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/columns/disagreements.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/columns/in-progress.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/columns/index.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/board/src/columns/input.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/columns/predicates.ts": {
+      "guards/long-comment": 6
+    },
+    "packages/server-libs/board/src/constants.ts": {
+      "guards/long-comment": 1
+    },
     "packages/server-libs/board/src/facts.ts": {
+      "guards/long-comment": 1,
       "max-params": 1
     },
+    "packages/server-libs/board/src/finish-agent.ts": {
+      "guards/long-comment": 1
+    },
     "packages/server-libs/board/src/index.ts": {
+      "guards/long-comment": 11,
       "max-lines": 1,
       "max-params": 1
     },
+    "packages/server-libs/board/src/kept-git.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/kept-looks.ts": {
+      "guards/long-comment": 2
+    },
     "packages/server-libs/board/src/listeners/board-view.ts": {
+      "guards/long-comment": 3,
       "max-params": 1
+    },
+    "packages/server-libs/board/src/looks/fill.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/looks/look-facts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/move-looks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/pass.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/pending-review.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/sessions/listening.ts": {
+      "guards/long-comment": 6
+    },
+    "packages/server-libs/board/src/sessions/pending.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/sessions/session-sources.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/sessions/session-typing.ts": {
+      "guards/long-comment": 2
     },
     "packages/server-libs/board/src/sessions/sessions.ts": {
+      "guards/long-comment": 8,
       "max-params": 1
     },
+    "packages/server-libs/board/src/sessions/sources.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/spawn-gate.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/agent-card.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/agent-join.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/agent-shown.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/stages/agents.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/board/src/stages/backlog.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/board/src/stages/branch-works.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/card-columns.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/card-phases.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/stages/cards.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/dead-runs.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/stages/dispatching.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/stages/editors.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/stages/helpers.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/stages/homes.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/stages/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/stages/inputs.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/lanes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/learned.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/listeners.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/stages/local-story-works.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/stages/moved.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/stages/place-agents.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/stages/place-sessions.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/pr-card.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/stages/pr-watcher.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/ready-facts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/self-runs.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/board/src/stages/session-work.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/sessions.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/stages/started-links.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/stored-works.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/stages/story-card.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/subagents.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/stages/types.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/board/src/stages/work-basics.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/stages/works.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/stages/worktrees.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/tip-looks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/voice.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/worker-host.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/worktrees/checkouts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/worktrees/lookup.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/worktrees/parse.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/worktrees/scan/targets.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/worktrees/scan/types.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/worktrees/scanner.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/worktrees/stories.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/board/src/worktrees/story-move.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/board/src/worktrees/verdict.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/worktrees/worktree-clean.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/worktrees/worktree-removal.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/board/src/worktrees/worktrees.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/backup/backup.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/backup/plan.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/backup/restore.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/backup/rewrite-paths.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/cards/branch-settled.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/cards/card-column.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/cards/card-keeper.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/cards/learned.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/cards/ready-facts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/cards/released.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/cards/settle-facts.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/cards/settle-paths.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/cards/settle-sweep.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/cards/settle-write.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/cards/story-card.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/core/src/features/heavy/heavy.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/launch-agent/install.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/launch-agent/plist.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/launch-agent/status.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/listeners/auto-stop.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/listeners/hand-over.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/listeners/relay-routes.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/listeners/relay.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/listeners/service.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/listeners/session-watch.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/listeners/story-ref.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/listeners/wait/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/listeners/wait/poll.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/listeners/wait/wait-hand.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/listeners/wait/wait-start.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/publishing/after-rebuild.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/publishing/publish.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/publishing/pull-request.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/core/src/features/review/approve-on-push.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/review/approve-runs.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/review/approve.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/review/carry/approval.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/carry/carry-move.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/review/carry/rebase.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/review/carry/steps.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/carry/story.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/review/default-branch.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/drafts.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/core/src/features/review/follow-pr.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/core/src/features/review/freshness.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/core/src/features/review/github-checks.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/core/src/features/review/github-watcher.ts": {
+      "guards/long-comment": 3
+    },
     "packages/server-libs/core/src/features/review/github-watcher/branch-prs.ts": {
+      "guards/long-comment": 1,
       "max-params": 1
+    },
+    "packages/server-libs/core/src/features/review/github-watcher/local-marks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/github-watcher/local-stories.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/core/src/features/review/github-watcher/pr-checks.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/review/github-watcher/push-looks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/github-watcher/state.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/review/lapse-changes.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/core/src/features/review/local-entry-fields.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/local-freshness.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/review/local-story-list.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/review/merge-rules.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/merged-pr.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/pending-review.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/pr-info.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/review/review-record.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/review/since-read.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/since.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/review/story-lists.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/runs/auto-beat.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/runs/auto-finish.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/runs/backfill-attach.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/backfill.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/brief-facts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/briefs.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/checkout.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/dispatch/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/dispatch/worktree.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/features/runs/finish-run.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/runs/handback.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/live-sids.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/live-writes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/move-branch.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/record-fix.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/registry.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/runs/related-runs.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/roles.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/service.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/start/branch.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/runs/start/card-plan.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/runs/start/context.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/start/run.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/features/runs/start/start-after.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/runs/start/start-begin.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/runs/supersede.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/sessions/hook-setup.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/core/src/features/sessions/status-hook-setup.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/sessions/status-line-setup.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/features/sessions/status-lines.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/bridge-log.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/bridge.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/orchestration/bridge/compact-logs.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/orchestration/bridge/convert-review-files.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/orchestration/bridge/daily-backup.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/daily-compaction.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/doctor-joins.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/orchestration/bridge/doctor.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/doctor/card-checks.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/orchestration/bridge/doctor/claude-checks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/doctor/pr-story-card-check.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/doctor/story-checks.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/core/src/orchestration/bridge/follow-pr.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/core/src/orchestration/bridge/follow-state.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/orchestration/bridge/home-retention.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/keep-stories.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/pr-story-card-migration.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/story-card-migration.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/story-card-rule.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/core/src/orchestration/bridge/story-home.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/core/src/orchestration/bridge/story-index-repair.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/foundation/src/checkouts.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/foundation/src/config.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/foundation/src/errors.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/foundation/src/gh.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/foundation/src/git-version.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/foundation/src/github-windows.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/foundation/src/input.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/foundation/src/new-ids.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/foundation/src/node-version.mjs": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/foundation/src/prefs.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/foundation/src/read-settings.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/foundation/src/remote.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/foundation/src/repo-settings.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/foundation/src/repos.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/foundation/src/shared-files.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/foundation/src/windows.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/archive.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/board-invariants.ts": {
+      "guards/long-comment": 8
+    },
+    "packages/server-libs/state/src/queues/backlog/cards/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/cards/placement.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/cards/runs.ts": {
+      "guards/long-comment": 6
+    },
+    "packages/server-libs/state/src/queues/backlog/cards/state.ts": {
+      "guards/long-comment": 7
+    },
+    "packages/server-libs/state/src/queues/backlog/compact.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/ensure.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/state/src/queues/backlog/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/invariants.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/landing/cleanup.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/landing/index.ts": {
+      "guards/long-comment": 7
+    },
+    "packages/server-libs/state/src/queues/backlog/landing/merged.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/links.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/phase/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/phase/phase-facts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/phase/rows-built.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/phase/rows.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/placed-column.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/state/src/queues/backlog/ready.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/state/src/queues/backlog/recorded-tips.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/round.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/state/src/queues/backlog/run-problems.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/state/src/queues/backlog/session-changes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/settle.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/ship-blocks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/slots.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/state/src/queues/backlog/store/index.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/state/src/queues/backlog/types.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/backlog/unchecked-fix.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/backlog/worktree-check.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/requests/builds/build-begun.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/requests/builds/build-facts.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/requests/builds/index.ts": {
+      "guards/long-comment": 6
+    },
+    "packages/server-libs/state/src/queues/requests/builds/store.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/requests/builds/text.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/requests/conversation.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/state/src/queues/requests/fixes/fix-send.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/requests/fixes/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/requests/fixes/notes.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/queues/requests/fixes/reports.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/requests/fixes/store.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/state/src/queues/requests/inbox-compact.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/requests/inbox.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/state/src/queues/requests/merge-write.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/requests/progress.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/queues/requests/question-marks.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/state/src/queues/requests/queue.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/state/src/queues/requests/working.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/state/src/records/agents/archive.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/records/agents/auto-end.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/state/src/records/agents/compact.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/records/agents/events-file.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/records/agents/events.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/records/agents/implicit.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/records/agents/ledger.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/records/agents/made.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/state/src/records/agents/read.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/records/agents/registry/auto-finish.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/records/agents/registry/finish-git.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/records/agents/registry/index.ts": {
+      "guards/long-comment": 13
+    },
+    "packages/server-libs/state/src/records/agents/registry/marks.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/state/src/records/agents/registry/start-card.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/state/src/records/agents/registry/start.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/records/agents/registry/state.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/records/agents/registry/sweep.ts": {
+      "guards/long-comment": 6
+    },
+    "packages/server-libs/state/src/records/agents/run-clock.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/state/src/records/listeners/binding.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/state/src/records/listeners/history.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/state/src/records/listeners/listen-prompt.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/records/listeners/listeners.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/state/src/records/page-links/address.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/state/src/records/page-links/page-key.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/stories/src/anchors.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/stories/src/chapters.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/stories/src/comments.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/commit-hunks.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/commit-problems.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/diff.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/finding.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/fragment-slice.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/fragments.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/gate.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/git-dir.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/stories/src/hunk-coverage.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/hunk-ids.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/local/diff.ts": {
+      "guards/long-comment": 7
+    },
+    "packages/server-libs/stories/src/local/files.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/local/index.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/stories/src/local/meta.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/local/tell.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/meta-check.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/meta.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/stories/src/parts.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/placement.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/pointers.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/pushed.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/quality-length.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/quality.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/reads.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/stories/src/rebuild-carry.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/rebuild-update.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/rebuild.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/review-record.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/same-change.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/skeleton.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/store.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/story-brief.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/story-build.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/story-carried.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/story-data.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/story-fragments.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/story-report.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/story-shoot-screens.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/story-shoot.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/story-shots.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server-libs/stories/src/story-state.ts": {
+      "guards/long-comment": 8
+    },
+    "packages/server-libs/stories/src/story-tool.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/stories/src/text-refs.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/timings.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/stories/src/types.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/validate-refs.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/stories/src/validate.ts": {
+      "guards/long-comment": 5
+    },
+    "packages/server-libs/usage/src/adapters/session.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/usage/src/adapters/usage-file.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server-libs/usage/src/capture.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/usage/src/cli-log.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/usage/src/control.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/usage/src/counters.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/usage/src/enabled.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/usage/src/lines.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server-libs/usage/src/merge.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/usage/src/report/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server-libs/usage/src/snapshots.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/args.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/agent/index.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/cli/src/commands/agent/start.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/cli/src/commands/approval.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/approve.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/backlog/backlog-card.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/backlog/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/backlog/mark.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/backup.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/beat.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/bridge.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/cli/src/commands/builds.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/card-settle.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/card.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/config.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/dispatch.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/drafts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/editor.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/fixes-record.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/fixes.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/cli/src/commands/heavy.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/cli/src/commands/inbox-ask.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/inbox-story-id.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/inbox.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/launch-agent.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/pull-request.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/repo.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/since.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/stories-bind.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/stories-local.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/commands/stories.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/cli/src/commands/story-verbs.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/cli/src/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/options.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server/cli/src/output.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/run-context.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/cli/src/typed-repo.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/server/src/api-call.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/assets.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server/server/src/bridge-setup.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/client-address.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/server/src/index.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/pages.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/server/src/request.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/server/src/routes/board.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server/server/src/routes/builds.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/routes/catalog.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/routes/draft-notes.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/server/src/routes/drafts.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/routes/fixes.ts": {
+      "guards/long-comment": 3
+    },
+    "packages/server/server/src/routes/github.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/routes/local-story.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/routes/pull-request.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/routes/questions.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/server/src/routes/reads.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/routes/status.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/server/src/routes/story-listen.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/routes/story.ts": {
+      "guards/long-comment": 4
+    },
+    "packages/server/server/src/routes/usage.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/session-cookie.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/session-routes.ts": {
+      "guards/long-comment": 2
+    },
+    "packages/server/server/src/types.ts": {
+      "guards/long-comment": 1
+    },
+    "packages/server/server/src/validate.ts": {
+      "guards/long-comment": 1
     }
   }
 }

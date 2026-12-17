@@ -15,19 +15,23 @@ type LintResult = {
 };
 
 /** The rules the ratchet counts (`warn` in eslint.config.mjs; the allow file lists the same ids under "rules"). */
-export const RATCHET_RULES = ['max-lines', 'max-params'];
+export const RATCHET_RULES = ['guards/long-comment', 'max-lines', 'max-params'];
 
-/** Every readability rule, the ratcheted ones and the ones that are errors: a new eslint-disable of any of them fails. */
-export const READABILITY_RULES = [
+/** The readability rules that are errors in eslint.config.mjs (no counts): setting one back to warn is a raise even though the base's allow file does not list it. */
+export const ERROR_RULES = [
   'complexity',
   'guards/long-guard',
   'max-depth',
-  'max-lines',
   'max-lines-per-function',
-  'max-params',
   'no-negated-condition',
   'sonarjs/cognitive-complexity',
 ];
+
+/** Every readability rule, the ratcheted ones and the ones that are errors: a new eslint-disable of any of them fails. */
+export const READABILITY_RULES = [...RATCHET_RULES, ...ERROR_RULES];
+
+const relativePath = (result: LintResult, root: string) =>
+  result.filePath.startsWith(`${root}/`) ? result.filePath.slice(root.length + 1) : result.filePath;
 
 const isWarn = (message: { severity: number }) => message.severity !== 2;
 
@@ -40,9 +44,7 @@ export function countByFile(
 ): Counts {
   const counts: Counts = {};
   for (const result of results) {
-    const file = result.filePath.startsWith(`${root}/`)
-      ? result.filePath.slice(root.length + 1)
-      : result.filePath;
+    const file = relativePath(result, root);
     if (!tracked.has(file)) {
       continue;
     }
@@ -59,9 +61,7 @@ export function countByFile(
 /** The files with an eslint error (severity 2) in the results, as `file:line:col rule message` lines. */
 export function errorLines(results: LintResult[], root: string, tracked: Set<string>): string[] {
   return results.flatMap((result) => {
-    const file = result.filePath.startsWith(`${root}/`)
-      ? result.filePath.slice(root.length + 1)
-      : result.filePath;
+    const file = relativePath(result, root);
     return tracked.has(file)
       ? result.messages
           .filter((message) => message.severity === 2)
@@ -145,14 +145,14 @@ export function lowered(
   return { next, refused };
 }
 
-/** Every file/rule in `next` above its entry in `base`, or listed where `base` has none: a raise of the budget. */
-export function raises(base: Counts, next: Counts): Row[] {
-  return overCounts(next, base).map(({ file, rule, count, limit }) => ({
-    file,
-    rule,
-    count,
-    limit,
-  }));
+/**
+ * Every file/rule in `next` above its entry in `base`, or listed where `base` has none: a raise of the budget. A rule the base's
+ * allow file does not list (`baseRules`) and that is not an error rule is new: the card that adds it sets its first counts.
+ */
+export function raises(base: Counts, next: Counts, baseRules?: string[]): Row[] {
+  return overCounts(next, base)
+    .filter((row) => !baseRules || baseRules.includes(row.rule) || ERROR_RULES.includes(row.rule))
+    .map(({ file, rule, count, limit }) => ({ file, rule, count, limit }));
 }
 
 /** The allow file's counts with sorted keys, so a diff touches one line per change. */
@@ -185,13 +185,14 @@ export function parseNameStatus(text: string): {
 }
 
 const CODE_FILE = /\.(?:ts|tsx|js|mjs)$/;
+const unquote = (name: string) => name.trim().replace(/^(["'])(.*)\1$/, '$2');
 const INLINE_CONFIG = /\/\*\s*eslint\s+([^*]*)/;
 const DISABLE = /eslint-disable(?:-next-line|-line)?\b([^\n]*)/;
 
 /** Whether a source line has an eslint-disable comment that names a readability rule (or no rule at all, which disables every one). */
 function disablesReadability(line: string, rules: string[]): boolean {
-  const config = INLINE_CONFIG.exec(line);
-  if (config && config[1].split(',').some((entry) => rules.includes(entry.split(':')[0].trim()))) {
+  const entries = INLINE_CONFIG.exec(line)?.[1].split(',') ?? [];
+  if (entries.some((entry) => rules.includes(unquote(entry.split(':')[0])))) {
     return true;
   }
   const found = DISABLE.exec(line);

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The lint ratchet (card bl_mxhqapj30a94d3): max-lines and max-params are warnings in eslint.config.mjs, and this holds them. One
+// The lint ratchet (card bl_mxhqapj30a94d3): max-lines, max-params and guards/long-comment are warnings in eslint.config.mjs, and this holds them. One
 // eslint pass (JSON, warnings kept) over the tracked files; it fails on any eslint error, on a file with more warnings of a
 // ratcheted rule than configs/lint-ratchet.allow.json allows (a file not listed allows zero), on an allowance raised against the
 // base, on a stale allowance for a file this branch touched, and on a new eslint-disable of a readability rule. Usage:
@@ -38,6 +38,7 @@ const git = (args) =>
     stdio: ['ignore', 'pipe', 'ignore'],
   });
 const readAllow = (text) => JSON.parse(text).files;
+const readRules = (text) => JSON.parse(text).rules;
 const fail = (rows) => {
   process.stderr.write(`lint-ratchet: ${rows.join('\n')}\n`);
   process.exit(1);
@@ -113,16 +114,19 @@ function writeAllow(files) {
 /** The base's allowance with its renames carried, and the renames, touched files and diff against the base (empty with no base). */
 function againstBase(base) {
   if (!base) {
-    return { baseAllowed: null, renames: new Map(), touched: new Set(), diff: '' };
+    return { baseAllowed: null, baseRules: [], renames: new Map(), touched: new Set(), diff: '' };
   }
   const { renames, touched } = parseNameStatus(git(['diff', '-M', '--name-status', base]));
   let baseAllowed = null;
+  let baseRules = [];
   try {
-    baseAllowed = carryRenames(readAllow(git(['show', `${base}:${ALLOW}`])), renames);
+    const text = git(['show', `${base}:${ALLOW}`]);
+    baseAllowed = carryRenames(readAllow(text), renames);
+    baseRules = readRules(text);
   } catch {
     // the base has no allow file: the card that adds it
   }
-  return { baseAllowed, renames, touched, diff: git(['diff', '-M', '-U0', base]) };
+  return { baseAllowed, baseRules, renames, touched, diff: git(['diff', '-M', '-U0', base]) };
 }
 
 function mainHasAllow() {
@@ -149,7 +153,7 @@ function main() {
   const opts = parseArgs(process.argv.slice(2));
   const tracked = new Set(git(['ls-files']).split('\n').filter(Boolean));
   const base = baseSha();
-  const { baseAllowed, renames, touched, diff } = againstBase(base);
+  const { baseAllowed, baseRules, renames, touched, diff } = againstBase(base);
   const baseProblem = checkBase(opts, base, baseAllowed !== null);
   const results = runEslint(opts.files, opts.cacheLocation);
   const actual = countByFile(results, ROOT, tracked);
@@ -175,7 +179,7 @@ function main() {
       .map((line) => `error ${line}`),
     ...over(overCounts(actual, written, scope)),
     ...(baseProblem ? [baseProblem] : []),
-    ...(baseAllowed ? over(raises(baseAllowed, written)) : []),
+    ...(baseAllowed ? over(raises(baseAllowed, written, baseRules)) : []),
     ...bannedDisables(diff).map((hit) => `new eslint-disable of a readability rule: ${hit}`),
   ];
   const stale = staleEntries(actual, written, staleScope(scope, touched));

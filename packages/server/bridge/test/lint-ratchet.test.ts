@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  ERROR_RULES,
   RATCHET_RULES,
   READABILITY_RULES,
   bannedDisables,
@@ -130,6 +131,65 @@ test('an allowance raised, added for a file, or added for a rule against the bas
   assert.equal(raises(base, { 'a.ts': { complexity: 3 } }).length, 1);
   assert.equal(raises(base, { 'a.ts': { complexity: 2 }, 'b.ts': { complexity: 1 } }).length, 1);
   assert.equal(raises(base, { 'a.ts': { complexity: 2, 'max-depth': 1 } }).length, 1);
+});
+
+test('an inline config naming a readability rule in quotes is banned', () => {
+  const dis = '/* ' + 'eslint ';
+  for (const quote of ['"', "'"]) {
+    const line = `+${dis}${quote}guards/long-comment${quote}: ${quote}off${quote} */`;
+    assert.equal(bannedDisables(['+++ b/packages/x/src/a.ts', line].join('\n')).length, 1);
+  }
+  assert.equal(
+    bannedDisables(['+++ b/packages/x/src/a.ts', `+${dis}"quotes": "off" */`].join('\n')).length,
+    0,
+  );
+});
+
+test('an error rule set back to warn is a raise, a truly new rule is not', () => {
+  const base = { 'a.ts': { 'max-lines': 1 } };
+  const baseRules = ['max-lines'];
+  assert.ok(ERROR_RULES.every((rule) => READABILITY_RULES.includes(rule)));
+  assert.equal(raises(base, { 'a.ts': { 'max-lines': 1, 'max-depth': 1 } }, baseRules).length, 1);
+  assert.equal(raises(base, { 'b.ts': { complexity: 2 } }, baseRules).length, 1);
+  assert.deepEqual(raises(base, { 'b.ts': { 'guards/long-comment': 2 } }, baseRules), []);
+  assert.equal(raises(base, { 'a.ts': { 'max-lines': 2 } }, baseRules).length, 1);
+});
+
+test('a rule the base does not list is new, so its first counts are not a raise', () => {
+  const base = { 'a.ts': { 'max-lines': 1 } };
+  const next = {
+    'a.ts': { 'max-lines': 1, 'guards/long-comment': 2 },
+    'b.ts': { 'guards/long-comment': 1 },
+  };
+  assert.equal(raises(base, next).length, 2);
+  assert.deepEqual(raises(base, next, ['max-lines']), []);
+  assert.equal(raises(base, { 'a.ts': { 'max-lines': 2 } }, ['max-lines']).length, 1);
+});
+
+test('a new long comment fails in a listed file past its count and in an unlisted file', () => {
+  const rule = 'guards/long-comment';
+  assert.ok(RATCHET_RULES.includes(rule));
+  const results = [
+    { filePath: '/r/listed.ts', messages: [msg(rule), msg(rule), msg(rule)] },
+    { filePath: '/r/new.ts', messages: [msg(rule)] },
+    { filePath: '/r/ok.ts', messages: [msg(rule)] },
+  ];
+  const counts = countByFile(results, '/r', new Set(['listed.ts', 'new.ts', 'ok.ts']));
+  const allowed = { 'listed.ts': { [rule]: 2 }, 'ok.ts': { [rule]: 1 } };
+  assert.deepEqual(
+    overCounts(counts, allowed).map((row) => [row.file, row.count, row.limit]),
+    [
+      ['listed.ts', 3, 2],
+      ['new.ts', 1, 0],
+    ],
+  );
+});
+
+test('a new eslint-disable of the long-comment rule fails', () => {
+  const dis = 'eslint-' + 'disable';
+  const diff = ['+++ b/packages/x/src/a.ts', `+// ${dis}-next-line guards/long-comment`].join('\n');
+  assert.ok(READABILITY_RULES.includes('guards/long-comment'));
+  assert.equal(bannedDisables(diff).length, 1);
 });
 
 test('a new eslint-disable of a ratcheted rule fails, one for another rule or in prose does not', () => {

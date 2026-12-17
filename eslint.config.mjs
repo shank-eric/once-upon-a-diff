@@ -136,7 +136,7 @@ export default defineConfig(
     rules: { 'max-lines': 'off' },
   },
   {
-    // function size (an error) and parameter count (a ratcheted warning), src and the board and local page sources (tests, fixtures and stories are long by nature)
+    // function size (an error), parameter count and comment length (ratcheted warnings), src and the board and local page sources (tests, fixtures and stories are long by nature)
     files: [
       'packages/*/*/src/**/*.{ts,js,mjs,tsx}',
       'packages/client/web/public/**/*.{ts,js,mjs,tsx}',
@@ -147,11 +147,16 @@ export default defineConfig(
         { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
       ],
       'max-params': ['warn', 4],
+      'guards/long-comment': ['warn', { max: 3 }],
     },
   },
   {
     files: ['**/test/**', '**/fixtures/**', '**/*.test.*'],
-    rules: { 'max-lines-per-function': 'off', 'max-params': 'off' },
+    rules: {
+      'max-lines-per-function': 'off',
+      'max-params': 'off',
+      'guards/long-comment': 'off',
+    },
   },
   // side effects (only adapters run programs, write files or reach the network): last, so nothing above loosens them
   ...sideEffects,
