@@ -1,12 +1,4 @@
-/*
- * Rebuild: when the story reads wrong, the reviewer asks for it to be told again, all of it ("Rebuild story…" on the Overview)
- * or from the chapter on screen ("Rebuild from here…"), with an optional note on what should change. opts.requestRebuild sends
- * it to the bridge, as a build request a listening Claude session takes. The pulse's `rebuild` says how it stands, on a line
- * under the toolbar on every step.
- *
- * render() works out the status line (its 30-minute expiry comes from the clock then) and the box, and the views draw them.
- * What was typed in the form is kept across redraws and step changes; the form itself belongs to the step it was opened on.
- */
+// What was typed in the form is kept across redraws and step changes; the form itself belongs to the step it was opened on.
 import { html } from '/assets/preact.mjs';
 import { LinkButton } from '@once-upon-a-diff/ui-kit/components/link-button';
 import { rebuildAsk, rebuildLine, rebuildPending } from './rebuild.ts';

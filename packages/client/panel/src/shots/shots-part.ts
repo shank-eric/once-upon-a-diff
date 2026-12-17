@@ -1,10 +1,4 @@
-/*
- * Screens: the screenshots a local story's chapter shows beside its text (chapter.shots, from the story folder's shots/). The
- * block is drawn under the chapter's text, only when the chapter has shots and the host can fetch them (opts.shots: the extension
- * has none). render() starts the fetch of each shot of the step on screen, once, and the view draws what has come: a figure with
- * its caption, what the screen ran on, the commit it was shot at, and links to the places in the diff it shows. A click on the
- * picture opens it large.
- */
+// Drawn only when the chapter has shots and the host can fetch them (opts.shots: the extension has none).
 import { html } from '/assets/preact.mjs';
 import { Chip } from '@once-upon-a-diff/ui-kit/components/chip';
 import { Dialog } from '@once-upon-a-diff/ui-kit/components/dialog';

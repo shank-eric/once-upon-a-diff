@@ -1,7 +1,3 @@
-/*
- * The Files changed page's PR and its story: look the PR up, fetch its story, dock or remove the panel, and redraw it in place
- * when the story on disk changes (createFilesChangedPage, files-changed.ts, runs them).
- */
 import { storyOverlay } from '@once-upon-a-diff/panel/shell/overlay/index';
 import { rangeStepOf } from '@once-upon-a-diff/github-page/ranges';
 import { withLayout } from '@once-upon-a-diff/panel/shell/layout';

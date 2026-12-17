@@ -1,14 +1,4 @@
-/*
- * What the panel needs from the app that mounts it, injected, so the panel names no host: not GitHub's DOM, not chrome.*,
- * not how the bridge is reached. The extension and the local page each hand one PanelHost to storyOverlay (overlay.ts).
- *
- *   createPage  the host page's diff: where its files, lines, Viewed toggles and expand controls are (read only)
- *   client      the bridge, as the contracts package's typed client: the extension's goes through its service worker, the local
- *               page's is a fetch with its page key
- *   storyId     the story the panel is showing (its routes' :id)
- *   pageUrl     the page's address as the bridge should record it (no key)
- *   rangeLink, backFromRange, canPostDrafts  what the host's own pages offer: the diff of just some commits, and posting drafts
- */
+// The panel names no host: not GitHub's DOM, not chrome.*, not how the bridge is reached.
 import type { Client } from '@once-upon-a-diff/bridge-client/client';
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
 import type { ActionName } from '@once-upon-a-diff/terms/usage-actions';

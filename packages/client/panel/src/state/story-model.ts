@@ -1,11 +1,3 @@
-/*
- * The story as the panel reads it. No DOM here, so node tests can use it. The pure parts (a chapter's key, where each file is
- * finished, the chapter numbers) are the terms package's (terms/src/chapters.ts), which the bridge reads too.
- *
- * Steps: 0 is the Overview (story map, every file, no filter), then 1..N are
- * the chapters. A story map at the top of a chapter's narrative, before its
- * "Chapter N" heading, is moved to the Overview.
- */
 import type { StoryData } from '@once-upon-a-diff/contracts/types';
 import { chapterNumbers, finishedInOf } from '@once-upon-a-diff/terms/chapters';
 
@@ -54,10 +46,7 @@ function chapterNames(data: StoryData, numbers: Array<number | null>) {
   return { isNew, chapterNumber, chapterName, chapterShortName, chapterList };
 }
 
-/**
- * The panel's read-only view of a story (a deep copy of the input, with the story map moved to the Overview).
- * Steps are 1-based chapter indexes; 0 is the Overview.
- */
+/** Steps are 1-based chapter indexes; 0 is the Overview. */
 export function createStoryModel(input: StoryData) {
   const data: StoryData = JSON.parse(JSON.stringify(input));
   const shaToPath = new Map(data.files.map((file) => [file.sha, file.rel]));

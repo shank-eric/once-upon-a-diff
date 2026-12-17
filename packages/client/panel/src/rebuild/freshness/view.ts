@@ -1,7 +1,3 @@
-/*
- * What the freshness line, its "Since you read it" banner and their model draw: pure over the part's state, so
- * freshness-part.ts keeps the state and the asking.
- */
 import { html } from '/assets/preact.mjs';
 import { Banner } from '@once-upon-a-diff/ui-kit/components/banner';
 import { Busy } from '@once-upon-a-diff/ui-kit/components/busy';
@@ -33,10 +29,6 @@ const progressView = (progress: FreshState['progress']) =>
   progress &&
   html`<${Busy}>${progress.text}${progress.detail && html` <span class="ou-why">${progress.detail}</span>`}</${Busy}>`;
 
-/**
- * A story updated in place (no "Since you read it" chapter for the update): say so at the top, with what the new
- * commits changed and a link to GitHub's diff of just them, so what's new stays apart from what they'd seen.
- */
 function updatedView(context: PanelContext, freshness: Freshness) {
   const { data } = context.story;
   const updated = freshness.updated;

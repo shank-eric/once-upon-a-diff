@@ -1,25 +1,4 @@
-/*
- * The diff-page adapter: finding files, lines, Viewed toggles and expand controls on the host page:
- * GitHub's /changes and /files, or the local page, whose diff view uses the
- * same DOM shapes as /changes. Read only: nothing here clicks anything.
- *
- * Selectors (checked against github.com 2026-10-20):
- *   /changes  file:   [role=region][id="diff-<sha256(path)>"], wrapped by a
- *                     one-child div inside [data-testid=progressive-diffs-list]
- *             line:   [data-line-anchor="diff-<sha>R<n>"] (L<n> for removed lines)
- *             viewed: header button[aria-pressed] whose text is "Viewed" (clicked only by Mark viewed)
- *             tree:   [role=tree] [role=treeitem], id = file or folder path
- *             expand: header button labelled "Expand file" (aria-labelledby) when collapsed;
- *                     hunk rows hold td.diff-hunk-cell and button[data-direction=up|down|all];
- *                     a context row's old line is only in data-diff-line-key (b:N-l:N-r:N);
- *                     "Expand all lines: <path>" (.js-expand-all-difflines-button) opens the file
- *   /files    file:   copilot-diff-entry[data-file-path] or .file[data-tagsearch-path]
- *             line:   #diff-<sha>R<n>
- *             viewed: input.js-reviewed-checkbox (clicked only by Mark viewed)
- *             tree:   file-tree li[data-tree-entry-type] with a[href="#diff-<sha>"]
- *             expand: .file-header .js-details-target "Toggle diff contents" [aria-expanded=false];
- *                     tr.js-expandable-line holds a.js-expand "Expand Up|Down|All"
- */
+// GitHub's /changes and /files draw the diff in different DOM shapes; the local page uses /changes'. Read only: nothing here clicks.
 import type { FileBlock } from '@once-upon-a-diff/panel/host/diff-types';
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
 import {
@@ -78,10 +57,7 @@ export function createHostPage({
     );
   }
 
-  /**
-   * true/false from the file header's Viewed toggle, null when the file isn't on the page,
-   * or 'none' when it is but has no Viewed toggle (logged out, say). Never clicks it.
-   */
+  /** 'none': the file is on the page but has no Viewed toggle (logged out, say). */
   function isViewed(rel: string, known?: Map<string, FileBlock>): boolean | 'none' | null {
     const block = known ? known.get(rel) : blockOf(rel);
     if (!block) {

@@ -1,7 +1,3 @@
-/*
- * The Mark viewed button as a node, drawn in the file list and beside a file's mention in the story's text. Its label follows the file's own
- * Viewed toggle: "Mark viewed" until the toggle is on, then "Viewed ✓" (a click unticks it).
- */
 import { html } from '/assets/preact.mjs';
 import { Chip } from '@once-upon-a-diff/ui-kit/components/chip';
 import type { VNode } from '@once-upon-a-diff/ui-kit/parse-markup';

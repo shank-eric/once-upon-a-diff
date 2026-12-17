@@ -1,7 +1,3 @@
-/*
- * What the list's buttons do: a mark on a question is drawn at once, then saved in the bridge, which answers with its list. The
- * last dismissal can be undone for UNDO_MS.
- */
 import { plural } from '@once-upon-a-diff/terms/text';
 import { latestAnswerAt, withRead } from '../question-list.ts';
 import { errorText } from '../../host/error-text.ts';

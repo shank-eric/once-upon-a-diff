@@ -1,21 +1,11 @@
-/*
- * How a drafted comment shows (comments.ts draws the comments): draftView says what a draft row from the bridge
- * means for the panel, and shownIn whether a comment's text is on the page already.
- *
- * No DOM and no Preact here, so node tests can use them.
- */
+// No DOM or Preact here, so node tests can use them.
 import type { DraftRow } from '@once-upon-a-diff/contracts/types';
 
 /** How a draft shows: see draftView. */
 export type DraftShow = 'dismissed' | 'fix' | 'posted' | 'pending' | 'added' | 'draft';
 
-/**
- * How the panel shows one draft row from the bridge: 'dismissed', 'fix', 'posted', 'pending', 'added' or 'draft'.
- * 'added' is Add to my review's own state: it's in their pending review, but GitHub doesn't redraw an open
- * Files changed page for that, so this page doesn't show it yet. It turns into the usual posted or pending
- * display once gh matches it on a page loaded after the add, or the comment turns up on the page (onPage).
- * settle: the add is confirmed, so the bridge can drop its `added` mark.
- */
+// 'added': in their pending review, but GitHub doesn't redraw an open Files changed page for that, so this page doesn't show it yet.
+// It becomes posted or pending once gh matches it on a page loaded after the add, or the comment turns up on the page (onPage).
 export function draftView(
   row: Partial<DraftRow> | null | undefined,
   { pageAt = 0, onPage = false } = {},

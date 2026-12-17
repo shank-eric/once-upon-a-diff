@@ -1,14 +1,5 @@
-/*
- * Syntax highlighting for the local page's diff. Each hunk's old side
- * (context and removed lines) and new side (context and added lines) is
- * highlighted as one piece of code, so a token that runs over several lines
- * (a template string, a block comment) is coloured right. The result is then
- * cut back into lines, closing the open spans at each line end and opening
- * them again on the next line.
- *
- * Big files are left plain, so a huge diff stays quick. No DOM here, so node
- * can test it.
- */
+// Each side of a hunk is highlighted as one piece of code, so a multi-line token (a template string, a block comment) is coloured right.
+// The result is cut back into lines, closing the open spans at each line end and opening them again on the next.
 import { langOf } from './languages.ts';
 
 export { langOf, langOfShebang } from './languages.ts';
@@ -63,11 +54,7 @@ export function splitHtmlLines(html: string): string[] {
   return lines;
 }
 
-/**
- * One hunk: the highlighted HTML for each of hunk.lines (same index), or null for a line it doesn't cover
- * (the "\ No newline at end of file" marker). Context lines take the new side's colouring. highlight returns
- * escaped, highlighted HTML.
- */
+/** Context lines take the new side's colouring; null for a line it doesn't cover (the "\ No newline at end of file" marker). */
 export function hunkHtml(
   hunk: { lines: string[] },
   highlight: (code: string) => string,
@@ -103,10 +90,7 @@ export function hunkHtml(
   return out;
 }
 
-/**
- * A file's hunks highlighted: an array (one per hunk) of arrays (one per line), or null to draw it plain:
- * no known language, too big, a very long (minified) line, or highlight.js not loaded.
- */
+/** null draws it plain: unknown language, too big, a very long (minified) line, or highlight.js not loaded. */
 export function highlightFile(
   file: { rel: string; hunks: { newStart?: number; oldStart?: number; lines: string[] }[] },
   hljs: Highlighter | null,

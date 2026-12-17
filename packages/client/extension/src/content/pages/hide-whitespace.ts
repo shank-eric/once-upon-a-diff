@@ -1,19 +1,4 @@
-/*
- * Hide whitespace on GitHub PR pages, remembered across PRs, reloads and
- * restarts. It's the same setting as the local page's Hide whitespace: the
- * bridge keeps it in prefs.json (GET/POST /api/prefs), and chrome.storage
- * holds a copy for when the bridge is down.
- *
- * GitHub's own setting lives in the URL (?w=1). So:
- *   - arriving on a PR's Files changed page without w, with the setting on,
- *     reloads it once with ?w=1
- *   - a URL that says w=1 or w=0 is the reviewer's choice (GitHub's toggle, or a link),
- *     and becomes the setting
- *   - w=1 dropping off the same page means GitHub's toggle was turned off
- *
- * No chrome.* here, and the rules touch no DOM, so they can be tested in node.
- * createWhitespaceCheck reads location only when it runs.
- */
+// GitHub's own setting is ?w=1 in the URL: a w there is the reviewer's choice, and w=1 dropping off the same page means its toggle was turned off.
 import { filesChangedPr } from '@once-upon-a-diff/github-page/pages';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import type { Bridge } from '../bridge.ts';
@@ -79,10 +64,7 @@ const turnedOffHere = (prev: Seen | null, page: { key: string; view: string }) =
 const isRedirectLoop = (redirect: Redirect | null, href: string, now: number) =>
   !!redirect && redirect.from === href && now - redirect.at < REDIRECT_GUARD_MS;
 
-/**
- * What to do on a page. prev is `seen()` of the page before this one in the same tab; redirect is our last ?w=1
- * reload.
- */
+/** `prev` is `seen()` of the page before this one in the same tab; `redirect` is our last ?w=1 reload. */
 export function decide({
   href,
   prev,
@@ -118,10 +100,7 @@ export function decide({
   return { action: 'redirect', url: withW(href, true) };
 }
 
-/**
- * The setting, from the bridge when it answers, else the chrome.storage copy.
- * A change made while the bridge was down is marked dirty and sent once it's back.
- */
+/** A change made while the bridge was down is marked dirty and sent once it is back. */
 export function prefsStore({
   call,
   load,
@@ -166,10 +145,6 @@ export function prefsStore({
 const PREV_KEY = 'once-upon:w-prev';
 const REDIRECT_KEY = 'once-upon:w-redirect';
 
-/**
- * The check the router runs on every URL change: remember the page, then save a w the URL says or reload once
- * with ?w=1. keepPanelPlace(key) saves the panel's place before that reload.
- */
 export function createWhitespaceCheck({
   prefs,
   session,

@@ -1,8 +1,3 @@
-/*
- * The Hold / Release button of a card (shared by the Backlog card and the work card, which each import it from here, since a
- * region imports no other region). Hold opens a small form for an optional reason; Release is one click. `hold` is the card's
- * item mark: 'off' while `backlog hold` takes it, 'on' while it is held (a live run included), absent for a closed card.
- */
 import { html, useEffect, useRef, useState } from '/assets/preact.mjs';
 import { ROUTES } from '/assets/contracts/routes.ts';
 import { ActionButton, useBusy } from '/assets/ui-kit/components/action-button.ts';

@@ -1,13 +1,4 @@
-/*
- * Links in the story's text, and the status pill on a file's mention.
- *
- * A link is data: a chapter's `refs` entry has an id, and the text links to it as `[text](ref:<id>)` (markdown.ts). A
- * ref names its file and, when it has lines, a side and a range. A backticked name or `path:40` is plain code. A link
- * to a file's diff (#diff-<sha>R45) names its file by an exact id, so it jumps too.
- *
- * placePills and pillMarker have no DOM, so node tests can use them. The story's text is built as a string
- * (markdown.js), so the html`` markup pill() returns turns into its string there.
- */
+// A link is data (a chapter's `refs` entry, linked as `[text](ref:<id>)`); a backticked name or `path:40` is plain code.
 import { html, raw } from '@once-upon-a-diff/terms/html';
 import { chipClass } from '@once-upon-a-diff/ui-kit/components/chip-class';
 import { refNode } from './ref-attrs.ts';
@@ -23,10 +14,6 @@ const PILL_MARK = /\u0001(\d+)\u0001/g;
 /** The marker left in a chapter story's html for its index-th file mention. */
 export const pillMarker = (index: number): string => `\u0001${index}\u0001`;
 
-/**
- * Fills a chapter story's pill markers (pillMarker(i) for the i-th file mention, marks[i] its file) in reading order:
- * a file's last mention gets pillFor(rel), every earlier mention nothing.
- */
 export function placePills(
   html: unknown,
   marks: (string | null | undefined)[],
@@ -75,12 +62,8 @@ function createPills(context: PanelContext) {
   let answerPilled = new Set(); // files whose pill an answer has drawn in the answers' current draw
   let pillMarks: string[] | null = null; // while a chapter's story is drawn: each file mention, in reading order
 
-  /**
-   * The status pill on a file's mention. While a chapter's story is drawn (pillMarks set), each mention leaves a
-   * marker, and placePills() puts the pill on the file's LAST mention in reading order; earlier mentions get nothing.
-   * Elsewhere (an answer), it goes on the first mention of a file in that draw of the answers, unless the story pilled it in this step. A file this chapter finishes
-   * gets the Mark viewed button; one a later chapter finishes gets nothing.
-   */
+  // In an answer the status pill goes on the first mention of a file, unless the story pilled it in this step.
+  // A file this chapter finishes gets the Mark viewed button; one a later chapter finishes gets nothing.
   function pill(rel: string): Html | string {
     if (!state.n) {
       return '';

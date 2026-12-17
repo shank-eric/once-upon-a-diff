@@ -1,10 +1,4 @@
-/*
- * A PR's Conversation tab (/owner/repo/pull/N): the same single story tag as
- * PR lists (pr-tags.ts), next to the PR's title, and the page-level
- * notice when no session is listening for the repo. It comes back after
- * GitHub redraws the header or navigates in the page, looks again while a
- * story is queued or building (the tags' poll), and only reads from GitHub's page.
- */
+// Only reads from GitHub's page.
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { conversationPr, pageKindOf } from '@once-upon-a-diff/github-page/pages';
 import { extensionAlive } from '../bridge.ts';

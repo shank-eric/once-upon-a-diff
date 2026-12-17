@@ -1,8 +1,3 @@
-/*
- * The service worker's one call to the bridge on http://127.0.0.1:<port>, and the check that comes before the token goes
- * out: the bridge must prove it knows the token (POST /auth/handshake), so a program that took the port while the bridge
- * was down never sees it. The worker (entrypoints/background.ts) is the only caller.
- */
 import { matchRoute } from '@once-upon-a-diff/bridge-client/client';
 import { proveBridge, type ProofDeps } from './bridge-proof.ts';
 import { EXTENSION_ROUTES } from './bridge-routes.ts';
@@ -33,10 +28,7 @@ const replyOf = (res: Response, json: { error?: string } | null): BridgeReply =>
   error: res.ok ? null : (json && json.error) || `HTTP ${res.status}`,
 });
 
-/**
- * `callBridge` bound to its deps. Every call that carries the token is preceded by its own proof, never a remembered one:
- * the bridge may have restarted since the last call, and something else may hold the port now.
- */
+/** Proves the bridge before every call with the token, never a remembered proof: it may have restarted, or something else holds the port. */
 export function createBridgeCaller({ fetch, getSettings, crypto }: BridgeCallDeps) {
   return async function callBridge(
     { method = 'GET', path, body }: BridgeRequest,

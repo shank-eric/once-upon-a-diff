@@ -1,8 +1,3 @@
-/*
- * ResizeGrip: the thin handle that resizes a panel, as a keyboard-reachable separator. `drag` is a createDrag's (its handlers go on
- * the handle); `onKeyDown` is the caller's own keys (which arrows widen and by how much differs by panel). The handle's look and
- * place (its edge, its cursor) are the host's, by `class`; `gripRef` is the element, for the caller to keep `aria-valuenow` current.
- */
 import { html } from '/assets/preact.mjs';
 import type { createDrag } from '../drag.ts';
 

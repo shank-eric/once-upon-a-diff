@@ -1,9 +1,3 @@
-/*
- * createDrag: a pointer drag on a thin handle (a resize grip). Its `handlers` go on the handle's element (spread onto a Preact
- * vnode); the pointer is captured, so the drag goes on when it leaves the handle. A drag ends on pointer up, on pointer cancel, when
- * capture is lost, and on a move that says no button is down (the release happened where no event reached us); `onEnd` runs once.
- * Nothing is drawn: the caller's `onMove` says what the pointer's place means (a width, a height).
- */
 export interface DragOptions {
   /** Runs on a press, before the drag starts. Answer false to refuse it (a handle that is not live). */
   onStart?: (event: PointerEvent) => boolean | void;

@@ -92,10 +92,6 @@ export const isOldBoard = (log: PollLog, now: number): boolean =>
 /** An answer older than this is marked on the page. */
 export const OLD_ANSWER_MS = 60_000;
 
-/**
- * The note the summary line carries about the answer's freshness, empty when there is nothing to say: how old the kept board is (over
- * a minute), that its refresh failed, and "updating" once (also while the tab that came back is waiting for its first answer).
- */
 export function refreshNote(server: ServerTiming | null, tabBack: boolean): string {
   const old = server !== null && server.ageMs !== null && server.ageMs > OLD_ANSWER_MS;
   const parts = [

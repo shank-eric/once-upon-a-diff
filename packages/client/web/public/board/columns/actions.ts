@@ -29,11 +29,7 @@ export async function typeInto(
   await api.refresh();
 }
 
-/**
- * Runs a bridge call for a card's button, says why when it fails, and polls again whether it worked or not (a refused write
- * often means the board was stale; none when no `api` is given, for a call that changes nothing on the board). The button
- * it sits on is an ActionButton, busy until this has settled.
- */
+/** Polls again whether the call worked or not: a refused write often means the board was stale. */
 export async function act(what: string, call: () => Promise<unknown>, api?: Api) {
   try {
     await call();

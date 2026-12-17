@@ -1,8 +1,3 @@
-/*
- * What the reviewer and the bridge do to the drafted comments: refresh loads the bridge's rows, act sends a button's action,
- * Copy and Copy as gh script go to the clipboard. Each changes the draft store and asks render() to work it out again.
- * Copy's "Copied" and the label timers are cleared in resetStore (store.ts).
- */
 import { actOnDraft } from './draft-act.ts';
 import { createDraftCopy } from './draft-copy.ts';
 import { settling, type DraftStore } from './store.ts';

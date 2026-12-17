@@ -1,9 +1,4 @@
-/*
- * The files: one section each, with the same DOM shapes as GitHub's /changes page (a region with id diff-<sha256(path)>, a Viewed
- * toggle with aria-pressed), so the story panel runs on it unchanged. A file's table is kept while nothing it draws changed, so
- * a fold, a note on another file or a dialog doesn't draw the others again. The panel marks these nodes itself (hidden,
- * data-ou-hidden, data-ou-hid, data-ou-flash); a file is keyed by its path and Preact never sets those, so its marks stay.
- */
+// The panel marks these nodes itself (hidden, data-ou-*); Preact never sets those on a path-keyed file, so the marks stay.
 import { html, useMemo, useRef } from '/assets/preact.mjs';
 import { Chip } from '/assets/ui-kit/components/chip.ts';
 import { Disclosure } from '/assets/ui-kit/components/disclosure.ts';

@@ -1,28 +1,4 @@
-/*
- * Questions, in the dock at the bottom of the panel (chat-dock.ts): the Ask
- * box sends one through opts.ask (to the bridge inbox),
- * and the story's questions and their answers (every step's, each labelled
- * with its chapter, the current chapter's marked) come back through
- * opts.loadQuestions on the overlay's tick: every 5s while one is waiting,
- * otherwise every 30s, and when the tab gets focus again.
- *
- * A question with no answer says where it stands under its line: queued, or
- * which session is working on it, for how long, and the last note it left
- * (once-upon asking). An answer nobody has read is marked New. It becomes
- * read, in the bridge, once it has been in view in the open dock for a moment
- * (READ_AFTER_MS), per answer: an older answer in view never reads a newer one off screen. The mark says which answer
- * the panel drew, not when the request arrived. Mark read and Mark all read do it by hand, and Mark unread holds an answer
- * unread (in the bridge) until one of those.
- *
- * Each exchange collapses to its question line and can be dismissed, and
- * Clear conversation dismisses every question in the story. Dismissed ones
- * hide behind "Show dismissed", with Restore, and the last dismissal can be
- * undone for a few seconds. opts.markQuestions saves those marks in the
- * bridge, so they hold after a reload and on the next poll.
- *
- * The list is drawn by view() from a model that render() works out when the questions change (the answers' markdown
- * included, as before: a file's pill goes on its first mention in a step), and the Ask box by askView().
- */
+// The mark says which answer the panel drew, not when the request arrived.
 import { createReadWatch } from '../question-list.ts';
 import { act, mark } from './act.ts';
 import type { ActEnv } from './act.ts';

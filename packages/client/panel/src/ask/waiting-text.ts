@@ -61,11 +61,7 @@ function statusLine(
   }
 }
 
-/**
- * The line under a question with no answer: what a session says it is doing, that none has it yet, or that the one
- * that had it went quiet. `listening` is the status light's word on whether a session is listening at all (null: not
- * known yet).
- */
+/** `listening` is the status light's word on whether a session is listening (null: not known yet). */
 export function waitingText(
   question: Pick<Question, 'handed_to' | 'status'>,
   { listening = null, quietAt = '' }: { listening?: boolean | null; quietAt?: string } = {},

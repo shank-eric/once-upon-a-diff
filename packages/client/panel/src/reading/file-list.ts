@@ -1,9 +1,3 @@
-/*
- * The file list: "Files in this chapter" (or the Overview's "All files"),
- * each file with its status in this chapter (Mark viewed, done in an earlier
- * chapter, or nothing when a later chapter finishes it) and its line links.
- * The rows are drawn from the viewed tracker's snapshot, the change tags and the working marks, so they stay current as those do.
- */
 import { html } from '/assets/preact.mjs';
 import { Section } from '../components/section.ts';
 import type { VNode } from '@once-upon-a-diff/ui-kit/parse-markup';

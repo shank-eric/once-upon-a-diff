@@ -1,17 +1,4 @@
-/*
- * A GitHub PR's Files changed page (/changes or /files): asks the bridge
- * (through the service worker) whether there's a story for this PR and, if
- * so, docks the story panel. It re-applies the panel after a reload, after
- * GitHub's in-page navigation, and when the story on disk changes, starting
- * from the step saved for this PR. Whenever the panel isn't showing, the PR's
- * story tag sits by the title, as on the Conversation tab (pr-tags.ts):
- * Story opens the panel, Build story or Update asks for one. It also keeps
- * GitHub's Hide whitespace (?w=1) in step with the saved setting.
- *
- * It never clicks GitHub's controls, never submits GitHub's forms and makes no
- * network calls of its own: everything goes through the service worker to the
- * bridge on 127.0.0.1.
- */
+// Makes no network call of its own: everything goes through the service worker. Only the panel clicks GitHub's controls.
 import { extensionAlive, bridge } from '../../bridge.ts';
 import { loadPrefsCopy, storePrefsCopy, tabSession } from '../../storage.ts';
 import { createPrTags } from '../../pr-tags.ts';

@@ -1,7 +1,3 @@
-/*
- * The local page's shared state, and its one way to the bridge. The boot
- * block in the page names the story; its key comes in the link's #fragment, or from the one an earlier visit saved.
- */
 import { createClient, type Transport } from '/assets/bridge-client/client.ts';
 import { createUsage } from '/assets/bridge-client/usage.ts';
 import { ROUTES } from '/assets/contracts/routes.ts';
@@ -29,12 +25,8 @@ const BOOT: { story: string } = JSON.parse(
   (document.getElementById('ou-local-boot') as HTMLElement).textContent as string,
 );
 
-/**
- * The page's key for its story: the link's #key= (`once-upon local` and `once-upon page` open the keyed link and print the keyless
- * one), else the key an earlier visit saved. A key from the link is saved and taken out of the address bar once the bridge has
- * accepted it on a call (the transport below), so an old or refused link cannot replace a good saved key, and the keyless
- * link opens next time. The bridge takes it only for this story's routes, and the page itself carries no token.
- */
+// A key from the link is saved only once the bridge accepts it on a call, so an old or refused link can't replace a good saved key.
+// The bridge takes it only for this story's routes, and the page itself carries no token.
 const FRAGMENT_KEY = new URLSearchParams(location.hash.slice(1)).get('key') || '';
 const KEY = FRAGMENT_KEY || savedKey(BOOT.story);
 /** The key came from storage, so a refusal means it is stale: the token changed since. */
@@ -49,11 +41,6 @@ export const pageUrl = () => location.href.split('#')[0];
 export const STORY_ID = BOOT.story;
 export const PARAMS = { id: BOOT.story };
 
-/**
- * What the page's modules share and the store (store.ts) doesn't draw: the panel (null while it's closed), the panel's last
- * saved state, its size across stories, highlight.js once it has loaded (null without it), and onVersion(version), the
- * page's reload, for the panel's pulse to call.
- */
 export const page: LocalPage = {
   overlay: null,
   lastUi: {},
@@ -87,10 +74,7 @@ function saveFragmentKey() {
   }
 }
 
-/**
- * The page's way to the bridge for the contracts package's client: a fetch with the page's key. It never rejects: a call that
- * didn't get there says so in its reply, and `bridge.ask` turns that into an Error with the bridge's message.
- */
+/** Never rejects: a call that didn't get there says so in its reply, and `bridge.ask` turns that into an Error. */
 const transport: Transport = async ({ method, path, body, signal }) => {
   if (!KEY) {
     return {

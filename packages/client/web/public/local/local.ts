@@ -1,8 +1,3 @@
-/*
- * The bridge's local page: a diff of local commits drawn with the same DOM shapes as GitHub's /changes page (local/diff/), so
- * the very same story panel runs on it unchanged (local/mount.ts). This module is the page's start: it loads highlight.js, the
- * story, and the panel's saved state, draws the page (local/app.ts, from the store in local/store.ts), and mounts the panel.
- */
 import { ROUTES } from '/assets/contracts/routes.ts';
 import { page, bridge, PARAMS } from '/assets/local/page.ts';
 import { store, storyOf } from '/assets/local/store.ts';

@@ -1,9 +1,3 @@
-/*
- * The story panel on the local page, the same one the extension puts on
- * GitHub, with the page's own callbacks: the bridge keeps its state, its
- * questions and its drafts, Add to fix before push makes a note, and the
- * panel's Fix before push sends the notes to a Claude session.
- */
 import { storyOverlay, type InitialUi } from '/assets/panel/shell/overlay/index.ts';
 import { bridgeOptions } from '/assets/panel/host/bridge-options.ts';
 import { REGION_SHEETS } from '/assets/panel/shell/sheets.ts';

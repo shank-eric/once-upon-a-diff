@@ -1,8 +1,4 @@
-/*
- * The content scripts' one way out: a message to the service worker
- * (background.js), which calls the bridge on 127.0.0.1. GitHub's page never
- * talks to the bridge itself.
- */
+// GitHub's page never talks to the bridge itself.
 import { createClient, type Reply, type Transport } from '@once-upon-a-diff/bridge-client/client';
 import { createUsage } from '@once-upon-a-diff/bridge-client/usage';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
@@ -35,10 +31,6 @@ export interface BridgeReply {
   error?: string | null;
 }
 
-/**
- * The same, as a caller takes it: an ok answer's body is the bridge's JSON, of the type the caller asks for (the
- * bridge's own code makes it). This is the contracts client's Reply.
- */
 export type BridgeAnswer<T = unknown> = Reply<T>;
 
 /** false once the extension has been reloaded or removed under this page: chrome.* calls would throw. */
@@ -80,13 +72,7 @@ function whenAborted<T>(signal: AbortSignal, aborted: BridgeAnswer<T>, id: strin
   return { answer, stop: () => signal.removeEventListener('abort', onAbort) };
 }
 
-/**
- * Calls the bridge through the service worker.
- * Resolves to {ok, status, body, error}; it never rejects, and status is 0 when the call didn't get there.
- * With a `signal`, an abort resolves it at once ("aborted") and tells the service worker to abort its fetch too, so the
- * request to the bridge is closed and not only forgotten here. (If that message doesn't get there, the worker's fetch runs on.)
- * A call with no signal gets CALL_LIMIT_MS, so one the worker never answers can't leave a button off for good.
- */
+/** Never rejects (status 0: it didn't get there). An abort also aborts the worker's fetch; with no signal, `limitFor` sets the limit. */
 export async function callBridge<T = unknown>(
   method: BridgeMethod,
   path: string,
@@ -129,10 +115,6 @@ export async function callBridge<T = unknown>(
 const transport: Transport = ({ method, path, body, signal }) =>
   callBridge(method, path, body, signal);
 
-/**
- * The typed way to call the bridge from a content script: `bridge.call(ROUTES.name, {params, query, body})` answers
- * {ok, status, body, error} and never rejects, with the route's body and answer types (@once-upon-a-diff/contracts).
- */
 export const bridge = createClient(transport);
 
 /** Counts the content scripts' UI-only actions for the usage capture, sent to the bridge in batches (names and counts only). */

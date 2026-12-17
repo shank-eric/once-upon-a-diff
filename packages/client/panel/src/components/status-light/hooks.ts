@@ -1,7 +1,3 @@
-/*
- * The hooks that make the buttons in a hint or who line what they are: Start listening, its note and its chooser, and show details.
- * `slot()` is the state of the one a button belongs to.
- */
 import { h as preactH, html } from '/assets/preact.mjs';
 import { CopyButton } from '@once-upon-a-diff/ui-kit/components/copy-button';
 import { idleFor } from '@once-upon-a-diff/ui-kit/listen';

@@ -1,8 +1,4 @@
-/*
- * What the content scripts keep in chrome.storage.local, now that the token lives there and the area is closed to them
- * (settings.ts `lockStorage`): they send the service worker {type: 'store', op, key, value} and it reads or writes for them.
- * Only the keys the content scripts own: never `settings`.
- */
+// Only the keys the content scripts own: never `settings`.
 
 /** The refresh intents' key (content/refresh.ts). */
 export const REFRESH_KEY = 'ou-refresh-pending';

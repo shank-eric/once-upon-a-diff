@@ -1,8 +1,4 @@
-/*
- * How the drafted comments are drawn: each comment with its state line and buttons, a chapter's list, the Overview's list of
- * all of them, and the toggles under the title. All of it is read from the draft store, which model.ts filled in the one
- * render() pass, so a count and the rows it counts agree. The buttons call what events.ts does.
- */
+// All read from the draft store model.ts filled in one render() pass, so a count and the rows it counts agree.
 import { html } from '/assets/preact.mjs';
 import { Section } from '../components/section.ts';
 import { LinkButton } from '@once-upon-a-diff/ui-kit/components/link-button';

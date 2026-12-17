@@ -1,8 +1,3 @@
-/*
- * The confirm box the page has open, if any: Create pull request or Push, drawn in the page's tree from the
- * store (ship.dialog), one at a time. Opening another box takes this one away, and the box closing (Cancel, Close, Escape, a
- * click on the backdrop) says so to the store.
- */
 import { html } from '/assets/preact.mjs';
 import { closeDialog } from '/assets/local/actions.ts';
 import { ActionDialog } from './action-dialog.ts';

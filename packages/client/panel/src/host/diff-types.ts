@@ -1,9 +1,3 @@
-/*
- * What a host page's diff gives the panel to work with, with no DOM calls: the file blocks and tree rows it finds, and the
- * rows of a file's table as expandStep reads them. The host adapter (github-page/src/diff-dom.ts) makes them, the panel's
- * expand and viewed parts read them.
- */
-
 /** A file's block on the page: el is what the filter hides. */
 export interface FileBlock {
   rel: string;

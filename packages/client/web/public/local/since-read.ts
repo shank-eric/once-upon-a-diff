@@ -1,8 +1,4 @@
-/*
- * "Since you read it": offered under the top bar when the story was retold after the reader's last read (a fix round, a
- * rebase), it shows the branch's own change before and after, per file, with the commits main gained left out (the bridge's
- * since-read route). When the branch no longer replays cleanly it shows the reason and the `git range-diff` command instead.
- */
+// When the branch no longer replays cleanly it shows the reason and the `git range-diff` command instead.
 import { html, useEffect, useState } from '/assets/preact.mjs';
 import { ROUTES } from '/assets/contracts/routes.ts';
 import { bridge, PARAMS } from '/assets/local/page.ts';

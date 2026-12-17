@@ -1,12 +1,4 @@
-/*
- * PR lists (a repo's /pulls, the global /pulls, and PR search results): one
- * story tag after each PR's title, and the tag is the control
- * (components/story-tag.ts): Story opens Files changed, Build story or Update asks
- * for one, Queued and Building… show progress. Whether a session is listening
- * is said once for the page, per repo, by the notice (components/listen-notice.ts).
- * One batched bridge call per page. The tags are our own elements in their
- * own shadow roots; nothing of GitHub's is clicked.
- */
+// One batched bridge call per page; nothing of GitHub's is clicked.
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { conversationPr, isPullListPage } from '@once-upon-a-diff/github-page/pages';
 import { extensionAlive } from '../bridge.ts';

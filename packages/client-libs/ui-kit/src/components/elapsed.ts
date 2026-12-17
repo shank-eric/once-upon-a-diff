@@ -1,7 +1,4 @@
-/*
- * How long a session has been on something, counting up on its own: only this span redraws each second, not the page. The
- * caller owns the clock (it stops it when the page is closed), and this subscribes to it while it is on screen.
- */
+// The caller owns the clock; only this span redraws each second.
 import { html, useEffect, useState } from '/assets/preact.mjs';
 import { elapsedText } from '@once-upon-a-diff/terms/time';
 

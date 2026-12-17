@@ -1,7 +1,3 @@
-/*
- * Watches the unread answers on the page: one that sits in view for READ_AFTER_MS, tab showing and dock open, counts as looked
- * at (createReadWatch).
- */
 import type { createReadWatch } from '../question-list.ts';
 import type { PanelContext } from '../../host/context.ts';
 
@@ -24,11 +20,6 @@ export function createUnreadWatch(
     (entry.intersectionRatio >= 0.5 ||
       entry.intersectionRect.height >= (entry.rootBounds ? entry.rootBounds.height : Infinity) / 2);
 
-  /**
-   * Watches the unread answers on the page: one that sits in view for READ_AFTER_MS, tab showing and dock open, counts as
-   * looked at (createReadWatch). Looks again after every draw and when the tab comes back; the answers' timers carry
-   * over, so a redraw doesn't restart them.
-   */
   function watchUnread() {
     stopWatching();
     const box = $('.ou-questions')?.parentElement;

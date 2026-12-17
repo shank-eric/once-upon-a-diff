@@ -1,7 +1,4 @@
-/*
- * PrText: a PR's title and body to read and copy (a story's pr-draft.json). Copy title and Copy body put them on the clipboard;
- * both stay in read-only fields too, so a page the clipboard refuses still has the text to select.
- */
+// The text is also in read-only fields, so a page the clipboard refuses still has it to select.
 import { html } from '/assets/preact.mjs';
 import { CopyButton } from './copy-button.ts';
 

@@ -1,7 +1,3 @@
-/*
- * The overlay's build: the shared context, then the page's adapter and every part (each gets the context and reaches the others
- * through it at call time).
- */
 import { createPanelState, stateHelpers } from '../../state/panel-state.ts';
 import type { StoryModel } from '../../state/story-model.ts';
 import { createShell } from '../index.ts';

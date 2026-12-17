@@ -1,7 +1,3 @@
-/*
- * The Worktrees lane, drawn by Preact (ADR-14): every worktree tied to no card, by repo, the ones Clean up is offered for
- * first. The lane's fold is the page root's (remembered), handed in with a way to flip it.
- */
 import { html } from '/assets/preact.mjs';
 import type { BoardData } from '/assets/types.ts';
 import { sizeText } from '/assets/board/worktree-text.ts';

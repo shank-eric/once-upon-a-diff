@@ -90,11 +90,7 @@ async function moveCard(api: Api, id: string, where: Where, keepFocus: boolean) 
   }
 }
 
-/**
- * Reordering a Backlog lane: drag a card, or Alt+Up and Alt+Down on a focused one. `cardDnd` is what each card is given and
- * `listProps` goes on the lane's list (the drop target: the gaps between cards count too). The slot is before the first
- * card whose middle is below the pointer, else after the last, and none for a slot that leaves the order as it is.
- */
+/** The slot is before the first card whose middle is below the pointer, else after the last, and none for a slot that leaves the order as it is. */
 export function useBacklogDnd(api: Api) {
   const dragged = useRef('');
   const [dragId, setDragId] = useState('');

@@ -4,11 +4,6 @@
 import { baseName } from '@once-upon-a-diff/terms/text';
 import type { PanelContext } from '../../host/context.ts';
 
-/**
- * The one place the panel clicks a Viewed toggle: the reviewer clicked this file's Mark viewed button (or its
- * "Viewed ✓", to untick it). It clicks that file's own toggle once, as if the reviewer had, and GitHub (or the
- * local page) does the rest, collapse included. Nothing else calls it: no step change, redraw or batch.
- */
 export function toggleViewed(context: PanelContext, rel: string, recheck: () => void) {
   const { page, shell } = context;
   const block = page.blockOf(rel);

@@ -1,9 +1,4 @@
-/*
- * The routes the extension calls, and so the only ones its service worker forwards with the bridge's token. Content
- * scripts run on github.com, so a call the extension never makes has no reason to get the token. A test checks this
- * list against the routes the extension's code names (test/bridge-routes.test.ts): add a route here when the code
- * starts calling it.
- */
+// Only these routes get the token (content scripts run on github.com); a test checks the list against the routes the code names.
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 
 export const EXTENSION_ROUTES = [

@@ -1,8 +1,4 @@
-/*
- * The class text of a chip, as a pure function (no Preact), so the Chip component and a piece of string markup (the panel's file status
- * pill, which sits in the story's text) draw the same one. The look is ui.css's (`ou-ui-chip`, `ou-ui-chip-<size>`, `ou-ui-tone-<tone>`,
- * `ou-ui-tint-<tone>`, `ou-ui-chip-strong`).
- */
+// Pure (no Preact), so string markup such as the panel's file status pill draws the same chip.
 
 /** The colour of a chip: its text and its border. `inherit` takes the text colour from the host's own class. No tone is the neutral chip. */
 export type ChipTone = 'muted' | 'accent' | 'success' | 'attention' | 'inherit';

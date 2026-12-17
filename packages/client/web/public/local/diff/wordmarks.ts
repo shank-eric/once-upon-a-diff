@@ -1,9 +1,4 @@
-/*
- * Word-level marks inside a changed line pair: in a hunk, a run of removed lines followed by a run of added lines is paired line
- * by line (the way split.ts pairs them), and each pair's changed words get a range, so the table can mark them. A pair that has
- * little in common is skipped (the whole line is the change). `markHtml` puts the marks into a line's highlight.js HTML without
- * touching its spans. No DOM here, so node can test it.
- */
+// A pair with little in common is skipped (the whole line is the change).
 
 /** [start, end) offsets into a line's text. */
 export type Range = [number, number];

@@ -49,10 +49,6 @@ function beatBar(beat: NonNullable<BoardAgent['beat']>) {
   return html`<div class="ou-board-bar" aria-hidden="true"><span style=${`width:${percent}%`}></span></div>`;
 }
 
-/**
- * `byEditor`: say which editor controls it (an agent card's "from" line already does). `single`: the card has this one
- * run. `notes`: show its notes path (a finished run's sits behind the fold).
- */
 export function Agent(props: {
   agent: BoardAgent;
   now: number;
@@ -78,10 +74,6 @@ export function Agent(props: {
 const isFinished = (agent: BoardAgent) => ['done', 'failed', 'stopped'].includes(agent.state);
 const endedAt = (agent: BoardAgent) => Date.parse(agent.ended_at || agent.started_at || '') || 0;
 
-/**
- * A card's runs: the open ones, with the finished ones folded behind "N finished" (collapsed until opened). A card whose
- * runs are all finished shows the latest one, and the fold holds the earlier ones.
- */
 export function AgentList(props: {
   agents: BoardAgent[];
   now: number;

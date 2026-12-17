@@ -1,12 +1,3 @@
-/*
- * Split view for the local page: a hunk's lines as side-by-side rows, old on
- * the left and new on the right, the way GitHub's split diff pairs them. A
- * run of removed lines followed by a run of added lines is paired line by
- * line, and the longer run's extra lines get an empty cell on the other side.
- *
- * No DOM here, so node can test it.
- */
-
 /** One side of a split row: its line number, text and kind, and i, its index in hunk.lines (for its highlighted HTML). */
 export interface SplitHalf {
   num: number;

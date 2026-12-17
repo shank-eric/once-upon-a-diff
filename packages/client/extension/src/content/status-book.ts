@@ -20,10 +20,6 @@ export function createStatusBook({ onLooked }: { onLooked: () => void }) {
   let failed = false;
   const keyOf = (pr: PrRef) => prKey(pr.repo, pr.number);
 
-  /**
-   * Looks up the PRs ({repo, number}) it doesn't know yet, or all of them with force, in one call.
-   * Resolves to the bridge's answer ({ok: true} when there was nothing to ask).
-   */
   async function look(
     prs: PrRef[],
     { force = false, signal }: { force?: boolean; signal?: AbortSignal } = {},

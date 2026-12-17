@@ -1,10 +1,4 @@
-/*
- * Push for a branch that already has an open PR, in the page's header next to Open PR #N and "N commits ahead": a fix
- * made after review that GitHub's copy of the branch lacks. The button opens the same confirm box Create pull request
- * uses (action-dialog.ts), listing the commits a push would send (GET .../pr), and its own button pushes them (POST .../pr {action:
- * 'push'}): a fast-forward of the branch, never forced, refused when GitHub has commits this checkout doesn't. A rewritten
- * branch has no box: the page offers a force-with-lease line to copy instead (pull-request.ts).
- */
+// A fast-forward of the branch, never forced, refused when GitHub has commits this checkout doesn't.
 import { html } from '/assets/preact.mjs';
 import { plural } from '/assets/terms/text.ts';
 import { ROUTES } from '/assets/contracts/routes.ts';

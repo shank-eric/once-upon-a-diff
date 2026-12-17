@@ -1,7 +1,3 @@
-/*
- * GitHub's commit-range pages and what the panel's host port asks of them (host.ts in the panel): the link to the diff of
- * just some commits, the way back from it, and that drafts can be posted on GitHub's page.
- */
 import { sameSha } from '@once-upon-a-diff/terms/text';
 import { rangeOfPath } from '@once-upon-a-diff/terms/pr-key';
 import type { PanelHost } from '@once-upon-a-diff/panel/host/host';
@@ -24,10 +20,7 @@ export function rangeStepOf(
   return index < 0 ? null : index + 1;
 }
 
-/**
- * The link to GitHub's diff of just a chapter's commits. /changes/<from>..<to> loads as is logged in
- * (checked 2026-10-22) and redirects to /files/<from>..<to> logged out.
- */
+/** /changes/<from>..<to> loads as is when logged in and redirects to /files/<from>..<to> when logged out. */
 export const rangeUrl = (
   prUrl: string | null | undefined,
   since: { from: string; to: string } | null | undefined,

@@ -1,11 +1,4 @@
-/*
- * Is the story up to date with the PR's latest commit (opts.freshness)? A stale story says so under the toolbar, with Update and
- * Re-tell buttons (marks.js marks the files and chapters that changed since). A story updated in place says what the update
- * brought in. And the banner at the top of a "Since you read it" chapter, with a link to GitHub's diff of just its commits.
- *
- * render() works out what the line says (the request line's minutes come from the clock then, not when the panel is drawn by
- * something else) and the view draws it. The Update buttons' "asked for" is reset where the old panel rebuilt the line: by render().
- */
+// The request line's minutes come from the clock when render() works them out, not when something else draws the panel.
 import { requestLine } from './freshness/index.ts';
 import { askForUpdate } from './freshness/ask.ts';
 import { freshnessView, sinceModel, sinceView } from './freshness/view.ts';
@@ -43,10 +36,7 @@ export function createFreshness(context: PanelContext) {
 
   const ask = (retell: boolean) => askForUpdate(context, state, retell);
 
-  /**
-   * The pulse's `request`: while a session has one for the story, Update gives way to the in-progress line. When it
-   * ends the story has a new version (or the request failed), so freshness is asked again to bring Update back, or not.
-   */
+  /** When the request ends the story has a new version (or it failed), so freshness is asked again to bring Update back, or not. */
   function setRequest(next: StoryRequest | null | undefined) {
     const value = next || null;
     if (JSON.stringify(value) === JSON.stringify(state.request)) {

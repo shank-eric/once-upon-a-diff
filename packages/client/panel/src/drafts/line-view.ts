@@ -1,7 +1,3 @@
-/*
- * What a drafted comment's state line says: dismissed, in fix before push, posted, in the pending review, a draft kept from
- * before a rebuild, or why it can't be posted.
- */
 import { html } from '/assets/preact.mjs';
 import { LinkButton } from '@once-upon-a-diff/ui-kit/components/link-button';
 import { shortSha } from '@once-upon-a-diff/terms/text';

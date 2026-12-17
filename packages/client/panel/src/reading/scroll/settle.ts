@@ -1,7 +1,3 @@
-/*
- * A long jump makes GitHub render the files it passes, which pushes the target down after the first scroll: look again
- * for a couple of seconds and scroll back onto it.
- */
 import { scrollWindowTo, spot } from './flash.ts';
 import type { Flash } from './flash.ts';
 

@@ -1,7 +1,4 @@
-/*
- * The Ask box under the list: a typed question survives the panel being redrawn under it (the story changed on disk, a setting
- * flipped), and goes to the bridge inbox through opts.ask.
- */
+// A typed question survives the panel being redrawn under it.
 import { html } from '/assets/preact.mjs';
 import { askDrafts } from '../question-list.ts';
 import { errorText } from '../../host/error-text.ts';

@@ -1,7 +1,4 @@
-/*
- * What the fix-before-push controls do: each change goes to the bridge one at a time, with its control off meanwhile, and the
- * part takes the bridge's answer.
- */
+// Each change goes to the bridge one at a time, with its control off meanwhile.
 import { editDrafts } from './note.ts';
 import type { FixActions, FixState } from './state.ts';
 import type { PanelContext } from '../host/context.ts';

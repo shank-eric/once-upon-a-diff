@@ -1,26 +1,12 @@
-/*
- * Expanding a file's diff to a line. A file or line link in the panel is the
- * only thing that clicks expand controls: the file's own expand toggle if it's
- * collapsed (Viewed and large files collapse), "Load diff", then the hunk
- * expanders until the line is on the page. GitHub fetches the lines with the
- * page's own settings, so ?w=1 holds. Never a step change on its own.
- *
- * expandDirOf and expandStep have no DOM, so node tests can use them.
- */
+// Only a file or line link in the panel clicks expand controls, never a step change on its own.
+// GitHub fetches the lines with the page's own settings, so ?w=1 holds.
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
 import type { PanelContext } from '../host/context.ts';
 
 export { expandDirOf, type ExpandDir } from '../host/diff-types.ts';
 import type { ExpandDir, ExpandRow } from '../host/diff-types.ts';
 
-/**
- * The next expand control to click to bring `line` into a file's diff.
- * rows is the file's table in page order: {gap: ['up', 'down', 'all']} for a hunk row
- * (the expand controls it has, maybe none), or {n} for a drawn row (n is its line number
- * on the wanted side, or null when it has none there, like an added row on the old side).
- * Returns {at, dir, far}: the gap row's index, the control, and how far the line is from
- * the drawn line that control opens from. null when no gap holds the line.
- */
+/** `n` is null for a drawn row with no line on the wanted side, like an added row on the old side. */
 export function expandStep(
   rows: ExpandStepRow[],
   line: number,
@@ -65,11 +51,7 @@ function distanceOpened(dir: ExpandDir, fromAbove: number, fromBelow: number): n
   return dir === 'up' ? fromBelow : fromAbove;
 }
 
-/**
- * The control to click on a gap whose line is `fromAbove` lines under the drawn line above it and `fromBelow` over the
- * one below it, or null when the gap has none. "down" opens the lines under the drawn line above the gap, "up" the
- * lines over the one below it; with both it opens from the nearer side.
- */
+/** "down" opens the lines under the drawn line above the gap, "up" those over the one below; with both it opens from the nearer side. */
 function controlFor(
   directions: readonly string[],
   fromAbove: number,
@@ -169,11 +151,7 @@ export function createExpander(context: PanelContext) {
   const { page } = context;
   let token = 0;
 
-  /**
-   * Open a file (and, with a line, the hunks around it) until the line is drawn.
-   * Clicks only the file's expand toggle, Load diff and hunk expanders, so Viewed stays as it is.
-   * Resolves to true when the file (or line) is on the page, false when it can't get there.
-   */
+  /** Clicks only the file's expand toggle, Load diff and hunk expanders, so Viewed stays as it is. */
   /** side is null only without a line. */
   async function expandTo(rel: string, side: Side | null, line: number | null): Promise<boolean> {
     const mine = ++token;

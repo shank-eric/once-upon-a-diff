@@ -1,10 +1,4 @@
-/*
- * The panel's body for the step on screen: what's being changed, the step
- * list, then the Overview or a chapter, with its drafted comments, its fix
- * before push notes, its files and its questions (a local story's chapter also its screens, shots/). render() works out what the
- * step says (the story's text, the drafted comments) and view() draws it, with the step list and the file list
- * from the parts' live data. One click handler serves what the parts that still write strings put in it (the drafts, the fixes).
- */
+// One click handler serves what the parts that still write strings put in it (the drafts, the fixes).
 import { Fragment, html } from '/assets/preact.mjs';
 import type { VNode } from '@once-upon-a-diff/ui-kit/parse-markup';
 import { chapterPieces, overviewPieces } from './pieces.ts';

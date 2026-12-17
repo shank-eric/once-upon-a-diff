@@ -1,7 +1,3 @@
-/*
- * What the status light part draws: the light in the toolbar, the checks it opens, the hint over the Ask box and the line saying
- * who answers.
- */
 import { html } from '/assets/preact.mjs';
 import { parseMarkup } from '@once-upon-a-diff/ui-kit/parse-markup';
 import { classOf, markOf } from './index.ts';

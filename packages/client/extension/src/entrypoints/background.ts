@@ -1,8 +1,4 @@
-/*
- * The only part of the extension that talks to the network, and only to the
- * bridge on http://127.0.0.1:<port>. Content scripts ask it with
- * {type: 'bridge', method, path, body}; GitHub's page CSP doesn't apply here.
- */
+// The only part of the extension that talks to the network, and only to the bridge on 127.0.0.1.
 import { defineBackground } from 'wxt/utils/define-background';
 import { getSettings, lockStorage } from '../settings.ts';
 import { createBridgeCaller } from '../bridge-call.ts';
@@ -19,11 +15,7 @@ const callBridge = createBridgeCaller({
   crypto,
 });
 
-/**
- * Opens the board in a tab (the keyboard command; the options page has a button too). The link, with
- * its key, is the bridge's to make: `public=1` asks for the proxy's address (https://once-upon.test) when it reaches this
- * machine, so the page sets its cookie in this browser, and else the bridge's own. Only a link of the right shape is opened.
- */
+/** `public=1` asks for the proxy's address when it reaches this machine, so the page sets its cookie in this browser. */
 async function openPage(kind: ExtensionPageKind) {
   const answer = await callBridge({ type: 'bridge', path: '/api/board/link?public=1' }, null);
   const url = (answer.body as { url?: unknown } | null | undefined)?.url;

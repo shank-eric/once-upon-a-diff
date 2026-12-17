@@ -1,7 +1,4 @@
-/*
- * What the rest of the panel holds of the frame (host/context.ts names it). Written out, importing no value, so the context and the
- * frame's modules are not an import cycle.
- */
+// Written out, importing no value, so the context and the frame's modules are not an import cycle.
 export interface Shell {
   host: HTMLDivElement;
   root: HTMLElement;

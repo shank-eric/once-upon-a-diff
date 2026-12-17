@@ -1,9 +1,3 @@
-/*
- * What the board's regions share, drawn by Preact (ADR-14): small components and hooks that more than one region uses (the
- * worktree row, a link that brings an iTerm tab forward), the helpers they read, and the
- * `Api` the board root hands every region: the bridge's typed client, the latest board and a way to poll again. A region
- * imports this file and never another region.
- */
 import { html, useState } from '/assets/preact.mjs';
 import type { Client } from '/assets/bridge-client/client.ts';
 import { ROUTES } from '/assets/contracts/routes.ts';

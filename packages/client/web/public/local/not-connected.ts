@@ -1,8 +1,4 @@
-/*
- * What the board page says when the bridge refuses it for lack of a key: no cookie from an earlier visit and
- * no #key= in the link. It says how to connect and links to the README. The page keeps polling, so once the cookie is
- * there (the extension's button, or a bridge started in another tab) it fills in by itself.
- */
+// The page keeps polling, so once the cookie is there it fills in by itself.
 import { html } from '/assets/terms/html.ts';
 
 const README = 'https://github.com/shank-eric/once-upon-a-diff#first-run-the-board';

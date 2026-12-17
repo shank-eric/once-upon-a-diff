@@ -1,10 +1,4 @@
-/*
- * The parts strip, "you are here": the repo's named parts (terms/src/parts.ts), a row for each group, with the ones a
- * step touches lit. A lit part says so by a mark (●, an unlit one has ○), a heavier border and weight, never by colour alone,
- * and in words for a screen reader. In a chapter a group with nothing lit folds into one "Not touched" line; the Overview
- * (`counts`) shows every group, with how many files each lit part holds. Styled by ui.css (`ou-ui-parts*`). It takes plain
- * data and knows nothing of stories, so the panel and the pages can both draw it.
- */
+// A lit part is marked by a glyph, border and weight and in words for a screen reader, never by colour alone.
 import { html } from '/assets/preact.mjs';
 import type { StoryParts } from '@once-upon-a-diff/terms/parts';
 import { plural } from '@once-upon-a-diff/terms/text';

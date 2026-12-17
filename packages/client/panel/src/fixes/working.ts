@@ -1,12 +1,3 @@
-/*
- * "Being changed": files a Claude session says it's changing (`once-upon working`, usually while it fixes notes
- * sent from Fix before push). A line at the top of the body names the session and the files, the step list and the
- * file list dim what it touches, and so does each file's block on the page. The marks come from opts.working(),
- * looked at when the pulse's working_rev moves. When the session is done they clear, and the usual "changed since"
- * marks show what changed.
- *
- * changingOf has no DOM, so node tests can use it.
- */
 import { html } from '/assets/preact.mjs';
 import { Banner } from '@once-upon-a-diff/ui-kit/components/banner';
 import { shortDateTime } from '@once-upon-a-diff/terms/time';

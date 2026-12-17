@@ -1,16 +1,5 @@
-/*
- * Tells the bridge when you act on GitHub (submit a review, open a PR, merge, mark ready, close), so the board's card
- * moves in seconds and not at the bridge's next poll of GitHub. What counts as such an action is github-page/src/actions.ts.
- * The bridge asks GitHub again for that branch's PR (POST /api/github/refresh). A page-shaped module of the router
- * (index.ts) that also runs its own timer while an intent is waiting: acting on GitHub and switching to the board at once is
- * the usual flow, and the router's tick skips a hidden tab.
- *
- * An intent is pinged twice: 1.5 s after (GitHub has the change by then), and 8 s after (GitHub's search, behind the list of
- * your open PRs, lags a few seconds). It is kept in the extension's own chrome.storage.local, through the service worker (never the page's storage, which
- * page scripts can write) because Create pull request and Merge can reload the page, which would end a timer. A ping that
- * doesn't get through is not retried: the poll covers it. Only a click or submit the person made counts (`isTrusted`), so a
- * script on the page can't make the extension call the bridge.
- */
+// Intents live in chrome.storage.local through the worker, never page storage: Create pull request and Merge can reload the page and end a timer.
+// Only a click or submit the person made counts (`isTrusted`), so a script on the page can't make the extension call the bridge.
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { conversationPr } from '@once-upon-a-diff/github-page/pages';
 import {
@@ -24,6 +13,7 @@ import { readStore, writeStore } from './storage.ts';
 import { REFRESH_KEY } from '../store-call.ts';
 
 export const FIRST_PING_MS = 1500;
+/** GitHub's search (the list of your open PRs) lags a few seconds behind the change, so a second ping follows the first. */
 export const SECOND_PING_MS = 8000;
 export const DROP_MS = 60_000;
 const MAX_PENDING = 5;
@@ -80,11 +70,7 @@ function advance(
   return next.pings < 2 ? next : null;
 }
 
-/**
- * The pings. `add` takes an intent, `tick` sends what is due: `pathname` is the page's address now, to fill in the number of
- * a PR just opened (the page lands on /owner/repo/pull/N). While an intent waits, a timer of its own ticks too (`timer`, the
- * page's setInterval by default), so a hidden tab still sends. Never throws.
- */
+/** While an intent waits a timer of its own ticks too, so a hidden tab still sends. Never throws. */
 export function createPings({
   call,
   store,

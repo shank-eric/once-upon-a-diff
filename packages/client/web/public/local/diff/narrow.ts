@@ -1,16 +1,4 @@
-/*
- * The local page's line narrowing: in a chapter, the lines of a file that
- * other chapters tell (their `lines` ranges) fold away behind one row, so a
- * file two chapters share shows each chapter its own part. Lines no chapter's
- * ranges cover go with the first chapter that lists the file ("Since you read
- * it" chapters aside), so each line is shown in some chapter. A chapter that
- * lists the file without line ranges sees all of it, and so do the Overview
- * and "Show all files". A folded run is one click to open. A line the reviewer
- * expanded (`free`) is claimed by no chapter and hidden in none.
- *
- * Pure functions over a plain row model, so they're tested in node; local.js
- * reads the rows off its tables and applies the result.
- */
+// Lines no chapter's ranges cover go with the first chapter that lists the file ("Since you read it" chapters aside), so each line is shown in some chapter.
 
 /** Lines on one side of a file. */
 interface Range {
@@ -51,10 +39,6 @@ export interface NarrowRun {
   steps: number[];
 }
 
-/**
- * {steps, home}: steps[step - 1] is {rel -> [{side, start, end}] | null}, the ranges each step gives each file
- * (null for "the whole file"), and home[rel] the step that shows the lines no range covers.
- */
 export function claimsOf(chapters: ClaimChapter[] | null | undefined): Claims {
   const home: Record<string, number> = {};
   (chapters || []).forEach((chapter, i) => {
@@ -215,12 +199,7 @@ function runsOf(hidden: boolean[], claimedBy: ClaimedBy): NarrowRun[] {
   }));
 }
 
-/**
- * rows: [{type: 'hunk'} | {type: 'line', L, R, add} | {type: 'note'} | {type: 'info'}] in table order,
- * L and R being the row's old and new line numbers (null when it has none) and add whether its new side is an added line.
- * Returns {hidden: [bool per row], runs: [{from, to, steps: [step]}]}: the runs of hidden rows, each to fold behind one row,
- * with the steps that tell them. Nothing is hidden when step n lists rel without ranges, or doesn't list it.
- */
+/** Nothing is hidden when step n lists rel without ranges, or doesn't list it. */
 export function narrowRows(
   rows: NarrowRow[],
   claims: Claims,

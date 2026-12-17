@@ -1,16 +1,4 @@
-/*
- * The status light in the toolbar: is the bridge there, is there a story,
- * and is a Claude session listening for questions (opts.status, on the
- * overlay's tick every 30s, and when the tab gets focus again).
- * Clicking it shows the checks. When no session is listening, a hint over the
- * Ask box has Start listening, which types the listen line into an idle Claude Code session in the repo. A line under it
- * says which session answers this story, with "Start listening for this story" to send the story's questions to one
- * session (the one that built it) instead. Both go through the bridge (opts.listen); the line is shown too, for a
- * session that can't be typed into.
- *
- * This file has no DOM and no Preact, so node tests can use it (healthChecks, askHintHtml, askWhoHtml). The light, the checks and
- * the buttons are drawn by status-light-part.ts.
- */
+// No DOM or Preact here, so node tests can use it; status-light-part.ts draws it.
 import { html } from '@once-upon-a-diff/terms/html';
 import type {
   Answering,
@@ -102,10 +90,6 @@ const listeningFields = (listening: Partial<Listening>) => ({
   storyPrompt: listening.story_prompt || null,
 });
 
-/**
- * {level: 'ok'|'warn'|'error', checks, listening, prompt, details, repo, checkout, answering, storyPrompt} from
- * opts.status()'s answer, or its error.
- */
 export function healthChecks(
   health: BridgeStatus | null,
   err?: Partial<StatusError> | null,

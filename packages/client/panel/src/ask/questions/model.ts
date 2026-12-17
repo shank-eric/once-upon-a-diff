@@ -1,7 +1,3 @@
-/*
- * What the list draws, worked out from the questions: each question's row, its answers' markup and the line for one still waiting,
- * and the counts that go to the dock's header.
- */
 import { baseName, plural } from '@once-upon-a-diff/terms/text';
 import { clockTime, shortDateTime } from '@once-upon-a-diff/terms/time';
 import {

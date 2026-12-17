@@ -1,13 +1,4 @@
-/*
- * The Preact hook over `createPoll` (./poll.ts), for a component that shows what the bridge says and keeps it current:
- *
- *   const { data, error, failed, refresh } = usePoll((signal) => bridge.ask(ROUTES.board, undefined, { signal }), { everyMs: 3000 });
- *
- * `data` is null until the first load and then the last one that worked, `error` the latest failure (null when the last load
- * worked) and `failed` the failures in a row. `refresh()` loads now. `load` is given the poll's AbortSignal (see poll.ts): pass it on to the call. The component may pass a new `load` function on every
- * redraw: the poll calls the latest one and its timer is not restarted. It stops when the component goes.
- * It imports Preact as the pages do (/assets/preact.mjs, which the bridge serves), so only a page loads this file.
- */
+// Imports Preact from /assets/preact.mjs (the bridge serves it), so only a page loads this file.
 import { useCallback, useLayoutEffect, useRef, useState } from '/assets/preact.mjs';
 import { createPoll, type Poll, type PollView } from './poll.ts';
 

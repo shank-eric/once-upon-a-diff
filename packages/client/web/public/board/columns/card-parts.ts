@@ -36,10 +36,6 @@ export function Listening(props: { listening: NonNullable<BoardCard['listening']
   return html`<div class="ou-local-muted ou-board-listening">listening: <${SessionLink} bridge=${api.bridge} session=${listening.session} canFocus=${listening.can_focus} name=${listening.title || listening.consumer} title="Bring the listening session's iTerm tab to the front" /></div>`;
 }
 
-/**
- * Build story: types the card's line into an idle session of the card, or a finished author's launching session (the
- * bridge picks it and says why when none is). When it can't be typed, Copy hands you the line to paste where you like.
- */
 export function Build(props: { card: BoardCard; api: Api }) {
   const { card, api } = props;
   const build = card.build as NonNullable<BoardCard['build']>;
@@ -119,10 +115,6 @@ export const summed = (card: BoardCard) =>
     ? card.agents[0]
     : null;
 
-/**
- * A finished agent's own card in brief, in place of its agent line: what it did, why it is done, and one meta line (its
- * session, when it finished, when the card leaves). Its outcome and task are the card's hover text.
- */
 export function Summary(props: { card: BoardCard; now: number; api: Api }) {
   const { card, now, api } = props;
   const [open, setOpen] = useState(false);

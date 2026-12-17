@@ -1,12 +1,4 @@
-/*
- * What to tell the user when the service worker's call to the bridge was refused before the token went out (bridge-call.ts).
- * One home, so the toast, the panel's listen notice and the options page say the same thing.
- */
-
-/**
- * The listener's proof failed: a stale or mistyped token and a program squatting on the port look the same from here, so the
- * words cover both.
- */
+/** A stale token and a program squatting on the port look the same from here, so the words cover both. */
 export const NOT_THE_BRIDGE =
   "the listener on this port doesn't know this token: copy it again from once-upon setup, or something else holds the port";
 
@@ -16,10 +8,7 @@ export const BRIDGE_TOO_OLD =
 
 const sentence = (clause: string) => `${clause.charAt(0).toUpperCase()}${clause.slice(1)}.`;
 
-/**
- * Why there's no story to show, for the toolbar button's toast. `status` is the bridge answer's error (or `ready`, `none`...)
- * and `problem` the code `bridgeProblem` read from its failure. '' when the answer says nothing more than "no story".
- */
+/** Returns '' when the answer says nothing more than "no story". */
 export function noStoryWhy(status: string, problem?: string): string {
   if (status === 'not-configured') {
     return 'Set the bridge port and token in the extension options first.';

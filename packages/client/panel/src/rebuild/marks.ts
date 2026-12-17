@@ -1,12 +1,3 @@
-/*
- * What changed since: the marks on the step list and the file list (drawn with them, from `stepTags` and `fileTags`). They
- * come from two of the bridge's answers: freshness (commits after the story
- * was told, or the ones its last update brought in) and reads (commits after
- * they read a chapter). One renderer draws all three kinds, and each mark's
- * `why` picks its wording.
- *
- * marksOf has no DOM, so node tests can use it.
- */
 import { html } from '/assets/preact.mjs';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import type { FreshUpdate, Freshness, ReadInfo } from '@once-upon-a-diff/contracts/types';
@@ -53,11 +44,7 @@ const WORDING: Record<
   },
 };
 
-/**
- * The marks to draw: [{why, steps, files, since, until, onlyOn}], why 'story' | 'update' | 'read'. A mark lights its
- * steps in the step list and its files in the file list; a read mark's files only on its own step (onlyOn).
- * fresh is opts.freshness()'s answer, reads opts.reads()'s.
- */
+/** A read mark's files light only on its own step (onlyOn). */
 export function marksOf(
   fresh: Freshness | null,
   reads: Pick<ReadInfo, 'changed'> | null,

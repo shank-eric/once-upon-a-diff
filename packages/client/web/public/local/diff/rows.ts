@@ -1,12 +1,3 @@
-/*
- * The rows of one file's diff table, as data. The table draws from this list (table.ts) and the page's actions read it (an
- * editor opens on the row of a line number, a jump from the panel opens the fold that holds a line), so nothing reads rows
- * back off the DOM. The order is the table's: the file's hunks, with an open note form and then the notes under their line
- * (the notes of one line come out the last first, as they were put in the table one after the other, each straight under the
- * line), the notes whose line this diff doesn't draw under the first row, and a "⋯ N lines" row before each run of lines a
- * chapter doesn't tell (narrow.ts). A hunk row says how many unseen lines lie above it (`above`, for its Expand buttons), and a
- * last "gap" row carries the Expand control for the lines after the last hunk (expand.ts). No DOM here, so node can test it.
- */
 import { gapsOf } from './expand.ts';
 import { baseRows, type BaseRow } from './base-rows.ts';
 import { claimsOf, narrowRows, type Claims, type NarrowRow, type NarrowRun } from './narrow.ts';
@@ -157,11 +148,7 @@ function rowsUnder(
   return under;
 }
 
-/**
- * The shown rows with each narrowing run folded: a run's rows are marked hidden, and an unopened run is replaced by its fold row.
- * An opened fold holds each of its rows' keys, so a note or form that splits it leaves both halves open, and a fold that has
- * any of them open is open (taking a note away can join an opened fold to a closed one).
- */
+/** An opened fold holds each of its rows' keys, so a note or form that splits it leaves both halves open; a fold with any of them open is open. */
 function foldRuns(
   rows: readonly Row[],
   shown: Shown[],

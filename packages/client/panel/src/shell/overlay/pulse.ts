@@ -1,7 +1,3 @@
-/*
- * The panel's one clock: the pulse poll that says which parts changed, each part's look at the bridge on the tick and when the tab
- * gets focus again, and the hidden tab's still-open keepalive. The overlay builds it before the parts and starts it after them.
- */
 import { createPoll } from '@once-upon-a-diff/bridge-client/poll';
 import { STILL_OPEN_MS } from '@once-upon-a-diff/terms/timing';
 import type { Pulse } from '@once-upon-a-diff/contracts/types';
@@ -21,10 +17,7 @@ type PartRev = 'questions_rev' | 'fixes_rev' | 'working_rev';
 
 /** What the watcher remembers between ticks. */
 interface Track {
-  /**
-   * the previous pulse. The parts' first loads go out when they are built, before the poll's first load, and a part that failed its
-   * first look must not read as up to date, so the first pulse sets only the starting point and answeredTo stays empty until a good look.
-   */
+  /** The first pulse sets only the starting point: a part that failed its first look must not read as up to date. */
   last: PulseLook | null;
   /** per part, the counter its last good look answered to */
   answeredTo: Partial<Record<PartRev, string | number>>;
@@ -33,11 +26,7 @@ interface Track {
   slowedOnFocus: boolean;
 }
 
-/**
- * Every part's look at the bridge, on the tick and when the tab gets focus again (a comment drafted or a session
- * started in the terminal shows up as soon as you come back). With opts.pulse, one cheap call a tick says which
- * parts changed; without it, each part looks on its own share of the ticks.
- */
+/** Also runs when the tab gets focus again (a comment drafted or a session started in the terminal shows up at once). */
 function slow(context: PanelContext) {
   context.drafts.refresh(true); // GitHub's posted state isn't in the pulse
   if (!context.opts.pulse) {

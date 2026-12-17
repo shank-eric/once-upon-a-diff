@@ -1,7 +1,3 @@
-/*
- * What a github.com path says about the page: a PR's Files changed (/files or /changes), its Conversation tab, or a PR
- * list. The extension's content scripts route on these. No DOM or chrome.* here, so node can test it.
- */
 import { prKey } from '@once-upon-a-diff/terms/ids';
 
 /** A PR's Files changed page. */
@@ -18,10 +14,6 @@ export type PageKind = 'files' | 'conversation' | 'list' | 'other';
 const FILES_CHANGED = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)\/(changes|files)(?:\/|$)/;
 const CONVERSATION = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/;
 
-/**
- * A PR's Files changed page (/owner/repo/pull/N/changes or /files, and anything under them):
- * {owner, repo, number, key, view} with view 'changes' or 'files', else null.
- */
 export function filesChangedPr(pathname: string | null | undefined): FilesChangedPr | null {
   const match = FILES_CHANGED.exec(String(pathname || ''));
   if (!match) {

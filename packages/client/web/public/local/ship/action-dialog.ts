@@ -1,11 +1,3 @@
-/*
- * ActionDialog: the confirm box Push, Push for an open PR and Create pull request share. It asks the bridge where the branch stands
- * (`load`), shows what an action would do and why it can't, and runs the action on its Go button (`go`). The boxes give it their
- * route, their texts and their blocker. It owns the rest: the "Checking..." line, "Couldn't check the branch" with Close, the
- * read-only refusal, the form shell with Cancel and Go, the working line, the result (or "The push didn't go through." and git's
- * lines, with Go back on) and Go turning into Done. The page draws one at a time (dialogs.ts) and takes it away when it says it
- * closed (Cancel, Close, Escape, a click on the backdrop).
- */
 import { html, useEffect, useMemo, useState } from '/assets/preact.mjs';
 import { Banner } from '/assets/ui-kit/components/banner.ts';
 import { Dialog } from '/assets/ui-kit/components/dialog.ts';

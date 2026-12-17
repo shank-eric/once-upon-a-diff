@@ -1,8 +1,3 @@
-/*
- * The pure parts of the questions dock's list. The list is the whole story's:
- * every question asked on any step is in it, each labelled with the step it
- * was asked on, and the ones from the step on screen are marked.
- */
 import type { Answer, Question } from '@once-upon-a-diff/contracts/types';
 import { chapterNumbers } from '@once-upon-a-diff/terms/chapters';
 
@@ -11,10 +6,7 @@ export { waitingText } from './waiting-text.ts';
 /** A chapter's title is all the label needs; its key and `since` say which chapter it is and whether it is numbered. */
 type Titled = { title: string; key?: string; since?: unknown };
 
-/**
- * The step a question belongs to: the chapter its `chapter_key` names, wherever the chapters sit now (an update can insert
- * one first), else its `step` (an old row has no key, and a key a rebuild dropped names no chapter).
- */
+/** Falls back to `step`: an old row has no key, and a key a rebuild dropped names no chapter. */
 export function questionStepOf(
   question: Pick<Question, 'step' | 'chapter_key'>,
   chapters: Partial<Titled>[],
@@ -56,10 +48,6 @@ export const askedOnStep = (
 const isWorking = (question: Question) =>
   !(question.answers || []).length && question.status?.state === 'working';
 
-/**
- * What the dock's header and tools count: every question in the story, those still open, those a session is working on,
- * those waiting for one to pick them up (or that went quiet), answers nobody has read, and dismissed ones.
- */
 export function questionTotals(list: Question[]) {
   const open = list.filter((question) => !question.dismissed);
   const unanswered = open.filter((question) => !(question.answers || []).length);
@@ -103,12 +91,7 @@ export function withRead(question: Question, upto: string): Question {
   };
 }
 
-/**
- * How far a question's read mark may move, from the unread answers the reviewer has looked at (`confirmed`, by answer
- * time): the newest answer of the run of unread answers, from the oldest on, that all were looked at. An older answer
- * in view never reads a newer one that wasn't; a newer one looked at while an older one wasn't waits for it. null when
- * the oldest unread answer hasn't been looked at.
- */
+/** An older answer in view never reads a newer one that wasn't; null when the oldest unread answer hasn't been looked at. */
 export function readUpTo(
   question: Pick<Question, 'answers' | 'read_at'>,
   confirmed: ReadonlySet<string>,
@@ -135,12 +118,7 @@ export interface WatchTimers {
   clear(handle: unknown): void;
 }
 
-/**
- * Reading by looking: an unread answer that stays in view for `afterMs` (while `canRead`: the tab showing, the dock open)
- * counts as looked at, and once the oldest unread answers of its question up to it all have, `onRead(question, upto)` says
- * how far to mark. Timers are per answer, so a redraw or another answer's read doesn't restart them: `keep` (the answers
- * on the page after a draw) drops only those of answers that went away.
- */
+/** Timers are per answer, so a redraw or another answer's read doesn't restart them; `keep` drops only those of answers that went away. */
 export function createReadWatch({
   afterMs,
   canRead,

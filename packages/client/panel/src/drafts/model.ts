@@ -1,8 +1,4 @@
-/*
- * What render() works out for the drafted comments: each comment's model (how it shows, its state line, its buttons) from the
- * bridge's rows and the page, and the counts, summary and toggles that sum them up. views.ts draws what this stored in
- * the draft store. A draft whose add is confirmed is handed to onSettle, which asks the bridge to drop its mark.
- */
+// A draft whose add is confirmed is handed to onSettle, which asks the bridge to drop its mark.
 import { scriptDrafts } from './review-script.ts';
 import { hasLine, modelComment, type Deps } from './comment-model.ts';
 import { keyOf, type DraftStore, type Model } from './store.ts';

@@ -1,7 +1,4 @@
-/*
- * What the Files changed page's modules share: the PR page on screen (`current`), its story tags, and the page's own steps
- * as methods, so a step in one module can call one in another without the modules importing each other.
- */
+// The page's steps are methods on one object, so a module calls another's step without importing it.
 import { filesChangedPr } from '@once-upon-a-diff/github-page/pages';
 import type { StoredPanelUi } from '../../storage.ts';
 import type { PrRef } from '../../tag-model.ts';

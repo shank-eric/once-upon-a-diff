@@ -1,19 +1,11 @@
 import { Html, escapeHtml, html, raw, unescapeHtml } from '@once-upon-a-diff/terms/html';
 
-/**
- * A host's own handling of a link: `url` is as written (escaped markup, like `text`) and `text` is the link's words with their
- * emphasis done. Answer the markup to use in the link's place (the words themselves when the link points at nothing the host
- * knows), or null when it is not one of the host's links and the safe-href rule should decide.
- */
+/** `url` and `text` are escaped markup already and the answer goes into the page raw; null leaves the link to the safe-href rule. */
 export type MarkdownLink = (url: string, text: string) => string | null;
 
 // eslint-disable-next-line no-control-regex -- the placeholder markers are control characters on purpose
 const CODE_MARK = /\u0000(\d+)\u0000/g;
-/**
- * The hrefs a link may have, as typed: http(s), or a path or #anchor on the page's own site. No other scheme, and
- * no quote, angle bracket, space or placeholder marker (a code span or pill inside the URL), so it can't leave its
- * attribute. Anything else stays text.
- */
+/** No quote, angle bracket, space or placeholder marker, so a link can't leave its attribute. */
 // eslint-disable-next-line no-control-regex -- the placeholder markers are control characters on purpose
 const SAFE_HREF = /^(?:https?:\/\/|\/(?!\/)|\.{1,2}\/|#)[^\s"'<>`\u0000-\u0002]*$/;
 // eslint-disable-next-line no-control-regex -- the placeholder markers are control characters on purpose

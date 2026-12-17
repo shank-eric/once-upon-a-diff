@@ -1,17 +1,4 @@
-/*
- * Viewed progress: which of a chapter's "Mark viewed" files are ticked, read
- * from the page's own Viewed toggle (GitHub's, or the local page's), and the
- * Mark viewed button. Files that come back in a later chapter, or were
- * finished in an earlier one, don't count.
- *
- * The tracker reads the toggles into a snapshot (compute) and the panel draws from it: a file's "✓ viewed" or "⚠ viewed early",
- * the Mark viewed buttons, the step list's progress, and the progress and early boxes under the story's first heading.
- *
- * The panel clicks a Viewed toggle in one place only (toggle below): the
- * reviewer clicked that file's Mark viewed button, or its "Viewed ✓" to
- * untick it. One click, one file: nothing ticks Viewed on its own, on a step
- * change, in bulk or for any other file.
- */
+// One click, one file: nothing ticks Viewed on its own, on a step change, in bulk or for any other file.
 import { baseName, capitalize } from '@once-upon-a-diff/terms/text';
 import { markViewedNode } from '../../components/mark-viewed-node.ts';
 import { progressOf } from './progress.ts';
@@ -29,11 +16,7 @@ export function createViewedTracker(context: PanelContext) {
   let snapshot: Snapshot | null = null;
   let lastKey = '';
 
-  /**
-   * Reads the page's Viewed toggles into the snapshot (viewed-snapshot.ts), and tells the reading part what they say. True when what
-   * the panel draws changed. It draws nothing itself: render() does that, and a step change, which draws anyway, calls this first
-   * with `fresh`.
-   */
+  /** Draws nothing itself: render() does, and a step change, which draws anyway, calls this first with `fresh`. */
   function compute(fresh = false): boolean {
     snapshot = readSnapshot(context, fresh, snapshot);
     const { step, states, early, earlyList, progress, rows } = snapshot;

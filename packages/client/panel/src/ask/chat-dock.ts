@@ -1,16 +1,4 @@
-/*
- * The questions dock at the bottom of the panel: a header that opens and
- * closes it, and when open, the questions and answers (scrolling on their
- * own) over the Ask box. Its top edge drags to set its height. Open and
- * height are saved with the panel's state (chatOpen, chatHeight).
- *
- * The header says how many questions the story has, how many a session is
- * working on or waits for one, and how many answers nobody has read. The
- * bridge keeps what was read, so the count holds across reloads and pages.
- *
- * The dock draws itself (view) and the questions, the hint and who lines, and the Ask box inside it draw theirs. The one thing done
- * by hand is the height: a drag writes --ou-chat-h on the dock as the pointer moves, instead of drawing the panel for each move.
- */
+// A drag writes --ou-chat-h on the dock as the pointer moves, instead of drawing the panel for each move.
 import { html } from '/assets/preact.mjs';
 import { plural } from '@once-upon-a-diff/terms/text';
 import { Disclosure } from '@once-upon-a-diff/ui-kit/components/disclosure';
@@ -106,12 +94,7 @@ export function createChatDock(context: PanelContext) {
   let counts: ChatCounts = { open: 0, waiting: 0, working: 0, unread: 0 };
   const scroller = () => $('.ou-chatbody');
 
-  /**
-   * Shows the dock at height, kept within the panel, and returns what it showed. The saved height (state.chatHeight)
-   * is the reader's: only a drag changes it, so a small window or a panel not laid out yet can't shrink it for good.
-   * A panel whose stylesheet hasn't loaded yet has no real height to be kept within, so the panel's resizes
-   * (the stylesheet arriving, the window changing) show it again.
-   */
+  /** The saved height is the reader's: only a drag changes it, so a small window or a panel not laid out yet can't shrink it for good. */
   function showHeight(height: number) {
     const shown = dockHeightWithin(height, root.clientHeight);
     $('.ou-chat')?.style.setProperty('--ou-chat-h', shown + 'px');

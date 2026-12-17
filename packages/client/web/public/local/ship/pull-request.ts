@@ -1,11 +1,4 @@
-/*
- * Create pull request, in the page's header. The button opens a confirm box that says where the branch stands on
- * GitHub (GET .../pr) and what a push would send, with the title and body a session handed over (`once-upon
- * pr-draft`) to check and edit. Its own button pushes the branch when it needs it (POST .../pr, never forced),
- * then opens GitHub's compare page with the title and body filled in, where the reviewer makes the PR. Once the
- * branch has an open PR, the header's button is a link to it, with how many commits the local branch is ahead of GitHub's
- * and a Push for them (push-ahead.ts), or, when history was rewritten, a chip and a force-push line to copy.
- */
+// Its own button pushes the branch when it needs it (never forced), then opens GitHub's compare page with the title and body filled in.
 import { html as vdom, useState } from '/assets/preact.mjs';
 import { plural } from '/assets/terms/text.ts';
 import { forceLeaseLine } from '/assets/terms/git-lines.ts';

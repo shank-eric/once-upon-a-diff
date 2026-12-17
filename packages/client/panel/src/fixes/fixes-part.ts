@@ -1,8 +1,3 @@
-/*
- * Fix before push, drawn: the heading with its counts, Send, Auto-send and Take back, and the notes with their editor (see fixes.ts
- * for what the notes are and the summary). Each control has its own handler; the one that is out is off meanwhile (`busyKey`). A
- * note being edited is a keyed component, so what is typed stays through a redraw and is lost on a step change, as it always was.
- */
 import { editDrafts } from './note.ts';
 import { createFixControls } from './controls.ts';
 import { boxView } from './box.ts';

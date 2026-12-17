@@ -1,13 +1,3 @@
-/*
- * The story tags on every page that shows them: PR lists, a PR's
- * Conversation tab and its Files changed page. It looks PRs up with one
- * batched POST /api/stories/status-many, keeps the answers by PR, handles
- * the tags' clicks (Build story, Update, Re-tell, and on Files changed the
- * Story link, which opens the panel) and keeps the page's "No session
- * listening" notice (components/listen-notice.ts). Each page says where its tags go and
- * when to look. It also owns the tags' poll (a createPoll): while a story is queued, building or updating it asks the page
- * to look again every 10 s, and every 30 s while the bridge doesn't answer, while the tab shows and when it gets focus.
- */
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { bridge, extensionAlive, usage } from './bridge.ts';
@@ -127,10 +117,7 @@ function clickedLink(event: Event) {
   return target.closest && target.closest('a');
 }
 
-/**
- * The "No session listening" notice. Start listening typed a line: the listener needs a few seconds to load the skill and
- * start its wait, so the page asks who listens at about 5, 15 and 30 s, and stops once the repos no longer show as missing.
- */
+/** The listener needs a few seconds to load the skill and start its wait, so the page asks who listens at about 5, 15 and 30 s. */
 function listenNoticeWithRelooks(page: {
   known: () => Array<StoryStatus & PrRef>;
   look: (prs: PrRef[]) => Promise<{ ok: boolean }>;
@@ -158,12 +145,7 @@ function listenNoticeWithRelooks(page: {
   return { ...notice, cancelRelooks: () => clearTimeout(relook) };
 }
 
-/**
- * attr marks the tag hosts on the page; onStory, when given, is what clicking a Story link does instead of
- * following it. onDue is what the page does when the poll says some PRs are due a new look: the ones in flight, or all
- * the ones it has an answer for while the bridge is down. scope, for a page that shows one PR, says which PRs the poll
- * watches: the one on screen, so a PR the page has navigated away from is never looked at again.
- */
+/** `scope` limits the poll to the PR on screen, so a PR the page has navigated away from is never looked at again. */
 export function createPrTags({
   attr,
   onStory,

@@ -1,12 +1,4 @@
-/*
- * Expand: showing the unchanged lines between a file's hunks, as GitHub's arrows do. The page has only the hunks the bridge
- * sent (git's three lines of context), so the unchanged text comes from the bridge on a click (POST .../lines) and is joined into
- * the hunks here: lines are added to a hunk (up or down) or the two hunks around a gap become one. Everything the page draws
- * (rows, anchors, split view, the `@@` row's counts) then works on the new hunks unchanged. Pure, no DOM, so node tests it.
- *
- * A gap is named by the index of the hunk below it (`index`): 0 is the lines before the first hunk, `hunks.length` the lines
- * after the last one, whose size the page doesn't know until it has the file's text.
- */
+// A gap is named by the index of the hunk below it: 0 is before the first hunk, `hunks.length` after the last.
 import type { DiffHunk } from '/assets/types.ts';
 
 /** How many lines one Expand up or down adds. */
@@ -126,13 +118,7 @@ function joinHunks(hunks: readonly DiffHunk[], open: Opening): DiffHunk[] {
   return out;
 }
 
-/**
- * The hunks with a gap opened: `down` adds `EXPAND_STEP` unchanged lines to the hunk above it, `up` to the hunk below, and `all`
- * (or a gap no bigger than the step) fills it, joining the two hunks into one that keeps the first one's header. `text` is
- * the file's lines at the head, the new side that the page draws; an unchanged line has the same text on both sides, and
- * its old number is its new number less what the hunks above added. `added` is the new-side numbers of the lines put in.
- * The hunks come back as the same array when there was nothing to open (a gap that isn't there, or the end of the file).
- */
+// Joining two hunks keeps the first one's header; the same array comes back when there was nothing to open.
 export function expandHunks(
   hunks: readonly DiffHunk[],
   text: readonly string[],

@@ -1,9 +1,4 @@
-/*
- * Start listening on GitHub pages (the panel, and the notice on PR lists and a PR's Conversation tab), through the service
- * worker to the bridge's board routes (the same ones the board page's Start listening uses): which idle Claude Code sessions
- * may be typed into, typing the listen line into one, and queueing it for a session nothing can type into. The bridge makes the line and checks the session again, so
- * nothing the page sends is text to type.
- */
+// The bridge makes the line and checks the session again, so nothing the page sends is text to type.
 import { bridgeProblem } from '@once-upon-a-diff/bridge-client/client';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';
 import { BRIDGE_TOO_OLD, NOT_THE_BRIDGE } from '../bridge-words.ts';
@@ -37,10 +32,6 @@ export function listenError(answer: Extract<BridgeAnswer, { ok: false }>): strin
   return error;
 }
 
-/**
- * opts.listen for the story with this id, or for a page with no story (the notice on a PR list, which only starts a repo's
- * listener). `call` is the bridge client's call (a test passes its own).
- */
 export function createListenOption(
   call: Call,
   storyId: string | null = null,

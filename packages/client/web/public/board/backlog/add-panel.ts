@@ -26,11 +26,7 @@ function repoChoices(board: BoardData, repo: string) {
   ];
 }
 
-/**
- * The + Add button (for the Backlog column's heading) and the Add panel (a title, the repo the item is for and a note), which
- * is closed until asked for, and closes after an add or Escape. The repo stays between adds. What is typed stays through
- * every redraw, since Preact keeps the inputs.
- */
+/** The repo stays between adds. */
 export function useAddPanel(api: Api) {
   const [open, setOpen] = useState(false);
   const [repo, setRepo] = useState('');

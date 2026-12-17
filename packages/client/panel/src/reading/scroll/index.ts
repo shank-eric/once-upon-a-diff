@@ -1,9 +1,4 @@
-/*
- * Jumping to a file or lines from a link in the panel: open the file if it's
- * collapsed (expand.js), scroll it under GitHub's header, and highlight it
- * for a few seconds. GitHub renders files as a long jump passes them, which
- * moves the target, so the scroll is settled again for ≈2s.
- */
+// GitHub renders files as a long jump passes them, which moves the target, so the scroll is settled again for about 2s.
 import { baseName } from '@once-upon-a-diff/terms/text';
 import type { PanelContext } from '../../host/context.ts';
 import { createFlash, scrollWindowTo } from './flash.ts';
@@ -65,11 +60,6 @@ export function createScroller(context: PanelContext) {
     return true;
   }
 
-  /**
-   * A click on a file or line link in the panel: open the file if it's collapsed (or
-   * not drawn until asked) and the hunks around the line, then scroll and highlight.
-   * Only this expands anything, never a step change or a page change on its own.
-   */
   async function jumpTo(rel: string, line?: LineRef | null): Promise<void> {
     if (opts.reveal) {
       if (line) {

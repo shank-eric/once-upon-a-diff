@@ -1,9 +1,3 @@
-/*
- * Dialog: a modal `<dialog>`. It opens when it is drawn and is gone when it is not, so what is inside starts fresh each time. A click
- * on its backdrop and Escape both say `onClose`; the caller stops drawing it, and the dialog closes itself as it goes, so the browser
- * gives focus back to what had it when the dialog opened. `id` and `class` are the host's own hooks (its styles,
- * the place its tests look). Styled by the host: ui.css only gives the element nothing.
- */
 import { html, useEffect, useRef } from '/assets/preact.mjs';
 
 export function Dialog(props: {

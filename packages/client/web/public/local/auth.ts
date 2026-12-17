@@ -1,10 +1,5 @@
-/*
- * How the board page authenticates. A link carries the page key in its #fragment. On a name a proxy forwards
- * (https://once-upon.test), the page hands it to /auth/session once, the server sets an HttpOnly cookie for that host, and the
- * page drops the key from the address bar, so the URL is just /board/ and later visits need no key. See
- * src/server/session-cookie.ts. On the bridge's own address (no cookie) the page sends the key as a header on every call, saves
- * it (saved-key.ts) and drops it from the address bar, so a later visit to the keyless link finds it.
- */
+// On a name a proxy forwards, the page hands the key to /auth/session once; the server sets an HttpOnly cookie and the key leaves the address bar.
+// On the bridge's own address (no cookie) the page sends the key as a header on every call and saves it (saved-key.ts).
 import { dropKeyFromAddress, forgetKey, saveKey, savedKey } from './saved-key.ts';
 
 let cookie = false;
@@ -56,14 +51,7 @@ async function saveHeaderKey(probe: string): Promise<void> {
   }
 }
 
-/**
- * Call once at load with the key from the fragment ('' when there is none) and a cheap route the page's key may call
- * (`probe`). With a key, a host that takes cookies keeps it there: the server says it set the cookie, and the page drops the
- * key from the address bar and the header only once a call by cookie alone has worked (the key is not also saved, the
- * cookie carries it). A host that refused the cookie (plain http, cookies blocked) saves the key and drops it from the bar once
- * a call with it works.
- * With none, the saved key is used, else the cookie from an earlier visit is relied on.
- */
+/** The key leaves the address bar only once a call has worked: by cookie alone where cookies are accepted, else with the saved key. */
 export async function startAuth(fragmentKey: string, probe: string): Promise<void> {
   key = fragmentKey || savedKey('board');
   fromStorage = !fragmentKey && !!key;

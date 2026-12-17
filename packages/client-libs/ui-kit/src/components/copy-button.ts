@@ -1,8 +1,3 @@
-/*
- * A Copy button: a click puts `text` on the clipboard and the label says "Copied" for a moment, then goes back by itself. When the
- * page has no clipboard or it refuses, `onFailed` (the caller's own way to get the text out, such as selecting it) runs and may
- * answer the label to show instead. Nothing is shown when it answers nothing.
- */
 import { html, useEffect, useRef, useState } from '/assets/preact.mjs';
 import { writeClipboard } from '../clipboard.ts';
 

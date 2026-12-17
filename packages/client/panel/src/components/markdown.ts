@@ -1,8 +1,3 @@
-/*
- * The story's markdown: the terms package's renderer with the panel's own links. Backticked file names and links to the PR's files become
- * jump links (ref-attrs.ts), each followed by its Mark viewed pill; every other link is the renderer's safe web link. What it returns
- * is raw() markup for html`` to take.
- */
 import {
   createMarkdown as createDomainMarkdown,
   type MarkdownLink,

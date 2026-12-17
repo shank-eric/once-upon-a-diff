@@ -1,9 +1,4 @@
-/*
- * The panel's own state: the step and the panel's layout. The caller saves
- * it through opts.onState and passes it back as opts.initial, so its field
- * names are part of the panel's contract:
- * {n, all, collapsed, width, filesOpen, showPosted, showDismissed, chatOpen, chatHeight}.
- */
+// The field names are part of the panel's contract: the caller saves this through opts.onState and passes it back as opts.initial.
 import type { Chapter, PanelUi } from '@once-upon-a-diff/contracts/types';
 import type { InitialUi } from './initial-ui.ts';
 import type { StoryModel } from './story-model.ts';

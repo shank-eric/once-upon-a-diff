@@ -1,8 +1,3 @@
-/*
- * What the reviewer has read, no DOM, so node tests can use it: which chapters count as read once the page has shown
- * all their files Viewed (inferReadSteps), and which Viewed files are "viewed early" (viewedEarlyCheck). The panel's
- * reading part (reading.ts) and the Viewed tracker (viewed.ts) both use them.
- */
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
 import type { ReadInfo } from '@once-upon-a-diff/contracts/types';
 
@@ -23,13 +18,7 @@ export const pageShowsAll = (
 ): progress is ChapterProgress =>
   !!progress && !!progress.due && !progress.noToggle && progress.unknown.length === 0;
 
-/**
- * Chapters they reviewed before the panel tracked reads (or with the panel closed): every file the chapter marks
- * viewed was already Viewed the first time this page could see all of them, and read.json has no record of it.
- * Only that first look counts, so ticking a later chapter's files while reading an earlier one doesn't read it.
- * progress is progressOf() per step; readInfo the bridge's GET /read (nothing is inferred until it has loaded);
- * firstLook step -> complete at the first look, filled in here. Returns the steps to record as read.
- */
+/** Only the first look counts, so ticking a later chapter's files while reading an earlier one doesn't read it. */
 export function inferReadSteps(
   chapters: { key?: unknown; title?: unknown; skeleton?: unknown }[],
   progress: (ChapterProgress | null | undefined)[],
@@ -55,13 +44,8 @@ export function inferReadSteps(
   return out;
 }
 
-/**
- * Which Viewed files are "viewed early" on `step`: those a later chapter finishes, unless they've read that chapter
- * (read.json has its key) and the file hasn't changed since. A chapter that changed only in other files, such as one a
- * "Since you read it" chapter now finishes, still counts as read for the rest. Nothing is early on a "Since you read
- * it" step: it follows up on chapters they've already been through, wherever it sits.
- * readInfo is the bridge's GET /read: {reads, changed: [{step, files}]}.
- */
+// Nothing is early on a "Since you read it" step: it follows up on chapters they've already been through.
+// A chapter that changed only in other files, such as one a "Since you read it" chapter now finishes, still counts as read.
 export function viewedEarlyCheck({
   chapters,
   finishedIn,

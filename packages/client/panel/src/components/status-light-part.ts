@@ -1,13 +1,4 @@
-/*
- * The status light in the toolbar and what hangs off it: the checks it opens, the hint over the Ask box when no session is
- * listening, and the line saying who answers this story, with the Start listening buttons in them. status-light.ts has the
- * checks and the hint and who texts (no DOM, no Preact, so node tests use them); this draws them.
- *
- * The hint and the who line are markup strings (their tests read them), read into nodes with the buttons made components here:
- * Start listening asks the host for idle sessions and types the listen line into one, with its note and its chooser. Each of the
- * two has its own state, which starts over when its markup changes (the redraw that follows a new health), as the old
- * element did when it was written again. A reply that was on its way then lands on the old state and nothing shows.
- */
+// The hint and the who line each keep their own state, reset when its markup changes: a reply in flight then lands on the old state and shows nothing.
 import { askHintHtml, askWhoHtml, healthChecks, markOf } from './status-light/index.ts';
 import { hooksFor } from './status-light/hooks.ts';
 import { healthView, hintView, lightView, whoView } from './status-light/view.ts';

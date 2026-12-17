@@ -1,15 +1,4 @@
-/*
- * MenuButton: a button that opens a small popover menu in the pages' own style, used instead of a native <select>, whose dropdown can't
- * be styled. It opens under the button and lists items with a label and a short detail. Keyboard: arrows, Home and End move, Enter or Space
- * picks, Escape or Tab closes and focus goes back to the button. A click elsewhere, the page resizing or scrolling (not the menu's own scrolling) closes it, and so does a
- * second click on the button. Only one menu is open at a time. The button says `aria-haspopup="menu"` and, by `aria-expanded`, whether its
- * menu is open. The menu takes its colours from the page's tokens (ui.css, .ou-menu), so both themes are covered.
- *
- * `items` is the list, or a function that makes it when the menu opens (a list as it is then). `onPick` gets the chosen item's value, after
- * the menu has closed and the button has the focus back. `onOpen` runs first and can refuse to open the menu by answering false (to say why
- * there is nothing to choose). Any other prop (`class`, `title`, `disabled`, `data-*`, `aria-label`) goes on the button, and its children
- * are the button's text. The menu is drawn in a root of its own at the end of <body>, so no ancestor clips or moves it.
- */
+// The menu is drawn in a root of its own at the end of <body>, so no ancestor clips or moves it.
 import { html, render, useLayoutEffect, useRef, useState } from '/assets/preact.mjs';
 
 export interface MenuItem {

@@ -69,10 +69,7 @@ async function test(prefix = '') {
   }
 }
 
-/**
- * Opens the bridge's board in a tab: the link, with its key, is the bridge's to make. `public=1` asks for
- * the proxy's address (https://once-upon.test) when that reaches this machine, so the page sets its cookie in this browser.
- */
+/** `public=1` asks for the proxy's address when it reaches this machine, so the page sets its cookie in this browser. */
 async function openPage(kind: ExtensionPageKind) {
   const settings = formSettings();
   const answer = await bridgeWith(settings).call(ROUTES.boardLink, { query: { public: '1' } });

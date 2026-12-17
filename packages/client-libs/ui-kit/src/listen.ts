@@ -1,11 +1,4 @@
-/*
- * "Start listening", on the panel, the PR pages and the local page: types the listen line into a live Claude Code session
- * through the host's listen port (the panel's opts.listen), which the bridge backs (its board routes for the extension, the story's own routes for the
- * local page). It asks for the idle sessions on click: one (or one clearly fresher than the rest) is typed into at once,
- * several close together are listed to choose from, and none leaves a note saying to start one and click again.
- *
- * `listenPlan` and the texts have no DOM, so node tests can use them.
- */
+// `listenPlan` and the texts have no DOM, so node tests can use them.
 import { obviousChoice, freshestFirst } from '@once-upon-a-diff/terms/choice';
 import { compactAge } from '@once-upon-a-diff/terms/time';
 import { html, render } from '/assets/preact.mjs';
@@ -52,10 +45,6 @@ export function idleFor(since: string | null, now = Date.now()): string {
 const forWhat = (target: ListenTarget, repo: string | null | undefined) =>
   target.scope === 'story' ? 'this story' : repo || 'the repo';
 
-/**
- * The note when no session can be typed into, ahead of the line to run by hand (`lineNote`, with its Copy button): with no
- * iTerm (`typing` false) there is no tab at all, else no idle session has one.
- */
 export function noSessionNote(
   target: ListenTarget,
   repo: string | null | undefined,
@@ -118,11 +107,6 @@ function startPick(
   return list;
 }
 
-/**
- * Wires `button` (Start listening) to ask for sessions and type into one, showing every outcome in `note`. Clicking while
- * the chooser is open closes it. Returns nothing: the button and note are the whole interface, and are drawn again by
- * the status light when the listener shows up.
- */
 export function wireStartListening(options: {
   button: HTMLButtonElement;
   note: HTMLElement;

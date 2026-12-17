@@ -1,7 +1,3 @@
-/*
- * A short message at the bottom right of GitHub's page, gone after 5s. Our
- * own element in its own shadow root, so GitHub's CSS can't reach it.
- */
 import { mountShadow } from '@once-upon-a-diff/ui-kit/dom';
 import { TOKENS_CSS_URL } from './tokens-css.ts';
 

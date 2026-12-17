@@ -1,8 +1,4 @@
-/*
- * The story tags' poll (a createPoll), for pr-tags.ts: while a story is queued, building or updating it says "some PRs are due
- * a look" every 10 s, and every 30 s while the bridge doesn't answer, while the tab shows and when it gets focus. It is idle
- * (no timer) otherwise; the tags call `reschedule` when a look or a click changes which of those it is.
- */
+// Idle (no timer) when nothing is in flight and the bridge answers; the tags call `reschedule` when a look or a click changes that.
 import { createPoll } from '@once-upon-a-diff/bridge-client/poll';
 import { prKey } from '@once-upon-a-diff/terms/ids';
 import type { PrRef, StoryStatus } from './tag-model.ts';
@@ -13,10 +9,7 @@ const OFFLINE_MS = 30000; // while the bridge doesn't answer
 const inFlight = (result: StoryStatus | null) =>
   !!result && (result.state === 'queued' || result.state === 'building' || !!result.updating);
 
-/**
- * The PRs the poll looks up again: the ones in flight, or all of them while the bridge is down. `scope` is the PRs the page
- * is on (a page that shows one PR); without it, every PR the tags have an answer for (a list). A PR the page has left is never due.
- */
+/** A PR the page has left is never due. */
 export function pollTargets(
   results: Map<string, StoryStatus>,
   failed: boolean,

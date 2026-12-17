@@ -1,9 +1,4 @@
-/*
- * Rebuild, without a DOM or Preact (rebuild-part.ts draws it): the request for a rebuild, whether one is still to be
- * done, and the line that says how it stands: queued, rebuilding, then rebuilt (with what the rebuild kept) or failed.
- *
- * Node tests use these.
- */
+// No DOM or Preact here, so node tests can use these.
 import { clockTime } from '@once-upon-a-diff/terms/time';
 import type { RebuildAsk, RebuildView } from '@once-upon-a-diff/contracts/types';
 

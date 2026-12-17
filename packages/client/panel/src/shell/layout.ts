@@ -1,10 +1,4 @@
-/*
- * The panel's size across stories: its width and its questions dock's height,
- * the last ones dragged on any page (opts.onLayout). The bridge keeps them in
- * prefs.json (`layout`, GET and POST /api/prefs), so the GitHub page and the
- * local page share them. A story's own saved state keeps its step and folds;
- * the layout is laid over its sizes.
- */
+// Kept in the bridge's prefs.json, so the GitHub page and the local page share it; laid over a story's own saved sizes.
 import type { Layout } from '@once-upon-a-diff/contracts/types';
 import type { InitialUi } from '../state/initial-ui.ts';
 
@@ -23,10 +17,7 @@ export function withLayout(saved: InitialUi, layout: Layout | null | undefined):
 const MIN_DOCK_HEIGHT = 120;
 const MAX_DOCK_SHARE = 0.8; // of the panel's height
 
-/**
- * The height to show the questions dock at: height, kept within the panel. A panel with no height yet (not laid
- * out) has nothing to keep it within, so only the minimum applies.
- */
+/** A panel with no height yet (not laid out) has nothing to keep it within, so only the minimum applies. */
 export function dockHeightWithin(height: number, panelHeight: number): number {
   const max = panelHeight > 0 ? Math.max(MIN_DOCK_HEIGHT, panelHeight * MAX_DOCK_SHARE) : Infinity;
   return Math.round(Math.min(Math.max(height, MIN_DOCK_HEIGHT), max));

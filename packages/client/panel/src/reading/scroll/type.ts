@@ -1,7 +1,4 @@
-/*
- * What the rest of the panel holds of the scroller (host/context.ts names it). Written out, importing no value, so the context and
- * the scroller's modules are not an import cycle.
- */
+// Written out, importing no value, so the context and the scroller's modules are not an import cycle.
 import type { LineRef, Side } from '@once-upon-a-diff/terms/line-refs';
 
 export interface Scroller {

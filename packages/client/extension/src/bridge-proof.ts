@@ -1,7 +1,4 @@
-/*
- * The handshake that comes before the token goes out: the bridge must prove it knows the token (POST /auth/handshake), so a
- * program that took the port while the bridge was down never sees it. bridge-call.ts runs it before every call.
- */
+// The bridge must prove it knows the token before it is sent, so a program that took the port while the bridge was down never sees it.
 /** What the proof needs from the network and the crypto, so a test can stand in both. */
 export interface ProofDeps {
   fetch: typeof fetch;

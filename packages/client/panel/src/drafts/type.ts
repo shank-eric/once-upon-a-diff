@@ -1,8 +1,4 @@
-/*
- * What the rest of the panel holds of the drafted comments' part (host/context.ts names it). It is the shape of what
- * createDrafts in comments.ts returns, written out and importing no value, so the context and the part's modules are not an
- * import cycle.
- */
+// Written out, importing no value, so the context and the part's modules are not an import cycle.
 import type { Chapter, DraftAction } from '@once-upon-a-diff/contracts/types';
 import type { VNode } from '@once-upon-a-diff/ui-kit/parse-markup';
 

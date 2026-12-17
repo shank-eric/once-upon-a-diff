@@ -1,12 +1,4 @@
-/*
- * The typed way to call the bridge: build a route's path from its table entry (@once-upon-a-diff/contracts/routes) and hand the request to the
- * host's own transport, which knows how to reach the bridge and which key to send (the extension's service worker, a
- * page's fetch with its page key). This file does no I/O, so it has no DOM or Node in it and a page can load it.
- *
- * Two ways in:
- *  - `call` never throws. It resolves to {ok, status, body, error}, the shape the extension's content scripts already use.
- *  - `ask` resolves to the answer and throws a BridgeError (with the HTTP status) otherwise, the way the pages' `api` does.
- */
+// Does no I/O (no DOM or Node), so a page can load it.
 import type {
   AnswerOf,
   AnyRoute,
@@ -50,11 +42,7 @@ export class BridgeError extends Error {
   }
 }
 
-/**
- * What a failed call says about the bridge, for the status light: 0 it didn't get there (`down`), 401 the token is wrong
- * (`token`), a route the bridge doesn't have (`old`, the bridge is older than the page). An older bridge sends no code,
- * so its plain 404 counts as a missing route too; anything else is `down`.
- */
+/** An older bridge sends no code, so its plain 404 counts as a missing route (`old`). */
 export function bridgeProblem(reply: {
   status: number;
   body?: unknown;
@@ -120,12 +108,7 @@ const API_ENTRIES = patternsOf(Object.values(ROUTES as Record<string, AnyRoute>)
 /** What a query may hold: what encodeURIComponent writes, with = and & between. */
 const QUERY_RE = /^[A-Za-z0-9._~%=&-]*$/;
 
-/**
- * Whether a call is one the table has (or, with `routes`, one of those): an /api/ path of one of its routes, with that
- * route's method, and no dot segment in it, written plainly (`..`) or percent-encoded (`%2e`, any case), since fetch
- * and the bridge's URL parsing both fold those into another path. The extension's service worker asks this before it
- * sends the bridge's token with a request.
- */
+/** Rejects a dot segment, plain or percent-encoded (`%2e`): fetch and the bridge's URL parsing fold those into another path. */
 export function matchRoute(
   method: string,
   pathWithQuery: string,

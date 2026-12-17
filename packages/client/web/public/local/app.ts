@@ -1,12 +1,3 @@
-/*
- * The local page: one Preact tree drawn from the store (store.ts) into the shell's app element. A diff of local commits with the
- * same DOM shapes as GitHub's /changes page (local/diff/), so the very same story panel runs on it unchanged (local/mount.ts).
- *
- * Here the page owns the review state that GitHub would own: Viewed toggles and line notes go to the bridge, and notes are "fix
- * before push" items (local/diff/notes.ts). Other chapters' lines in a shared file fold away (local/diff/rows.ts, narrow.ts).
- * Create pull request pushes the branch and opens GitHub's compare page, on the reviewer's click (local/ship/pull-request.ts).
- * This module draws the page, mounts the panel again after the story was read again, and follows the commits (polls.ts).
- */
 import { html, render, useEffect, useLayoutEffect, useMemo, useRef } from '/assets/preact.mjs';
 import { chapterNumbers } from '/assets/panel/shell/overlay/index.ts';
 import { store, type LocalState } from '/assets/local/store.ts';

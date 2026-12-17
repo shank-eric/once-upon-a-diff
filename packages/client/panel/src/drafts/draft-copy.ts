@@ -1,7 +1,4 @@
-/*
- * Copy on a drafted comment and Copy as gh script: to the clipboard, else selecting the text for Cmd+C. "Copied" and the label
- * timers are cleared in resetStore (store.ts).
- */
+// Falls back to selecting the text for Cmd+C when the clipboard refuses.
 import { COPIED_LABEL_MS } from '@once-upon-a-diff/ui-kit/components/copy-button';
 import { writeClipboard } from '@once-upon-a-diff/ui-kit/clipboard';
 import { reviewScript } from './review-script.ts';

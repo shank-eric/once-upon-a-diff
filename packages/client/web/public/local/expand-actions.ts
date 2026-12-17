@@ -1,7 +1,3 @@
-/*
- * Expand: the unchanged lines between hunks. The click's call to the bridge for the file's lines, and the change to the store that
- * puts them in (the joining itself is diff/expand.ts).
- */
 import { ROUTES } from '/assets/contracts/routes.ts';
 import { bridge, PARAMS, page } from '/assets/local/page.ts';
 import { store, storyOf, type EditorState, type LocalState } from '/assets/local/store.ts';
@@ -86,12 +82,7 @@ function expandedState(
   };
 }
 
-/**
- * Opens the gap above hunk `index` of a file (`index` = its hunk count for the lines after the last one): up or down by a step,
- * or all of it. The hunks are replaced by the longer ones (expand.ts), so every row, anchor and note works on them as on
- * any other line. The rows' keys shift, so an open note form of the file is put on its line's new row, and the file's
- * opened narrowing folds are closed. The lines are shown in every chapter's step, and the file is highlighted again.
- */
+/** The rows' keys shift, so an open note form of the file is put on its line's new row, and the file's opened narrowing folds are closed. */
 export async function expandGap(rel: string, index: number, direction: Direction) {
   const head = storyOf().local.head_oid;
   const clicked = fileByRel(rel);

@@ -1,8 +1,4 @@
-/*
- * The voice panel's own short poll of the session's lines, so a line shows when Larmor queues it and changes in place as it
- * plays, without waiting for the board's 3 s poll and its build (the phone page does the same over a socket; the bridge has
- * none, so this asks every second while the panel is shown and voice is not over). The board's lines stay the fallback.
- */
+// The bridge has no socket, so this asks every second while the panel is shown and voice is not over; the board's lines stay the fallback.
 import { useEffect, useState } from '/assets/preact.mjs';
 import { createPoll } from '/assets/bridge-client/poll.ts';
 import type { BoardVoiceLine } from '/assets/types.ts';

@@ -1,9 +1,4 @@
-/*
- * Fix-before-push notes: drawn under their line in the diff (or at the top of the file when the diff doesn't draw that line),
- * listed under the top bar, and written in a small form opened from a line number. The panel's Fix before push sends them to a
- * Claude session. Each note wears its stage (To send, Queued, Sent, Fixed), the top bar's toggle counts them by stage, and a
- * sent note can't be deleted here.
- */
+// A sent note can't be deleted here.
 import { html, useLayoutEffect, useRef } from '/assets/preact.mjs';
 import { Chip, type ChipTone } from '/assets/ui-kit/components/chip.ts';
 import { ROUTES } from '/assets/contracts/routes.ts';
@@ -106,10 +101,6 @@ export function NoteRowView(props: { row: NoteRow; split: boolean; hideWhitespac
     <div class="ou-local-note-body">${note.body}</div></div></td></tr>`;
 }
 
-/**
- * The note form under a line, opened from its line number. An empty note does nothing, a failure says so and leaves the form
- * open, and a saved note joins the diff and the panel's Fix before push list (which says if Auto-send sent it).
- */
 export function EditorRowView(props: { row: EditorRow; split: boolean }) {
   const { editor } = props.row;
   const box = useRef<HTMLTextAreaElement | null>(null);

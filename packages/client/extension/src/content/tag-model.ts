@@ -1,20 +1,4 @@
-/*
- * The one story tag a PR gets, on PR lists and on the PR's Conversation tab.
- * The tag is the control:
- *   ready      "Story", a link to Files changed, where the panel docks; once they've read some of it (read.json),
- *              "Story · 2 of 5 read", linking to the first unread chapter, and "Read" (muted) once they've read it all
- *   stale      "Story out of date · Update", asks for an update to the PR's latest commit: a "Since you read it"
- *              chapter for the new commits (Update (new commits)), or with its small "Re-tell" a whole new story
- *   read+new   "Read · 3 new commits · Update" (or "2 of 5 read · …"), with "Re-tell" beside it, when they've read
- *              some of it and the PR has moved on
- *   none       "Build story", asks for one
- *   queued     "Queued", asked for and no session has it yet (not clickable)
- *   building   "Building…", a session claimed it (not clickable)
- *   updating   "Update queued" / "Updating…", or "Rebuild queued" / "Rebuilding…" for the panel's Rebuild (not clickable)
- * Who's listening is said once per page, per repo, by the notice (components/listen-notice.ts), not on each tag.
- *
- * What a tag says and does, as data: no DOM, no Preact and no chrome.* here, so node can test it. components/story-tag.ts draws it.
- */
+// No DOM, Preact or chrome.* here, so node can test it.
 import { plural, shortSha } from '@once-upon-a-diff/terms/text';
 import { clockTime } from '@once-upon-a-diff/terms/time';
 import type { PrRef, StoryStatus } from '@once-upon-a-diff/contracts/types';

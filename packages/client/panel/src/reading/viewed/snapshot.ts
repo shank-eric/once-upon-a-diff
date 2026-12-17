@@ -48,10 +48,7 @@ function readProgress(
   return all;
 }
 
-/**
- * Reads the page's Viewed toggles, and tells the reading part what they say. `fresh` is a step change, which draws anyway: the
- * body is drawn again, so the step list starts blank until there are toggles to read.
- */
+/** `fresh` is a step change: the body is drawn again, so the step list starts blank until there are toggles to read. */
 export function readSnapshot(
   context: PanelContext,
   fresh: boolean,

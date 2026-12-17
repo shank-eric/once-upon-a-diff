@@ -1,8 +1,3 @@
-/*
- * The Backlog column's parts, drawn by Preact (ADR-14): a Backlog card (Assign, Edit, Drop), the + Add button and
- * Add panel, and drag and drop (and Alt+Up/Down) to reorder a lane. The page root calls the two hooks, so the Backlog
- * column (the columns region) gets its button, its panel and its drag handlers handed in and imports none of this.
- */
 import { html, useLayoutEffect, useRef, useState } from '/assets/preact.mjs';
 import { ROUTES } from '/assets/contracts/routes.ts';
 import type { BoardCard } from '/assets/types.ts';
@@ -25,10 +20,7 @@ import type { CardDnd } from '/assets/board/backlog/backlog-dnd.ts';
 export { useAddPanel } from '/assets/board/backlog/add-panel.ts';
 export { useBacklogDnd, type CardDnd } from '/assets/board/backlog/backlog-dnd.ts';
 
-/**
- * Edit: a form on the card with its title, note and repo (empty for none). Save sends only the fields that changed, and
- * closes the form (nothing changed: nothing sent). The inputs keep what is typed through every redraw, like the Add panel's.
- */
+/** Save sends only the fields that changed. */
 function EditForm(props: { card: BoardCard; id: string; api: Api; close: () => void }) {
   const { card, id, api, close } = props;
   const { busy, run } = useBusy();

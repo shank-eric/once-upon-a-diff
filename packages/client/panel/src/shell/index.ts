@@ -1,9 +1,3 @@
-/*
- * The panel's frame: the host element and its shadow root, the toolbar
- * (status light, Hide story, Prev, Next, close), the note line, the body and
- * the questions dock, plus the message line, docking width and collapse. The parts draw what is theirs (the light, the checks,
- * the dock) through their views; the frame draws the rest.
- */
 import { render } from '/assets/preact.mjs';
 import { stopKeyEvents } from '@once-upon-a-diff/ui-kit/dom';
 import { createElements } from './elements.ts';

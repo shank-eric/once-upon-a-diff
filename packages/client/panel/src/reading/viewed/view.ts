@@ -1,7 +1,3 @@
-/*
- * What the viewed tracker draws from its snapshot: a file's mark, a step's progress on the step list, and the progress and early
- * boxes under the story's first heading.
- */
 import { html } from '/assets/preact.mjs';
 import { baseName } from '@once-upon-a-diff/terms/text';
 import { chapterProgress, jump, overviewProgress } from './progress.ts';

@@ -1,10 +1,4 @@
-/*
- * What the content scripts keep in the browser: the panel's state per PR and
- * a copy of the Hide whitespace setting in the extension's chrome.storage.local, and small
- * per-tab values in sessionStorage. A content script can't read that area (it holds the token), so
- * the service worker does it for them (store-call.ts). Every call survives the extension being
- * reloaded under the page (it reads as empty, and writes are dropped).
- */
+// A content script can't read chrome.storage.local (it holds the token), so the service worker does it (store-call.ts).
 import { extensionAlive } from './bridge.ts';
 import type { StoreReply, StoreRequest } from '../store-call.ts';
 import type { InitialUi } from '@once-upon-a-diff/panel/shell/overlay/index';

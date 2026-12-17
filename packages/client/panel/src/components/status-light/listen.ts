@@ -1,7 +1,4 @@
-/*
- * Start listening (the flow wireStartListening has, over state instead of nodes): each button has a ListenUi, which says what its
- * note shows now, and these steps change it and have the panel draw again.
- */
+// The flow wireStartListening has, over state instead of nodes.
 import {
   failedNote,
   lineFor,

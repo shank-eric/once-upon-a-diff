@@ -1,18 +1,4 @@
-/*
- * The extension's content script on github.com (started by
- * entrypoints/content.js). It routes by page kind (github-page/src/pages.ts):
- *   files         a PR's Files changed (/files or /changes): the story panel (pages/files-changed.js)
- *   conversation  a PR's Conversation tab: the story tag by the title (pages/conversation.js)
- *   list          PR lists and PR searches: a story tag per PR (pages/pull-list.js)
- *   other         nothing
- * and refresh.ts, which watches for what you do on GitHub and tells the bridge (any page kind).
- *
- * GitHub navigates without reloading (Turbo and React routes), so the router
- * watches the URL as well as the usual navigation events, and tells every
- * page what kind of page this is now: a page that isn't the current one takes
- * its elements off. Its tick (while the tab shows) is the pages' clock for
- * looking again, and coming back to the tab is one 'back' for all of them.
- */
+// GitHub navigates without reloading (Turbo and React routes), so the router watches the URL as well as navigation events.
 import { pageKindOf } from '@once-upon-a-diff/github-page/pages';
 import { extensionAlive } from './bridge.ts';
 import { createFilesChangedPage } from './pages/files-changed/index.ts';
@@ -36,10 +22,6 @@ export function startContentScript() {
   let lastHref = location.href;
   let lastBack = 0;
 
-  /**
-   * reason: 'tick' (the URL watch, while the tab shows), 'event' (a navigation event) or 'back' (the tab got focus or
-   * showed again); navigated: the URL changed since the last look.
-   */
   function route(reason: RouteReason) {
     if (!extensionAlive() || (reason === 'tick' && document.visibilityState !== 'visible')) {
       return;

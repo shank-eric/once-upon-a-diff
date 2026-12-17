@@ -1,14 +1,4 @@
-/*
- * The page-level "No session listening for owner/name" notice, on PR lists
- * and a PR's Conversation tab: one line per repo on the page that has no
- * Claude session listening, each with "Start listening". The click goes to
- * the bridge, which types the one-line `/once-upon-listen owner/name` into an
- * idle Claude Code session in the repo (the same call the panel's and the
- * board's Start listening make). The hover gives the line and the long form
- * for a session that can't be typed into.
- * Our own element in its own shadow root, bottom right. It never touches
- * GitHub's page and posts nothing.
- */
+// Its own element in its own shadow root: never touches GitHub's page and posts nothing.
 import { Fragment, html, render, useLayoutEffect, useRef } from '/assets/preact.mjs';
 import { wireStartListening, type ListenPort } from '@once-upon-a-diff/ui-kit/listen';
 import { mountShadow } from '@once-upon-a-diff/ui-kit/dom';
@@ -22,11 +12,7 @@ const HOST_ID = 'once-upon-listen-notice';
 const MAX = 3;
 const NOTICE_CSS_URL = chrome.runtime.getURL('content/components/listen-notice.css');
 
-/**
- * One line of the notice: no session listening for this repo, with Start listening and a place for what happened (its note
- * and chooser). wireStartListening owns the button's and the note's contents once it is wired, so they stay put while the
- * notice draws again.
- */
+/** wireStartListening owns the button's and the note's contents, so they stay put while the notice draws again. */
 function NoticeRow(props: {
   row: MissingListener;
   index: number;

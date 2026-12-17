@@ -7,10 +7,6 @@ import { agentMark, stateNote } from '/assets/board/columns/agent.ts';
 import { since } from '/assets/terms/time.ts';
 import { SubagentList } from '/assets/ui-kit/components/subagents.ts';
 
-/**
- * The editors strip, above the columns: a row for each editor (a session running a repo's queue) with its lane, its slots
- * in use (only its running authors hold one) and the authors it controls, each with where it stands.
- */
 export function Editors(props: { editors: BoardEditor[]; now: number; api: Api }) {
   const { editors, now, api } = props;
   if (!editors.length) {

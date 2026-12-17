@@ -1,8 +1,3 @@
-/*
- * The panel's options (what its host passes storyOverlay) and the context
- * every part of the panel gets: the story, the state, the options, and the
- * other parts, reached through it at call time. Types only.
- */
 import type {
   BridgeStatus,
   Chapter,
@@ -57,13 +52,9 @@ import type { WorkingView } from '../fixes/working.ts';
 import type { Questions } from '../ask/questions/type.ts';
 import type { ChatDock } from '../ask/chat-dock.ts';
 
-/** What the panel's host gives it (see overlay.ts for what each does). */
+/** What the panel's host gives it. */
 export interface PanelOptions {
-  /**
-   * where the host serves the panel's page.css and panel.css (src/css/), ui-kit/tokens.css (the theme tokens, linked first) and
-   * ui-kit/ui.css (the shared pieces' look, linked before panel.css), and one URL per region sheet (shell/sheets.ts's REGION_SHEETS, in
-   * that order; linked after panel.css)
-   */
+  /** Link order: tokens, ui, panel, then the region sheets (REGION_SHEETS order). */
   stylesheets: { page: string; panel: string; regions: string[]; ui: string; tokens: string };
   initial?: InitialUi;
   onState?(state: PanelUi): void;
@@ -77,13 +68,9 @@ export interface PanelOptions {
     ids: string[],
     extra?: QuestionMarkExtra,
   ): Promise<QuestionMarksAnswer>;
+  /** Rejects with an Error whose `code` is `down`, `token` or `old`. */
   status?(): Promise<BridgeStatus>;
-  /**
-   * Start listening (ui/listen.ts): the idle Claude Code sessions that may be typed into (with the line to run by hand), and typing the
-   * listen line into one. Both reject with an Error whose message says why. Only a host that can reach the bridge's board
-   * (the extension, and the local page through its own story routes) passes it; without it the panel shows the listen
-   * line to type yourself and offers no button.
-   */
+  /** Both reject with an Error that says why; without `listen` the panel shows the line to type by hand and no button. */
   listen?: {
     sessions(target: ListenTarget): Promise<ListenOffer>;
     start(sessionId: string, target: ListenTarget): Promise<void>;
@@ -106,10 +93,11 @@ export interface PanelOptions {
   reloadPage?(): void;
   /** `signal` is the pulse poll's: aborted when a pulse times out or the panel is destroyed, so the host passes it to its call */
   pulse?(signal?: AbortSignal): Promise<Pulse>;
-  /** a hidden tab's slow "still open" signal (see overlay.ts); `signal` is its poll's, to pass to the call */
+  /** Called about once a minute while the tab is hidden, so a story listener doesn't stop; `signal` is its poll's, to pass to the call. */
   stillOpen?(signal?: AbortSignal): Promise<unknown>;
   onPulse?(pulse: Pulse): void;
   onFilter?(filter: { n: number; all: boolean }): void;
+  /** Called before a jump, so a page that folds files or lines can open them. */
   reveal?(rel: string, side?: Side, start?: number, end?: number): void;
   freshness?(): Promise<Freshness>;
   requestUpdate?(

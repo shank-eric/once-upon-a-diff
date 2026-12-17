@@ -1,7 +1,3 @@
-/*
- * The story's files in the store (store.ts): the changes that touch one file or the story's local part, which actions.ts and the
- * pieces it is made of (expand-actions.ts, jump-actions.ts) share.
- */
 import { store, storyOf, type LocalState } from '/assets/local/store.ts';
 import type { LocalFile, LocalStory } from '/assets/types.ts';
 

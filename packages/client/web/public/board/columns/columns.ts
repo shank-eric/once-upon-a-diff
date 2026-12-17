@@ -1,9 +1,4 @@
-/*
- * The board's columns, drawn by Preact (ADR-14): the two groups of columns, each column's heading and its lanes of cards, the
- * Done and Idle lanes, the Blank strip and the Listeners lane. A card's clicks are on the card's own buttons. The Backlog
- * column's cards, its + Add button and its drag and drop belong to the backlog region, which the board root hands in as
- * `renderCard` and `slots`, since a region imports no other region.
- */
+// A region imports no other region, so the board root hands in the Backlog column's `renderCard` and `slots`.
 import { html, useLayoutEffect, useRef, useState } from '/assets/preact.mjs';
 import type { BoardCard, BoardColumn, BoardData } from '/assets/types.ts';
 import { useSetting, type Api } from '/assets/board/shared.ts';
@@ -92,11 +87,7 @@ const COLUMN_MIN = 210;
 const COLUMN_GAP = 12;
 const GROUPS_CHROME = 30;
 
-/**
- * Whether the groups of columns, as many as are showing, are too wide for the room they have, so they become two tabs.
- * They are also wanted at any width when `wanted` (the header's Tabs button).
- * The room is the columns area's own width, so the open voice drawer and the optional columns count; it follows a resize.
- */
+/** The room is the columns area's own width, so the open voice drawer and the optional columns count. */
 function useTabs(columns: number, wanted: boolean): [boolean, { current: HTMLElement | null }] {
   const area = useRef<HTMLElement | null>(null);
   const [room, setRoom] = useState(0);

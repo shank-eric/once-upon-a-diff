@@ -1,20 +1,5 @@
-/*
- * "Copy as gh script": the story's line drafts still to post, as one shell
- * script that puts them all into a single pending review with
- * `gh api repos/{owner}/{repo}/pulls/{n}/reviews`.
- *
- * The panel only copies the script. Running it is the reviewer's call, and
- * even then nothing is published: the request has no `event`, so GitHub keeps
- * the review PENDING, visible only to them until they submit it on GitHub.
- * The comments go in as JSON on stdin through a quoted heredoc, so nothing in
- * a path or a body reaches the shell.
- *
- * Only drafts the panel shows as drafts go in: not dismissed, posted, already
- * in their pending review (Add to my review) or a fix-before-push note.
- * General drafts have no line, so they're left for Copy.
- *
- * No DOM here, so node tests can use it.
- */
+// The request has no `event`, so GitHub keeps the review PENDING until the reviewer submits it on GitHub.
+// The comments go in as JSON on stdin through a quoted heredoc, so nothing in a path or a body reaches the shell.
 import type { DraftComment, DraftRow } from '@once-upon-a-diff/contracts/types';
 
 /** What the script reads of the bridge's row for a draft (added and fix only for whether they're there). */
@@ -44,11 +29,7 @@ const stillDraft = (row: ScriptRow | undefined) =>
   !row ||
   (!row.dismissed && !row.fix && !row.added && row.status !== 'posted' && row.status !== 'pending');
 
-/**
- * What goes in the script, from the chapters' drafts and the bridge's rows for them.
- * chapters: the story's chapters, each with its `comments`. rows: the bridge's draft rows. A draft's path is the file's
- * full path. general: drafts with no line, left out. inReview: drafts already in their pending review.
- */
+/** General drafts (no line) are left out for Copy. */
 export function scriptDrafts(
   chapters: { comments?: (Omit<Partial<DraftComment>, 'side'> & { side?: string })[] }[],
   rows: ScriptRow[],
@@ -113,10 +94,7 @@ function scriptNotes({
   return notes;
 }
 
-/**
- * The script itself. It runs in a subshell, so its `unset GITHUB_TOKEN` (when Once Upon a Diff's config asks for it)
- * doesn't touch the reviewer's own shell.
- */
+/** Runs in a subshell, so its `unset GITHUB_TOKEN` doesn't touch the reviewer's own shell. */
 export function reviewScript({
   repo,
   number,

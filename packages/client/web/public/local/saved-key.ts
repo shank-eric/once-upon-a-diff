@@ -1,9 +1,5 @@
-/*
- * The key a page remembers, so a link with no key in it still opens. `once-upon page` opens the keyed link and prints the keyless
- * one (what lands in a session's report); the page saves the key from its fragment here and takes it out of the address bar.
- * localStorage is per origin (scheme, host and port), so another dev server on 127.0.0.1 cannot read it. A key the bridge
- * refuses (the token was rotated) is forgotten, and the page says to run the command again.
- */
+// localStorage is per origin, so another dev server on 127.0.0.1 cannot read it.
+// A key the bridge refuses (the token was rotated) is forgotten, and the page says to run the command again.
 
 const NAME = (scope: string) => `ou-key:${scope}`;
 

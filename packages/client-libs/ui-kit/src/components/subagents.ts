@@ -1,8 +1,3 @@
-/*
- * The light rows of a session's subagents that nobody registered (a quick lookup, a web fetch), as the board shows them under a
- * card or a strip entry: a mark, the description (cut by the sheet, whole in the title) and where it stands. Running ones are
- * always shown; finished ones are folded behind "N finished" until opened, and a count says how many older ones are left out.
- */
 import { html, useState } from '/assets/preact.mjs';
 import type { BoardSubagents } from '@once-upon-a-diff/contracts/types';
 import { compactAge } from '@once-upon-a-diff/terms/time';

@@ -1,19 +1,5 @@
-/*
- * Fix before push: the story's notes, which collect as drafts (Add to fix before push on a drafted comment, or a
- * line note on the local page) until Send N notes to <session> hands them to a Claude session as one fix request.
- * A draft note can be edited or removed. A sent one shows "Sent to <session>", then "Fixed in <sha>" when the
- * session reports back, or comes back as a draft with why. Auto-send (per story, off by default) sends each note as
- * it's added, and a request nobody has reported on can be taken back. opts.fixes talks to the bridge:
- * {load(), act(body), note(id, changes), onChange(view)}.
- *
- * Fix before push is for the viewer's own work: when the bridge says the story can't take new notes (`can_add` false,
- * a PR that isn't the viewer's), the tools and the draft's Add to fix before push are hidden, and notes already there
- * are listed as read-only text.
- *
- * The Overview lists every note; a chapter lists the notes on its files, with the same Send for the whole batch.
- *
- * This file has no DOM and no Preact (fixes-part.ts draws the box), so node tests can use fixSummary and takesNotes.
- */
+// When the bridge says `can_add` is false (a PR that isn't the viewer's), the tools are hidden and existing notes are read-only text.
+// No DOM or Preact here, so node tests can use fixSummary and takesNotes.
 import { plural } from '@once-upon-a-diff/terms/text';
 import type { FixNote, FixesView } from '@once-upon-a-diff/contracts/types';
 

@@ -1,7 +1,3 @@
-/*
- * A story tag, drawn: the one control a PR gets (tag-model.ts says what it shows and does), and the badge beside it when
- * answers wait unread. Preact components, drawn by tag-host.ts into each tag's shadow root and styled by story-tag.css.
- */
 import { html } from '/assets/preact.mjs';
 import type { AnswersBadge, Tag } from '../tag-model.ts';
 

@@ -1,12 +1,3 @@
-/*
- * What the reviewer has read: a chapter they stayed on for READ_MS (counted
- * while the tab shows), or ticked every file of, or (inferred) one whose files
- * the page already had all Viewed. Each goes to opts.onRead once per panel.
- * And the bridge's GET /read: the chapters that changed after they read them
- * (marks.js draws those) and the drafts a newer commit made stale.
- *
- * inferReadSteps and viewedEarlyCheck, which have no DOM, are in read-checks.ts.
- */
 import { READ_MS } from '@once-upon-a-diff/terms/timing';
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
 import type { ReadEvent, ReadInfo } from '@once-upon-a-diff/contracts/types';
@@ -14,11 +5,7 @@ import { inferReadSteps } from './read-checks.ts';
 import type { StepProgress } from './read-checks.ts';
 import type { PanelContext } from '../host/context.ts';
 
-/**
- * Each build of a story that's told chapter by chapter remounts the panel. So the time on the step isn't lost to it,
- * the clock goes here when a panel is destroyed (module state outlives the panel in the page) and the next panel for the
- * same story, on the same step, picks it up if that happens within CARRY_MS.
- */
+/** Module state outlives a remounted panel: the step's clock carries over to the next panel for the same story and step within CARRY_MS. */
 const CARRY_MS = 5 * 60 * 1000;
 let carriedClock: { story: string; step: number; ms: number; at: number } | null = null;
 

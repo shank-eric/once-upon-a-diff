@@ -1,9 +1,4 @@
-/*
- * Syntax highlighting for the page's files (highlight.js, vendored and served by the bridge; the page works without it). A file's
- * lines are highlighted once and kept (rel|hash|whitespace), and the page has a budget of lines to highlight in one draw, spent
- * in file order: past it a file is drawn plain, and not kept, so a smaller diff gets it. The HTML here is highlight.js's own
- * output, which escapes the text: table.ts's Code is the only place that puts it on the page.
- */
+// The HTML is highlight.js's own output, which escapes the text: table.ts's codeCell is the only place that puts it on the page.
 import { highlightFile, LIMITS, type Highlighter } from './syntax.ts';
 import type { LocalFile } from '/assets/types.ts';
 

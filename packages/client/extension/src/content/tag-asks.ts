@@ -12,10 +12,6 @@ export interface AnswersBadge {
   title: string;
 }
 
-/**
- * The badge beside a PR's tag when answers to its questions wait unread: "1 new answer", linking Files changed with the
- * Ask dock open. null when there are none. It is not a tag of its own: tagFor's one tag stays one.
- */
 export function answersBadge(
   result: StoryStatus | null | undefined,
   { repo, number }: PrRef,
@@ -31,10 +27,7 @@ export function answersBadge(
   };
 }
 
-/**
- * The panel state to open with: the Ask dock open when the URL asks for it (#ou-ask) and hasn't been honoured for this
- * URL yet, so closing the dock stays closed. `opened` is the URL it last opened the dock for.
- */
+/** `opened` is the URL it last opened the dock for, so closing the dock stays closed. */
 export function withAskDock<Ui extends object>(
   panel: Ui,
   { hash, href, opened }: { hash: string | null | undefined; href: string; opened?: string },

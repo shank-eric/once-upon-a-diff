@@ -1,7 +1,4 @@
-/*
- * What the rest of the panel holds of the viewed tracker (host/context.ts names it). Written out, importing no value, so the
- * context and the tracker's modules are not an import cycle.
- */
+// Written out, importing no value, so the context and the tracker's modules are not an import cycle.
 import type { VNode } from '@once-upon-a-diff/ui-kit/parse-markup';
 import type { StepProgress } from '../read-checks.ts';
 import type { FileBlock } from '../../host/host.ts';

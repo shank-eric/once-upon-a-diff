@@ -1,20 +1,11 @@
-/*
- * The chapter filter: hides other chapters' files (and their file-tree rows)
- * with display:none, says how many of the chapter's files are on the page,
- * and keeps that true while GitHub loads and re-renders diffs. A #diff-<sha>
- * jump to a file outside the chapter steps on to the next file in it.
- */
+// Keeps the hiding true while GitHub loads and re-renders diffs.
 import { html } from '/assets/preact.mjs';
 import { baseName, capitalize } from '@once-upon-a-diff/terms/text';
 import type { PanelContext } from '../host/context.ts';
 import type { Chapter } from '@once-upon-a-diff/contracts/types';
 
-/**
- * A file outside the chapter also gets the standard `hidden` attribute on
- * its block and on the elements other tools look for (Refined GitHub's
- * alt-click "mark all viewed" skips only `[class*=diffTargetable]:not([hidden])`).
- * We only ever remove a `hidden` we added (data-ou-hid marks it).
- */
+// A file outside the chapter also gets `hidden`: Refined GitHub's alt-click "mark all viewed" takes every file without it.
+// We only remove a `hidden` we added (data-ou-hid marks it).
 const TARGETS =
   '[role="region"][id^="diff-"], [class*="diffTargetable"], .js-file, copilot-diff-entry';
 const DEBOUNCE_MS = 150;
@@ -213,10 +204,7 @@ export function createFilter(context: PanelContext) {
     });
   }
 
-  // ---------- a hash jump to a file outside the chapter
-  // Refined GitHub's j/k and "jump to first unviewed file" set the hash to the
-  // next file in page order without checking it's visible. Step on, in the same
-  // direction, to the next file that is in the chapter.
+  // Refined GitHub's j/k and "jump to first unviewed file" set the hash to a file without checking it's visible: step on to one in the chapter.
   let lastHashIndex = -1;
   const onHashChange = () => {
     lastHashIndex = hashJump(context, lastHashIndex);

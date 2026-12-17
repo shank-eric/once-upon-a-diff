@@ -1,7 +1,3 @@
-/*
- * The panel's steps and jumps: lines other chapters tell fold away (narrow, unnarrow), Show opens a fold (openRun), and a jump to
- * a line opens the folds that hide it (reveal).
- */
 import { store, storyOf, type LocalState } from '/assets/local/store.ts';
 import { fileByRel, isFolded } from '/assets/local/file-state.ts';
 import { baseRows, claimsFor, hiddenKeysOfRun, rowsFor } from '/assets/local/diff/rows.ts';

@@ -1,7 +1,3 @@
-/*
- * The board's top header, drawn by Preact (ADR-14): the title and the summary line, the usage meters, the repo filter and the
- * voice controls (Start, Pause or Resume and Stop voice). The filter's value is the page root's (remembered).
- */
 import { html } from '/assets/preact.mjs';
 import { ROUTES } from '/assets/contracts/routes.ts';
 import { MenuButton } from '/assets/ui-kit/components/menu.ts';
@@ -26,10 +22,6 @@ function resetText(iso: string | null, now: number): string {
   );
 }
 
-/**
- * The usage meters in the header's right side: the 5-hour and weekly limits as thin bars. The reset time and how old the
- * status line's reading is go in the tooltip, and the reset shows beside the bar once a limit is at 70%.
- */
 function Usage(props: { usage: BoardUsage | null; now: number }) {
   const { usage, now } = props;
   if (!usage) {
@@ -51,10 +43,7 @@ function Usage(props: { usage: BoardUsage | null; now: number }) {
     : null;
 }
 
-/**
- * What the voice buttons are waiting on: the page root's `useBusy()`, so that it outlives the header. Its key is the call that
- * is out ('start', 'stop' or 'pause': Start voice takes up to about 20 s, Stop voice about 3 s), and every button in the row waits while one is, through the refresh that follows it.
- */
+/** The page root's `useBusy()`, so it outlives the header: every button in the row waits while one call is out. */
 type VoiceBusy = ReturnType<typeof useBusy>;
 
 type VoiceStart = NonNullable<BoardData['voice_start']>;
@@ -134,13 +123,7 @@ function stopButton(busy: string | null, stop: () => Promise<void>) {
   return html`<button type="button" data-voice-stop disabled=${busy !== null} onClick=${stop} title="Stop voice, as the menu bar's Stop voice does">${busy === 'stop' ? 'Stopping…' : 'Stop voice'}</button>`;
 }
 
-/**
- * The voice controls in the board's top header, the rightmost items (past the repo dropdown):
- *  - voice off: Start voice in the last voice session, and a menu of the other sessions at their prompt (Larmor types
- *    /larmor into the tab, as its menu bar does; the last session busy leaves the others);
- *  - voice on: Pause (Resume while paused) and Stop voice;
- * Start and Stop need the Larmor checkout that can run voice_ctl; Pause and Resume only need its folder. Nothing when none applies.
- */
+/** Start and Stop need the Larmor checkout that can run voice_ctl; Pause and Resume only need its folder. */
 function VoiceControls(props: {
   voice: BoardData['voice'];
   voiceStart: BoardData['voice_start'];

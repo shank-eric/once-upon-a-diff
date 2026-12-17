@@ -1,21 +1,4 @@
-/*
- * A look at the bridge on a timer: the one poll of the board, the panel, the local page and the extension, with no framework in
- * it (`use-poll.ts` is the Preact hook over it). It loads at once, then `everyMs` after each load while the tab is visible, and
- * when the window gets the focus back. A failed load keeps the last data and counts the failures in a row, so a page can ride out one
- * and say so at two. `stop` ends it, and an answer that arrives after that is dropped, even when the poll has been started again
- * since: each start is a run, and only the run that asked hears the answer.
- *
- * A load that hasn't settled after LOAD_TIMEOUT_MS counts as a failed load ("timed out") and the next one is scheduled, so a
- * transport call that never settles can't end the poll. A `load` is given an AbortSignal, which the poll aborts when it gives
- * up on the load and when `stop` ends the run it belongs to: a load that passes it to the client's call (and so to the
- * transport's fetch) leaves no request open, so a route that hangs can't fill the browser's six connections to the host. The
- * abort is not a second failure: the timeout has already settled the load, and a load ended by `stop` is dropped. A load that
- * ignores the signal still can't end the poll, and its late answer is still dropped.
- *
- * `everyMs` may be a function, read before each wait: the wait it names, or null for none (the poll then sits idle until
- * `refresh` or `reschedule`). `whenHidden` turns it round, for a keepalive: it fires only while the tab is hidden, with no first
- * load and no focus listener.
- */
+// A hung route must not fill the browser's six connections: the load gets an AbortSignal the poll aborts on timeout and on stop.
 
 /** What a poll has seen so far: the last data that loaded, the error of the latest failed load (null when it worked) and how many loads failed in a row. */
 export interface PollView<T> {

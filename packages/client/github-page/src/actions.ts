@@ -1,13 +1,5 @@
-/*
- * What you just did on a GitHub page that changes a PR's state (submit a review, open a PR, merge, mark ready for review,
- * close), read from the control you clicked or the form you submitted and the page's URL. The extension tells the bridge, which
- * asks GitHub again so the board's card moves now and not at the next poll (bridge core/src/features/review/github-watcher.ts refresh).
- *
- * This is a guess at intent, made from GitHub's button texts and URLs, which GitHub can change. A wrong guess costs one
- * request to GitHub, and a miss costs nothing: the bridge's own poll still runs. The page's text is untrusted (a PR's
- * description can say anything), so only a real control counts, never rendered markdown, and a branch is read from the URL.
- * No chrome.* here, and the DOM only through the small `El` shape below, so node can test it.
- */
+// A guess at intent from GitHub's button texts and URLs, which GitHub can change: a wrong guess costs one request, a miss nothing.
+// The page's text is untrusted (a PR's description can say anything): only a real control counts, never rendered markdown.
 import { conversationPr, filesChangedPr } from './pages.ts';
 
 /** What the refresh's `reason` can be: the contracts package's list (GITHUB_REFRESH_REASONS). */
@@ -91,11 +83,6 @@ function prOfPath(pathname: string): { repo: string; number: number } | null {
     : conversationPr(pathname);
 }
 
-/**
- * What a click did, from the element clicked and the page's path: an action when it is on a real control whose whole text is
- * one of GitHub's (a Submit review, a Merge or Confirm merge, Ready for review, Close pull request, Create pull request),
- * on the page it belongs to (a PR's, or its compare page for Create pull request). Null for anything else.
- */
 export function intentOfClick(target: El | null, pathname: string): Intent | null {
   const control = target?.closest(CONTROL);
   if (!control || control.closest(USER_CONTENT)) {
@@ -117,10 +104,6 @@ export function intentOfClick(target: El | null, pathname: string): Intent | nul
   return pr ? { reason, repo: pr.repo, number: pr.number } : null;
 }
 
-/**
- * What a form submit did: a review's form (`/owner/repo/pull/N/reviews`, the classic Files changed page) or the Create pull
- * request form (`/owner/repo/pull/create`, on the compare page). `action` is the form's action path.
- */
 export function intentOfSubmit(action: string, pathname: string): Intent | null {
   const review = /^\/([^/]+)\/([^/]+)\/pull\/(\d+)\/reviews\/?$/.exec(action);
   if (review) {

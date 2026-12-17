@@ -1,9 +1,4 @@
-/*
- * ActionButton and useBusy: a click that starts something that takes a while. The button is off, and says `busyLabel`, until the
- * work it started is done. `useBusy` is the same thing without the button, for work a handler starts (`run`): a second call while
- * one is out is ignored, and the key is cleared however the work ends. Neither catches: the work says its own failures (an alert,
- * a note) and does its own refresh, because what a failure does differs from one place to the next.
- */
+// Neither catches: the work reports its own failures and does its own refresh.
 import { html, useRef, useState } from '/assets/preact.mjs';
 
 /** The key of the work that is out (null when none), and `run`, which starts work under a key unless some is out. */

@@ -1,9 +1,4 @@
-/*
- * Where a story tag (story-tag.ts) lives on GitHub's page: our own span
- * after the PR's title, with its own shadow root, so GitHub's CSS can't reach
- * it and its clicks and keys stay ours. Used on PR lists and the
- * Conversation tab.
- */
+// Its own shadow root, so GitHub's CSS can't reach the tag and its clicks and keys stay ours.
 import { html, render } from '/assets/preact.mjs';
 import { mountShadow } from '@once-upon-a-diff/ui-kit/dom';
 import type { AnswersBadge, Tag } from '../tag-model.ts';

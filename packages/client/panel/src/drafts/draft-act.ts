@@ -1,7 +1,3 @@
-/*
- * A button's action on a drafted comment (Add to my review, Add to fix before push, Dismiss, Restore): sent to the bridge,
- * with the answer kept in the draft store.
- */
 import { errorText } from '../host/error-text.ts';
 import { keyOf, reviewErrors, type DraftStore } from './store.ts';
 import type { PanelContext } from '../host/context.ts';

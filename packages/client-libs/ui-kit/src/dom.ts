@@ -1,8 +1,3 @@
-/*
- * Small DOM helpers shared by the panel, the local page and the content
- * scripts' own elements: key isolation, stylesheets and a shadow root of our own.
- */
-
 /** Keeps key events inside our element, so the host page's single-key shortcuts don't fire while typing in it. */
 export function stopKeyEvents(target: EventTarget): void {
   for (const type of ['keydown', 'keypress', 'keyup']) {
@@ -21,10 +16,7 @@ export function stylesheetLink(href: string): HTMLLinkElement {
   return link;
 }
 
-/**
- * Keeps element hidden until each link has loaded (or failed, or STYLESHEET_WAIT_MS went by), so it never shows
- * unstyled. Call it before the links go on the page: a link starts loading when it's connected.
- */
+/** Call it before the links go on the page: a link starts loading when it is connected. */
 export function hideUntilStyled(element: HTMLElement, links: HTMLLinkElement[]): void {
   element.style.visibility = 'hidden';
   const loads = links.map(
@@ -38,12 +30,6 @@ export function hideUntilStyled(element: HTMLElement, links: HTMLLinkElement[]):
   Promise.race([Promise.all(loads), waited]).then(() => element.style.removeProperty('visibility'));
 }
 
-/**
- * Our own element in a shadow root of its own, on a page we do not control (GitHub's): the host's open shadow root gets a link for
- * each stylesheet and then the root element the caller draws into, and the host stays hidden until the stylesheets are in. The host is
- * made by the caller (a div with an id, a span with an attribute). `isolateKeys` keeps key events inside the root element or the
- * shadow root; `into` puts the host on the page now (without it the caller places it).
- */
 export function mountShadow(options: {
   host: HTMLElement;
   stylesheets: string[];

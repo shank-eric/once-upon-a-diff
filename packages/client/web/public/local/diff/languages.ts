@@ -1,8 +1,3 @@
-/*
- * Which highlight.js language a file is in: by its extension, a few well-known names, or the `#!` line of a script. No DOM here,
- * so node can test it.
- */
-
 const BY_EXT: Record<string, string> = {
   ts: 'typescript',
   tsx: 'typescript',
@@ -115,10 +110,6 @@ export function langOfShebang(line: string): string | null {
   return BY_INTERPRETER.find(([pattern]) => pattern.test(program))?.[1] ?? null;
 }
 
-/**
- * The highlight.js language for a path, by its extension (or a few well-known names), or null. A file with no
- * extension (a script in bin/, say) goes by its `#!` line when `firstLine` has it.
- */
 export function langOf(rel: string, firstLine: string | null = null): string | null {
   const name = String(rel).split('/').pop() as string;
   if (BY_NAME[name]) {

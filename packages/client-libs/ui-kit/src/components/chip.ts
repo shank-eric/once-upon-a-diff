@@ -1,9 +1,3 @@
-/*
- * Chips: small labels. The plain one is neutral, and what it means is said by a mark in front (✓ or !), not by its colour. A `tone` draws
- * the text and the border in a colour (a status pill, a stage), `tint` and `strong` and `size` set the rest of the look
- * (chip-class.ts). Styled by ui.css (`ou-ui-chip`, and `ou-ui-chips` for a wrapping row of them); a host adds its own class for its own
- * placement.
- */
 import { html } from '/assets/preact.mjs';
 import { chipClass, type ChipLook } from './chip-class.ts';
 
@@ -12,11 +6,7 @@ export type ChipMark = 'ok' | 'plain' | 'warn' | 'bad';
 
 const MARK: Record<ChipMark, string> = { ok: '✓ ', plain: '', warn: '! ', bad: '! ' };
 
-/**
- * One chip: a span, or a button with `as` (no link: nothing draws one, and a link would need its own underline and colour rules).
- * With a `mark` it goes in front of the text. `class` is the host's own; every other prop (`title`, `data-*`, `onClick`)
- * goes to the element as given. A button is a `type="button"` unless it says otherwise.
- */
+/** `as` makes a button, never a link: a link would need its own underline and colour rules. */
 export function Chip(
   props: ChipLook & { as?: 'span' | 'button'; mark?: ChipMark; children?: unknown } & Record<
       string,

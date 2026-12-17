@@ -5,15 +5,7 @@ import { TABLE_MAX_CELLS, TABLE_MAX_ROWS, tableEnd, tableHeaderAt, tableHtml } f
 
 export type { MarkdownLink } from './inline.ts';
 
-/*
- * A tiny markdown renderer for a story's or an answer's text: escape first, then a block
- * pass (code fences, quotes, headings, lists, tables, paragraphs) and an inline pass
- * (code, bold, italics, links: http(s) or relative only, built with html``
- * so the href is escaped once, and never one with a code span inside its URL).
- * A host that has links of its own (the panel's jump links to the PR's files) passes `link`, which is asked about each
- * `[text](url)` first. It works on strings, so html``
- * isn't used inside; what it returns is raw() markup for html`` to take.
- */
+// Works on strings (no html`` inside); what it returns is raw() markup for html`` to take.
 
 type ListFrame = { type: 'ol' | 'ul'; indent: number };
 

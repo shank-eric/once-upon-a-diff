@@ -1,7 +1,3 @@
-/*
- * The story panel on the Files changed page: its host (GitHub's diff DOM, the bridge through the service worker), its
- * callbacks, and the tag's Story, which shows it again.
- */
 import { GITHUB_HOST_LINKS } from '@once-upon-a-diff/github-page/ranges';
 import { bridgeOptions } from '@once-upon-a-diff/panel/host/bridge-options';
 import { createHostPage } from '@once-upon-a-diff/github-page/diff-dom';

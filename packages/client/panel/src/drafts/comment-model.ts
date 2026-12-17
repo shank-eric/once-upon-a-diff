@@ -1,7 +1,3 @@
-/*
- * One drafted comment's model, from the bridge's row and the page: how it shows, its state line and its buttons. model.ts
- * sums them up.
- */
 import { draftView, shownIn, type DraftShow } from './index.ts';
 import {
   keyOf,

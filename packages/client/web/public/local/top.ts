@@ -1,9 +1,4 @@
-/*
- * The top bar: the range, its size, the diff view, Hide whitespace, the notes toggle and its Send, then Approve, Push and Create
- * pull request (ship/). The list of notes opens under it. Send hands every draft note to a Claude session as one fix request:
- * it is the panel's own Send (panel/src/fixes/index.ts), so it sends the same request and shows the same message, and the
- * header only asks the panel to run it. It is off with no note to send, and while the panel is closed.
- */
+// The header only asks the panel to run its own Send (panel/src/fixes/index.ts), so the request and the message are the same.
 import { html, useState } from '/assets/preact.mjs';
 import { useBusy } from '/assets/ui-kit/components/action-button.ts';
 import { plural } from '/assets/terms/text.ts';
@@ -17,10 +12,7 @@ import type { LocalStoryData } from '/assets/local/page.ts';
 import type { LocalState } from '/assets/local/store.ts';
 import type { DiffView, LocalStory } from '/assets/types.ts';
 
-/**
- * "repo · base abc1234 → head def5678 · branch". The page is drawn once the bridge has made the diff, so both commits are known. Its
- * texts are single strings, so the line's text nodes are the ones the old page had (the browser test reads the first, which names the repo's folder).
- */
+/** Its texts are single strings, and the browser test reads the line's first text node. */
 const Range = (props: { local: LocalStory }) => {
   const { local } = props;
   const base = ` ${local.base_oid!.slice(0, 9)} → `;
@@ -36,10 +28,7 @@ const Size = (props: { local: LocalStory }) => {
   return html`${plural(local.commits.length, 'commit')} · ${plural(local.files.length, 'file')} <span class="ou-local-plus">+${added}</span> <span class="ou-local-minus">−${removed}</span>`;
 };
 
-/**
- * Shown on a story pinned to a branch (not HEAD) whose branch has moved since it was told: the diff below is still the
- * commits it was told over, and this gives the old and new commit so a restack is not mistaken for the same work.
- */
+/** The diff below is still the commits it was told over; the old and new commit keep a restack from being mistaken for the same work. */
 function Moved(props: { local: LocalStory }) {
   const { local } = props;
   const { moved } = local;
@@ -71,11 +60,7 @@ const LAPSE_KINDS = {
   reordered: 'moved',
 } as const;
 
-/**
- * Shown while an approval has lapsed because the branch changed after Approve: which commits were added, dropped, edited or
- * moved, so a click on Approve again is a decision about those. A commit whose message and patch both changed reads as one
- * dropped and one added.
- */
+/** A commit whose message and patch both changed reads as one dropped and one added. */
 function Lapsed(props: { local: LocalStory }) {
   const { lapse } = props.local;
   if (!lapse) {

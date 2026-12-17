@@ -1,8 +1,4 @@
-/*
- * One file's diff table, drawn from its rows (rows.ts) with the same DOM shapes as GitHub's /changes page (line cells with
- * data-line-anchor), so the story panel runs on it unchanged. Unified or split, with the lines highlighted when highlight.js has
- * loaded. A line number opens the note form under its line: one listener on the table, not one on each of thousands of cells.
- */
+// A line number opens the note form under its line: one listener on the table, not one on each of thousands of cells.
 import { html } from '/assets/preact.mjs';
 import { LinkButton } from '/assets/ui-kit/components/link-button.ts';
 import { openEditor, openRun, expandGap } from '/assets/local/actions.ts';
@@ -25,10 +21,7 @@ const hunkHeader = (hunk: DiffHunk) =>
 const numberCell = (file: LocalFile, side: Side, number: number, extra = '') =>
   html`<td class="ou-local-num${extra}" data-line-anchor="diff-${file.sha}${side}${number}" data-side=${side} data-line=${number} title="Add a fix-before-push note">${number}</td>`;
 
-/**
- * A line's code cell: the sign, then the code. `highlighted` is the line's HTML from highlight.js (highlights.ts), which escapes the
- * text, and it is the only HTML this component takes: a line with none is drawn from its own text, which Preact escapes.
- */
+/** `highlighted` (highlight.js's escaped HTML) is the only HTML this takes; any other text is escaped by Preact. */
 function codeCell(cell: {
   className: string;
   sign: string;
@@ -64,11 +57,7 @@ function marksOf(hunk: DiffHunk, i: number, hideWhitespace: boolean): readonly R
 const lineOf = (highlights: Highlights, hunkIndex: number, i: number) =>
   highlights && highlights[hunkIndex] ? highlights[hunkIndex][i] : null;
 
-/**
- * GitHub-style buttons for the lines nobody has seen: the gap above a hunk (`hidden` of them; a short one has Expand all
- * alone, the first has no Expand down since nothing is above it), or the end of the file after the last hunk (`hidden` null: its
- * size isn't known, so Expand to end).
- */
+/** `hidden` null (after the last hunk): the size isn't known, so Expand to end. */
 function ExpandButtons(props: {
   rel: string;
   index: number;

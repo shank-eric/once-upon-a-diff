@@ -1,14 +1,4 @@
-/*
- * The board's voice session, the first region drawn by Preact (ADR-14). The rest of the page is still strings that
- * board.ts puts in with innerHTML; this one is a component that board.ts draws as part of its own Preact render, with
- * the 3 s poll's `voice` as a prop. Preact diffs it, so a poll never replaces the grip (and its focus), the conversation
- * (and its scroll) or the Pause button, and what the panel remembers lives here, not in the page's module state.
- *
- * It is a tab on the right edge that opens a docked panel: repo and branch, status, context, agents, the conversation
- * (newest at the bottom) and Open in iTerm. While voice is paused or ended the panel is collapsed to its tab, and the tab
- * peeks it open without remembering. The panel's width is dragged (or arrowed) and remembered. The board's own element
- * (`root`) carries the classes and the width variable the stylesheet makes room with.
- */
+// A poll never replaces the grip (focus), the conversation (scroll) or the Pause button: Preact diffs the component.
 import { html } from '/assets/preact.mjs';
 import { remember } from '/assets/local/stored.ts';
 import { ActionButton } from '/assets/ui-kit/components/action-button.ts';
@@ -44,11 +34,7 @@ const STATUS: Record<BoardVoice['status'], string> = {
 /** While voice is paused or ended the panel is collapsed to its tab. */
 const isCollapsed = (voice: BoardVoice) => voice.status === 'paused' || voice.status === 'ended';
 
-/**
- * A key for each conversation line that stays with it as the window slides (the bridge keeps the last 20): when it was
- * said and by whom, and a count for the rare repeat of both. Keyed by position, every new line past 20 would rewrite
- * every item's text and drop a text selection.
- */
+/** Not keyed by position: past 20 lines every new one would rewrite every item's text and drop a text selection. */
 export function lineKeys(lines: readonly BoardVoiceLine[]): string[] {
   const seen = new Map<string, number>();
   return lines.map((line) => {

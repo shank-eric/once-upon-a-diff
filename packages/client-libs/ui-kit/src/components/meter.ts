@@ -1,7 +1,3 @@
-/*
- * A usage meter: a label, a thin bar filled to a percentage and the number, yellow from 70% and red from 90% like the status
- * line. Styled by ui.css (`ou-ui-meter*`).
- */
 import { html } from '/assets/preact.mjs';
 
 /** The warning class for a percentage: yellow from 70, red from 90. */

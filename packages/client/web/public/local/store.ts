@@ -1,11 +1,5 @@
-/*
- * The local page's state, in one store. The page is one Preact tree drawn from it (app.ts): every change `set`s a patch, and
- * the page is drawn again from the new state in the same microtask (`flush()` draws it now, which the panel's callbacks use:
- * the panel jumps to a line right after it asks the page to unfold it, and reads the DOM in the same tick). There are no
- * per-component subscriptions, so no hook state a synchronous draw could miss: the root is drawn from `get()` and passes
- * slices down as props. A `set` made while a draw is running (an effect that mounts the panel, whose first filter pass narrows
- * the diff) is drawn in the next microtask.
- */
+// A `set` made while a draw runs is drawn in the next microtask; `flush()` draws now, for the panel's callbacks that read the DOM in the same tick.
+// There are no per-component subscriptions, so no hook state a synchronous draw could miss.
 import type { LocalStoryData } from '/assets/local/page.ts';
 import type { PrView } from '/assets/types.ts';
 import type { Highlights } from '/assets/local/diff/highlights.ts';

@@ -2,10 +2,6 @@
 import type { BoardCard, BoardColumn, BoardData } from '/assets/types.ts';
 import { decidesColumn } from '/assets/terms/listed-sessions.ts';
 
-/**
- * The columns in the order the work moves through them, from Backlog (kept for later) to Done, in two groups: what is still on this Mac and what is on GitHub.
- * Thinking, Agent checks, On hold, Research and Error appear only when a card is in them; idle cards are a lane along the bottom.
- */
 export const COLUMNS: {
   id: BoardColumn;
   label: string;
@@ -32,10 +28,7 @@ export const GROUPS = [
   { id: 'github', label: 'On GitHub' },
 ] as const;
 
-/**
- * How long a session keeps its context cached after its turn ends: the prompt cache's lifetime, an hour on these
- * sessions. Past it, picking the session up re-reads its whole context.
- */
+/** The prompt cache's lifetime, an hour on these sessions: past it, picking the session up re-reads its whole context. */
 const WARM_MS = 60 * 60 * 1000;
 
 /** Whether a resting card's newest session went quiet within WARM_MS (by Claude Code's registry, not the tab's status). */
@@ -53,11 +46,7 @@ const isSomeday = (card: BoardCard) => card.column === 'backlog' && !!card.backl
 const isOnAuthor = (card: BoardCard) =>
   card.column === 'pr_open' && !!card.pr && !card.pr.mine && !card.sessions.some(decidesColumn);
 
-/**
- * Sorts the board's data into what the page shows: the cards that are not hidden, the columns that have a reason to appear
- * (the always-on ones and those with a card), each column's lanes of cards, and the Done and Idle lanes. Pure, so it is
- * the one place the page's counts come from.
- */
+/** Pure, so it is the one place the page's counts come from. */
 export function arrange(data: BoardData, hideOnAuthor: boolean, now: number) {
   const shown = (card: BoardCard) => !(hideOnAuthor && isOnAuthor(card));
   const inColumns = (card: BoardCard) => shown(card) && !isSomeday(card);

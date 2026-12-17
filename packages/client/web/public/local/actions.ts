@@ -1,8 +1,4 @@
-/*
- * What the local page does: the calls to the bridge and the changes they make to the store (store.ts). The components draw from
- * the state and call these; the panel's callbacks (mount.ts) call them too. A change the panel is waiting on (it jumps to a line
- * right after asking the page to unfold it) is drawn before the call returns.
- */
+// A change the panel is waiting on (it jumps to a line right after asking the page to unfold it) is drawn before the call returns.
 import { ROUTES } from '/assets/contracts/routes.ts';
 import { bridge, PARAMS } from '/assets/local/page.ts';
 import { store, storyOf, type DialogName, type LocalState } from '/assets/local/store.ts';

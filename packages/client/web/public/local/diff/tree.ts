@@ -1,7 +1,4 @@
-/*
- * The file tree, a role=tree list like GitHub's, with single-folder chains folded into one row as GitHub does. The panel marks its
- * rows itself (hidden), so they take no props of that name.
- */
+// The panel marks its rows itself (hidden), so they take no props of that name.
 import { html, useMemo } from '/assets/preact.mjs';
 import { baseName } from '/assets/terms/text.ts';
 import { gotoFile } from '/assets/local/actions.ts';

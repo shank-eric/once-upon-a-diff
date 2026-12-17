@@ -24,11 +24,6 @@ export function missingListeners(
     }));
 }
 
-/**
- * The hover of one line of the notice: no session listening for this repo, and what Start listening does (the bridge types the
- * listen line into an idle Claude Code session in the repo). It gives the long form for a session without the skill, to type
- * by hand when no session can be typed into.
- */
 export function noticeRowTitle(row: MissingListener): string {
   const how = row.checkout
     ? `Types ${row.prompt} into an idle Claude Code session in ${row.checkout}. With none, start Claude Code there and run it.`
