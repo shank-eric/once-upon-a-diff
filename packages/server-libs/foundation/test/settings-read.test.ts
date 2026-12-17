@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import '@once-upon-a-diff/test-kit/tmp-root';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import os from 'node:os';

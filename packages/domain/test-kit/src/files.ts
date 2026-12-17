@@ -1,6 +1,7 @@
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import './tmp-root.ts';
 import { assertNoLiveTimers } from './timers.ts';
 
 // every test that makes a temp folder (the bridge's, the core's and the git helpers' do) is a process the guard watches for what it leaves running

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AddressInfo } from 'node:net';
+import { OS_TMPDIR } from '@once-upon-a-diff/test-kit/tmp-root';
 import { writeJson } from '@once-upon-a-diff/test-kit/files';
 import { createBridge, type Bridge } from '@once-upon-a-diff/server/index';
 import type {
@@ -93,7 +94,7 @@ const BIN = fileURLToPath(new URL('../bin/once-upon.mjs', import.meta.url));
  * at its second. A test of the production poll passes its own `ONCE_UPON_WAIT_POLL`.
  */
 export const FAST_CLI_ENV = {
-  NODE_COMPILE_CACHE: path.join(os.tmpdir(), 'once-upon-test-compile-cache'),
+  NODE_COMPILE_CACHE: path.join(OS_TMPDIR, 'once-upon-test-compile-cache'),
   ONCE_UPON_WAIT_POLL: '0.2',
 };
 

@@ -3,6 +3,7 @@
  * SIGTERM and leaves no process and no temp folder; `--urls` prints the pages' URLs and starts nothing. A real process is the
  * point (the recipe's `start` is a command the shoot spawns and kills).
  */
+import '@once-upon-a-diff/test-kit/tmp-root';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

@@ -6,6 +6,7 @@
  * fails; it is never skipped. Every `packages/...` path the docs mention must exist. The other ADRs are history: they say at the top that
  * their paths are as of their date, and are not read here.
  */
+import '@once-upon-a-diff/test-kit/tmp-root';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

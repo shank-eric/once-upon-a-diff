@@ -30,6 +30,7 @@ import { branchKey, prKey } from '@once-upon-a-diff/terms/ids';
 import { indexStory } from '@once-upon-a-diff/stories/placement';
 import { settled } from './settled.ts';
 import { fakeLarmorIn } from '@once-upon-a-diff/test-kit/fake-larmor';
+import '@once-upon-a-diff/test-kit/tmp-root';
 import type { BoardColumn } from '@once-upon-a-diff/contracts/types';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import path from 'node:path';

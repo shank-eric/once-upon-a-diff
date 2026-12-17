@@ -2,6 +2,7 @@
  * GET .../shots/:name, the handler called with a fake send: a local story's screenshot comes back as base64 JSON, and a bad name,
  * a missing file, a link, a file that is not a PNG and a PR story are refused.
  */
+import '@once-upon-a-diff/test-kit/tmp-root';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';

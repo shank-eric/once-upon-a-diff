@@ -2,6 +2,7 @@
  * GET /api/health, the handler called with a fake send and a fake board: board_problems is absent before the first build, carries the
  * column problems the build kept (invariant (c)) next to the ones it works out, and follows the board it last built.
  */
+import '@once-upon-a-diff/test-kit/tmp-root';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
