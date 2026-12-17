@@ -26,7 +26,7 @@ import { sessionsOnceProblems } from '@once-upon-a-diff/state/queues/backlog/boa
 import {
   sessionChangesNothingProblems,
   type ComparedCard,
-} from '@once-upon-a-diff/state/queues/backlog/session-changes';
+} from '@once-upon-a-diff/state/test/session-changes';
 import { Board, noPrWatcher } from '../src/index.ts';
 import { fakeWatcher, prInfo, sourceSaying } from './board-fixtures.ts';
 import { sessionHomes } from '../src/stages/self-runs.ts';

@@ -17,11 +17,6 @@ const parse = (line: string): BacklogEvent | null => {
 const isDoneLongAgo = (item: BacklogItem, cutoffMs: number): boolean =>
   isClosed(item) && closedAtMs(item) <= cutoffMs;
 
-/** The lines to keep, in the file's order. `cutoffMs` is the time before which a card is idle or closed; `named` tells a card some retained run names. */
-export function compactBacklogLines(lines: string[], options: CompactOptions): string[] {
-  return planBacklogLines(lines, options).kept;
-}
-
 interface ListedRule {
   cutoffMs: number;
   /** whether a run still going names the card */

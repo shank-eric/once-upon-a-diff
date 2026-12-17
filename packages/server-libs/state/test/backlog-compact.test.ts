@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { foldBacklog } from '../src/queues/backlog/index.ts';
-import { compactBacklogLines, planBacklogLines } from '../src/queues/backlog/compact.ts';
+import { planBacklogLines } from '../src/queues/backlog/compact.ts';
 
 const DAY = 24 * 3600 * 1000;
 const NOW = Date.parse('2026-11-18T12:00:00Z');
@@ -33,10 +33,10 @@ const event = (kind: string, id: string, days: number, more: Row = {}): Row => (
 });
 const lines = (rows: Row[]) => rows.map((row) => JSON.stringify(row));
 const compact = (rows: Row[], named: string[] = []) =>
-  compactBacklogLines(lines(rows), {
+  planBacklogLines(lines(rows), {
     cutoffMs: CUTOFF,
     named: (id) => named.includes(id),
-  });
+  }).kept;
 const ids = (kept: string[]) => [...new Set(kept.map((line) => JSON.parse(line).id as string))];
 
 test('200 old agent and session cards with no run go; the 5 backlog cards and the recent ones stay', () => {
@@ -115,7 +115,7 @@ test('the latest event time counts, not the last line: a backfilled add is older
 });
 
 test('a line that is not an event, and one for an id no add made, stays', () => {
-  const kept = compactBacklogLines(
+  const { kept } = planBacklogLines(
     [
       'not json',
       JSON.stringify(event('drop', 'bl_orphan', 40)),
@@ -167,7 +167,7 @@ test('compacting twice drops nothing the second time', () => {
     add('ic_cccccc', 1, { source: 'agent' }),
   ];
   const once = compact(rows);
-  assert.deepEqual(compactBacklogLines(once, { cutoffMs: CUTOFF, named: () => false }), once);
+  assert.deepEqual(planBacklogLines(once, { cutoffMs: CUTOFF, named: () => false }).kept, once);
 });
 
 test('an idle session card whose session is still live stays; one whose session is gone goes', () => {
@@ -177,11 +177,11 @@ test('an idle session card whose session is still live stays; one whose session 
     add('ic_nosess00', 30, { source: 'session' }),
   ];
   const kept = ids(
-    compactBacklogLines(lines(rows), {
+    planBacklogLines(lines(rows), {
       cutoffMs: CUTOFF,
       named: () => false,
       live: (session) => session === 'live-session-id',
-    }),
+    }).kept,
   );
   assert.deepEqual(kept, ['ic_live0000']);
 });

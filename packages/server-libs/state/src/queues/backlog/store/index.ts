@@ -16,17 +16,10 @@ import { byName, findItem, pastTime } from './checks.ts';
 import { addEvent, doneEvent, editEvent, linkEvent } from './writes.ts';
 import type { CardEvent } from './writes.ts';
 import type { BacklogItem } from '../types.ts';
-import type {
-  AddInput,
-  BacklogStorage,
-  DoneInput,
-  EditInput,
-  LinkInput,
-  MoveTo,
-} from '../inputs.ts';
+import type { AddInput, DoneInput, EditInput, LinkInput, MoveTo } from '../inputs.ts';
 
 /** The items in <home>/backlog.jsonl. */
-export class BacklogStore implements BacklogStorage {
+export class BacklogStore {
   readonly file: string;
 
   private readonly home: string;

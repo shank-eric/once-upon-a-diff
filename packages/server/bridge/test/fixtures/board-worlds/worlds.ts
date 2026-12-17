@@ -4642,7 +4642,9 @@ export async function finishedClaimReads(): Promise<{ compared: number; problems
 
 async function readFinishedClaims(): Promise<{ compared: number; problems: string[] }> {
   const { sessionHomes } = await src('board', 'stages/self-runs.ts');
-  const { sessionChangesNothingProblems } = await src('state', 'queues/backlog/session-changes.ts');
+  const { sessionChangesNothingProblems } = await import(
+    path.join(ROOT, 'packages', dirOf('state'), 'test', 'session-changes.ts')
+  );
   const cardsOf = (data: any) => data.lanes.flatMap((lane: any) => lane.cards);
   const problems: string[] = [];
   let compared = 0;

@@ -136,18 +136,6 @@ const ACCEPTED: [string, unknown, (v: unknown) => string[], (v: unknown) => unkn
     strictBacklogEvent,
     readBacklogEvent,
   ],
-  [
-    'assign',
-    backlog('assign', { session: 'abcd1234-aaaa', branch: null }),
-    strictBacklogEvent,
-    readBacklogEvent,
-  ],
-  [
-    'claim, no sid',
-    backlog('claim', { agent: 'ou-x', sid: null, session: null, worktree: null }),
-    strictBacklogEvent,
-    readBacklogEvent,
-  ],
   ['done', backlog('done', { sha: SHA }), strictBacklogEvent, readBacklogEvent],
   [
     'done with the outcome a research card keeps',
@@ -278,12 +266,6 @@ const REFUSED: [string, unknown, (v: unknown) => string[], RegExp][] = [
     /repo/,
   ],
   ['a done sha that is not hex', backlog('done', { sha: 'main' }), strictBacklogEvent, /sha/],
-  [
-    'a claim whose sid is not 8 hex',
-    backlog('claim', { agent: 'ou-x', sid: 'abc' }),
-    strictBacklogEvent,
-    /sid/,
-  ],
   ['a research mark with no on', backlog('research'), strictBacklogEvent, /on/],
   ['an op nobody knows', backlog('rename'), strictBacklogEvent, /op/],
   ['a type nobody reads', entry('position'), strictInboxEntry, /type/],

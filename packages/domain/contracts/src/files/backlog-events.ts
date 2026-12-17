@@ -49,12 +49,6 @@ const BacklogEventSchema = variant('op', [
     merge_noticed_at: lenient(string()),
   }),
   looseObject({
-    op: literal('assign'),
-    ...stamped,
-    session: pipe(string(), regex(SESSION_RE)),
-    branch: lenient(string()),
-  }),
-  looseObject({
     op: literal('done'),
     ...stamped,
     sha: lenient(string()),
