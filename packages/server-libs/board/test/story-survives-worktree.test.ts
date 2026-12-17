@@ -10,7 +10,7 @@ import { git, worktreeFixture } from '@once-upon-a-diff/test-kit/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { sinceReport } from '@once-upon-a-diff/core/features/review/since';
 import { Board, noPrWatcher } from '../src/index.ts';
 import { registrySource } from '../src/sessions/sources.ts';

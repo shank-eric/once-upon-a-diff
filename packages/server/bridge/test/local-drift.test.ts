@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { git, tmp } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 
 const lines = (count: number, prefix = 'line') =>

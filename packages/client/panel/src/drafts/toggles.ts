@@ -3,7 +3,7 @@
  */
 import { html } from '/assets/preact.mjs';
 import { LinkButton } from '@once-upon-a-diff/ui-kit/components/link-button';
-import type { DraftStore } from './draft-store.ts';
+import type { DraftStore } from './store.ts';
 import type { PanelContext } from '../host/context.ts';
 
 const SCRIPT_TITLE =

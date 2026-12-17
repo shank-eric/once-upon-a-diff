@@ -15,7 +15,7 @@ import { storyIdForPr } from '@once-upon-a-diff/terms/ids';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
 import { parseUnifiedDiff } from './diff.ts';
 import { hunkOwners, type HunkOwners } from './commit-hunks.ts';
-import { baseOidOf } from './local-diff.ts';
+import { baseOidOf } from './local/diff.ts';
 import { StoryStore } from './store.ts';
 import type { Plan } from './chapters.ts';
 import type { TimingExtra } from './timings.ts';

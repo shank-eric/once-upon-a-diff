@@ -12,7 +12,7 @@ import {
   TOKEN,
   type TestBridge,
 } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { pageKey, viewKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import type { Printable } from '@once-upon-a-diff/cli/output';

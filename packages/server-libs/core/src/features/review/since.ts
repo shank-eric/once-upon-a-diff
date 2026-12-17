@@ -6,7 +6,7 @@
  */
 import { commitOf, commitsBetween, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { readMeta, stateKeyOf } from '@once-upon-a-diff/stories/meta';
-import { refreshLocal } from '@once-upon-a-diff/stories/local-diff';
+import { refreshLocal } from '@once-upon-a-diff/stories/local/diff';
 import { requireGitDir } from '@once-upon-a-diff/stories/git-dir';
 import { readReads, sinceOf } from '@once-upon-a-diff/stories/reads';
 import type { Reads, Since } from '@once-upon-a-diff/stories/reads';

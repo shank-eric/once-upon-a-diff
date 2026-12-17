@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmp, startBridge, git } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import type { SinceReadView, StoryData } from '@once-upon-a-diff/contracts/types';
 
 /** main with m.txt, and a branch `feature` with one commit that adds f.txt, a story told at it and read there. */

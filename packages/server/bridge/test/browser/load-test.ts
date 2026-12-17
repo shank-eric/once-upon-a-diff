@@ -30,7 +30,7 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { tmp, writeJson, TOKEN, startBridge, runCli, git } from '../helpers.ts';
 import { SCHEMES, createPixels, primerRule, type ShotOptions } from './pixels.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { addShot } from '@once-upon-a-diff/stories/story-shots';
 import { pngBytes } from '@once-upon-a-diff/test-kit/png';
 import { boardPageUrl, localPageUrl } from '@once-upon-a-diff/state/records/page-links/page-key';

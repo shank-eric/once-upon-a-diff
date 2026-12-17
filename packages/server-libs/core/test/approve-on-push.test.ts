@@ -7,7 +7,7 @@ import { chmodSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import '@once-upon-a-diff/test-kit/env';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readApproval } from '@once-upon-a-diff/stories/story-state';
 import { readPushed } from '@once-upon-a-diff/stories/pushed';

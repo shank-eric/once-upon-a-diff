@@ -1,5 +1,5 @@
 /*
- * What the drafted comments' part keeps between draws (draft-model.ts works it out, draft-views.ts draws it, draft-events.ts
+ * What the drafted comments' part keeps between draws (model.ts works it out, views.ts draws it, events.ts
  * changes it): the bridge's rows, each comment's model, the Copy labels and their timers. One object, made once per panel.
  */
 import type { DraftAction, DraftFix, DraftRow } from '@once-upon-a-diff/contracts/types';

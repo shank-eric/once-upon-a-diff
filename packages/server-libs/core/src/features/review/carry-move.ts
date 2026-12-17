@@ -10,7 +10,7 @@ import {
 import { sameCommitChange } from '@once-upon-a-diff/stories/same-change';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
-import { refreshLocal } from '@once-upon-a-diff/stories/local-diff';
+import { refreshLocal } from '@once-upon-a-diff/stories/local/diff';
 import {
   carriedApproval,
   isCarriableByFixer,

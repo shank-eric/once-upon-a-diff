@@ -16,7 +16,7 @@ import { newestReflogAsync, refStateAsync } from '@once-upon-a-diff/adapters/git
 import { isFeatureBranch } from '@once-upon-a-diff/foundation/settings';
 import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
 import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
-import { refreshLocal } from '@once-upon-a-diff/stories/local-diff';
+import { refreshLocal } from '@once-upon-a-diff/stories/local/diff';
 import { originTipOf, readPushed, writePushed } from '@once-upon-a-diff/stories/pushed';
 import { unwrittenCount } from '@once-upon-a-diff/stories/skeleton';
 import { isDecided } from '@once-upon-a-diff/stories/story-state';

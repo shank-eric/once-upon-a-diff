@@ -19,7 +19,7 @@ import {
   viewKey,
   viewKeyMay,
 } from '@once-upon-a-diff/state/records/page-links/page-key';
-import { createLocalStory, reviewBranch } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory, reviewBranch } from '@once-upon-a-diff/stories/local/index';
 import {
   aheadOf,
   branchPushArgs,

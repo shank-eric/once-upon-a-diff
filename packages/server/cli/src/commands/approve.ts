@@ -7,7 +7,7 @@
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { readMeta, storyRepo } from '@once-upon-a-diff/stories/meta';
-import { refreshLocal } from '@once-upon-a-diff/stories/local-diff';
+import { refreshLocal } from '@once-upon-a-diff/stories/local/diff';
 import { approveStory, clearApproval } from '@once-upon-a-diff/core/features/review/approve';
 import { rememberOrigin } from '@once-upon-a-diff/core/features/review/approve-on-push';
 import { finishStoryRuns } from '@once-upon-a-diff/core/features/review/approve-runs';

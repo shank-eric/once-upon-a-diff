@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { git, localRepo, tmp, writeJson, githubStory } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { StoryStore } from '@once-upon-a-diff/stories/store';

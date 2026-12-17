@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { tmp, git, githubStory, startBridge, localRepo, writeJson, TOKEN } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { pageKey, viewKey, boardKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { indexStory } from '@once-upon-a-diff/stories/placement';
 

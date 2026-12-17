@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { writeFileAtomic, writeJsonAtomic } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import path from 'node:path';
-import { parseUnifiedDiff } from './diff.ts';
+import { parseUnifiedDiff } from '../diff.ts';
 import {
   revParse,
   diffText,
@@ -14,12 +14,12 @@ import {
   mergeBase,
 } from '@once-upon-a-diff/adapters/git';
 import type { DiffFile, LocalMoved } from '@once-upon-a-diff/contracts/types';
-import type { LocalMeta, StoryMeta } from './types.ts';
-import { checkedMeta } from './meta.ts';
-import { gitDirOf, headRefOf } from './git-dir.ts';
+import type { LocalMeta, StoryMeta } from '../types.ts';
+import { checkedMeta } from '../meta.ts';
+import { gitDirOf, headRefOf } from '../git-dir.ts';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 
-export { localFilesOf } from './local-files.ts';
+export { localFilesOf } from './files.ts';
 
 /**
  * The same range with -w, for Hide whitespace. Made the first time it's wanted and kept in local-w.diff

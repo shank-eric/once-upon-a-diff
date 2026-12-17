@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { tmp, git, localRepo, githubStory, writeJson, startBridge, runCli } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { mainCheckout, excludeStories, readIndex } from '@once-upon-a-diff/stories/placement';

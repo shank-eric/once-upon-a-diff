@@ -16,7 +16,7 @@ import {
 } from './helpers.ts';
 import type { AddressInfo } from 'node:net';
 import { pathSha } from '@once-upon-a-diff/stories/diff';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { beat } from '@once-upon-a-diff/state/records/listeners/listeners';
 import type {

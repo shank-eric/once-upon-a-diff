@@ -1,11 +1,11 @@
 import { test, describe } from 'node:test';
-import { forgetMoved } from '@once-upon-a-diff/stories/local-diff';
+import { forgetMoved } from '@once-upon-a-diff/stories/local/diff';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmp, writeJson, git, startBridge, runCli, localRepo } from './helpers.ts';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import type { Freshness, StoryData } from '@once-upon-a-diff/contracts/types';
 
 const STORY = 'local-update';

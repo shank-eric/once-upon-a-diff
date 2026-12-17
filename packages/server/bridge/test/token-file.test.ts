@@ -8,7 +8,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmp, startBridge, runCli, localRepo, writeJson, TOKEN } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { doctor } from '@once-upon-a-diff/core/orchestration/bridge/doctor';
 import { readConfig } from '@once-upon-a-diff/foundation/settings';
 import { pageKey } from '@once-upon-a-diff/state/records/page-links/page-key';

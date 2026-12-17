@@ -9,7 +9,7 @@ import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import type { LedgerAgent } from '@once-upon-a-diff/state/records/agents/ledger';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import { retellOwed } from '../src/features/review/carry-approval.ts';

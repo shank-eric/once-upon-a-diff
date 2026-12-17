@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { tmp, git, startBridge, runCli, localRepo, writeJson, TOKEN } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { pageKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 

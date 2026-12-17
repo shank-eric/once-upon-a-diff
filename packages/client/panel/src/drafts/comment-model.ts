@@ -1,5 +1,5 @@
 /*
- * One drafted comment's model, from the bridge's row and the page: how it shows, its state line and its buttons. draft-model.ts
+ * One drafted comment's model, from the bridge's row and the page: how it shows, its state line and its buttons. model.ts
  * sums them up.
  */
 import { draftView, shownIn, type DraftShow } from './index.ts';
@@ -11,7 +11,7 @@ import {
   type DraftStore,
   type Line,
   type Model,
-} from './draft-store.ts';
+} from './store.ts';
 import type { PanelContext } from '../host/context.ts';
 import type { DraftComment, DraftFix, DraftRow } from '@once-upon-a-diff/contracts/types';
 

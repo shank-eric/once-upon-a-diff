@@ -23,7 +23,7 @@ const folders = (dir: string) =>
 const FOLDERS: Record<string, string[]> = {
   adapters: ['claude-sessions', 'github', 'heavy-lock', 'larmor', 'stores'],
   foundation: [],
-  stories: [],
+  stories: ['local'],
   state: TIERS.state,
   core: TIERS.core,
   board: ['stages', 'worktrees', 'sessions', 'listeners'],

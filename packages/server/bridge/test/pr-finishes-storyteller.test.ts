@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { claimAt, git, localRepo, runCli, startBridge, tmp, writeJson } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { writeBinding } from '@once-upon-a-diff/state/records/listeners/binding';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';

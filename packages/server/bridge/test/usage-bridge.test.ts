@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { tmp, writeJson, githubStory, startBridge, TOKEN, localRepo } from './helpers.ts';
 import { assertPrivate } from './usage-helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { pageKey, viewKey, boardKey } from '@once-upon-a-diff/state/records/page-links/page-key';
 import { UNPACKED_EXTENSION_ID } from '@once-upon-a-diff/foundation/settings';
 import { ROUTES } from '@once-upon-a-diff/contracts/routes';

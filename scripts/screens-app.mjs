@@ -115,7 +115,7 @@ writeFileSync(
 );
 
 const { viewKey, boardKey } = await import('@once-upon-a-diff/state/records/page-links/page-key');
-const { createLocalStory } = await import('@once-upon-a-diff/stories/local-story');
+const { createLocalStory } = await import('@once-upon-a-diff/stories/local/index');
 const { createBridge } = await import('@once-upon-a-diff/server/index');
 createLocalStory({ home, repo, base, head: 'HEAD', chapters, id: STORY_ID });
 // a PR title and body a session handed over, so the page's and the board card's PR text have something to show

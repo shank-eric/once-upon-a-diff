@@ -21,7 +21,7 @@ import { createRebuild } from '../../rebuild/rebuild-part.ts';
 import { createShots } from '../../shots/shots-part.ts';
 import { createReading } from '../../reading/reading.ts';
 import { createMarks } from '../../rebuild/marks.ts';
-import { createDrafts } from '../../drafts/draft-comments.ts';
+import { createDrafts } from '../../drafts/comments.ts';
 import { createQuestions } from '../../ask/questions/index.ts';
 import { createChatDock } from '../../ask/chat-dock.ts';
 import { createFixes } from '../../fixes/fixes-part.ts';

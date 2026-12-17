@@ -3,7 +3,7 @@
  * with the answer kept in the draft store.
  */
 import { errorText } from '../host/error-text.ts';
-import { keyOf, reviewErrors, type DraftStore } from './draft-store.ts';
+import { keyOf, reviewErrors, type DraftStore } from './store.ts';
 import type { PanelContext } from '../host/context.ts';
 import type { DraftAction } from '@once-upon-a-diff/contracts/types';
 

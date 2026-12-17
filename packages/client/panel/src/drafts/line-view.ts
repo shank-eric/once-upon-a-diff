@@ -7,7 +7,7 @@ import { LinkButton } from '@once-upon-a-diff/ui-kit/components/link-button';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { toSide } from '@once-upon-a-diff/terms/line-refs';
 import type { Side } from '@once-upon-a-diff/terms/line-refs';
-import type { Line } from './draft-store.ts';
+import type { Line } from './store.ts';
 import type { PanelContext } from '../host/context.ts';
 import type { DraftFix } from '@once-upon-a-diff/contracts/types';
 

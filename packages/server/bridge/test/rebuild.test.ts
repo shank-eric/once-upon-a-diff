@@ -9,7 +9,7 @@ import { withMarks } from '@once-upon-a-diff/state/queues/requests/conversation'
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
 import { parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
 import { noteRead, readReads } from '@once-upon-a-diff/stories/reads';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import {
   rebuildProblems,
   carryDrafts,

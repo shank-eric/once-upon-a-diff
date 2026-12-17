@@ -6,8 +6,8 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import '@once-upon-a-diff/test-kit/env';
 import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
-import { createLocalStory } from '../src/local-story.ts';
-import { refreshLocal } from '../src/local-diff.ts';
+import { createLocalStory } from '../src/local/index.ts';
+import { refreshLocal } from '../src/local/diff.ts';
 import { checkedMeta, isSafeRef, readMeta } from '../src/meta.ts';
 import { indexStory, storyDirFor } from '../src/placement.ts';
 import { StoryStore } from '../src/store.ts';

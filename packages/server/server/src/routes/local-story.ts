@@ -17,7 +17,7 @@ import { finishStoryRuns } from '@once-upon-a-diff/core/features/review/approve-
 import { storyRepo } from '@once-upon-a-diff/stories/meta';
 import { readShot } from '@once-upon-a-diff/stories/story-shots';
 import type { LocalStory, StoryData } from '@once-upon-a-diff/contracts/types';
-import { FileLinesRefusal, fileLinesAt, refreshLocal } from '@once-upon-a-diff/stories/local-diff';
+import { FileLinesRefusal, fileLinesAt, refreshLocal } from '@once-upon-a-diff/stories/local/diff';
 import type { LocalMeta, ServedStory } from '@once-upon-a-diff/stories/types';
 import type { App, Call, StoryRoute } from '../types.ts';
 import { localOnly } from './story-guards.ts';

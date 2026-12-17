@@ -13,7 +13,7 @@ import {
   TOKEN,
 } from './helpers.ts';
 import { waitFor } from '@once-upon-a-diff/test-kit/wait';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { Inbox } from '@once-upon-a-diff/state/queues/requests/inbox';
 import { recordOnCard } from '@once-upon-a-diff/state/test/board-fixtures';

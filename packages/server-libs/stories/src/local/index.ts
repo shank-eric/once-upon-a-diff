@@ -21,22 +21,22 @@ import {
   mergeBase,
   defaultBranchRefOf,
 } from '@once-upon-a-diff/adapters/git';
-import { originTipOf, readPushed, writePushed } from './pushed.ts';
-import { parseUnifiedDiff } from './diff.ts';
-import { refreshLocal, followsHead } from './local-diff.ts';
-import { entryOf } from './chapters.ts';
-import { indexStory, mainCheckout, readIndex, storyDirFor } from './placement.ts';
+import { originTipOf, readPushed, writePushed } from '../pushed.ts';
+import { parseUnifiedDiff } from '../diff.ts';
+import { refreshLocal, followsHead } from './diff.ts';
+import { entryOf } from '../chapters.ts';
+import { indexStory, mainCheckout, readIndex, storyDirFor } from '../placement.ts';
 import { repoOfCheckout, seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
-import { defaultChapters } from './default-chapters.ts';
-import { noteSkeleton } from './skeleton.ts';
-import { freshLocalMeta, shownHead } from './local-story-meta.ts';
-import { BY_FOLDER, STORYLESS_FILE, folderRestorer, tellChapters } from './local-story-tell.ts';
-import type { VetInput } from './local-story-tell.ts';
-import type { LocalMeta, StoryMeta } from './types.ts';
-import type { Plan, PlanChapter } from './chapters.ts';
+import { defaultChapters } from '../default-chapters.ts';
+import { noteSkeleton } from '../skeleton.ts';
+import { freshLocalMeta, shownHead } from './meta.ts';
+import { BY_FOLDER, STORYLESS_FILE, folderRestorer, tellChapters } from './tell.ts';
+import type { VetInput } from './tell.ts';
+import type { LocalMeta, StoryMeta } from '../types.ts';
+import type { Plan, PlanChapter } from '../chapters.ts';
 
-export type { VetInput } from './local-story-tell.ts';
+export type { VetInput } from './tell.ts';
 
 /** Whether a plan is the by-folder fallback with no chapter told. */
 const untold = (plan: Plan | null): boolean =>
@@ -204,7 +204,7 @@ function placementOf(plan: Plan, rels: string[], diff: Map<string, DiffFile>) {
 /**
  * A storyless review of a branch (the board's Review): a by-folder local story over the commits the branch has beyond
  * origin's default branch (else the local main or master), so the page has its diff and Create pull request. The base
- * is their merge-base as a sha (a local story's base is a merge-base anyway, local-diff.ts); the head is the branch's name, so the story records the branch. Told again, it refreshes the same story.
+ * is their merge-base as a sha (a local story's base is a merge-base anyway, local/diff.ts); the head is the branch's name, so the story records the branch. Told again, it refreshes the same story.
  */
 export function reviewBranch({
   home,

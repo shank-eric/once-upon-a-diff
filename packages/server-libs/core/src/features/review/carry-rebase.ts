@@ -9,7 +9,7 @@ import {
   revParse,
 } from '@once-upon-a-diff/adapters/git';
 import { sameCommitChange } from '@once-upon-a-diff/stories/same-change';
-import { movedNow } from '@once-upon-a-diff/stories/local-diff';
+import { movedNow } from '@once-upon-a-diff/stories/local/diff';
 import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
 import type { LocalMeta } from '@once-upon-a-diff/stories/types';
 import type { LocalCommit } from '@once-upon-a-diff/contracts/types';

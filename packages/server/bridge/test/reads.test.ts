@@ -16,7 +16,7 @@ import {
 import type { Chapter, StoryData } from '@once-upon-a-diff/contracts/types';
 import { chapterKeyOf } from '@once-upon-a-diff/terms/chapters';
 import { clearFreshness } from '@once-upon-a-diff/core/features/review/freshness';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 
 /** POST .../read: the record kept, with its chapter key. */
 type ReadBody = ReadRecord & { chapter: string };

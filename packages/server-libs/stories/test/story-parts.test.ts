@@ -7,7 +7,7 @@ import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { githubStory } from '@once-upon-a-diff/test-kit/stories';
 import { localRepo } from '@once-upon-a-diff/test-kit/git';
 import { StoryStore } from '../src/store.ts';
-import { createLocalStory } from '../src/local-story.ts';
+import { createLocalStory } from '../src/local/index.ts';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { PARTS_FILE, MAX_PARTS_BYTES, partsFileOf, userPartsFile } from '../src/parts.ts';
 import { indexStory } from '@once-upon-a-diff/stories/placement';

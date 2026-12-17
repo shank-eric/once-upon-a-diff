@@ -1,4 +1,4 @@
-import { reviewBranch } from '@once-upon-a-diff/stories/local-story';
+import { reviewBranch } from '@once-upon-a-diff/stories/local/index';
 import { recordFix } from '@once-upon-a-diff/core/features/runs/service';
 import { carryApproval } from '@once-upon-a-diff/core/features/review/carry-approval';
 import { cardForTold, recordStoryCard } from '@once-upon-a-diff/core/features/cards/story-card';

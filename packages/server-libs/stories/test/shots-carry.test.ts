@@ -1,4 +1,4 @@
-// A rebuild's plan has no `shots`: publishing it again keeps the shots of a chapter with the same key (local-story.ts carryShots),
+// A rebuild's plan has no `shots`: publishing it again keeps the shots of a chapter with the same key (local/tell.ts carryShots),
 // so the next `story shoot` shoots again only a chapter whose files changed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { tmp, writeJson } from '@once-upon-a-diff/test-kit/files';
 import { pngBytes } from '@once-upon-a-diff/test-kit/png';
 import { localRepo } from '@once-upon-a-diff/test-kit/git';
 import type { Plan } from '../src/chapters.ts';
-import { createLocalStory } from '../src/local-story.ts';
+import { createLocalStory } from '../src/local/index.ts';
 
 const shot = {
   id: 's1',

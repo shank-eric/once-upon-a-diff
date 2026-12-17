@@ -14,8 +14,8 @@ import {
 } from '../src/git-dir.ts';
 import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { homeDir } from '@once-upon-a-diff/foundation/settings';
-import { createLocalStory } from '../src/local-story.ts';
-import { refreshLocal } from '../src/local-diff.ts';
+import { createLocalStory } from '../src/local/index.ts';
+import { refreshLocal } from '../src/local/diff.ts';
 import type { LocalMeta } from '../src/types.ts';
 
 test('a story over HEAD follows refs/heads/<branch> once its worktree is gone, and the verbs that need the worktree refuse', () => {

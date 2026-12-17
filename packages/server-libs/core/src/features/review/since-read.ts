@@ -5,7 +5,7 @@
  */
 import { commitOf, interdiffText, mergeBase } from '@once-upon-a-diff/adapters/git';
 import { parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
-import { localFilesOf } from '@once-upon-a-diff/stories/local-diff';
+import { localFilesOf } from '@once-upon-a-diff/stories/local/diff';
 import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import { liveRange } from './freshness.ts';

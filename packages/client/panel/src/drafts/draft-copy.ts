@@ -1,12 +1,12 @@
 /*
  * Copy on a drafted comment and Copy as gh script: to the clipboard, else selecting the text for Cmd+C. "Copied" and the label
- * timers are cleared in resetStore (draft-store.ts).
+ * timers are cleared in resetStore (store.ts).
  */
 import { COPIED_LABEL_MS } from '@once-upon-a-diff/ui-kit/components/copy-button';
 import { writeClipboard } from '@once-upon-a-diff/ui-kit/clipboard';
 import { reviewScript } from './review-script.ts';
-import { keyOf, type DraftStore } from './draft-store.ts';
-import type { DraftModel } from './draft-model.ts';
+import { keyOf, type DraftStore } from './store.ts';
+import type { DraftModel } from './model.ts';
 import type { PanelContext } from '../host/context.ts';
 
 /** Selects the element's text, so Cmd+C works when the clipboard said no. */

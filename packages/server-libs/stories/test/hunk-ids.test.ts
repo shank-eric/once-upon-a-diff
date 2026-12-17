@@ -14,7 +14,7 @@ import { expandHunks, hunkIdsOf } from '../src/hunk-ids.ts';
 import { uncoveredHunks } from '../src/hunk-coverage.ts';
 import { sliceOf } from '../src/fragments.ts';
 import { storyFindings } from '../src/quality.ts';
-import { createLocalStory } from '../src/local-story.ts';
+import { createLocalStory } from '../src/local/index.ts';
 import { noteTiming } from '../src/timings.ts';
 
 // hunk ids in a plan: `"hunks": ["h1"]` on a chapter builds into refs that cover the hunk

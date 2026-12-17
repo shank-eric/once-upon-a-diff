@@ -12,7 +12,7 @@ import {
   TOKEN,
   type TestBridge,
 } from './helpers.ts';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { API_ROUTES, STORY_ROUTES } from '@once-upon-a-diff/server/index';
 import {
   boardKey,

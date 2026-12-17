@@ -26,9 +26,9 @@ import {
   movedSince,
   diffIgnoringWhitespace,
   localFilesOf,
-} from './local-diff.ts';
+} from './local/diff.ts';
 import { skeletonKeys } from './skeleton.ts';
-import { isStoryless } from './local-story.ts';
+import { isStoryless } from './local/index.ts';
 import type { Plan } from './chapters.ts';
 import type { LocalMeta, StoryStateReader } from './types.ts';
 import { storyParts } from './parts.ts';

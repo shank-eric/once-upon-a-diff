@@ -8,7 +8,7 @@ import path from 'node:path';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { git } from '@once-upon-a-diff/test-kit/git';
 import { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
-import { createLocalStory, reviewBranch } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory, reviewBranch } from '@once-upon-a-diff/stories/local/index';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { localStory } from '../src/features/review/story-lists.ts';
 import { registerRuns } from '@once-upon-a-diff/state/test/helpers';

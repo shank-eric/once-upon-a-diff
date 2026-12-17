@@ -17,9 +17,9 @@ import { type BranchPr } from '@once-upon-a-diff/core/features/review/github-che
 import { AutoReview } from '@once-upon-a-diff/core/features/review/github-watcher';
 import { StoryStore } from '@once-upon-a-diff/stories/store';
 import { localEntries, localStories } from '@once-upon-a-diff/core/features/review/story-lists';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { forgetTips } from '@once-upon-a-diff/stories/story-state';
-import { refreshLocal } from '@once-upon-a-diff/stories/local-diff';
+import { refreshLocal } from '@once-upon-a-diff/stories/local/diff';
 import { type LocalMeta } from '@once-upon-a-diff/stories/types';
 import {
   NOW,

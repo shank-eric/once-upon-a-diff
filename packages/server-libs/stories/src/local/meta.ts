@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { FULL_SHA_RE } from '@once-upon-a-diff/terms/patterns';
-import { followsHead } from './local-diff.ts';
-import { isCardId } from './meta.ts';
-import type { LocalMeta, StoryMeta } from './types.ts';
+import { followsHead } from './diff.ts';
+import { isCardId } from '../meta.ts';
+import type { LocalMeta, StoryMeta } from '../types.ts';
 
 /**
  * What names a local story's head: the branch when --head names it (or is HEAD), else the head itself. A commit stays its

@@ -23,7 +23,7 @@ import {
   pushBranch,
 } from '@once-upon-a-diff/core/features/publishing/pull-request';
 import type { PrDraft, PrPushAnswer, PrView } from '@once-upon-a-diff/contracts/types';
-import { isStoryless } from '@once-upon-a-diff/stories/local-story';
+import { isStoryless } from '@once-upon-a-diff/stories/local/index';
 import type { LocalMeta, ServedStory } from '@once-upon-a-diff/stories/types';
 import type { App, Call, StoryRoute } from '../types.ts';
 

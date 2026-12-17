@@ -1,5 +1,5 @@
 import { plural } from '@once-upon-a-diff/terms/text';
-import { BY_FOLDER } from './local-story-tell.ts';
+import { BY_FOLDER } from './local/tell.ts';
 
 const WORKSPACE_FOLDERS = ['apps', 'libs', 'packages', 'tools', 'services'];
 /** A file's group: its package in a monorepo (apps/x), else its top-level folder, else (root). */

@@ -1,6 +1,6 @@
 import { gitDirOf, headRefOf } from '@once-upon-a-diff/stories/git-dir';
 import { unwrittenCount } from '@once-upon-a-diff/stories/skeleton';
-import { isStoryless } from '@once-upon-a-diff/stories/local-story';
+import { isStoryless } from '@once-upon-a-diff/stories/local/index';
 import { markOf, type Approval } from '@once-upon-a-diff/stories/story-state';
 import type { readMeta } from '@once-upon-a-diff/stories/meta';
 import type { StoryStore } from '@once-upon-a-diff/stories/store';

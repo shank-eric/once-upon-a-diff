@@ -5,7 +5,7 @@ import { Builds } from '@once-upon-a-diff/state/queues/requests/builds';
 import { readMeta } from '@once-upon-a-diff/stories/meta';
 import { afterRebuild } from '@once-upon-a-diff/core/features/publishing/after-rebuild';
 import { vetRebuild, vetUpdate } from '@once-upon-a-diff/stories/rebuild';
-import { createLocalStory } from '@once-upon-a-diff/stories/local-story';
+import { createLocalStory } from '@once-upon-a-diff/stories/local/index';
 import { clearStaleApproval } from '@once-upon-a-diff/core/features/review/approve';
 import { noteTiming } from '@once-upon-a-diff/stories/timings';
 import { findingsSummary, localStoryFindings } from '@once-upon-a-diff/stories/story-report';

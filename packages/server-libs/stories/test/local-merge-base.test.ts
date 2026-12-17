@@ -5,8 +5,8 @@ import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
 import { git, localRepo } from '@once-upon-a-diff/test-kit/git';
-import { createLocalStory } from '../src/local-story.ts';
-import { movedSince, refreshLocal } from '../src/local-diff.ts';
+import { createLocalStory } from '../src/local/index.ts';
+import { movedSince, refreshLocal } from '../src/local/diff.ts';
 import type { LocalMeta } from '../src/types.ts';
 
 // the branch `feature` is two commits over `base`; `main` is made at base, then moves on with a commit of its own

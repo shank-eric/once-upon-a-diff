@@ -1,16 +1,16 @@
 /*
  * How the drafted comments are drawn: each comment with its state line and buttons, a chapter's list, the Overview's list of
- * all of them, and the toggles under the title. All of it is read from the draft store, which draft-model.ts filled in the one
- * render() pass, so a count and the rows it counts agree. The buttons call what draft-events.ts does.
+ * all of them, and the toggles under the title. All of it is read from the draft store, which model.ts filled in the one
+ * render() pass, so a count and the rows it counts agree. The buttons call what events.ts does.
  */
 import { html } from '/assets/preact.mjs';
 import { Section } from '../components/section.ts';
 import { LinkButton } from '@once-upon-a-diff/ui-kit/components/link-button';
 import { capitalize } from '@once-upon-a-diff/terms/text';
-import { lineView } from './draft-line-view.ts';
-import { togglesView } from './draft-toggles.ts';
-import { keyOf, type DraftStore, type Model } from './draft-store.ts';
-import type { DraftEvents } from './draft-events.ts';
+import { lineView } from './line-view.ts';
+import { togglesView } from './toggles.ts';
+import { keyOf, type DraftStore, type Model } from './store.ts';
+import type { DraftEvents } from './events.ts';
 import type { PanelContext } from '../host/context.ts';
 import type { Chapter, DraftComment } from '@once-upon-a-diff/contracts/types';
 import { toSide } from '@once-upon-a-diff/terms/line-refs';

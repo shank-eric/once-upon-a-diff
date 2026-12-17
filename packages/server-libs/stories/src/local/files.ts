@@ -2,7 +2,7 @@
  * The per-file view the local page draws.
  */
 import type { DiffFile, LocalFile } from '@once-upon-a-diff/contracts/types';
-import { pathSha } from './diff.ts';
+import { pathSha } from '../diff.ts';
 
 type Viewed = Record<string, { hash?: string }>;
 type Shown = Map<string, DiffFile> | null;

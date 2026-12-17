@@ -8,13 +8,13 @@ import {
 } from '@once-upon-a-diff/adapters/stores/fs/json-file';
 import { removeFile } from '@once-upon-a-diff/adapters/stores/fs/files';
 import type { DiffFile } from '@once-upon-a-diff/contracts/types';
-import { anchorsFor, readAnchors, writeAnchors } from './anchors.ts';
-import { gateCheck, gateRefusal } from './gate.ts';
-import { expandHunksForPublish } from './hunk-ids.ts';
-import { sweepOrphanShots } from './story-shots.ts';
-import { readyPlan } from './validate.ts';
-import type { Plan } from './chapters.ts';
-import type { LocalMeta, StoryMeta } from './types.ts';
+import { anchorsFor, readAnchors, writeAnchors } from '../anchors.ts';
+import { gateCheck, gateRefusal } from '../gate.ts';
+import { expandHunksForPublish } from '../hunk-ids.ts';
+import { sweepOrphanShots } from '../story-shots.ts';
+import { readyPlan } from '../validate.ts';
+import type { Plan } from '../chapters.ts';
+import type { LocalMeta, StoryMeta } from '../types.ts';
 
 /** What vet sees: the story, its diff, and the chapters before and after. */
 export interface VetInput {

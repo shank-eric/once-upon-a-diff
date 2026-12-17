@@ -15,7 +15,7 @@ import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { freshness } from '@once-upon-a-diff/core/features/review/freshness';
 import { readMarks } from '@once-upon-a-diff/core/features/review/drafts';
 import { Listening } from '@once-upon-a-diff/core/features/listeners/service';
-import { refreshLocal, movedSince } from '@once-upon-a-diff/stories/local-diff';
+import { refreshLocal, movedSince } from '@once-upon-a-diff/stories/local/diff';
 import { storyVersion, localVersion, stateKeyOf, readMeta } from '@once-upon-a-diff/stories/meta';
 import { localUpdateStart } from '@once-upon-a-diff/core/features/review/since';
 import { liveCheckoutOf } from '@once-upon-a-diff/stories/git-dir';

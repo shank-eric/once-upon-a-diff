@@ -10,7 +10,7 @@ import { parseUnifiedDiff } from './diff.ts';
 import { numberedHunk } from './fragments.ts';
 import { hunkIdsOf, type HunkEntry } from './hunk-ids.ts';
 import { LOCKFILES } from './hunk-coverage.ts';
-import { baseOidOf } from './local-diff.ts';
+import { baseOidOf } from './local/diff.ts';
 import { clip, hasRange, load, ownersOf } from './story-tool.ts';
 import type { HunkOwners } from './commit-hunks.ts';
 import type { DiffFile, DiffHunk } from '@once-upon-a-diff/contracts/types';

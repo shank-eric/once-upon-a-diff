@@ -1,6 +1,6 @@
 import { commitOf, commitsBetween, diffText, isAncestor } from '@once-upon-a-diff/adapters/git';
 import { contentHash, parseUnifiedDiff } from '@once-upon-a-diff/stories/diff';
-import { movedSince } from '@once-upon-a-diff/stories/local-diff';
+import { movedSince } from '@once-upon-a-diff/stories/local/diff';
 import { gitDirOf } from '@once-upon-a-diff/stories/git-dir';
 import { shortSha } from '@once-upon-a-diff/terms/text';
 import type { DiffFile, Freshness } from '@once-upon-a-diff/contracts/types';
