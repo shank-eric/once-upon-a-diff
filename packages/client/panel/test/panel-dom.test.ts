@@ -1,7 +1,9 @@
 /*
  * The panel's DOM, from worlds scripted in panel-fixtures.ts: mounted in linkedom with a fake diff page and scripted host
  * calls, then serialized (attributes sorted, text trimmed, boolean attributes as present or not, change tags in one order) and compared with the golden files in
- * fixtures/panel-dom/. The goldens were recorded from the panel before it drew with Preact, so a change that moves a node,
+ * fixtures/panel-dom/ (step one whole, each later step as what changed since the step before: recording.ts;
+ * `node test/recording.ts test/fixtures/panel-dom/<name>.txt <step>` prints one step whole).
+ * The goldens were recorded from the panel before it drew with Preact, so a change that moves a node,
  * an attribute or a word fails here. A change that should alter the panel rewrites them with
  * UPDATE_SNAPSHOTS=1 node --test test/panel-dom.test.ts: review the diff.
  *
@@ -13,6 +15,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pack, mismatch } from './recording.ts';
 import { dom, clock, clipboardEnv, FakeIntersectionObserver } from './panel-env.ts';
 import {
   DRAFTS,
@@ -164,12 +167,12 @@ function check(name: string, actual: string) {
   const file = path.join(GOLDEN, `${name}.txt`);
   if (process.env.UPDATE_SNAPSHOTS) {
     mkdirSync(GOLDEN, { recursive: true });
-    writeFileSync(file, actual);
+    writeFileSync(file, pack(actual));
     return;
   }
   assert.ok(existsSync(file), `${name}: no golden, record it with UPDATE_SNAPSHOTS=1`);
-  // not assert.equal: a diff of two 75k-character strings takes a minute to print (UPDATE_SNAPSHOTS=1 and git diff show it)
-  assert.ok(actual === readFileSync(file, 'utf8'), `${name} changed`);
+  const message = mismatch(name, readFileSync(file, 'utf8'), actual);
+  assert.ok(message === null, message ?? '');
 }
 
 const settle = async () => {
