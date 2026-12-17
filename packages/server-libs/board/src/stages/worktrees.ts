@@ -79,21 +79,21 @@ function judgeAll(
 }
 
 // the checkout a stored card holds is on its card whatever branch it is on now (a renamed head, a detached one); a folder two
-// cards stored (reused for a new branch) is the open card's before a landed one's, the newest first (the store is oldest first)
+// cards stored (reused for a new branch) goes to the open card before a landed one, the newest first (the store is oldest first)
 function ownCardsOf(
   stored: BacklogItem[],
   homes: Homes,
   cards: BoardCard[],
-): Map<string, BoardCard> {
+): Map<string, BoardCard[]> {
   const newestOpenFirst = [
     ...stored.filter((item) => !isClosed(item)).reverse(),
     ...stored.filter(isClosed).reverse(),
   ];
-  const ownCard = new Map<string, BoardCard>();
+  const ownCard = new Map<string, BoardCard[]>();
   for (const item of newestOpenFirst) {
     const home = homes.byCard.get(item.id);
-    if (item.worktree && home && cards.includes(home) && !ownCard.has(item.worktree)) {
-      ownCard.set(item.worktree, home);
+    if (item.worktree && home && cards.includes(home)) {
+      ownCard.set(item.worktree, [...(ownCard.get(item.worktree) ?? []), home]);
     }
   }
   return ownCard;
@@ -114,11 +114,17 @@ const cardHolds = (card: BoardCard, tree: BoardWorktree): boolean =>
   card.agents.some((agent) => usedBy(tree, agent)) ||
   !!card.backlog?.started?.links?.worktrees.some((linked) => linked.path === tree.path);
 
+/** Whether a card may keep the tree it stored: not its repo's main checkout, and of the card's repo. */
+const isLinkedTreeOfRepo = (card: BoardCard, tree: BoardWorktree): boolean =>
+  tree.path !== tree.main && (!card.repo || !tree.repo || sameRepo(card.repo, tree.repo));
+
 const cardOfTree = (
   tree: BoardWorktree,
   cards: BoardCard[],
-  ownCard: Map<string, BoardCard>,
-): BoardCard | undefined => ownCard.get(tree.path) ?? cards.find((card) => cardHolds(card, tree));
+  ownCard: Map<string, BoardCard[]>,
+): BoardCard | undefined =>
+  ownCard.get(tree.path)?.find((card) => isLinkedTreeOfRepo(card, tree)) ??
+  cards.find((card) => cardHolds(card, tree));
 
 const byRemovableThenLane = (first: BoardWorktree, second: BoardWorktree): number =>
   Number(second.removable) - Number(first.removable) ||

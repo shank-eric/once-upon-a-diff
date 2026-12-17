@@ -1,6 +1,7 @@
 import { gitVia, parseWorktreeEntries } from '@once-upon-a-diff/adapters/git';
 import type { RunResult, Runner } from '@once-upon-a-diff/adapters/os';
 import { shortSha } from '@once-upon-a-diff/terms/text';
+import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { WorktreeFacts } from './worktrees.ts';
 
 /** `git worktree remove` deletes node_modules too, which can take minutes: a kill partway leaves half a folder, so the limit is long. */
@@ -68,4 +69,25 @@ export function restoreLine(facts: WorktreeFacts, sha: string | null): string {
   }
   const name = facts.branch ?? `restored-${shortSha(sha)}`;
   return `git -C ${shellQuote(facts.main)} branch ${shellQuote(name)} ${shellQuote(sha)}`;
+}
+
+export function forgetOnCards(
+  backlog: Pick<BacklogStore, 'items' | 'unlink'> | undefined,
+  dir: string,
+): void {
+  for (const card of storedOn(backlog, dir)) {
+    try {
+      backlog?.unlink(card.id, dir, 'clean-up');
+    } catch {
+      // the folder is gone either way
+    }
+  }
+}
+
+function storedOn(backlog: Pick<BacklogStore, 'items'> | undefined, dir: string) {
+  try {
+    return backlog?.items().filter((one) => one.worktree === dir) ?? [];
+  } catch {
+    return [];
+  }
 }

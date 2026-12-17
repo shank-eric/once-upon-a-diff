@@ -396,9 +396,10 @@ test('a worktree folder deleted without git worktree remove is forgotten and rec
   assert.ok(fixer.prompt.includes(dir));
 });
 
-test('a branch checked out elsewhere refuses the recreate and names where git found it', async () => {
+test('a branch checked out elsewhere refuses the recreate of a recorded path and names where git found it', async () => {
   const ctx = world('feat-x');
   const dir = ctx.fixture.add('feat-x');
+  ctx.store.link(ctx.card, { worktree: dir });
   git(ctx.fixture.main, 'worktree', 'remove', dir);
   const elsewhere = path.join(ctx.fixture.trees, 'somewhere-else');
   git(ctx.fixture.main, 'worktree', 'add', '-q', elsewhere, 'feat-x');
@@ -407,6 +408,31 @@ test('a branch checked out elsewhere refuses the recreate and names where git fo
     /checked out at .*somewhere-else/,
   );
   assert.ok(!existsSync(dir));
+});
+
+test('a card with no recorded path runs where git has its branch checked out, the main checkout included', async () => {
+  const ctx = world('feat-in-main');
+  git(ctx.fixture.main, 'checkout', '-q', '-b', 'feat-in-main');
+  const critic = await ctx.dispatch({ role: 'critic', check: undefined, task: 'review' });
+  assert.ok(critic.prompt.includes(`Checkout: ${ctx.fixture.main}`), 'the main checkout');
+  const story = await ctx.dispatch({ role: 'storyteller', check: undefined, task: 'story' });
+  assert.ok(story.prompt.includes(ctx.fixture.main));
+  assert.ok(!existsSync(path.join(ctx.fixture.trees, 'feat-in-main')), 'no worktree was made');
+});
+
+test('a fixer on a card with no recorded path works where git has the branch and does not store the main checkout', async () => {
+  const ctx = world('feat-in-main');
+  git(ctx.fixture.main, 'checkout', '-q', '-b', 'feat-in-main');
+  const fixer = await ctx.dispatch({ role: 'fixer', check: 'ok' });
+  assert.ok(fixer.prompt.includes(ctx.fixture.main));
+  assert.equal(ctx.store.items().find((one) => one.id === ctx.card)?.worktree, null);
+});
+
+test('a card with no recorded path and no checkout of its branch still takes the convention path', async () => {
+  const ctx = world('feat-x');
+  git(ctx.fixture.main, 'branch', 'feat-x');
+  await ctx.dispatch({ role: 'critic', check: undefined, task: 'review' });
+  assert.ok(existsSync(path.join(ctx.fixture.trees, 'feat-x')), 'made at the convention path');
 });
 
 test('a general-purpose launch (--general) carries the role’s standing rules in its prompt; a lean type does not', async () => {

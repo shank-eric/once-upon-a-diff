@@ -64,10 +64,10 @@ async function worktreesOfDirs(ctx: BuildContext, dirs: Set<string>): Promise<Wo
   for (const dir of await Promise.all(
     [...dirs].map((one) => ctx.facts.git.worktreesOf(one, ctx.nowMs)),
   )) {
-    for (const tree of dir) {
+    for (const [index, tree] of dir.entries()) {
       if (!seenPaths.has(tree.path)) {
         seenPaths.add(tree.path);
-        list.push(tree);
+        list.push(index === 0 ? { ...tree, main: true } : tree);
       }
     }
   }

@@ -70,7 +70,7 @@ function recordSplit(item: Item, branch: string): string | null {
 }
 
 /** Where git has the branch checked out, from `git worktree list` (null when nowhere or unreadable). */
-function checkedOutAt(main: string, branch: string): string | null {
+export function checkedOutAt(main: string, branch: string): string | null {
   try {
     return (
       parseWorktreeEntries(worktreeList(main)).find((entry) => entry.branch === branch)?.path ??

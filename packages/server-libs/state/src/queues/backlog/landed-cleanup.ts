@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { worktreesFolderOf } from '@once-upon-a-diff/adapters/git';
+import { checkoutFor } from '@once-upon-a-diff/foundation/repos';
 import { readSettings } from '@once-upon-a-diff/foundation/settings';
 import { moveFileInto } from '@once-upon-a-diff/adapters/stores/fs/files';
 import { slug } from '@once-upon-a-diff/terms/ids';
@@ -10,15 +12,16 @@ import { isWorktreesFolder } from './worktree-check.ts';
 
 /**
  * A landed card's `<branch>.notes.md` and the plan check's `check-<branch>.notes.md` move into `<worktrees>/notes-archive/` (the
- * worktrees folder is the one its worktree link sits in; a link to a main checkout archives nothing), under a dated or numbered name when that name is taken. A file an open
- * card names, or one an open run still uses, stays. No link, no notes file or a move that fails leaves the landing as it is.
+ * worktrees folder is the one its worktree link sits in, else the one next to its repo's known checkout; a link to a main
+ * checkout archives nothing), under a dated or numbered name when that name is taken. A file an open card names, or one an
+ * open run still uses, stays. No worktrees folder, no notes file or a move that fails leaves the landing as it is.
  */
 export function archiveNotes(home: string, item: BacklogItem, items: BacklogItem[]): void {
-  if (!item.worktree || !item.branch) {
+  if (!item.branch) {
     return;
   }
-  const trees = path.dirname(item.worktree);
-  if (!isWorktreesFolder(trees)) {
+  const trees = worktreesFolderFor(home, item);
+  if (!trees) {
     return;
   }
   const name = slug(item.branch);
@@ -33,6 +36,16 @@ export function archiveNotes(home: string, item: BacklogItem, items: BacklogItem
       console.warn(`landing ${item.id}: could not archive ${file}: ${String(error)}`);
     }
   }
+}
+
+/** The worktrees folder of the card's link, else (no link) the one next to its repo's known checkout. */
+function worktreesFolderFor(home: string, item: BacklogItem): string | null {
+  if (item.worktree) {
+    const trees = path.dirname(item.worktree);
+    return isWorktreesFolder(trees) ? trees : null;
+  }
+  const checkout = checkoutFor(home, item.repo);
+  return checkout ? worktreesFolderOf(checkout) : null;
 }
 
 /** Whether a notes file is still needed: another card not done or dropped names it, or an open run has that notes file or branch. */

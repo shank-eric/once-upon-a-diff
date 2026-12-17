@@ -14,6 +14,7 @@ import {
   foldSkipCritic,
   foldSomeday,
   foldUndrop,
+  foldUnlink,
   notDropped,
   notLanded,
   releaseHold,
@@ -186,6 +187,7 @@ const BACKLOG_STEPS: { [Op in BacklogEvent['op']]?: (step: BacklogStep<Op>) => v
   drop: foldDrop,
   reopen: foldReopen,
   undrop: foldUndrop,
+  unlink: foldUnlink,
   edit: foldEdit,
   move: foldMove,
 };

@@ -1,6 +1,6 @@
 import { isAbsolute } from 'node:path';
 import { REPO_RE } from '@once-upon-a-diff/foundation/repos';
-import { worktreeFacts } from '@once-upon-a-diff/adapters/git';
+import { isMainCheckout, worktreeFacts } from '@once-upon-a-diff/adapters/git';
 import { canonicalKind } from '@once-upon-a-diff/state/records/agents/events';
 import type { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import type { BacklogStore, cardLookup } from '@once-upon-a-diff/state/queues/backlog/index';
@@ -15,7 +15,9 @@ export const text = (value: unknown): string | null =>
  * author starts in the main checkout (it makes its worktree after), so a folder on another branch is not the work's.
  */
 export const worktreeOn = (cwd: string, branch: string | null): string | null =>
-  branch && isAbsolute(cwd) && worktreeFacts(cwd)?.branch === branch ? cwd : null;
+  branch && isAbsolute(cwd) && worktreeFacts(cwd)?.branch === branch && !isMainCheckout(cwd)
+    ? cwd
+    : null;
 
 export type Item = ReturnType<BacklogStore['items']>[number];
 export type Stamp = { branch: string; repo: string | null };

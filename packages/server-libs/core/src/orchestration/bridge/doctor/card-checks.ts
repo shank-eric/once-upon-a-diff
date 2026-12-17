@@ -19,6 +19,7 @@ import {
   defaultBranchRefOf,
   isAncestor,
   isCherryPicked,
+  worktreesFolderOf,
 } from '@once-upon-a-diff/adapters/git';
 import { AgentRegistry } from '@once-upon-a-diff/state/records/agents/registry/index';
 import { recordedTips } from '@once-upon-a-diff/state/queues/backlog/landing';
@@ -207,9 +208,6 @@ export const repoCheck: Check = ({ home, items, agents, stories: facts }) => {
   }
   return found;
 };
-
-/** A repo's worktrees folder sits next to its checkout: `<repo's parent>/<repo>-worktrees` (AGENTS.md, Git). */
-export const worktreesFolderOf = (checkout: string): string => `${checkout}-worktrees`;
 
 /**
  * A file in a worktrees folder that is not a `<branch>.notes.md`: the folders are each known checkout's `-worktrees` folder and the

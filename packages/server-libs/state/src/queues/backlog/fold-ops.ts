@@ -87,6 +87,12 @@ export function foldUndrop({ fold, item }: BacklogStep<'undrop'>): void {
   }
 }
 
+export function foldUnlink({ event, item }: BacklogStep<'unlink'>): void {
+  if (notLanded(item) && item.worktree === event.worktree) {
+    item.worktree = null;
+  }
+}
+
 export function foldReopen({ fold, item, when }: BacklogStep<'reopen'>): void {
   if (!item || item.state !== 'dropped') {
     return;

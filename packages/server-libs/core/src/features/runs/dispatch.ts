@@ -32,6 +32,7 @@ import {
 } from './dispatch-refusals.ts';
 import {
   RUNS_IN_CARD_WORKTREE,
+  checkedOutAt,
   checkoutDir,
   recreateMissingWorktree,
 } from './dispatch-worktree.ts';
@@ -87,8 +88,8 @@ function startOf(input: DispatchInput, launching: Launching): RunStart {
 function prepareWork(home: string, input: DispatchInput, item: Item, branch: string) {
   const main = mainCheckout(checkoutDir(home, item, input.cwd));
   const paths = workPaths(main, branch);
-  // the card's recorded worktree when it has one, else the convention
-  const worktree = item.worktree || paths.worktree;
+  // the card's recorded worktree, else where git has the branch (a main checkout included), else the convention
+  const worktree = item.worktree || checkedOutAt(main, branch) || paths.worktree;
   if (RUNS_IN_CARD_WORKTREE.has(input.role)) {
     recreateMissingWorktree({ item, main, worktree, branch });
   }
@@ -165,9 +166,9 @@ function linkOrMarkAfterStart(
   input: DispatchInput,
   launching: Launching,
 ): void {
-  const { item, name, worktree } = launching;
-  // a fixer's worktree is where the card's work is (ADR-29)
-  if (input.role === 'fixer') {
+  const { item, name, worktree, main } = launching;
+  // a fixer's worktree is where the card's work is (ADR-29), unless that is the main checkout
+  if (input.role === 'fixer' && worktree !== main) {
     store.link(item.id, { worktree, by: text(input.by) ?? name });
   }
   // the research mark is what lets the run's done hand-back land the card (a lookup run on a code card never does)

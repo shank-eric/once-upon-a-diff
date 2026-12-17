@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs';
+import path from 'node:path';
 import { runGit, runGitAsync } from './git-run.ts';
 
 export const revParse = (repo: string, ref: string): string =>
@@ -95,6 +97,27 @@ export function parseWorktreeEntries(text: string): WorktreeEntry[] {
     });
   }
   return found;
+}
+
+export const linkedWorktrees = <T>(list: T[]): T[] => list.slice(1);
+
+/** A repo's worktrees folder sits next to its checkout: `<repo's parent>/<repo>-worktrees` (AGENTS.md, Git). */
+export const worktreesFolderOf = (checkout: string): string => `${checkout}-worktrees`;
+
+/** Whether a folder is in a repo's main checkout (its git dir is the common one); false for a linked worktree and when git cannot say. */
+export function isMainCheckout(dir: string): boolean {
+  try {
+    const [gitDir, common] = runGit(dir, ['rev-parse', '--git-dir', '--git-common-dir'], {
+      quiet: true,
+      timeoutMs: 3000,
+    })
+      .trim()
+      .split('\n')
+      .map((one) => realpathSync(path.resolve(dir, one)));
+    return gitDir === common;
+  } catch {
+    return false;
+  }
 }
 
 export const topLevel = (repo: string): string =>

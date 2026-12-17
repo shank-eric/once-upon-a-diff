@@ -7,6 +7,7 @@ import {
   defaultBranchOf,
   parseWorktreeEntries,
   worktreeList,
+  worktreesFolderOf,
 } from '@once-upon-a-diff/adapters/git';
 import { slug } from '@once-upon-a-diff/terms/ids';
 
@@ -27,7 +28,7 @@ export const flat = (branch: string): string => slug(branch);
 
 /** Where a branch's worktree and notes file go, next to the main checkout. */
 export function workPaths(main: string, branch: string): { worktree: string; notes: string } {
-  const trees = path.join(path.dirname(main), `${path.basename(main)}-worktrees`);
+  const trees = worktreesFolderOf(main);
   return {
     worktree: path.join(trees, flat(branch)),
     notes: path.join(trees, `${flat(branch)}.notes.md`),

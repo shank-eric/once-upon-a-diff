@@ -15,6 +15,7 @@
  *   {op:'drop',  id, by, at}
  *   {op:'reopen', id, by, at}                  a dropped item is open again (a new `start` after a drop is still ignored)
  *   {op:'undrop', id, by, at}                  a dropped item is exactly as it was before its latest drop (state, attach, start, hold, someday and the old `dropped_at`); a reopen wipes those
+ *   {op:'unlink', id, worktree, by, at}        clears the stored `worktree` when it is still that path (Clean up removed the folder), on a card that is not dropped or landed
  *   {op:'move',  id, before | edge, by, at}   `before` is another item's id; `edge` is 'top' or 'bottom'
  *   {op:'edit',  id, title?, note?, repo?, story?, by, at}   only the fields that changed; an empty note, repo or story clears it. An open item only; a started one takes the story alone
  *   {op:'claim', id, agent, sid?, session?, worktree?, by, at}   retired (ADR-29: a card's runs say who works it): nothing writes it now, an old row is read for

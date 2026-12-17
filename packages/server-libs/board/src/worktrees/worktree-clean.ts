@@ -25,6 +25,7 @@ import { BoardError } from '@once-upon-a-diff/foundation/errors';
 import { judge } from './worktrees.ts';
 import { gitVia } from '@once-upon-a-diff/adapters/git';
 import { runCommand } from '@once-upon-a-diff/adapters/os';
+import type { BacklogStore } from '@once-upon-a-diff/state/queues/backlog/index';
 import type { JudgeContext, WorktreeFacts, WorktreeScanner } from './worktrees.ts';
 import type { RunResult, Runner } from '@once-upon-a-diff/adapters/os';
 import { ensureDir, appendText } from '@once-upon-a-diff/adapters/stores/fs/files';
@@ -35,6 +36,7 @@ import {
   SHORT_MS,
   removalError,
   removalState,
+  forgetOnCards,
   restoreLine,
   shellQuote,
 } from './worktree-removal.ts';
@@ -54,6 +56,7 @@ export interface CleanInput {
   contextOf: (facts: WorktreeFacts) => Promise<Omit<JudgeContext, 'keepBranches' | 'now'>>;
   keepBranches: string[];
   home: string;
+  backlog?: Pick<BacklogStore, 'items' | 'unlink'>;
   run?: Runner;
   now?: () => number;
 }
@@ -226,6 +229,7 @@ export async function cleanWorktree(input: CleanInput): Promise<CleanResult> {
         `${error}. It is marked as needing attention and was not retried.${storiesNote(stories)}`,
       );
     }
+    forgetOnCards(input.backlog, facts.path);
     const { branch, note } = judged.deletes_branch
       ? await deleteBranch(run, facts)
       : { branch: null, note: null };

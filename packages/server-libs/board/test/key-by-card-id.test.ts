@@ -387,7 +387,7 @@ test('startedLinks: the worktree a card stored is its own, whatever branch it is
 const treeAt = (dir: string, branch: string): WorktreeFacts =>
   ({
     path: dir,
-    main: dir,
+    main: `${dir}-main`,
     mainBranch: 'main',
     repo: REPO,
     branch,

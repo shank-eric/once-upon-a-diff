@@ -25,6 +25,8 @@ export interface Worktree {
   path: string;
   /** the branch checked out there, null when detached */
   branch: string | null;
+  /** the repo's main checkout, which a card's stored path never makes its own (set where the lists of each checkout are joined) */
+  main?: boolean;
 }
 
 /** The worktrees in `git worktree list --porcelain` output (worktrees.ts has the fuller parse). */
@@ -91,7 +93,10 @@ export function startedLinks(item: BacklogItem, facts: LinkFacts): BoardStartedL
     return null;
   }
   const worktrees = (facts.worktrees.get(repoKey(item.repo)) ?? [])
-    .filter((tree) => tree.branch === branch || (!!item.worktree && tree.path === item.worktree))
+    .filter(
+      (tree) =>
+        tree.branch === branch || (!!item.worktree && tree.path === item.worktree && !tree.main),
+    )
     .map((tree) => ({ path: tree.path, name: path.basename(tree.path) }));
   const sessions = facts.sessions
     .filter(

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import path from 'node:path';
 import '@once-upon-a-diff/test-kit/env';
 import { tmp } from '@once-upon-a-diff/test-kit/files';
+import { seenCheckout } from '@once-upon-a-diff/foundation/repos';
 import { registerRuns } from './helpers.ts';
 import { BacklogStore } from '../src/queues/backlog/index.ts';
 
@@ -99,4 +100,40 @@ test('a card linked to a main checkout archives nothing and creates no notes-arc
   store.done(id);
   assert.equal(existsSync(path.join(parent, 'b.notes.md')), true);
   assert.equal(existsSync(path.join(parent, 'notes-archive')), false);
+});
+
+test('a card whose Clean up cleared its link still archives its notes, found from the repo checkout', () => {
+  const parent = tmp('land-notes-unlinked');
+  const checkout = path.join(parent, 'widgets');
+  const trees = path.join(parent, 'widgets-worktrees');
+  mkdirSync(checkout);
+  mkdirSync(trees);
+  writeFileSync(path.join(trees, 'b.notes.md'), 'n');
+  const home = tmp('land-notes-unlinked-home');
+  seenCheckout(home, 'acme/widgets', checkout);
+  const store = new BacklogStore(home);
+  const card = store.add({ title: 'work', repo: 'acme/widgets' });
+  store.start(card.id, { branch: 'b', repo: 'acme/widgets' });
+  store.link(card.id, { worktree: path.join(trees, 'b') });
+  store.unlink(card.id, path.join(trees, 'b'), 'clean-up');
+  store.done(card.id);
+  assert.equal(existsSync(path.join(trees, 'b.notes.md')), false);
+  assert.equal(existsSync(path.join(trees, 'notes-archive', 'b.notes.md')), true);
+});
+
+test('a card linked to a main checkout archives nothing even when the repo checkout is known', () => {
+  const parent = tmp('land-notes-main-known');
+  const checkout = path.join(parent, 'widgets');
+  const trees = path.join(parent, 'widgets-worktrees');
+  mkdirSync(checkout);
+  mkdirSync(trees);
+  writeFileSync(path.join(trees, 'b.notes.md'), 'n');
+  const home = tmp('land-notes-main-known-home');
+  seenCheckout(home, 'acme/widgets', checkout);
+  const store = new BacklogStore(home);
+  const card = store.add({ title: 'work', repo: 'acme/widgets' });
+  store.start(card.id, { branch: 'b', repo: 'acme/widgets' });
+  store.link(card.id, { worktree: checkout });
+  store.done(card.id);
+  assert.equal(existsSync(path.join(trees, 'b.notes.md')), true);
 });

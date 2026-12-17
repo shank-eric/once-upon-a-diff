@@ -183,6 +183,7 @@ const StrictBacklogEvent = variant('op', [
   looseObject({ op: literal('drop'), ...stamped, closed_at: maybe(time) }),
   looseObject({ op: literal('reopen'), ...stamped }),
   looseObject({ op: literal('undrop'), ...stamped }),
+  looseObject({ op: literal('unlink'), ...stamped, worktree: text }),
   looseObject({
     op: literal('move'),
     ...stamped,

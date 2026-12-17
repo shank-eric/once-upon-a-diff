@@ -218,6 +218,7 @@ export class BoardActions {
       ack,
       seen,
       home: this.ctx.home,
+      backlog: this.ctx.backlog,
       keepBranches: settings.keepBranches,
       now: clock,
       contextOf: (facts) => cleanContext(this.ctx, settings.sessionsDir, facts, clock),

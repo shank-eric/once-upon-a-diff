@@ -370,3 +370,10 @@ test('an undrop is accepted and read', () => {
   assert.deepEqual(strictBacklogEvent(event), []);
   assert.notEqual(readBacklogEvent(event), null);
 });
+
+test('an unlink names the worktree it clears', () => {
+  const event = backlog('unlink', { worktree: '/d/wt' });
+  assert.deepEqual(strictBacklogEvent(event), []);
+  assert.notEqual(readBacklogEvent(event), null);
+  assert.notDeepEqual(strictBacklogEvent(backlog('unlink')), []);
+});

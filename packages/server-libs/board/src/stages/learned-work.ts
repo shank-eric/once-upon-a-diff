@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import { linkedWorktrees } from '@once-upon-a-diff/adapters/git';
 import { isShipped } from '@once-upon-a-diff/terms/shipped';
 import { sameRepo } from '@once-upon-a-diff/foundation/repos';
 import { NON_WORK_BRANCHES } from '@once-upon-a-diff/terms/default-branch';
@@ -17,7 +19,7 @@ const mayLinkPr = (
   story: string | null,
 ): boolean => !card.pr && (!pr.ended || (pr.merged && !!story && card.story === story));
 
-/** The checkout of `branch` among a session's repo's worktrees, or null. */
+/** The checkout of `branch` among a session's repo's worktrees, or null; a folder gone from disk is not one (the kept list may still show it). */
 export async function worktreeOn(
   ctx: BuildContext,
   cwds: string[],
@@ -25,7 +27,9 @@ export async function worktreeOn(
 ): Promise<string | null> {
   for (const cwd of cwds) {
     const trees: Worktree[] = await ctx.facts.git.worktreesOf(cwd, ctx.nowMs);
-    const found = trees.find((tree) => tree.branch === branch);
+    const found = linkedWorktrees(trees).find(
+      (tree) => tree.branch === branch && existsSync(tree.path),
+    );
     if (found) {
       return found.path;
     }

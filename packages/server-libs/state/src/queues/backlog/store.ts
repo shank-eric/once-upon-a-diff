@@ -7,7 +7,7 @@ import { appendBacklogEvent } from '@once-upon-a-diff/adapters/stores/backlog-fi
 import { withLock } from '@once-upon-a-diff/adapters/stores/fs/lock';
 import type { LedgerAgent } from '../../records/agents/ledger.ts';
 import type { CardLookup } from '../../records/agents/registry/index.ts';
-import { isDropped, isLanded, isListed } from './card-state.ts';
+import { isClosed, isDropped, isLanded, isListed } from './card-state.ts';
 import { backlogEventsIn, foldBacklogEvents } from './fold.ts';
 import { archiveNotes, finishParkedRuns } from './landed-cleanup.ts';
 import { attachEvent, dropEvent, reopenEvent, startEvent } from './store-lifecycle.ts';
@@ -179,6 +179,16 @@ export class BacklogStore implements BacklogStorage {
       return this.find(id);
     }
     return this.write(id, { op: 'undrop', id, by: byName(who) });
+  }
+
+  unlink(id: string, worktree: string, who?: string | null): BacklogItem {
+    const item = this.find(id);
+    return this.write(
+      id,
+      item.worktree === worktree && !isClosed(item)
+        ? { op: 'unlink', id, worktree, by: byName(who) }
+        : null,
+    );
   }
 
   /** Brings a dropped item back as an open one, with the same id (so an id a registry event or a log line names still means it). */
